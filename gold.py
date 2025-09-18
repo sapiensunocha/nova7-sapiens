@@ -10,6 +10,9 @@ import time
 import base64
 import logging
 
+# Import the Celery app from the new worker.py file
+from worker import celery_app
+
 # Configure logging for better visibility in Heroku logs
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -56,6 +59,25 @@ KNOWN_DEPOSITS = [
     {"name": "DRC_Kinross_Belt", "lat": -7.0, "lng": 27.0},
     {"name": "Tanzania_Gold_Belt", "lat": -5.0, "lng": 37.0}
 ]
+
+# -------------------------------
+# CELERY TASK
+# -------------------------------
+@celery_app.task(name='tasks.analyze_gold_in_background')
+def analyze_gold_in_background(lat, lng):
+    """A background task to perform the gold analysis."""
+    try:
+        logging.info(f"Starting background analysis for lat: {lat}, lng: {lng}")
+        # Placeholder for a long-running task.
+        # This function should contain the core logic that you want to offload.
+        stats = compute_gold_proxies(get_aoi(lat, lng))
+        interp = assess_gold_potential(stats)
+        # In a real app, you would save this result to a database or a file.
+        logging.info(f"Background analysis complete for lat: {lat}, lng: {lng}")
+        return interp
+    except Exception as e:
+        logging.error(f"Background analysis failed: {e}")
+        return {"error": str(e)}
 
 # -------------------------------
 # ALL UTILITY FUNCTIONS
@@ -324,36 +346,15 @@ def analyze_gold():
     try:
         lat = float(request.args.get("lat"))
         lng = float(request.args.get("lng"))
-        stats = compute_gold_proxies(get_aoi(lat, lng))
-        interp = assess_gold_potential(stats)
-        depth = interp.get("Depth_Estimate", {})
+        
+        # Dispatch the long-running analysis to the background worker
+        task = analyze_gold_in_background.delay(lat, lng)
 
-        if depth.get("Estimated_Tonnes") and depth.get("Grade_g_t"):
-            recovery_value = depth["Estimated_Tonnes"] * depth["Grade_g_t"] * GOLD_PRICE_PER_G_T * RECOVERY_FACTOR
-        else:
-            recovery_value = None
-
-        response = {
-            "location": {"lat": lat, "lng": lng},
-            "gold_analysis": interp,
-            "exploration_report": build_geology_report(interp),
-            "Contained_Au_oz": depth.get("Contained_Au_oz"),
-            "Recovery_Adjusted_Value_USD": recovery_value,
-            "Gold_Potential_Flag": interp.get("Gold_Potential")
-        }
-
-        if interp["Confidence"] < 85:
-            nearby = find_nearby_with_geojson(lat, lng, threshold=85)
-            for n in nearby:
-                n["composite_score"] = compute_composite_score_au(n)
-            nearby_sorted = sorted(nearby, key=lambda x: x["composite_score"], reverse=True)
-            response["nearby_anomalies"] = nearby_sorted
-            if nearby_sorted:
-                top = nearby_sorted[0]
-                explanation = f"Top anomaly due to highest composite score ({top['composite_score']:.0f} USD) from tonnes {top['result']['Depth_Estimate']['Estimated_Tonnes']} t, grade {top['result']['Depth_Estimate']['Grade_g_t']} g/t, confidence {top['result']['Confidence']}%."
-                response["top_economic_anomaly"] = {**top, "ranking_explanation": explanation}
-
-        return jsonify(response)
+        return jsonify({
+            "status": "Analysis started",
+            "task_id": task.id,
+            "message": "Your request is being processed in the background. You can check the task status later."
+        })
     except Exception as e:
         logging.error(f"❌ API error: {e}")
         return jsonify({"error": "Internal Server Error"}), 500
