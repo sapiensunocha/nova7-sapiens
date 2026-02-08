@@ -11,12 +11,12 @@
     <meta property="og:url" content="https://nova7x.xeltis.org/">
     <meta property="og:title" content="NOVA7X | Xeltis">
     <meta property="og:description" content="Find Minerals Everywhere Every Time.">
-    <meta property="og:image" content="{{ url_for('static', filename='images/xeltis-logo.png') }}">
+    <meta property="og:image" content="{{ url_for('static', filename='images/Logo-black.jpg') }}">
 
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="NOVA7X | Xeltis">
     <meta name="twitter:description" content="Find Minerals Everywhere Every Time.">
-    <meta name="twitter:image" content="{{ url_for('static', filename='images/xeltis-logo.png') }}">
+    <meta name="twitter:image" content="{{ url_for('static', filename='images/Logo-black.jpg') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
@@ -33,11 +33,10 @@
         .sidebar-xeltis {
             background-color: #000000 !important; 
             color: var(--xeltis-white);
-            /* ... other styles ... */
         }
 
         .nav-link-sidebar.active {
-            background-color: #111111; /* Slightly lighter black for active state */
+            background-color: #111111; 
             color: var(--xeltis-gold);
             border-left: 4px solid var(--xeltis-gold);
         }
@@ -47,7 +46,6 @@
             background-color: #0a0a0a;
         }
         
-        /* Forces the logo area to be black, fixing transparency issues in the app */
         .sidebar-header {
             background-color: #000000 !important;
             padding: 1rem;
@@ -57,7 +55,7 @@
 
         .sidebar-logo-img {
             filter: none;
-            background-color: #000000; /* Ensures transparency sits on black */
+            background-color: #000000; 
             border-radius: 4px;
         }
     </style>
@@ -68,7 +66,7 @@
             <i class="fas fa-bars text-2xl"></i>
         </button>
         <a href="/dashboard" class="flex items-center">
-            <img src="{{ url_for('static', filename='images/xeltis-logo.png') }}" alt="Logo Xeltis" class="h-8 bg-black"
+            <img src="{{ url_for('static', filename='images/Logo-black.jpg') }}" alt="Logo Xeltis" class="h-8 bg-black"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
             <span style="display:none;" class="text-xl font-semibold text-white ml-2">Xeltis</span>
         </a>
@@ -80,7 +78,7 @@
     <aside id="sidebar" class="sidebar-xeltis">
         <div class="sidebar-header">
             <a href="/dashboard" class="flex items-center">
-                <img src="{{ url_for('static', filename='images/xeltis-logo.png') }}" alt="Logo Xeltis" class="sidebar-logo-img">
+                <img src="{{ url_for('static', filename='images/Logo-black.jpg') }}" alt="Logo Xeltis" class="sidebar-logo-img">
             </a>
         </div>
         <nav class="flex-grow">
@@ -226,11 +224,7 @@
             const token = localStorage.getItem('xeltisToken');
             const userString = localStorage.getItem('xeltisUser');
 
-            console.log("Tableau de bord : Jeton du stockage local :", token);
-            console.log("Tableau de bord : Chaîne utilisateur du stockage local :", userString);
-
             if (!token || !userString || token === "undefined" || token === "null") {
-                console.log("Tableau de bord : Jeton ou chaîne utilisateur manquant/invalide. Redirection vers la page de connexion.");
                 window.location.href = '/login';
                 return;
             }
@@ -251,14 +245,12 @@
                 }
                 if (desktopUserWelcomeElement) desktopUserWelcomeElement.textContent = `Bienvenue, ${userName}!`;
             } catch (error) {
-                console.error("Tableau de bord : Erreur lors de l'analyse des données utilisateur du stockage local :", error);
                 handleLogout();
                 return;
             }
 
             const aiSummaryText = document.getElementById('aiSummaryText');
 
-            // Fetch CSRF token
             let csrfToken = localStorage.getItem('xeltisCsrfToken');
             if (!csrfToken) {
                 try {
@@ -271,21 +263,17 @@
                         csrfToken = csrfData.csrf_token;
                         localStorage.setItem('xeltisCsrfToken', csrfToken);
                     } else {
-                        console.error("Tableau de bord : Échec de la récupération du jeton CSRF :", csrfData.message);
                         aiSummaryText.textContent = "Erreur : Impossible d'initialiser la session.";
                         return;
                     }
                 } catch (error) {
-                    console.error("Tableau de bord : Erreur lors de la récupération du jeton CSRF :", error);
                     aiSummaryText.textContent = "Échec de la connexion au serveur.";
                     return;
                 }
             }
 
-            // Fetch Dashboard Summary Data
             try {
                 const authHeader = `Bearer ${token}`;
-                console.log("Tableau de bord : Envoi de l'en-tête d'autorisation :", authHeader);
                 const response = await fetch('/api/dashboard/summary', {
                     method: 'GET',
                     headers: {
@@ -300,13 +288,9 @@
                 try {
                     data = JSON.parse(responseText);
                 } catch (e) {
-                    console.error("Tableau de bord : Échec de l'analyse de la réponse en JSON. Texte de la réponse :", responseText);
                     aiSummaryText.textContent = "Erreur : Données invalides reçues du serveur.";
                     return;
                 }
-
-                console.log("Tableau de bord : Statut de la réponse de l'API de résumé :", response.status);
-                console.log("Tableau de bord : Données de la réponse de l'API de résumé :", data);
 
                 if (response.ok && data.status === 'success') {
                     const summary = data.summary;
@@ -329,7 +313,6 @@
                         aiSummaryText.innerHTML = summaryMessage;
                     }
 
-                    // Render Charts
                     try {
                         const salesResponse = await fetch('/api/reports/income-expense', {
                             method: 'GET',
@@ -382,8 +365,8 @@
                                         label: 'Flux de trésorerie',
                                         data: salesData.data.netBalance,
                                         fill: true,
-                                        backgroundColor: 'rgba(255, 215, 0, 0.2)', // Using the Xeltis gold color
-                                        borderColor: 'rgba(255, 215, 0, 1)', // Using the Xeltis gold color
+                                        backgroundColor: 'rgba(255, 215, 0, 0.2)', 
+                                        borderColor: 'rgba(255, 215, 0, 1)', 
                                         tension: 0.4
                                     }]
                                 },
@@ -392,30 +375,21 @@
                                     scales: { y: { beginAtZero: true } }
                                 }
                             });
-                        } else {
-                            console.error("Tableau de bord : Erreur lors de la récupération des données de graphique :", salesData.message);
-                            aiSummaryText.textContent = salesData.message || "Impossible de charger les données du graphique.";
                         }
                     } catch (error) {
-                        console.error("Tableau de bord : Erreur lors du rendu des graphiques :", error);
                         aiSummaryText.textContent = "Échec du chargement des données du graphique.";
                     }
                 } else {
-                    console.error("Tableau de bord : Erreur lors de la récupération du résumé du tableau de bord. Statut :", response.status, "Message :", data.message);
-                    aiSummaryText.textContent = data.message || "Impossible de charger le résumé du tableau de bord.";
                     if (response.status === 401 || response.status === 422) {
-                        console.log(`Tableau de bord : Reçu ${response.status}, déconnexion.`);
                         handleLogout();
                     }
                 }
             } catch (error) {
-                console.error("Tableau de bord : Erreur réseau ou autre lors de la récupération du résumé du tableau de bord :", error);
                 aiSummaryText.textContent = "Échec de la connexion au serveur pour le résumé.";
             }
         });
 
         function handleLogout() {
-            console.log("Tableau de bord : Déconnexion et redirection vers login.html");
             localStorage.removeItem('xeltisToken');
             localStorage.removeItem('xeltisUser');
             localStorage.removeItem('xeltisCsrfToken');
@@ -436,7 +410,6 @@
                 sidebar.classList.remove('open');
             }
         });
-        console.log("Page de tableau de bord chargée et scripts attachés.");
     </script>
 </body>
 </html>
