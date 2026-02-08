@@ -4,19 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
-    <title>NOVA7X | Tableau de bord Xeltis</title>
-    <meta name="description" content="Intelligence minière avancée et analyse de données par Xeltis. Suivi financier et géospatial en temps réel.">
-    
+    <title>NOVA7X | Xeltis</title>
+    <meta name="description" content="Find Minerals Everywhere Every Time.">
+
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://nova7x.xeltis.org/">
-    <meta property="og:title" content="NOVA7X | Intelligence Minière">
-    <meta property="og:description" content="Analyse de données géospatiales et suivi financier en temps réel.">
+    <meta property="og:title" content="NOVA7X | Xeltis">
+    <meta property="og:description" content="Find Minerals Everywhere Every Time.">
     <meta property="og:image" content="{{ url_for('static', filename='images/xeltis-logo.png') }}">
-    
-    <meta name="twitter:card" content="summary_large_image">
-    <meta property="twitter:title" content="NOVA7X | Intelligence Minière">
-    <meta property="twitter:description" content="Analyse de données géospatiales et suivi financier en temps réel.">
-    <meta property="twitter:image" content="{{ url_for('static', filename='images/xeltis-logo.png') }}">
+
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="NOVA7X | Xeltis">
+    <meta name="twitter:description" content="Find Minerals Everywhere Every Time.">
+    <meta name="twitter:image" content="{{ url_for('static', filename='images/xeltis-logo.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
@@ -25,42 +25,54 @@
     <style>
         :root {
             --xeltis-gold: #FFD700;
-            --xeltis-dark: #000000;
+            --xeltis-dark: #000000; /* Rich Pure Black */
             --xeltis-white: #FFFFFF;
         }
 
+        /* Forces the sidebar to be Rich Black */
         .sidebar-xeltis {
-            background-color: var(--xeltis-dark);
+            background-color: #000000 !important; 
             color: var(--xeltis-white);
             /* ... other styles ... */
         }
 
         .nav-link-sidebar.active {
-            background-color: var(--xeltis-dark);
+            background-color: #111111; /* Slightly lighter black for active state */
             color: var(--xeltis-gold);
             border-left: 4px solid var(--xeltis-gold);
         }
 
         .nav-link-sidebar:hover {
             color: var(--xeltis-gold);
+            background-color: #0a0a0a;
         }
         
+        /* Forces the logo area to be black, fixing transparency issues in the app */
+        .sidebar-header {
+            background-color: #000000 !important;
+            padding: 1rem;
+            display: flex;
+            justify-content: center;
+        }
+
         .sidebar-logo-img {
             filter: none;
+            background-color: #000000; /* Ensures transparency sits on black */
+            border-radius: 4px;
         }
     </style>
 </head>
 <body class="flex flex-col min-h-screen">
-    <header class="mobile-header md:hidden">
-        <button id="hamburgerBtnMobile" class="p-2 text-gray-700 hover:text-yellow-500">
+    <header class="mobile-header md:hidden bg-black text-white border-b border-gray-800">
+        <button id="hamburgerBtnMobile" class="p-2 text-white hover:text-yellow-500">
             <i class="fas fa-bars text-2xl"></i>
         </button>
-        <a href="/dashboard">
-            <img src="{{ url_for('static', filename='images/xeltis-logo.png') }}" alt="Logo Xeltis" class="xeltis-logo-header"
+        <a href="/dashboard" class="flex items-center">
+            <img src="{{ url_for('static', filename='images/xeltis-logo.png') }}" alt="Logo Xeltis" class="h-8 bg-black"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';">
-            <span style="display:none;" class="text-xl font-semibold text-gray-700">Xeltis</span>
+            <span style="display:none;" class="text-xl font-semibold text-white ml-2">Xeltis</span>
         </a>
-        <a href="#" id="mobileLogoutLink" class="p-2 text-gray-700 hover:text-yellow-500">
+        <a href="#" id="mobileLogoutLink" class="p-2 text-white hover:text-yellow-500">
             <i class="fas fa-sign-out-alt text-xl"></i>
         </a>
     </header>
