@@ -1,5 +1,7 @@
 from gold import app as application
+import os
 
-# This block allows Heroku to run the app using the 'web: gunicorn app:application' command.
 if __name__ == '__main__':
-    application.run()
+    # Railway requires the app to bind to the dynamic PORT variable
+    port = int(os.environ.get("PORT", 5001))
+    application.run(host='0.0.0.0', port=port)

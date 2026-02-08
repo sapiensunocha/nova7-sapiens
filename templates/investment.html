@@ -418,7 +418,7 @@
             <i class="fas fa-bars text-2xl"></i>
         </button>
         <a href="dashboard.html">
-            <img src="/src/xeltis-logo-CIxL2od-.png" alt="Xeltis Logo" class="nova7-logo-header" onerror="this.src='https://placehold.co/120x60/333333/FFD700?text=Xeltis'; this.onerror=null;">
+            <img src="/static/xeltis-logo.png" alt="Xeltis Logo" class="nova7-logo-header" onerror="this.src='https://placehold.co/120x60/333333/FFD700?text=Xeltis';">
         </a>
         <a href="#" id="mobileLogoutLink" class="p-2 text-gray-700 hover:text-nova7-gold">
             <i class="fas fa-sign-out-alt text-xl"></i>
@@ -428,7 +428,7 @@
     <aside id="sidebar" class="sidebar-nova7">
         <div class="sidebar-header">
             <a href="dashboard.html" class="flex items-center">
-                <img src="/src/xeltis-logo-CIxL2od-.png" alt="Xeltis Logo" class="sidebar-logo-img" onerror="this.src='https://placehold.co/120x60/333333/FFD700?text=Xeltis'; this.onerror=null;">
+                <img src="/static/xeltis-logo.png" alt="Xeltis Logo" class="sidebar-logo-img" onerror="this.src='https://placehold.co/120x60/333333/FFD700?text=Xeltis';">
             </a>
         </div>
         <nav class="flex-grow">
@@ -595,8 +595,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async function() {
-            const SUPABASE_URL = 'https://qudbehodnhevjxmdwvta.supabase.co';
-            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGJlaG9kbmhldmp4bWR3dnRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ1MjExODksImV4cCI6MjA3MDA5NzE4OX0.YnK8UKd76PBLh3L0zAv5fY0JFK6EWq-UBHLY8jXz55w';
+            const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
+            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
             const TRANSACTION_FEE_RATE = 0.001;
             let supabase;
             try {
@@ -756,7 +756,7 @@
                     const { data: profile, error: profileError } = await supabase
                         .from('profiles')
                         .select('full_name')
-                        .eq('user_id', user.id)
+                        .eq('id', user.id)
                         .maybeSingle();
 
                     let userName = 'User';

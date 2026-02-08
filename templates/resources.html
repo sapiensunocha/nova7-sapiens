@@ -636,8 +636,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async function() {
-            const SUPABASE_URL = 'https://qudbehodnhevjxmdwvta.supabase.co';
-            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF1ZGJlaG9kbmhldmp4bWR3dnRhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ1MjExODksImV4cCI6MjA3MDA5NzE4OX0.YnK8UKd76PBLh3L0zAv5fY0JFK6EWq-UBHLY8jXz55w';
+            const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
+            const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
             const STRIPE_PK = 'pk_test_TYooMQauvdEDq54NiTphI7jx'; // REPLACE WITH YOUR LIVE PUBLIC KEY
             const PRODUCT_IMAGE_BUCKET = 'nova7-marketplace-products';
             const TRANSACTION_FEE_RATE = 0.001;
@@ -806,7 +806,7 @@
                 const { data: profile, error: profileError } = await supabase
                     .from('profiles')
                     .select('full_name')
-                    .eq('user_id', user.id)
+                    .eq('id', user.id)
                     .maybeSingle();
                 if (profileError) {
                     console.error('Error fetching user profile:', profileError.message);
