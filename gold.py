@@ -1,5 +1,6 @@
-# gold.py
-# Flask API for GOLD mineralization exploration insights with advanced economic heuristics
+# app.py
+# Flask API for MULTI-RESOURCE exploration (Minerals, Oil, Groundwater) 
+# with Active Machine Learning, Data Fusion, and Polygon Area Analysis
 
 import ee
 from flask import Flask, request, jsonify, render_template
@@ -57,14 +58,26 @@ app = Flask(__name__)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 # -------------------------------
-# GLOBAL CONSTANTS
+# GLOBAL CONSTANTS & RESOURCE DATA
 # -------------------------------
-GOLD_PRICE_PER_G_T = 64  # USD per gram
-RECOVERY_FACTOR = 0.85
+MINERAL_DATA = {
+    "gold": {"price": 64.0, "unit_multiplier": 31.1035, "unit_name": "oz", "recovery": 0.85, "gisement": "Hydrothermal Vein / Porphyry"},
+    "uranium": {"price": 100.0, "unit_multiplier": 2.20462, "unit_name": "lbs", "recovery": 0.90, "gisement": "Sedimentary Basin / Unconformity"},
+    "cobalt": {"price": 28.0, "unit_multiplier": 1000, "unit_name": "tonnes", "recovery": 0.80, "gisement": "Sediment-hosted / Laterite"},
+    "copper": {"price": 8.5, "unit_multiplier": 1000, "unit_name": "tonnes", "recovery": 0.88, "gisement": "Porphyry / Skarn"},
+    "diamonds": {"price": 115.0, "unit_multiplier": 1, "unit_name": "carats", "recovery": 0.95, "gisement": "Kimberlite Pipe"},
+    "oil": {"price": 75.0, "unit_multiplier": 7.33, "unit_name": "barrels", "recovery": 0.35, "gisement": "Structural Trap / Stratigraphic"},
+    "groundwater": {"price": 0.05, "unit_multiplier": 1, "unit_name": "m3", "recovery": 0.95, "gisement": "Aquifer / Fracture Zone"}
+}
+
 KNOWN_DEPOSITS = [
-    {"name": "Kibali Gold Mine", "lat": 3.1, "lng": 29.6},
-    {"name": "Geita Gold Mine", "lat": -2.8, "lng": 32.2},
-    {"name": "Witwatersrand", "lat": -26.2, "lng": 28.0},
+    {"name": "Kibali Gold Mine", "lat": 3.1, "lng": 29.6, "mineral": "gold"},
+    {"name": "Geita Gold Mine", "lat": -2.8, "lng": 32.2, "mineral": "gold"},
+    {"name": "McArthur River (Uranium)", "lat": 57.7, "lng": -104.0, "mineral": "uranium"},
+    {"name": "Mutanda (Cobalt/Copper)", "lat": -10.8, "lng": 25.8, "mineral": "cobalt"},
+    {"name": "Orapa Diamond Mine", "lat": -21.3, "lng": 25.3, "mineral": "diamonds"},
+    {"name": "Albertine Graben (Oil)", "lat": 1.5, "lng": 31.0, "mineral": "oil"},
+    {"name": "Nubian Aquifer", "lat": 24.0, "lng": 28.0, "mineral": "groundwater"}
 ]
 
 # -------------------------------
@@ -74,9 +87,9 @@ def get_aoi(lat, lng, size_km=2.5):
     point = ee.Geometry.Point([lng, lat])
     return point.buffer(size_km * 500).bounds()
 
-def compute_gold_proxies(aoi):
+def compute_multimineral_proxies(aoi):
     try:
-        # Fast & Efficient: 1-year data range
+        # 1. SURFACE DATA (Sentinel-2)
         s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
               .filterBounds(aoi)
               .filterDate('2023-01-01', '2024-01-01')
@@ -88,17 +101,20 @@ def compute_gold_proxies(aoi):
         s2 = s2.clip(aoi)
         b2, b3, b4, b8, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B11", "B12"]]
 
-        # Scientific Ratios for Gold Alteration
+        # Scientific Ratios (Added NDWI for Groundwater)
         iron_oxide = b4.divide(b2).rename("Iron_Oxide_Index")
         hydroxyl = b11.divide(b8).rename("Hydroxyl_Index")
         silica = b8.divide(b11).rename("Silica_Index")
+        mafic = b12.divide(b11).rename("Mafic_Index")
+        ferrous = b12.divide(b8).add(b3.divide(b4)).rename("Ferrous_Index")
+        ndvi = b8.subtract(b4).divide(b8.add(b4)).rename("NDVI")
+        ndwi = b3.subtract(b8).divide(b3.add(b8)).rename("NDWI") # Water Index
         
         dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
         slope = ee.Terrain.slope(dem).rename("Slope")
 
-        combined = iron_oxide.addBands([hydroxyl, silica, slope])
+        combined = iron_oxide.addBands([hydroxyl, silica, mafic, ferrous, ndvi, ndwi, slope])
         
-        # Reduced scale to 60m for faster processing while maintaining detail
         stats = combined.reduceRegion(
             reducer=ee.Reducer.mean(),
             geometry=aoi,
@@ -106,98 +122,261 @@ def compute_gold_proxies(aoi):
             maxPixels=1e9
         ).getInfo()
 
+        # 2. SUBSURFACE GEOPHYSICS (Data Fusion)
+        try:
+            mag_img = ee.Image("projects/earthengine-legacy/assets/projects/xeltis/magnetic").clip(aoi).rename("Magnetic_Anomaly")
+            rad_img = ee.Image("projects/earthengine-legacy/assets/projects/xeltis/radiometric").clip(aoi).rename("Radiometric_Uranium")
+            grav_img = ee.Image("projects/earthengine-legacy/assets/projects/xeltis/gravity").clip(aoi).rename("Gravity_Anomaly")
+            
+            geo_combined = mag_img.addBands([rad_img, grav_img])
+            subsurface_stats = geo_combined.reduceRegion(
+                reducer=ee.Reducer.mean(), geometry=aoi, scale=60, maxPixels=1e9
+            ).getInfo()
+            
+            stats.update(subsurface_stats)
+            stats["Geophysics_Active"] = True
+        except Exception:
+            stats.update({"Magnetic_Anomaly": 0, "Radiometric_Uranium": 0, "Gravity_Anomaly": 0, "Geophysics_Active": False})
+
         return stats
     except Exception as e:
         logging.error(f"❌ EE Error: {e}")
         return {}
 
-def assess_gold_potential(stats):
+def get_active_learning_modifier(mineral, current_iron, current_hydroxyl):
+    try:
+        response = supabase.table('exploration_feedback').select('*').eq('target_mineral', mineral).limit(50).execute()
+        past_results = response.data
+        if not past_results: return 0
+
+        modifier = 0
+        for past in past_results:
+            iron_match = abs((past.get('iron_index') or 0) - current_iron) < 0.15
+            hydroxyl_match = abs((past.get('hydroxyl_index') or 0) - current_hydroxyl) < 0.15
+            
+            if iron_match and hydroxyl_match:
+                finding = past.get('actual_finding')
+                if finding in ['Massive Success', 'Success']: modifier += 10
+                elif finding in ['Nothing', 'Miss']: modifier -= 15
+                elif finding == 'Moderate': modifier += 2
+
+        return min(max(modifier, -30), 30)
+    except Exception as e:
+        return 0
+
+def assess_mineral_potential(stats, target_mineral="gold"):
     if not stats: 
-        return {"Gold_Potential": "Low", "Confidence": 0, "Indicators": {}, "Depth_Estimate": {}}
+        return {"Potential": "Low", "Confidence": 0, "Indicators": {}, "Depth_Estimate": {}, "Operational_Details": {}}
     
+    # Surface
     iron = stats.get("Iron_Oxide_Index", 0) or 0
     hydrox = stats.get("Hydroxyl_Index", 0) or 0
     silica = stats.get("Silica_Index", 0) or 0
+    mafic = stats.get("Mafic_Index", 0) or 0
+    ferrous = stats.get("Ferrous_Index", 0) or 0
     slope = stats.get("Slope", 0) or 0
+    ndvi = stats.get("NDVI", 0) or 0
+    ndwi = stats.get("NDWI", 0) or 0
 
-    # Economic Heuristics
+    # Subsurface
+    mag_anomaly = stats.get("Magnetic_Anomaly", 0) or 0
+    rad_uranium = stats.get("Radiometric_Uranium", 0) or 0
+    grav_anomaly = stats.get("Gravity_Anomaly", 0) or 0
+    geophysics_active = stats.get("Geophysics_Active", False)
+
     score = 0
-    if iron > 1.2: score += 30
-    if hydrox > 1.0: score += 30
-    if silica > 0.8: score += 20
-    if slope > 5: score += 20
-
-    confidence = min(99, int(score))
     
-    # Depth & Tonnage Calculation
+    # 🧠 MULTI-LAYER HEURISTICS
+    if target_mineral == "gold":
+        if iron > 1.2: score += 15
+        if hydrox > 1.0: score += 15
+        if slope > 5: score += 10
+        if silica > 0.8: score += 10
+        if mag_anomaly > 0: score += 40
+
+    elif target_mineral == "uranium":
+        if hydrox > 1.1: score += 20
+        if rad_uranium > 0: score += 60
+        elif iron > 1.0: score += 20 
+
+    elif target_mineral == "diamonds":
+        if mafic > 1.05: score += 25
+        if mag_anomaly > 0: score += 30
+        if grav_anomaly < 0: score += 30
+
+    elif target_mineral in ["cobalt", "copper"]:
+        if ferrous > 1.1: score += 20
+        if iron > 1.2: score += 15
+        if mag_anomaly > 0: score += 25
+        if grav_anomaly > 0: score += 20
+        
+    elif target_mineral == "oil":
+        # Oil relies on deep sedimentary basins (Gravity Lows) and micro-seep alterations
+        if grav_anomaly < 0: score += 40
+        if slope < 10: score += 15 # Usually under flat sedimentary areas
+        if hydrox > 1.0: score += 15 # Clay alteration from hydrocarbon micro-seepage
+        if ndvi < 0.2: score += 10 # Vegetation stress
+
+    elif target_mineral == "groundwater":
+        # Groundwater relies on topographic pooling, structural fractures, and moisture
+        if ndwi > 0.05: score += 25 # Surface moisture pooling
+        if ndvi > 0.3: score += 20 # Unexpectedly green vegetation = shallow aquifer
+        if slope < 5: score += 20 # Flat basins
+        if grav_anomaly < 0: score += 20 # Porous rock/sedimentary basin
+
+    # 🧠 APPLY ACTIVE LEARNING FEEDBACK
+    ai_modifier = get_active_learning_modifier(target_mineral, iron, hydrox)
+    score += ai_modifier
+
+    confidence = max(0, min(99, int(score)))
+    potential = "High" if confidence > 80 else "Moderate" if confidence > 40 else "Low"
+    
+    # Depth & Extraction Logic
     depth = max(10, 150 - int(slope * 2 + hydrox * 10))
+    if target_mineral == "oil": depth += 1500 # Oil is much deeper
+    if target_mineral == "groundwater": depth = max(5, 50 - int(ndwi * 100))
+    
     tonnes = int(depth * (iron + hydrox) * 1200)
     grade = round((iron + silica) * 2.5, 2)
-    contained_oz = round(tonnes * grade / 31.1035, 2)
     
-    potential = "High" if confidence > 80 else "Moderate" if confidence > 40 else "Low"
+    multiplier = MINERAL_DATA[target_mineral]["unit_multiplier"]
+    contained_amount = round(tonnes * grade / multiplier, 2)
+    
+    # Operational Details dynamically mapped
+    if target_mineral == "oil":
+        exploitation_type = "Deep Rotary Drilling"
+        materials = "Derrick, Mud Pumps, Blowout Preventers, Casing"
+    elif target_mineral == "groundwater":
+        exploitation_type = "Borehole Drilling"
+        materials = "Water Well Rig, Submersible Pumps, PVC Casing"
+    else:
+        exploitation_type = "Open Pit" if depth < 50 else "Underground"
+        materials = "Excavators, Haul Trucks" if exploitation_type == "Open Pit" else "Jumbo Drills, Hoists"
+
+    annual_production = 1000000 if exploitation_type == "Open Pit" else 300000
+    lom_yrs = max(1, round(tonnes / annual_production, 1))
+    capex = f"${round((50 + (depth * 0.5)) * (tonnes / 1000000), 1)} Million"
+    risk = "High" if (slope > 15 or depth > 1000) else "Moderate" if slope > 5 else "Low"
 
     return {
-        "Gold_Potential": potential,
+        "Potential": potential,
         "Confidence": confidence,
+        "AI_Learning_Modifier_Applied": ai_modifier,
+        "Geophysics_Fused": geophysics_active,
         "Indicators": {
-            "Iron_Oxides": round(iron, 2),
-            "Hydroxyl_Alteration": round(hydrox, 2),
-            "Silica_Alteration": round(silica, 2),
-            "Slope": round(slope, 2)
+            "Iron_Oxides": round(iron, 2), "Hydroxyl_Alteration": round(hydrox, 2),
+            "Silica_Alteration": round(silica, 2), "Mafic_Index": round(mafic, 2),
+            "Ferrous_Index": round(ferrous, 2), "NDVI": round(ndvi, 2), "NDWI": round(ndwi, 2),
+            "Slope": round(slope, 2), "Magnetic_Anomaly": round(mag_anomaly, 2), 
+            "Radiometric_U": round(rad_uranium, 2), "Gravity_Anomaly": round(grav_anomaly, 2)
         },
         "Depth_Estimate": {
             "Depth_m": depth,
             "Estimated_Tonnes": tonnes,
-            "Grade_g_t": grade,
-            "Contained_Au_oz": contained_oz,
+            "Grade": grade,
+            "Contained_Amount": contained_amount,
             "Uncertainty": max(5, 100 - confidence)
+        },
+        "Operational_Details": {
+            "Exploitation_Type": exploitation_type,
+            "Required_Materials": materials,
+            "Annual_Production_Rate": annual_production,
+            "Life_of_Mine_Years": lom_yrs,
+            "Estimated_CapEx": capex,
+            "Nature_of_Gisement": MINERAL_DATA[target_mineral]["gisement"],
+            "Site_Risk": risk
         }
     }
 
-def find_nearby_anomalies_grid(lat, lng):
-    """
-    🔍 SMART GRID SCANNING
-    Instead of checking just one point, this scans a pattern around the location
-    to highlight hotspots and show the user exactly where the concentration is.
-    """
-    results = []
+def generate_mineral_report(mineral, confidence):
+    reports = {
+        "gold": {
+            'Geological_Context': "Hydrothermal alteration zones typical of vein mineralization. Data fused with regional magnetics.",
+            'Recommended_Methods': "Detailed grid sampling around the High-Concentration points.",
+            'How_to_Exploit': "1. Target anomalies.\n2. Verify surface geology.\n3. Trench perpendicular to slope.",
+            'Geological_Layers': "Likely oxide zone 0-30m, transitioning to sulfide at depth."
+        },
+        "uranium": {
+            'Geological_Context': "Clay alterations consistent with sedimentary basin deposits. Radiometric overlays used.",
+            'Recommended_Methods': "Ground radiometric surveys and spectrometer mapping.",
+            'How_to_Exploit': "1. Verify background radiation. \n2. Drill grid over clay alteration. \n3. Ensure PPE.",
+            'Geological_Layers': "Sandstone/conglomerate host rock over crystalline basement."
+        },
+        "diamonds": {
+            'Geological_Context': "Circular topographic features and ultramafic signatures suggest kimberlite pipe.",
+            'Recommended_Methods': "High-resolution aeromagnetic survey and heavy mineral soil sampling.",
+            'How_to_Exploit': "1. Trench circular anomalies. \n2. Extract bulk samples to test for micro-diamonds.",
+            'Geological_Layers': "Yellow ground (oxidized) transitioning to blue ground (unweathered kimberlite)."
+        },
+        "oil": {
+            'Geological_Context': "Gravity lows indicating thick sedimentary basin, paired with micro-seepage surface alteration.",
+            'Recommended_Methods': "Seismic reflection surveys to identify structural traps before drilling.",
+            'How_to_Exploit': "1. Conduct 3D seismic mapping. \n2. Erect rotary drill rig. \n3. Penetrate cap rock.",
+            'Geological_Layers': "Cap rock (shale/salt) overlying porous reservoir rock (sandstone/limestone)."
+        },
+        "groundwater": {
+            'Geological_Context': "Topographical depression with vegetation anomaly and elevated surface moisture indicating shallow aquifer.",
+            'Recommended_Methods': "Electrical Resistivity Tomography (ERT) to confirm water table depth.",
+            'How_to_Exploit': "1. Clear site for well rig. \n2. Drill to calculated depth. \n3. Install PVC casing and submersible pump.",
+            'Geological_Layers': "Unconsolidated sediments or fractured bedrock aquifer."
+        }
+    }
     
-    # Define a 5-point cross pattern (Center + N, S, E, W) approx 500m apart
-    offsets = [
-        (0, 0),          # Center (User Click)
-        (0.0045, 0),     # North ~500m
-        (-0.0045, 0),    # South ~500m
-        (0, 0.0045),     # East ~500m
-        (0, -0.0045)     # West ~500m
-    ]
-    
-    logging.info(f"📡 Scanning {len(offsets)} points around location...")
+    # Default fallback
+    if mineral not in reports:
+        return reports["gold"]
+    return reports[mineral]
 
+def process_polygon_analysis(polygon_coords, target_mineral):
+    """Handles an entire drawn area instead of just a point grid"""
+    aoi = ee.Geometry.Polygon([polygon_coords])
+    stats = compute_multimineral_proxies(aoi)
+    interp = assess_mineral_potential(stats, target_mineral)
+    
+    contained_amt = interp["Depth_Estimate"].get("Contained_Amount", 0)
+    price = MINERAL_DATA[target_mineral]["price"]
+    recovery = MINERAL_DATA[target_mineral]["recovery"]
+    value = contained_amt * price * recovery
+
+    return [{
+        "lat": polygon_coords[0][1], # Center approximate
+        "lng": polygon_coords[0][0],
+        "distance_km": 0,
+        "is_polygon": True,
+        "result": interp,
+        "composite_score": round(value, 2),
+        "ranking_explanation": f"Polygon Analysis: {interp['Confidence']}% Confidence | Est. Value: ${int(value/1000)}k",
+        "result_type": "Polygon Area Selection"
+    }]
+
+def find_nearby_anomalies_grid(lat, lng, target_mineral):
+    results = []
+    offsets = [(0, 0), (0.0045, 0), (-0.0045, 0), (0, 0.0045), (0, -0.0045)]
+    
     for dlat, dlng in offsets:
         try:
             target_lat = lat + dlat
             target_lng = lng + dlng
             
-            # Fast analysis for each point
             aoi = get_aoi(target_lat, target_lng, size_km=1.0)
-            stats = compute_gold_proxies(aoi)
-            interp = assess_gold_potential(stats)
+            stats = compute_multimineral_proxies(aoi)
+            interp = assess_mineral_potential(stats, target_mineral)
             
-            # Calculate value
-            contained_oz = interp["Depth_Estimate"].get("Contained_Au_oz", 0)
-            value = contained_oz * GOLD_PRICE_PER_G_T * RECOVERY_FACTOR
+            contained_amt = interp["Depth_Estimate"].get("Contained_Amount", 0)
+            price = MINERAL_DATA[target_mineral]["price"]
+            recovery = MINERAL_DATA[target_mineral]["recovery"]
+            value = contained_amt * price * recovery
             
-            # Find nearest known mine
             nearest = min(KNOWN_DEPOSITS, key=lambda x: geodesic((target_lat, target_lng), (x["lat"], x["lng"])).km)
             dist_to_mine = round(geodesic((target_lat, target_lng), (nearest["lat"], nearest["lng"])).km, 1)
+            exploited_before = "Yes" if dist_to_mine < 10 else "No"
 
             interp["Proximity_to_Known_Deposits"] = {
                 "deposit": nearest["name"],
-                "distance_km": dist_to_mine
+                "distance_km": dist_to_mine,
+                "Historical_Exploitation": exploited_before
             }
 
-            # Add to results
             results.append({
                 "lat": target_lat,
                 "lng": target_lng,
@@ -208,61 +387,90 @@ def find_nearby_anomalies_grid(lat, lng):
             })
             
         except Exception as e:
-            logging.warning(f"⚠️ Point scan failed: {e}")
             continue
 
-    # Sort results so the BEST anomaly is first
     results.sort(key=lambda x: x['composite_score'], reverse=True)
     return results
 
 # -------------------------------
-# API ENDPOINT
+# API ENDPOINTS
 # -------------------------------
-@app.route('/api/analyze_gold', methods=['GET'])
-def analyze_gold():
+@app.route('/api/analyze', methods=['GET', 'POST'])
+def analyze_target():
     try:
-        lat = float(request.args.get("lat"))
-        lng = float(request.args.get("lng"))
-        lang = request.args.get("lang", "en")
+        # Support both GET (lat/lng points) and POST (GeoJSON polygons)
+        if request.method == 'POST':
+            data = request.get_json()
+            target_mineral = data.get("mineral", "gold").lower()
+            polygon_coords = data.get("polygon")
+            
+            if polygon_coords:
+                logging.info(f"🚀 Analyzing Polygon for {target_mineral.upper()}...")
+                anomalies = process_polygon_analysis(polygon_coords, target_mineral)
+                lat = anomalies[0]["lat"]
+                lng = anomalies[0]["lng"]
+            else:
+                lat = float(data.get("lat"))
+                lng = float(data.get("lng"))
+                logging.info(f"🚀 Analyzing Point Grid for {target_mineral.upper()}...")
+                anomalies = find_nearby_anomalies_grid(lat, lng, target_mineral)
+        else:
+            lat = float(request.args.get("lat"))
+            lng = float(request.args.get("lng"))
+            target_mineral = request.args.get("mineral", "gold").lower()
+            anomalies = find_nearby_anomalies_grid(lat, lng, target_mineral)
 
-        logging.info(f"🚀 Analyzing Cluster at Lat: {lat}, Lng: {lng}...")
+        if target_mineral not in MINERAL_DATA:
+            return jsonify({"error": f"Target '{target_mineral}' not supported."}), 400
 
-        # Run the Smart Grid Scan
-        anomalies = find_nearby_anomalies_grid(lat, lng)
-        
         if not anomalies:
             return jsonify({"error": "No data found for this region."}), 404
 
-        # The "Center" point is usually the requested one, but we use the "Best" one for the main report
         best_match = anomalies[0]
-        
-        # Build the final payload
-        report = {
-            'Gold_Potential_Flag': best_match["result"]["Gold_Potential"],
-            'Geological_Context': "Satellite imagery indicates varying hydrothermal alteration zones typical of vein mineralization.",
-            'Recommended_Methods': "Detailed grid sampling suggested around the High-Concentration points identified.",
-            'How_to_Exploit': "1. Target the 'High Confidence' anomalies first.\n2. Verify surface geology at mapped coordinates.\n3. Trench perpendicular to the identified slope trend.",
-            'Geological_Layers': "Likely oxide zone 0-30m, transitioning to sulfide at depth.",
-            'Recommended_Grids': "25m spacing recommended for high-grade zones.",
-            'Surface_Petrography': "Iron-rich soils and quartz float observed in spectral bands."
-        }
+        report = generate_mineral_report(target_mineral, best_match["result"]["Confidence"])
+        unit = MINERAL_DATA[target_mineral]["unit_name"]
 
         payload = {
             "location": {"lat": lat, "lng": lng},
-            "gold_analysis": best_match["result"], # Shows data for the BEST spot found
+            f"{target_mineral}_analysis": best_match["result"], 
             "exploration_report": report,
-            "Contained_Au_oz": best_match["result"]["Depth_Estimate"]["Contained_Au_oz"],
+            f"Contained_{target_mineral.capitalize()}_{unit}": best_match["result"]["Depth_Estimate"]["Contained_Amount"],
             "Recovery_Adjusted_Value_USD": best_match["composite_score"],
-            "Gold_Potential_Flag": best_match["result"]["Gold_Potential"],
-            "nearby_anomalies": anomalies[1:], # Send the rest of the points as "nearby"
-            "top_economic_anomaly": anomalies[0] # The winner
+            f"{target_mineral.capitalize()}_Potential_Flag": best_match["result"]["Potential"],
+            "nearby_anomalies": anomalies[1:] if len(anomalies) > 1 else [], 
+            "top_economic_anomaly": anomalies[0] 
         }
 
-        logging.info(f"✅ Analysis Complete. Found {len(anomalies)} data points.")
         return jsonify(payload)
 
     except Exception as e:
         logging.error(f"❌ Server Error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/analyze_gold', methods=['GET'])
+def analyze_gold():
+    request.args = request.args.copy()
+    request.args["mineral"] = "gold"
+    return analyze_target()
+
+@app.route('/api/submit_feedback', methods=['POST'])
+def submit_feedback():
+    try:
+        data = request.get_json()
+        supabase.table('exploration_feedback').insert({
+            'user_email': data.get('user_email', 'anonymous'),
+            'lat': data.get('lat'),
+            'lng': data.get('lng'),
+            'target_mineral': data.get('target_mineral'),
+            'predicted_confidence': data.get('predicted_confidence'),
+            'actual_finding': data.get('actual_finding'), 
+            'grade_found': data.get('grade_found', 0),
+            'depth_drilled_m': data.get('depth_drilled_m', 0),
+            'iron_index': data.get('iron_index', 0),
+            'hydroxyl_index': data.get('hydroxyl_index', 0)
+        }).execute()
+        return jsonify({"message": "Feedback logged successfully. The AI is learning."}), 200
+    except Exception as e:
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/send-help-email', methods=['POST'])
@@ -277,9 +485,6 @@ def send_help_email():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-# -------------------------------
-# SERVE HTML PAGES
-# -------------------------------
 @app.route('/')
 @app.route('/index')
 def serve_index(): return render_template('index.html')
@@ -291,6 +496,5 @@ def serve_page(page):
     return jsonify({"error": "Page not found"}), 404
 
 if __name__ == '__main__':
-    # RAILWAY FIX: Use os.environ to get the dynamic port
     port = int(os.environ.get("PORT", 5001))
     app.run(host='0.0.0.0', port=port)

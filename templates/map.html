@@ -14,6 +14,11 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
     :root {
         --xeltis-gold: #FFD700;
@@ -248,59 +253,6 @@
         padding: 10px;
         border-radius: 6px;
     }
-    /* Help button & form */
-    .help-button {
-        position: fixed;
-        bottom: 20px; right: 20px;
-        background-color: var(--xeltis-gold);
-        color: var(--xeltis-dark);
-        width: 60px; height: 60px;
-        border-radius: 50%;
-        display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-        cursor: pointer;
-        z-index: 1000;
-        font-size: 1.5rem;
-        transition: background-color 0.2s;
-    }
-    .help-button:hover { background-color: #FFC107; }
-    .help-form-container {
-        position: fixed;
-        bottom: 90px; right: 20px;
-        background-color: var(--xeltis-white);
-        border-radius: 12px;
-        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-        padding: 1.5rem;
-        width: 300px;
-        z-index: 1000;
-        display: none;
-    }
-    .help-form-container.open { display: block; }
-    .help-form-container input,
-    .help-form-container textarea {
-        width: 100%;
-        padding: 0.5rem;
-        margin-bottom: 1rem;
-        border: 1px solid var(--xeltis-gray-medium);
-        border-radius: 6px;
-        font-family: 'Inter', sans-serif;
-    }
-    .help-form-container textarea { resize: none; height: 150px; }
-    .help-form-container button {
-        background-color: var(--xeltis-gold);
-        color: var(--xeltis-dark);
-        padding: 0.75rem;
-        border-radius: 6px;
-        width: 100%;
-        font-weight: 500;
-    }
-    .help-form-container .close-btn {
-        position: absolute;
-        top: 10px; right: 10px;
-        cursor: pointer;
-        font-size: 1.2rem;
-        color: var(--xeltis-dark);
-    }
     /* Toast */
     .toast {
         position: fixed;
@@ -312,16 +264,27 @@
         border-radius: 8px;
         animation: slideIn 0.5s, fadeOut 3s 2s forwards;
     }
+    .toast.success { background-color: #10b981; }
     @keyframes slideIn { from { transform:translateX(100%); } to { transform:translateX(0); } }
     @keyframes fadeOut { from { opacity:1; } to { opacity:0; } }
-    .error-message {
-        color: #dc2626;
-        font-weight: 500;
-        margin-top: 1rem;
-        animation: fadeIn 0.5s;
+    /* Active Learning Modal Overlay */
+    .modal-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.6);
+        z-index: 3000;
+        display: none; align-items: center; justify-content: center;
+        backdrop-filter: blur(4px);
     }
-    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
-    /* Pulse for top anomaly marker */
+    .modal-overlay.open { display: flex; }
+    .modal-content {
+        background: white; border-radius: 12px; padding: 2rem;
+        width: 100%; max-width: 500px; position: relative;
+        box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+    .modal-close {
+        position: absolute; top: 15px; right: 15px;
+        cursor: pointer; font-size: 1.5rem; color: #6b7280;
+    }
     .custom-div-icon div {
         animation: pulse 2s infinite;
     }
@@ -346,9 +309,9 @@
 </header>
 <aside id="sidebar" class="sidebar-nova7">
 <div class="sidebar-header">
-    <a href="dashboard.html" class="flex items-center justify-center w-full">
-        <img src="/static/xeltis-logo.png" alt="Xeltis Logo" class="sidebar-logo-img" onerror="this.src='https://placehold.co/120x60/333333/FFD700?text=Xeltis';">
-    </a>
+<a href="dashboard.html" class="flex items-center justify-center w-full">
+<img src="/static/xeltis-logo.png" alt="Xeltis Logo" class="sidebar-logo-img" onerror="this.src='https://placehold.co/120x60/333333/FFD700?text=Xeltis';">
+</a>
 </div>
 <nav class="flex-grow">
 <a href="dashboard.html" class="nav-link-sidebar"><i class="fas fa-tachometer-alt"></i>Tableau de bord</a>
@@ -367,14 +330,33 @@
 </aside>
 <main class="main-content-area py-8">
 <div class="profile-card">
-<h1 class="profile-section-title">Gold Exploration: Smart Grid System</h1>
+<h1 class="profile-section-title">AI & Geophysics Data Fusion</h1>
 <div id="summary" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-<div class="summary-card"><i class="fas fa-crosshairs text-xeltis-gold text-2xl mb-2"></i><p><strong>Points Scanned</strong></p><p id="totalCoords">0</p></div>
+<div class="summary-card"><i class="fas fa-crosshairs text-xeltis-gold text-2xl mb-2"></i><p><strong>Points/Areas Scanned</strong></p><p id="totalCoords">0</p></div>
 <div class="summary-card"><i class="fas fa-ruler-vertical text-xeltis-gold text-2xl mb-2"></i><p><strong>Avg Depth (m)</strong></p><p id="avgDepth">0</p></div>
-<div class="summary-card"><i class="fas fa-coins text-xeltis-gold text-2xl mb-2"></i><p><strong>Total Project Gold (oz)</strong></p><p id="totalGold">0</p></div>
+<div class="summary-card"><i class="fas fa-cubes text-xeltis-gold text-2xl mb-2"></i><p><strong id="mineralUnitLabel">Total Mineral (oz)</strong></p><p id="totalMineral">0</p></div>
 <div class="summary-card"><i class="fas fa-dollar-sign text-xeltis-gold text-2xl mb-2"></i><p><strong>Total Project Value ($)</strong></p><p id="totalValue">0</p></div>
 </div>
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+<div>
+<label for="targetMineral" class="block text-sm font-medium text-gray-700 mb-2">Target Mineral:</label>
+<select id="targetMineral" class="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold" onchange="updateMineralLabels()">
+<option value="gold" selected>Or (Gold)</option>
+<option value="uranium">Uranium</option>
+<option value="cobalt">Cobalt</option>
+<option value="copper">Cuivre (Copper)</option>
+<option value="diamonds">Diamants (Diamonds)</option>
+<option value="oil">Pétrole (Oil / Hydrocarbons)</option>
+<option value="groundwater">Eau Souterraine (Groundwater)</option>
+</select>
+</div>
+<div>
+<label class="block text-sm font-medium text-gray-700 mb-2">Analysis Mode:</label>
+<select id="analysisMode" class="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold" onchange="toggleInputMode()">
+<option value="manual">Manual Point Entry (Lat, Lng)</option>
+<option value="draw">Draw Polygon on Map</option>
+</select>
+</div>
 <div>
 <label for="reportLang" class="block text-sm font-medium text-gray-700 mb-2">Report Language:</label>
 <select id="reportLang" class="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold">
@@ -382,29 +364,24 @@
 <option value="fr">French</option>
 </select>
 </div>
-<div>
-<label for="coordFormat" class="block text-sm font-medium text-gray-700 mb-2">Coordinate Format:</label>
-<select id="coordFormat" class="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold" onchange="updatePlaceholder()">
-<option value="dd" selected>Decimal Degrees (DD)</option>
-<option value="ddm">Degrees Decimal Minutes (DDM)</option>
-<option value="dms">Degrees Minutes Seconds (DMS)</option>
-</select>
 </div>
-</div>
-<div class="mb-4">
+<div id="manualInputContainer" class="mb-4">
 <label for="coordsInput" class="block text-sm font-medium text-gray-700 mb-2">
             Enter Coordinates (lat,lng per line):
-<span class="text-xs text-gray-500 font-normal ml-2">Smart Grid will scan a 2.5km Grid around each point.</span>
+<span class="text-xs text-gray-500 font-normal ml-2">Smart Grid runs Data Fusion on a 2.5km Grid.</span>
 </label>
 <textarea class="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold" id="coordsInput" rows="5" placeholder="28.8833,-2.325&#10;-2.325,28.8833"></textarea>
 <p class="text-sm text-gray-500 mt-1">Format: latitude, longitude (e.g., 28.8833, -2.325).</p>
 </div>
 <div id="error" class="error-message hidden"></div>
 <div class="flex flex-wrap gap-4">
-<button class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 flex items-center transition-colors" id="analyzeBtn" onclick="analyzeSmartGrid()">
+<button class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 flex items-center transition-colors font-bold" id="analyzeBtn" onclick="analyzeSmartGrid()">
 <i class="fas fa-satellite-dish mr-2"></i>
 <i class="fas fa-spinner fa-spin hidden mr-2" id="analyzeSpinner"></i>
-            Start Grid Scan
+            Run Analysis
+</button>
+<button class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors font-bold" onclick="clearMap()">
+<i class="fas fa-trash-alt mr-2"></i> Clear Map
 </button>
 <button class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors" id="downloadBtn" onclick="downloadSmartPDF()" disabled>
 <i class="fas fa-file-pdf mr-2"></i> Download Full Report
@@ -421,11 +398,11 @@
 <tr class="bg-gray-200">
 <th>Coordinates</th>
 <th>Potential</th>
-<th>Contained Au (oz)</th>
+<th id="thContained">Contained Amount</th>
 <th>Value ($)</th>
 <th>Confidence (%)</th>
 <th>Tonnes</th>
-<th>Grade (g/t)</th>
+<th>Exploitation</th>
 </tr>
 </thead>
 <tbody id="comparisonTable"></tbody>
@@ -443,7 +420,7 @@
 </div>
 <div class="legend">
 <p class="font-bold text-sm mb-2">Exploration Legend</p>
-<div class="flex items-center mb-1"><span class="inline-block w-3 h-3 bg-purple-600 mr-2" style="clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);"></span> Top Economic Anomaly</div>
+<div class="flex items-center mb-1"><span class="inline-block w-3 h-3 bg-purple-600 mr-2" style="clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);"></span> Top Economic Anomaly / Area</div>
 <div class="flex items-center mb-1"><span class="inline-block w-3 h-3 bg-red-500 rounded-full mr-2"></span> High Potential</div>
 <div class="flex items-center mb-1"><span class="inline-block w-3 h-3 bg-orange-500 rounded-full mr-2"></span> Moderate Potential</div>
 <div class="flex items-center mb-1"><span class="inline-block w-3 h-3 bg-green-500 rounded-full mr-2"></span> Low Potential</div>
@@ -451,29 +428,82 @@
 </div>
 <div id="results" class="mt-6"></div>
 </div>
-<button id="helpButton" class="help-button" aria-label="Get Help">
-<i class="fas fa-question-circle"></i>
-</button>
-<div id="helpFormContainer" class="help-form-container">
-<span class="close-btn" onclick="toggleHelpForm()">×</span>
-<h3 class="font-semibold mb-4 text-center">Xeltis Support</h3>
-<input type="text" id="helpName" placeholder="Your Name" required>
-<input type="tel" id="helpPhone" placeholder="Phone Number" required>
-<input type="email" id="helpEmail" placeholder="Your Email" required>
-<label class="flex items-center mb-4">
-<input type="checkbox" id="wantTrial" class="mr-2">
-<span>Want a trial?</span>
-</label>
-<textarea id="helpIssue" placeholder="Describe your issue" maxlength="1000" required></textarea>
-<button id="helpSubmit" onclick="submitHelpForm()">Submit Request</button>
-</div>
 </main>
+<div id="feedbackModal" class="modal-overlay">
+<div class="modal-content text-gray-800">
+<span class="modal-close" onclick="closeFeedbackModal()">&times;</span>
+<h2 class="text-2xl font-bold mb-2">Log Field Drill Results</h2>
+<p class="text-sm text-gray-500 mb-6">Train the Xeltis AI. Your real-world findings will permanently improve the platform's heuristics.</p>
+<form id="feedbackForm" onsubmit="submitFeedbackForm(event)">
+<input type="hidden" id="fbLat">
+<input type="hidden" id="fbLng">
+<input type="hidden" id="fbConf">
+<input type="hidden" id="fbIron">
+<input type="hidden" id="fbHydrox">
+<label class="block mb-2 font-semibold">Actual Findings</label>
+<select id="fbFinding" class="w-full p-2 border rounded-lg mb-4" required>
+<option value="" disabled selected>Select what you found...</option>
+<option value="Massive Success">Massive Success (Exceeded Expectations)</option>
+<option value="Success">Success (Matches Estimates)</option>
+<option value="Moderate">Moderate (Lower than expected)</option>
+<option value="Miss">Miss (Traces only)</option>
+<option value="Nothing">Nothing (Barren / False Positive)</option>
+</select>
+<label class="block mb-2 font-semibold">Grade Found (Optional)</label>
+<input type="number" step="0.01" id="fbGrade" class="w-full p-2 border rounded-lg mb-4" placeholder="e.g. 2.5">
+<label class="block mb-2 font-semibold">Depth Drilled (m) (Optional)</label>
+<input type="number" id="fbDepth" class="w-full p-2 border rounded-lg mb-6" placeholder="e.g. 120">
+<button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">
+<i class="fas fa-brain mr-2"></i> Submit Data to AI Core
+</button>
+</form>
+</div>
+</div>
 <script>
 // ────────────────────────────────────────────────
+// SUPABASE INIT FOR FRONTEND TRACKING (FIXED DECLARATION)
+const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let currentUserEmail = 'anonymous';
+
+// Get user on load
+supabaseClient.auth.getSession().then(({ data }) => {
+if (data.session && data.session.user) {
+currentUserEmail = data.session.user.email;
+    }
+});
 let allResults = [];
 let map, markers = [], heatLayer;
 let isAnalyzing = false;
 let heatmapVisible = true;
+let currentMineral = 'gold';
+const unitMap = {
+'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
+'oil': 'barrels', 'groundwater': 'm3'
+};
+
+function updateMineralLabels() {
+currentMineral = document.getElementById('targetMineral').value;
+const unit = unitMap[currentMineral];
+document.getElementById('mineralUnitLabel').innerText = `Total Mineral (${unit})`;
+document.getElementById('thContained').innerText = `Contained (${unit})`;
+}
+
+function toggleInputMode() {
+const mode = document.getElementById('analysisMode').value;
+document.getElementById('manualInputContainer').classList.toggle('hidden', mode === 'draw');
+}
+
+function clearMap() {
+if(window.drawnItems) window.drawnItems.clearLayers();
+window.activePolygonCoords = null;
+document.getElementById('coordsInput').value = "";
+document.getElementById('results').innerHTML = "";
+allResults = [];
+calculateGridTotals();
+}
+
 // ─── Map Init ───────────────────────────────────
 function initMap(lat = 28.8833, lng = -2.325) {
 map = L.map('map', { zoomControl: true }).setView([lat, lng], 13);
@@ -485,48 +515,136 @@ maxZoom: 19
     }).addTo(map);
 L.control.scale().addTo(map);
 map.on('click', e => {
-const coords = formatCoordinate(e.latlng.lat, e.latlng.lng, document.getElementById('coordFormat').value);
+const coords = formatCoordinate(e.latlng.lat, e.latlng.lng);
 const ta = document.getElementById('coordsInput');
 ta.value = ta.value ? `${ta.value}\n${coords}` : coords;
 validateCoordinates();
     });
+
+// Add Search Bar (Geocoder)
+L.Control.geocoder({
+    defaultMarkGeocode: true,
+    position: 'topleft',
+    placeholder: "Search places (e.g. Kibali, DRC)..."
+}).addTo(map);
+
+// Add Drawing Layer & Controls
+window.drawnItems = new L.FeatureGroup();
+map.addLayer(window.drawnItems);
+
+const drawControl = new L.Control.Draw({
+    edit: { featureGroup: window.drawnItems },
+    draw: {
+        polygon: { allowIntersection: false, showArea: true },
+        rectangle: true,
+        circle: false, marker: false, polyline: false, circlemarker: false
+    }
+});
+map.addControl(drawControl);
+
+// Capture the drawn shape
+window.activePolygonCoords = null;
+map.on(L.Draw.Event.CREATED, function (e) {
+    window.drawnItems.clearLayers(); // Keep only one shape at a time
+    window.drawnItems.addLayer(e.layer);
+    
+    // Extract coordinates for Earth Engine (requires [lng, lat] format)
+    const latlngs = e.layer.getLatLngs()[0];
+    window.activePolygonCoords = latlngs.map(pt => [pt.lng, pt.lat]);
+    window.activePolygonCoords.push([latlngs[0].lng, latlngs[0].lat]); // Close the loop
+});
+
+// Clear drawing when user clicks the map manually outside of draw mode
+map.on('click', () => {
+    if(window.drawnItems) window.drawnItems.clearLayers();
+    window.activePolygonCoords = null;
+});
 }
+
 // ─── Core Analysis ───────────────────────────────
 async function analyzeSmartGrid() {
 if (isAnalyzing) return;
 isAnalyzing = true;
+currentMineral = document.getElementById('targetMineral').value;
+const mode = document.getElementById('analysisMode').value;
 const analyzeBtn = document.getElementById('analyzeBtn');
 const spinner = document.getElementById('analyzeSpinner');
 const scanner = document.getElementById('mapScanner');
 const ticker = document.getElementById('investorTicker');
+
 analyzeBtn.disabled = true;
 spinner.classList.remove('hidden');
 scanner.style.display = 'block';
 ticker.classList.remove('visible');
 document.getElementById('results').innerHTML = '<div class="text-center p-4"><i class="fas fa-satellite fa-spin text-3xl text-xeltis-gold mb-2"></i><p>Satellites scanning grid pattern...</p></div>';
-const input = document.getElementById('coordsInput').value.trim();
-const format = document.getElementById('coordFormat').value;
-const lang = document.getElementById('reportLang').value;
-const lines = input.split('\n').filter(l => l.trim());
-if (!lines.length || !validateCoordinates()) {
-showError('Invalid Coordinates. Please check format.');
-resetUI(); return;
+
+let lines = [];
+if (mode === 'manual') {
+    const input = document.getElementById('coordsInput').value.trim();
+    lines = input.split('\n').filter(l => l.trim());
+    if (!lines.length || !validateCoordinates()) {
+        showError('Invalid Coordinates. Please check format.');
+        resetUI(); return;
     }
+} else {
+    // Draw mode
+    if (!window.activePolygonCoords) {
+        showError('Please draw a polygon on the map first.');
+        resetUI(); return;
+    }
+    lines = ["polygon"]; // Dummy array to run the loop once
+}
+
 allResults = [];
+
 for (const line of lines) {
-const coord = parseCoordinate(line, format);
-if (!coord) continue;
-const { lat, lng } = coord;
-try {
-const res = await fetch(`/api/analyze_gold?lat=${lat}&lng=${lng}&lang=${lang}`);
-if (!res.ok) throw new Error(res.statusText);
-const data = await res.json();
-if (data.error) throw new Error(data.error);
-allResults.push({ lat, lng, data });
-        } catch (err) {
-showError(`Scan error at ${lat},${lng}: ${err.message}`);
-        }
+    let payload = { mineral: currentMineral };
+    let reqLat = 0, reqLng = 0;
+
+    if (mode === 'manual') {
+        const coord = parseCoordinate(line);
+        if (!coord) continue;
+        reqLat = coord.lat;
+        reqLng = coord.lng;
+        payload.lat = reqLat;
+        payload.lng = reqLng;
+    } else {
+        payload.polygon = window.activePolygonCoords;
+        reqLat = window.activePolygonCoords[0][1];
+        reqLng = window.activePolygonCoords[0][0];
     }
+
+    try {
+        // 1. Log search history to Supabase
+        try {
+            await supabaseClient.from('search_history').insert([{
+                user_email: currentUserEmail || 'anonymous',
+                lat: reqLat,
+                lng: reqLng,
+                target_mineral: currentMineral,
+                is_polygon: mode === 'draw',
+                created_at: new Date().toISOString()
+            }]);
+        } catch(e) { console.warn("History log skipped"); }
+
+        // 2. Execute API Call
+        const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) throw new Error(res.statusText);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        
+        allResults.push({ lat: reqLat, lng: reqLng, data: data });
+
+    } catch (err) {
+        showError(`Scan error: ${err.message}`);
+    }
+}
+
 setTimeout(() => {
 if (allResults.length > 0) {
 updateMapWithGrid();
@@ -537,19 +655,21 @@ document.getElementById('downloadBtn').disabled = false;
 const val = document.getElementById('totalValue').innerText;
 document.getElementById('tickerText').innerText = `Scan Complete | Total Value: $${val}`;
 ticker.classList.add('visible');
-        } else {
+} else {
 showError('No valid data retrieved.');
 document.getElementById('results').innerHTML = '';
-        }
-resetUI();
-    }, 1500);
 }
+resetUI();
+}, 1500);
+}
+
 function resetUI() {
 isAnalyzing = false;
 document.getElementById('analyzeBtn').disabled = false;
 document.getElementById('analyzeSpinner').classList.add('hidden');
 document.getElementById('mapScanner').style.display = 'none';
 }
+
 // ─── Map & Heat ─────────────────────────────────
 function updateMapWithGrid() {
 markers.forEach(m => map.removeLayer(m)); markers = [];
@@ -558,7 +678,7 @@ let heatPoints = [], bounds = L.latLngBounds();
 const addMarker = (lat, lng, type, info) => {
 let marker;
 const score = info.composite_score || 0;
-const pot = info.result?.Gold_Potential || "Unknown";
+const pot = info.result?.Potential || "Unknown";
 if (type === 'TOP') {
 const starIcon = L.divIcon({
 className: 'custom-div-icon',
@@ -566,7 +686,7 @@ html: `<div style="background:#9333ea;width:24px;height:24px;clip-path:polygon(5
 iconSize: [24,24], iconAnchor: [12,12]
             });
 marker = L.marker([lat,lng], {icon: starIcon}).addTo(map);
-marker.bindPopup(`<div class="text-center"><strong class="text-purple-700">TOP ANOMALY</strong><br>Value: $${Math.round(score).toLocaleString()}<br>Grade: ${info.result?.Depth_Estimate?.Grade_g_t ?? '?'} g/t</div>`);
+marker.bindPopup(`<div class="text-center"><strong class="text-purple-700">TOP ANOMALY / POLYGON</strong><br>Value: $${Math.round(score).toLocaleString()}<br>Depth: ${info.result?.Depth_Estimate?.Depth_m ?? '?'} m</div>`);
         } else {
 const color = pot === "High" ? "red" : pot === "Moderate" ? "orange" : "green";
 marker = L.circleMarker([lat,lng], {color, fillColor:color, fillOpacity:0.7, radius:8}).addTo(map);
@@ -591,14 +711,15 @@ function toggleHeatmap() {
 heatmapVisible = !heatmapVisible;
 if (heatmapVisible) heatLayer?.addTo(map); else heatLayer?.remove();
 }
+
 // ─── Totals & Rendering ─────────────────────────
 function calculateGridTotals() {
-let gold=0, value=0, depth=0, count=0;
+let minAmt=0, value=0, depth=0, count=0;
 allResults.forEach(r => {
 const pts = [r.data.top_economic_anomaly, ...(r.data.nearby_anomalies||[])].filter(Boolean);
 pts.forEach(p => {
 if (!p?.result) return;
-gold += p.result.Depth_Estimate?.Contained_Au_oz || 0;
+minAmt += p.result.Depth_Estimate?.Contained_Amount || 0;
 value += p.composite_score || 0;
 depth += p.result.Depth_Estimate?.Depth_m || 0;
 count++;
@@ -606,109 +727,119 @@ count++;
     });
 document.getElementById('totalCoords').innerText = count;
 document.getElementById('avgDepth').innerText = count ? Math.round(depth/count) : 0;
-document.getElementById('totalGold').innerText = Math.round(gold).toLocaleString();
+document.getElementById('totalMineral').innerText = Math.round(minAmt).toLocaleString();
 document.getElementById('totalValue').innerText = Math.round(value).toLocaleString();
 }
+
 function renderGridDetails() {
 const container = document.getElementById('results');
 container.innerHTML = '';
+const unit = unitMap[currentMineral];
 allResults.forEach((r, i) => {
 const data = r.data;
-const d = data.gold_analysis?.Depth_Estimate || {};
-const g = data.gold_analysis?.Indicators || {};
+const analysisKey = `${currentMineral}_analysis`;
+const analysis = data[analysisKey] || {};
+const d = analysis.Depth_Estimate || {};
+const g = analysis.Indicators || {};
+const op = analysis.Operational_Details || {};
 const rep = data.exploration_report || {};
 const top = data.top_economic_anomaly;
 const near = data.nearby_anomalies || [];
 const cid = `chart${i}`;
+
+// Check Geophysics & AI status
+const geoBadge = analysis.Geophysics_Fused
+? `<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded border border-blue-400"><i class="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span>`
+: `<span class="bg-gray-100 text-gray-600 text-xs font-semibold px-2 py-1 rounded border border-gray-300">Geophysics: Surface Only</span>`;
+const aiBadge = analysis.AI_Learning_Modifier_Applied !== 0
+? `<span class="bg-purple-100 text-purple-800 text-xs font-semibold px-2 py-1 rounded border border-purple-400 ml-2"><i class="fas fa-brain"></i> AI Learning Active</span>`
+: "";
+
 const card = document.createElement('div');
-card.className = 'bg-white rounded-lg shadow-md p-4 mb-6';
+card.className = 'bg-white rounded-lg shadow-md p-4 mb-6 text-gray-800';
 card.innerHTML = `
 <div class="accordion-header" onclick="toggleAccordion(this)">
-    <span>Coordinate: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)} — ${data.gold_analysis?.Gold_Potential || '?'}</span>
+    <span class="font-bold text-lg">Coordinate/Area: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)} — ${analysis.Potential || '?'}</span>
     <i class="fas fa-chevron-down"></i>
 </div>
 <div class="accordion-content">
+    <div class="mb-4 mt-2 flex flex-wrap gap-2">${geoBadge} ${aiBadge}</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-            <h3 class="font-semibold text-lg mb-3">Geological Analysis</h3>
-            <p><strong>Location:</strong> ${data.location?.lat ?? r.lat}, ${data.location?.lng ?? r.lng}</p>
-            <p><strong>Contained Au:</strong> ${data.Contained_Au_oz?.toLocaleString() ?? '—'} oz</p>
+            <h3 class="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">Geological Analysis</h3>
+            <p><strong>Contained Resource:</strong> ${d.Contained_Amount?.toLocaleString() ?? '—'} ${unit}</p>
             <p><strong>Recovery Value:</strong> ${data.Recovery_Adjusted_Value_USD ? '$'+data.Recovery_Adjusted_Value_USD.toLocaleString() : '—'}</p>
-            <p><strong>Potential:</strong> ${data.gold_analysis?.Gold_Potential ?? '?'}</p>
-            <p><strong>Confidence:</strong> ${data.gold_analysis?.Confidence ?? '?'}%</p>
+            <p><strong>Potential:</strong> ${analysis.Potential ?? '?'}</p>
+            <p><strong>Confidence:</strong> ${analysis.Confidence ?? '?'}%</p>
             <p><strong>Depth:</strong> ${d.Depth_m ?? '?'} m</p>
-            <p><strong>Tonnes:</strong> ${d.Estimated_Tonnes?.toLocaleString() ?? '—'}</p>
-            <p><strong>Grade:</strong> ${d.Grade_g_t?.toFixed(2) ?? '?'} g/t</p>
-            <p><strong>Uncertainty:</strong> ${d.Uncertainty ?? '?'}%</p>
-            <h4 class="font-semibold mt-5 mb-2">Indicators</h4>
-            <p>Hydroxyl: ${g.Hydroxyl_Alteration?.toFixed(2) ?? '—'}</p>
-            <p>Iron Oxides: ${g.Iron_Oxides?.toFixed(2) ?? '—'}</p>
-            <p>Silica: ${g.Silica_Alteration?.toFixed(2) ?? '—'}</p>
-            <p>Slope: ${g.Slope?.toFixed(2) ?? '—'}</p>
+            <p><strong>Tonnes/Volume:</strong> ${d.Estimated_Tonnes?.toLocaleString() ?? '—'}</p>
+            <h4 class="font-semibold mt-5 mb-2 border-b pb-1 border-gray-200">Operational Estimates</h4>
+            <p><strong>Exploitation Type:</strong> ${op.Exploitation_Type ?? '—'}</p>
+            <p><strong>CapEx Needed:</strong> ${op.Estimated_CapEx ?? '—'}</p>
+            <p><strong>Life of Project:</strong> ${op.Life_of_Mine_Years ?? '—'} Years</p>
+            <p><strong>Risk Profile:</strong> ${op.Site_Risk ?? '—'}</p>
             <canvas id="${cid}" class="mt-4"></canvas>
         </div>
         <div>
-            <h3 class="font-semibold text-lg mb-3">Exploration Report</h3>
-${Object.entries(rep).filter(([k])=>k!=='Gold_Potential_Flag').map(([k,v])=>{
+            <h3 class="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">Exploration Report</h3>
+${Object.entries(rep).map(([k,v])=>{
 const title = k.replace(/_/g,' ');
 if (k==='How_to_Exploit') return `<p><strong>${title}:</strong></p><div class="how-to-exploit mt-1">${v}</div>`;
-return `<p><strong>${title}:</strong> ${v}</p>`;
+return `<p class="mb-1"><strong>${title}:</strong> ${v}</p>`;
             }).join('')}
             <div class="exploitation-details mt-4">
-                <h4 class="font-semibold text-sm mb-2">Additional Details</h4>
-                <p><strong>Geological Layers:</strong> ${rep.Geological_Layers || '—'}</p>
-                <p><strong>Recommended Grids:</strong> ${rep.Recommended_Grids || '—'}</p>
-                <p><strong>Surface Petrography:</strong> ${rep.Surface_Petrography || '—'}</p>
+                <h4 class="font-semibold text-sm mb-2">Nature & Machinery</h4>
+                <p><strong>Gisement:</strong> ${op.Nature_of_Gisement || '—'}</p>
+                <p><strong>Required Machinery:</strong> ${op.Required_Materials || '—'}</p>
+            </div>
+            <div class="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-center">
+                <p class="text-sm text-yellow-800 mb-2 font-semibold">Trenching or drilling this site?</p>
+                <button onclick="openFeedbackModal(${r.lat}, ${r.lng}, ${analysis.Confidence}, ${g.Iron_Oxides||0}, ${g.Hydroxyl_Alteration||0})" class="bg-xeltis-gold text-black px-4 py-2 rounded font-bold shadow hover:bg-yellow-500 transition w-full">
+                    <i class="fas fa-hammer mr-2"></i> Log Field Results
+                </button>
             </div>
         </div>
     </div>
 ${top ? `
-    <div class="accordion-header mt-5" onclick="toggleAccordion(this)">Top Economic Anomaly</div>
+    <div class="accordion-header mt-5" onclick="toggleAccordion(this)">Top Economic Area / Anomaly</div>
     <div class="accordion-content">
         <p><strong>Location:</strong> ${top.lat.toFixed(4)}, ${top.lng.toFixed(4)}</p>
         <p><strong>Distance:</strong> ${top.distance_km} km</p>
         <p><strong>Score:</strong> $${top.composite_score.toLocaleString()}</p>
         <p><strong>Explanation:</strong> ${top.ranking_explanation}</p>
-        <p><strong>Potential:</strong> ${top.result.Gold_Potential}</p>
+        <p><strong>Potential:</strong> ${top.result.Potential}</p>
         <p><strong>Confidence:</strong> ${top.result.Confidence}%</p>
         <p><strong>Depth:</strong> ${top.result.Depth_Estimate.Depth_m} m</p>
-        <p><strong>Tonnes:</strong> ${top.result.Depth_Estimate.Estimated_Tonnes.toLocaleString()}</p>
-        <p><strong>Grade:</strong> ${top.result.Depth_Estimate.Grade_g_t.toFixed(2)} g/t</p>
-        <p><strong>Proximity:</strong> ${top.result.Proximity_to_Known_Deposits.deposit} (${top.result.Proximity_to_Known_Deposits.distance_km} km)</p>
-        <div class="exploitation-details mt-3">
-            <h4 class="font-semibold text-sm mb-1">Anomaly Exploitation Notes</h4>
-            <p><strong>Geological Layers:</strong> ${top.result.Geological_Layers || '—'}</p>
-            <p><strong>Recommended Grids:</strong> ${top.result.Recommended_Grids || '—'}</p>
-            <p><strong>Surface Petrography:</strong> ${top.result.Surface_Petrography || '—'}</p>
-        </div>
-        <button class="bg-purple-600 text-white px-4 py-2 rounded mt-3 hover:bg-purple-700" onclick="zoomToAnomaly(${top.lat},${top.lng})">Zoom to Anomaly</button>
+        ${top.result.Proximity_to_Known_Deposits ? `<p><strong>Historical Exploitation:</strong> ${top.result.Proximity_to_Known_Deposits.Historical_Exploitation}</p>
+        <p><strong>Proximity:</strong> ${top.result.Proximity_to_Known_Deposits.deposit} (${top.result.Proximity_to_Known_Deposits.distance_km} km)</p>` : ''}
+        <button class="bg-purple-600 text-white px-4 py-2 rounded mt-3 hover:bg-purple-700" onclick="zoomToAnomaly(${top.lat},${top.lng})">Zoom to Target</button>
     </div>` : ''}
+    
+    ${near && near.length > 0 ? `
     <div class="accordion-header mt-5" onclick="toggleAccordion(this)">Nearby Anomalies</div>
     <div class="accordion-content">
         <div class="overflow-x-auto">
             <table class="table-auto w-full text-xs">
                 <thead><tr class="bg-gray-200">
-                    <th>Lat</th><th>Lng</th><th>Dist km</th><th>Potential</th><th>Conf %</th><th>Tonnes</th><th>Grade</th><th>Score $</th><th>Proximity</th><th>Action</th>
+                    <th class="p-1">Lat</th><th class="p-1">Lng</th><th class="p-1">Dist km</th><th class="p-1">Potential</th><th class="p-1">Conf %</th><th class="p-1">Tonnes</th><th class="p-1">Score $</th><th class="p-1">Action</th>
                 </tr></thead>
                 <tbody>
 ${near.map(a=>`
-                    <tr>
-                        <td>${a.lat.toFixed(4)}</td>
-                        <td>${a.lng.toFixed(4)}</td>
-                        <td>${a.distance_km}</td>
-                        <td>${a.result.Gold_Potential}</td>
-                        <td>${a.result.Confidence}</td>
-                        <td>${a.result.Depth_Estimate.Estimated_Tonnes.toLocaleString()}</td>
-                        <td>${a.result.Depth_Estimate.Grade_g_t.toFixed(2)}</td>
-                        <td>$${a.composite_score.toLocaleString()}</td>
-                        <td>${a.result.Proximity_to_Known_Deposits.deposit}</td>
-                        <td><button class="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700" onclick="zoomToAnomaly(${a.lat},${a.lng})">Zoom</button></td>
+                    <tr class="border-b">
+                        <td class="p-1">${a.lat.toFixed(4)}</td>
+                        <td class="p-1">${a.lng.toFixed(4)}</td>
+                        <td class="p-1">${a.distance_km}</td>
+                        <td class="p-1">${a.result.Potential}</td>
+                        <td class="p-1">${a.result.Confidence}</td>
+                        <td class="p-1">${a.result.Depth_Estimate.Estimated_Tonnes.toLocaleString()}</td>
+                        <td class="p-1">$${a.composite_score.toLocaleString()}</td>
+                        <td class="p-1"><button class="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700" onclick="zoomToAnomaly(${a.lat},${a.lng})">Zoom</button></td>
                     </tr>
                 `).join('')}
                 </tbody>
             </table>
         </div>
-    </div>
+    </div>` : ''}
 </div>`;
 container.appendChild(card);
 setTimeout(() => {
@@ -716,11 +847,11 @@ const ctx = document.getElementById(cid)?.getContext('2d');
 if (ctx) new Chart(ctx, {
 type: 'bar',
 data: {
-labels: ['Hydroxyl','Iron Oxides','Silica','Slope'],
+labels: Object.keys(g).map(k => k.replace(/_/g, ' ')),
 datasets: [{
-label: 'Indicators',
-data: [g.Hydroxyl_Alteration||0, g.Iron_Oxides||0, g.Silica_Alteration||0, g.Slope||0],
-backgroundColor: ['#FF6384','#36A2EB','#FFCE56','#4BC0C0']
+label: 'Spectral Indicators',
+data: Object.values(g),
+backgroundColor: ['#FF6384','#36A2EB','#FFCE56','#4BC0C0', '#9966FF', '#FF9F40']
                     }]
                 },
 options: {
@@ -734,6 +865,7 @@ scales: { y: { beginAtZero:true } }
 // Open first accordion by default
 document.querySelectorAll('.accordion-header')?.forEach(h => h.click());
 }
+
 function updateComparison() {
 const tbody = document.getElementById('comparisonTable');
 tbody.innerHTML = '';
@@ -749,28 +881,107 @@ return;
 document.getElementById('comparison').classList.remove('hidden');
 points.forEach(p => {
 const d = p.result?.Depth_Estimate || {};
-const pot = p.result?.Gold_Potential || '?';
+const op = p.result?.Operational_Details || {};
+const pot = p.result?.Potential || '?';
 const cls = pot==='High'?'text-red-600 font-bold':pot==='Moderate'?'text-orange-500 font-bold':'text-green-600';
 const tr = document.createElement('tr');
+tr.className = "border-b border-gray-200";
 tr.innerHTML = `
-            <td>${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</td>
-            <td class="${cls}">${pot}</td>
-            <td>${d.Contained_Au_oz?.toLocaleString() ?? '—'}</td>
-            <td>$${Math.round(p.composite_score||0).toLocaleString()}</td>
-            <td>${p.result?.Confidence ?? '?'}%</td>
-            <td>${d.Estimated_Tonnes?.toLocaleString() ?? '—'}</td>
-            <td>${d.Grade_g_t?.toFixed(2) ?? '?'} g/t</td>`;
+            <td class="p-2">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</td>
+            <td class="p-2 ${cls}">${pot}</td>
+            <td class="p-2">${d.Contained_Amount?.toLocaleString() ?? '—'}</td>
+            <td class="p-2">$${Math.round(p.composite_score||0).toLocaleString()}</td>
+            <td class="p-2">${p.result?.Confidence ?? '?'}%</td>
+            <td class="p-2">${d.Estimated_Tonnes?.toLocaleString() ?? '—'}</td>
+            <td class="p-2">${op.Exploitation_Type ?? '?'}</td>`;
 tbody.appendChild(tr);
     });
 }
-// ─── PDF (simplified placeholder – expand as needed) ───────
+
+// ─── ACTIVE LEARNING FEEDBACK MODAL ─────────────
+function openFeedbackModal(lat, lng, conf, iron, hydrox) {
+document.getElementById('fbLat').value = lat;
+document.getElementById('fbLng').value = lng;
+document.getElementById('fbConf').value = conf;
+document.getElementById('fbIron').value = iron;
+document.getElementById('fbHydrox').value = hydrox;
+// Reset form fields
+document.getElementById('fbFinding').value = "";
+document.getElementById('fbGrade').value = "";
+document.getElementById('fbDepth').value = "";
+document.getElementById('feedbackModal').classList.add('open');
+}
+function closeFeedbackModal() {
+document.getElementById('feedbackModal').classList.remove('open');
+}
+async function submitFeedbackForm(e) {
+e.preventDefault();
+const payload = {
+user_email: currentUserEmail,
+lat: parseFloat(document.getElementById('fbLat').value),
+lng: parseFloat(document.getElementById('fbLng').value),
+target_mineral: currentMineral,
+predicted_confidence: parseInt(document.getElementById('fbConf').value),
+actual_finding: document.getElementById('fbFinding').value,
+grade_found: parseFloat(document.getElementById('fbGrade').value) || 0,
+depth_drilled_m: parseFloat(document.getElementById('fbDepth').value) || 0,
+iron_index: parseFloat(document.getElementById('fbIron').value),
+hydroxyl_index: parseFloat(document.getElementById('fbHydrox').value)
+    };
+try {
+const res = await fetch('/api/submit_feedback', {
+method: 'POST',
+headers: {'Content-Type': 'application/json'},
+body: JSON.stringify(payload)
+        });
+if (!res.ok) throw new Error("Failed to send feedback");
+closeFeedbackModal();
+showToast("Success! Field data saved. The AI has been updated.", "success");
+    } catch(err) {
+showToast("Error saving field data: " + err.message);
+    }
+}
+
+// ─── Utilities ──────────────────────────────────
+function parseCoordinate(line) {
+const parts = line.replace(/\s+/g,' ').trim().split(',');
+if (parts.length !== 2) return null;
+const lat = parseFloat(parts[0]);
+const lng = parseFloat(parts[1]);
+return (!isNaN(lat) && !isNaN(lng)) ? {lat, lng} : null;
+}
+function formatCoordinate(lat, lng) {
+return `${lat.toFixed(4)},${lng.toFixed(4)}`;
+}
+function validateCoordinates() {
+const lines = document.getElementById('coordsInput').value.trim().split('\n');
+const valid = lines.length > 0 && lines.every(l => parseCoordinate(l.trim()));
+const el = document.getElementById('coordsInput');
+el.classList.toggle('border-green-500', valid && lines.length>0);
+el.classList.toggle('border-red-500', !valid && lines.length>0);
+return valid;
+}
+function toggleAccordion(header) {
+header.nextElementSibling.classList.toggle('open');
+const icon = header.querySelector('.fa-chevron-down');
+if (icon) icon.classList.toggle('fa-rotate-180');
+}
+function showError(msg) { showToast(msg); }
+function showToast(msg, type = "error") {
+const div = document.createElement('div');
+div.className = `toast ${type}`;
+div.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-2"></i> ${msg}`;
+document.body.appendChild(div);
+setTimeout(()=>div.remove(), 5000);
+}
+function zoomToAnomaly(lat, lng) { map.setView([lat, lng], 16); }
 async function downloadSmartPDF() {
 if (!allResults.length) return showError("No results to export");
 const { jsPDF } = window.jspdf;
 const doc = new jsPDF();
 let y = 20;
 doc.setFontSize(18);
-doc.text("Xeltis Smart Grid Report", 14, y); y += 12;
+doc.text(`Xeltis Smart Grid Report - ${currentMineral.toUpperCase()}`, 14, y); y += 12;
 doc.setFontSize(11);
 doc.text(`Generated: ${new Date().toLocaleString()}`, 14, y); y += 10;
 allResults.forEach((r,i) => {
@@ -778,69 +989,15 @@ if (y > 260) { doc.addPage(); y = 20; }
 doc.setFontSize(14);
 doc.text(`Grid ${i+1}: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`, 14, y); y += 8;
 doc.setFontSize(11);
-doc.text(`Potential: ${r.data.gold_analysis?.Gold_Potential || '?'}` ,14,y); y+=7;
+const analysis = r.data[`${currentMineral}_analysis`] || {};
+doc.text(`Potential: ${analysis.Potential || '?'}` ,14,y); y+=7;
 doc.text(`Value: $${Math.round(r.data.Recovery_Adjusted_Value_USD||0).toLocaleString()}`,14,y); y+=12;
     });
-doc.save('xeltis_smart_grid_report.pdf');
-}
-// ─── Utilities ──────────────────────────────────
-function parseCoordinate(line, format) {
-const parts = line.replace(/\s+/g,' ').trim().split(',');
-if (parts.length !== 2) return null;
-const lat = parseFloat(parts[0]);
-const lng = parseFloat(parts[1]);
-return (!isNaN(lat) && !isNaN(lng)) ? {lat, lng} : null;
-}
-function formatCoordinate(lat, lng, format) {
-return `${lat.toFixed(4)},${lng.toFixed(4)}`; // can be extended for DDM/DMS
-}
-function validateCoordinates() {
-const lines = document.getElementById('coordsInput').value.trim().split('\n');
-const valid = lines.length > 0 && lines.every(l => parseCoordinate(l.trim(), 'dd'));
-const el = document.getElementById('coordsInput');
-el.classList.toggle('border-green-500', valid && lines.length>0);
-el.classList.toggle('border-red-500', !valid && lines.length>0);
-return valid;
-}
-function updatePlaceholder() {} // reserved
-function toggleAccordion(header) {
-header.nextElementSibling.classList.toggle('open');
-const icon = header.querySelector('.fa-chevron-down');
-if (icon) icon.classList.toggle('fa-rotate-180');
-}
-function showError(msg) {
-const div = document.createElement('div');
-div.className = 'toast';
-div.textContent = msg;
-document.body.appendChild(div);
-setTimeout(()=>div.remove(), 5000);
-}
-function toggleHelpForm() {
-document.getElementById('helpFormContainer').classList.toggle('open');
-}
-async function submitHelpForm() {
-const name = document.getElementById('helpName').value.trim();
-const phone = document.getElementById('helpPhone').value.trim();
-const email = document.getElementById('helpEmail').value.trim();
-const issue = document.getElementById('helpIssue').value.trim();
-if (!name || !email || !issue) return showError("Please fill required fields");
-try {
-await fetch('/api/send-help-email', {
-method: 'POST',
-headers: {'Content-Type':'application/json'},
-body: JSON.stringify({ name, phone, email, issue, wantTrial: document.getElementById('wantTrial').checked, to: 'sapiens@xeltis.org' })
-        });
-showError("Support request sent — thank you!");
-toggleHelpForm();
-    } catch(e) {
-showError("Could not send request");
-    }
-}
-function zoomToAnomaly(lat, lng) {
-map.setView([lat, lng], 16);
+doc.save(`xeltis_smart_grid_${currentMineral}.pdf`);
 }
 document.addEventListener('DOMContentLoaded', () => {
 initMap();
+updateMineralLabels();
 document.getElementById('contrastToggle').onclick = () => document.body.classList.toggle('high-contrast');
 });
 </script>
