@@ -67,7 +67,11 @@ MINERAL_DATA = {
     "copper": {"price": 8.5, "unit_multiplier": 1000, "unit_name": "tonnes", "recovery": 0.88, "gisement": "Porphyry / Skarn"},
     "diamonds": {"price": 115.0, "unit_multiplier": 1, "unit_name": "carats", "recovery": 0.95, "gisement": "Kimberlite Pipe"},
     "oil": {"price": 75.0, "unit_multiplier": 7.33, "unit_name": "barrels", "recovery": 0.35, "gisement": "Structural Trap / Stratigraphic"},
-    "groundwater": {"price": 0.05, "unit_multiplier": 1, "unit_name": "m3", "recovery": 0.95, "gisement": "Aquifer / Fracture Zone"}
+    "groundwater": {"price": 0.05, "unit_multiplier": 1, "unit_name": "m3", "recovery": 0.95, "gisement": "Aquifer / Fracture Zone"},
+    "tin": {"price": 25.0, "unit_multiplier": 1000, "unit_name": "tonnes", "recovery": 0.75, "gisement": "Cassiterite Pegmatite / Placer"},
+    "tungsten": {"price": 30.0, "unit_multiplier": 1000, "unit_name": "tonnes", "recovery": 0.75, "gisement": "Wolframite Quartz Veins"},
+    "tantalum": {"price": 150.0, "unit_multiplier": 1000, "unit_name": "tonnes", "recovery": 0.70, "gisement": "Coltan Pegmatite"},
+    "lithium": {"price": 15.0, "unit_multiplier": 1000, "unit_name": "tonnes LCE", "recovery": 0.80, "gisement": "Spodumene Pegmatite / Brine"}
 }
 
 KNOWN_DEPOSITS = [
@@ -77,7 +81,11 @@ KNOWN_DEPOSITS = [
     {"name": "Mutanda (Cobalt/Copper)", "lat": -10.8, "lng": 25.8, "mineral": "cobalt"},
     {"name": "Orapa Diamond Mine", "lat": -21.3, "lng": 25.3, "mineral": "diamonds"},
     {"name": "Albertine Graben (Oil)", "lat": 1.5, "lng": 31.0, "mineral": "oil"},
-    {"name": "Nubian Aquifer", "lat": 24.0, "lng": 28.0, "mineral": "groundwater"}
+    {"name": "Nubian Aquifer", "lat": 24.0, "lng": 28.0, "mineral": "groundwater"},
+    {"name": "Bisie (Tin)", "lat": -1.5, "lng": 27.9, "mineral": "tin"},
+    {"name": "Rubaya (Tantalum)", "lat": -1.3, "lng": 29.0, "mineral": "tantalum"},
+    {"name": "Nyabarongo (Tungsten)", "lat": -1.8, "lng": 29.6, "mineral": "tungsten"},
+    {"name": "Manono (Lithium)", "lat": -7.3, "lng": 27.4, "mineral": "lithium"}
 ]
 
 # -------------------------------
@@ -101,7 +109,7 @@ def compute_multimineral_proxies(aoi):
         s2 = s2.clip(aoi)
         b2, b3, b4, b8, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B11", "B12"]]
 
-        # Scientific Ratios (Added NDWI for Groundwater)
+        # Scientific Ratios
         iron_oxide = b4.divide(b2).rename("Iron_Oxide_Index")
         hydroxyl = b11.divide(b8).rename("Hydroxyl_Index")
         silica = b8.divide(b11).rename("Silica_Index")
@@ -213,16 +221,30 @@ def assess_mineral_potential(stats, target_mineral="gold"):
     elif target_mineral == "oil":
         # Oil relies on deep sedimentary basins (Gravity Lows) and micro-seep alterations
         if grav_anomaly < 0: score += 40
-        if slope < 10: score += 15 # Usually under flat sedimentary areas
-        if hydrox > 1.0: score += 15 # Clay alteration from hydrocarbon micro-seepage
-        if ndvi < 0.2: score += 10 # Vegetation stress
+        if slope < 10: score += 15
+        if hydrox > 1.0: score += 15
+        if ndvi < 0.2: score += 10
 
     elif target_mineral == "groundwater":
         # Groundwater relies on topographic pooling, structural fractures, and moisture
-        if ndwi > 0.05: score += 25 # Surface moisture pooling
-        if ndvi > 0.3: score += 20 # Unexpectedly green vegetation = shallow aquifer
-        if slope < 5: score += 20 # Flat basins
-        if grav_anomaly < 0: score += 20 # Porous rock/sedimentary basin
+        if ndwi > 0.05: score += 25
+        if ndvi > 0.3: score += 20
+        if slope < 5: score += 20
+        if grav_anomaly < 0: score += 20
+
+    elif target_mineral in ["tin", "tungsten", "tantalum"]:
+        # These are found in pegmatite swarms and quartz-greisen veins
+        if silica > 0.8: score += 25
+        if hydrox > 1.0: score += 20
+        if slope > 5: score += 15
+        if mag_anomaly > 0: score += 20
+
+    elif target_mineral == "lithium":
+        # Lithium (Spodumene Hard-Rock Pegmatites)
+        if hydrox > 1.1: score += 30
+        if silica > 0.8: score += 20
+        if ndvi < 0.2: score += 10
+        if grav_anomaly < 0: score += 10
 
     # 🧠 APPLY ACTIVE LEARNING FEEDBACK
     ai_modifier = get_active_learning_modifier(target_mineral, iron, hydrox)
@@ -233,7 +255,7 @@ def assess_mineral_potential(stats, target_mineral="gold"):
     
     # Depth & Extraction Logic
     depth = max(10, 150 - int(slope * 2 + hydrox * 10))
-    if target_mineral == "oil": depth += 1500 # Oil is much deeper
+    if target_mineral == "oil": depth += 1500
     if target_mineral == "groundwater": depth = max(5, 50 - int(ndwi * 100))
     
     tonnes = int(depth * (iron + hydrox) * 1200)
@@ -249,6 +271,9 @@ def assess_mineral_potential(stats, target_mineral="gold"):
     elif target_mineral == "groundwater":
         exploitation_type = "Borehole Drilling"
         materials = "Water Well Rig, Submersible Pumps, PVC Casing"
+    elif target_mineral in ["tin", "tungsten", "tantalum", "lithium"]:
+        exploitation_type = "Open Pit" if depth < 70 else "Underground"
+        materials = "Excavators, Haul Trucks, Gravity Concentrators" if target_mineral in ["tin", "tungsten", "tantalum"] else "Excavators, Crushers, Flotation Tanks"
     else:
         exploitation_type = "Open Pit" if depth < 50 else "Underground"
         materials = "Excavators, Haul Trucks" if exploitation_type == "Open Pit" else "Jumbo Drills, Hoists"
@@ -319,6 +344,30 @@ def generate_mineral_report(mineral, confidence):
             'Recommended_Methods': "Electrical Resistivity Tomography (ERT) to confirm water table depth.",
             'How_to_Exploit': "1. Clear site for well rig. \n2. Drill to calculated depth. \n3. Install PVC casing and submersible pump.",
             'Geological_Layers': "Unconsolidated sediments or fractured bedrock aquifer."
+        },
+        "tin": {
+            'Geological_Context': "Spectral anomalies indicate pegmatite swarms and quartz veins prospective for Cassiterite (Tin).",
+            'Recommended_Methods': "Geochemical stream sediment sampling and trenching along quartz ridges.",
+            'How_to_Exploit': "1. Map outcrops. \n2. Trench across strike. \n3. Use gravity separation (jigs).",
+            'Geological_Layers': "Lateritic soils overlying hard-rock pegmatites and granitic basement."
+        },
+        "tungsten": {
+            'Geological_Context': "Spectral anomalies indicate quartz-greisen veins associated with granitic intrusions, prospective for Wolframite (Tungsten).",
+            'Recommended_Methods': "UV fluorescence mapping at night and stream sediment sampling.",
+            'How_to_Exploit': "1. Map quartz veins. \n2. Trench across strike. \n3. Crush and use gravity separation.",
+            'Geological_Layers': "Quartz veins extending from granitic cupolas into host rock."
+        },
+        "tantalum": {
+            'Geological_Context': "High hydroxyl alteration indicating highly fractionated LCT pegmatites, prospective for Coltan (Tantalum).",
+            'Recommended_Methods': "Soil grid sampling and trenching across pegmatite bodies.",
+            'How_to_Exploit': "1. Identify zonation in pegmatites. \n2. Excavate open pits. \n3. Wash and pan for heavy concentrates.",
+            'Geological_Layers': "Weathered pegmatite (saprolite) transitioning to hard rock."
+        },
+        "lithium": {
+            'Geological_Context': "High hydroxyl and silica alteration signatures indicative of LCT (Lithium-Cesium-Tantalum) pegmatites or lithium-bearing clay horizons.",
+            'Recommended_Methods': "Detailed outcrop mapping, LIBS (Laser Induced Breakdown Spectroscopy) scanning, and core drilling.",
+            'How_to_Exploit': "1. Drill test the pegmatite swarm. \n2. Open-pit extraction. \n3. Flotation and roasting for spodumene concentrate.",
+            'Geological_Layers': "Weathered clay horizons transitioning into unweathered spodumene-rich pegmatite."
         }
     }
     

@@ -293,6 +293,50 @@
         70% { box-shadow: 0 0 0 10px rgba(147,51,234,0); }
         100% { box-shadow: 0 0 0 0 rgba(147,51,234,0); }
     }
+
+    /* Tooltip Styles */
+    .info-tooltip {
+        position: relative;
+        display: inline-block;
+        cursor: help;
+        color: var(--xeltis-gold);
+        margin-left: 5px;
+    }
+    .info-tooltip .tooltip-text {
+        visibility: hidden;
+        width: 250px;
+        background-color: var(--xeltis-dark);
+        color: #fff;
+        text-align: center;
+        border-radius: 6px;
+        padding: 8px;
+        position: absolute;
+        z-index: 2000;
+        bottom: 125%;
+        left: 50%;
+        margin-left: -125px;
+        opacity: 0;
+        transition: opacity 0.3s;
+        font-size: 0.75rem;
+        font-weight: normal;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        border: 1px solid var(--xeltis-gold);
+        text-transform: none;
+    }
+    .info-tooltip .tooltip-text::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        margin-left: -5px;
+        border-width: 5px;
+        border-style: solid;
+        border-color: var(--xeltis-gold) transparent transparent transparent;
+    }
+    .info-tooltip:hover .tooltip-text {
+        visibility: visible;
+        opacity: 1;
+    }
 </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -339,15 +383,24 @@
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
 <div>
-<label for="targetMineral" class="block text-sm font-medium text-gray-700 mb-2">Target Mineral:</label>
+<label for="targetMineral" class="block text-sm font-medium text-gray-700 mb-2">
+    Target Mineral / Resource:
+    <span class="info-tooltip"><i class="fas fa-info-circle"></i>
+        <span class="tooltip-text">Select the specific commodity you are exploring for. The AI will adjust its satellite heuristic algorithms accordingly.</span>
+    </span>
+</label>
 <select id="targetMineral" class="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold" onchange="updateMineralLabels()">
-<option value="gold" selected>Or (Gold)</option>
-<option value="uranium">Uranium</option>
-<option value="cobalt">Cobalt</option>
-<option value="copper">Cuivre (Copper)</option>
-<option value="diamonds">Diamants (Diamonds)</option>
-<option value="oil">Pétrole (Oil / Hydrocarbons)</option>
-<option value="groundwater">Eau Souterraine (Groundwater)</option>
+    <option value="gold" selected>Or (Gold)</option>
+    <option value="uranium">Uranium</option>
+    <option value="cobalt">Cobalt (Battery Metals)</option>
+    <option value="copper">Cuivre (Copper)</option>
+    <option value="diamonds">Diamants (Diamonds)</option>
+    <option value="oil">Pétrole (Oil / Hydrocarbons)</option>
+    <option value="groundwater">Eau Souterraine (Groundwater)</option>
+    <option value="tin" class="font-bold text-blue-600">Étain (Tin / Cassiterite)</option>
+    <option value="tungsten" class="font-bold text-blue-600">Tungstène (Tungsten / Wolframite)</option>
+    <option value="tantalum" class="font-bold text-blue-600">Tantale (Tantalum / Coltan)</option>
+    <option value="lithium" class="font-bold text-green-600">Lithium (Hard-Rock Pegmatite)</option>
 </select>
 </div>
 <div>
@@ -478,9 +531,10 @@ let map, markers = [], heatLayer;
 let isAnalyzing = false;
 let heatmapVisible = true;
 let currentMineral = 'gold';
+
 const unitMap = {
-'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
-'oil': 'barrels', 'groundwater': 'm3'
+    'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
+    'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE'
 };
 
 function updateMineralLabels() {
@@ -766,14 +820,20 @@ card.innerHTML = `
     <div class="mb-4 mt-2 flex flex-wrap gap-2">${geoBadge} ${aiBadge}</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-            <h3 class="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">Geological Analysis</h3>
+            <h3 class="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">
+    Geological Analysis 
+    <span class="info-tooltip"><i class="fas fa-info-circle"></i><span class="tooltip-text">Spectral data fused with available geophysics to estimate total volume and concentration confidence.</span></span>
+</h3>
             <p><strong>Contained Resource:</strong> ${d.Contained_Amount?.toLocaleString() ?? '—'} ${unit}</p>
             <p><strong>Recovery Value:</strong> ${data.Recovery_Adjusted_Value_USD ? '$'+data.Recovery_Adjusted_Value_USD.toLocaleString() : '—'}</p>
             <p><strong>Potential:</strong> ${analysis.Potential ?? '?'}</p>
             <p><strong>Confidence:</strong> ${analysis.Confidence ?? '?'}%</p>
             <p><strong>Depth:</strong> ${d.Depth_m ?? '?'} m</p>
             <p><strong>Tonnes/Volume:</strong> ${d.Estimated_Tonnes?.toLocaleString() ?? '—'}</p>
-            <h4 class="font-semibold mt-5 mb-2 border-b pb-1 border-gray-200">Operational Estimates</h4>
+            <h4 class="font-semibold mt-5 mb-2 border-b pb-1 border-gray-200">
+    Operational Estimates
+    <span class="info-tooltip"><i class="fas fa-info-circle"></i><span class="tooltip-text">High-level extraction metrics calculated based on topography slope, depth, and total tonnage.</span></span>
+</h4>
             <p><strong>Exploitation Type:</strong> ${op.Exploitation_Type ?? '—'}</p>
             <p><strong>CapEx Needed:</strong> ${op.Estimated_CapEx ?? '—'}</p>
             <p><strong>Life of Project:</strong> ${op.Life_of_Mine_Years ?? '—'} Years</p>
@@ -781,7 +841,10 @@ card.innerHTML = `
             <canvas id="${cid}" class="mt-4"></canvas>
         </div>
         <div>
-            <h3 class="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">Exploration Report</h3>
+            <h3 class="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">
+    Exploration Report
+    <span class="info-tooltip"><i class="fas fa-info-circle"></i><span class="tooltip-text">Actionable field intelligence generated from satellite heuristics for survey teams.</span></span>
+</h3>
 ${Object.entries(rep).map(([k,v])=>{
 const title = k.replace(/_/g,' ');
 if (k==='How_to_Exploit') return `<p><strong>${title}:</strong></p><div class="how-to-exploit mt-1">${v}</div>`;
@@ -810,12 +873,11 @@ ${top ? `
         <p><strong>Potential:</strong> ${top.result.Potential}</p>
         <p><strong>Confidence:</strong> ${top.result.Confidence}%</p>
         <p><strong>Depth:</strong> ${top.result.Depth_Estimate.Depth_m} m</p>
-        ${top.result.Proximity_to_Known_Deposits ? `<p><strong>Historical Exploitation:</strong> ${top.result.Proximity_to_Known_Deposits.Historical_Exploitation}</p>
+${top.result.Proximity_to_Known_Deposits ? `<p><strong>Historical Exploitation:</strong> ${top.result.Proximity_to_Known_Deposits.Historical_Exploitation}</p>
         <p><strong>Proximity:</strong> ${top.result.Proximity_to_Known_Deposits.deposit} (${top.result.Proximity_to_Known_Deposits.distance_km} km)</p>` : ''}
         <button class="bg-purple-600 text-white px-4 py-2 rounded mt-3 hover:bg-purple-700" onclick="zoomToAnomaly(${top.lat},${top.lng})">Zoom to Target</button>
     </div>` : ''}
-    
-    ${near && near.length > 0 ? `
+${near && near.length > 0 ? `
     <div class="accordion-header mt-5" onclick="toggleAccordion(this)">Nearby Anomalies</div>
     <div class="accordion-content">
         <div class="overflow-x-auto">
