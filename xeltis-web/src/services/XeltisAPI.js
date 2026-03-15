@@ -1,10 +1,7 @@
 // Centralized API Routing for the Xeltis 9-Engine Architecture
 
-// THE FIX: Vite uses import.meta.env, NOT process.env. 
-// This safe fallback prevents the entire app from crashing in the browser.
-const BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) 
-    ? import.meta.env.VITE_API_URL 
-    : "http://localhost";
+// Automatically detect if we are on Railway or Local Mac
+const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
 const PORTS = {
     GOLD: 5001,
@@ -37,8 +34,11 @@ export const fetchIntelligenceReport = async (engineName, lat, lng) => {
         throw new Error(`Engine ${engineName} is not recognized or properly configured.`);
     }
 
+    // Local Mac uses ports. Railway uses the secure Proxy path.
+    const url = isLocal ? `http://127.0.0.1:${port}${endpoint}` : endpoint;
+
     try {
-        const response = await fetch(`${BASE_URL}:${port}${endpoint}`, {
+        const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ lat, lng })
@@ -53,8 +53,11 @@ export const fetchIntelligenceReport = async (engineName, lat, lng) => {
 };
 
 export const activateSentinel = async (lat, lng, targetType, mode) => {
+    const endpoint = '/api/sentinel/activate';
+    const url = isLocal ? `http://127.0.0.1:${PORTS.SENTINEL}${endpoint}` : endpoint;
+
     try {
-        const response = await fetch(`${BASE_URL}:${PORTS.SENTINEL}/api/sentinel/activate`, {
+        const response = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ lat, lng, target_type: targetType, mode })
