@@ -70,3 +70,4 @@ supabase==2.10.0
 gotrue==2.10.0
 groq==0.5.0
 googlesearch-python==1.2.3
+python-dotenv==1.0.1
