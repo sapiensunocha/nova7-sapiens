@@ -19,7 +19,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
   const handleGenerate = async () => {
     setStep('generating');
     try {
-      const response = await fetch('http://localhost:5002/api/generate_jorc_report', {
+      const response = await fetch('/api/generate_jorc_report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lat, lng, mineral })

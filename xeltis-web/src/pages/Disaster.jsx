@@ -238,7 +238,7 @@ export default function Disaster() {
         polygon: analysisMode === 'draw' ? activePolygon : null
       };
 
-      const response = await fetch('http://localhost:5010/api/analyze_disaster', {
+      const response = await fetch('/api/analyze_disaster', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

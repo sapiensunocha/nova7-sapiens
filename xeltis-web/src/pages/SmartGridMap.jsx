@@ -10,7 +10,7 @@ import { requestInstitutionalCertification } from '../services/afrManager';
 import JORCReport from './JORC'; 
 
 // Xeltis Configuration
-const API_URL = 'http://localhost:5001/api';
+const API_URL = '/api';
 
 // BASEMAP DICTIONARY
 const baseMaps = {
@@ -472,7 +472,7 @@ export default function SmartGridMap() {
     setIsChatLoading(true);
 
     try {
-        const res = await fetch(`http://localhost:${port}/api/chat_map`, {
+        const res = await fetch(`${port}/api/chat_map`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -533,7 +533,7 @@ export default function SmartGridMap() {
       }
 
       try {
-        const res = await fetch(`http://localhost:${port}/api/analyze`, {
+        const res = await fetch(`${port}/api/analyze`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(res.statusText);

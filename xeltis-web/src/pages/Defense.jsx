@@ -221,7 +221,7 @@ export default function Defense() {
     setDeepDiveData(null);
 
     try {
-      const response = await fetch('http://localhost:5007/api/recon', {
+      const response = await fetch('/api/recon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lat, lng, target: targetType })
@@ -251,7 +251,7 @@ export default function Defense() {
     setDeepDiveData(null);
     
     try {
-      const response = await fetch('http://localhost:5007/api/deep_recon', {
+      const response = await fetch('/api/deep_recon', {
         method: 'POST', 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lat, lng, target: type, start_date: startDate, end_date: endDate })

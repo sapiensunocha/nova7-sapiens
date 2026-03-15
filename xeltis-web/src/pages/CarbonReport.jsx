@@ -221,7 +221,7 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
     }
     
     try {
-      const endpoint = activeModule === 'carbon' ? 'http://localhost:5003/api/generate_carbon_report' : 'http://localhost:5004/api/generate_green_report';
+      const endpoint = activeModule === 'carbon' ? '/api/generate_carbon_report' : '/api/generate_green_report';
       const body = activeModule === 'carbon' ? { lat: localLat, lng: localLng, project_type: projectType, polygon: activePolygon } : { lat: localLat, lng: localLng, scan_type: activeModule, polygon: activePolygon };
 
       const response = await fetch(endpoint, {
