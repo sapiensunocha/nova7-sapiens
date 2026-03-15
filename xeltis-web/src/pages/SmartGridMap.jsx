@@ -7,7 +7,7 @@ import {
 import { requestInstitutionalCertification } from '../services/afrManager';
 
 // IMPORT ONLY JORC (Carbon is now its own independent page)
-import JORCReport from './JORC'; 
+import JORCReport from './JorcModal'; 
 
 // Xeltis Configuration
 const API_URL = '/api';
