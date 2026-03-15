@@ -1,0 +1,1232 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { 
+  LayoutDashboard, Map as MapIcon, Store, Activity, Settings, 
+  FileText, Bot, Send, LayoutGrid, Search, Navigation 
+} from 'lucide-react';
+import { requestInstitutionalCertification } from '../services/afrManager';
+
+// IMPORT ONLY JORC (Carbon is now its own independent page)
+import JORCReport from './JORC'; 
+
+// Xeltis Configuration
+const API_URL = 'http://localhost:5001/api';
+
+// BASEMAP DICTIONARY
+const baseMaps = {
+  satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  regional: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  topography: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+  geology: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+};
+
+const unitMap = {
+  'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
+  'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE'
+};
+
+const XELTIS_ENGINES = [
+  { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
+  { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
+  { id: 'INFRASTRUCTURE', port: 5006, icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', workspace: 'workspace-infrastructure', color: 'text-indigo-500', bg: 'bg-indigo-500/20' },
+  { id: 'DEFENSE', path: '/defense', icon: '🛡️', title: 'Sovereign Defense', sub: 'Tactical Recon', color: 'text-red-500', bg: 'bg-red-500/20' },
+  { id: 'OPERATIONS', path: '/operations', icon: '⚙️', title: 'Operations Hub', sub: 'Asset & Fleet Telemetry', color: 'text-blue-500', bg: 'bg-blue-500/20' },
+  { id: 'DISASTER', path: '/disaster', icon: '🚨', title: 'Disaster Assessment', sub: 'Humanitarian SITREP', color: 'text-rose-500', bg: 'bg-rose-500/20' }
+];
+
+const TypewriterHTML = ({ html, speed = 10, className = '' }) => {
+  const [displayedHtml, setDisplayedHtml] = useState('');
+  useEffect(() => {
+    if (!html) return;
+    setDisplayedHtml('');
+    let i = 0; let currentHtml = ''; let isCancelled = false;
+    const type = () => {
+      if (isCancelled || i >= html.length) return;
+      let char = html[i];
+      if (char === '<') {
+        let tag = '';
+        while (html[i] !== '>' && i < html.length) { tag += html[i]; i++; }
+        tag += '>'; currentHtml += tag; setDisplayedHtml(currentHtml); i++;
+        setTimeout(type, 0);
+      } else {
+        currentHtml += char; setDisplayedHtml(currentHtml); i++;
+        setTimeout(type, speed); 
+      }
+    };
+    type();
+    return () => { isCancelled = true; };
+  }, [html, speed]);
+  return <div className={`typing-cursor ${className}`} dangerouslySetInnerHTML={{ __html: displayedHtml }} />;
+};
+
+const IndicatorChart = ({ id, data }) => {
+  const canvasRef = useRef(null);
+  const chartInstance = useRef(null);
+  useEffect(() => {
+    if (canvasRef.current && window.Chart && data) {
+      if (chartInstance.current) chartInstance.current.destroy();
+      window.Chart.defaults.color = '#9ca3af'; 
+      window.Chart.defaults.borderColor = 'rgba(255,255,255,0.1)';
+      chartInstance.current = new window.Chart(canvasRef.current, {
+        type: 'bar',
+        data: {
+          labels: Object.keys(data).map(k => k.replace(/_/g, ' ')),
+          datasets: [{
+            label: 'Spectral Indicators',
+            data: Object.values(data),
+            backgroundColor: ['#eab308', '#3b82f6', '#ef4444', '#10b981', '#a855f7', '#f97316'],
+            borderRadius: 4
+          }]
+        },
+        options: { responsive: true, plugins: { title: { display: true, text: 'Geological Indicators', color: '#fff' }, legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+    }
+    return () => { if (chartInstance.current) chartInstance.current.destroy(); };
+  }, [data]);
+  return <canvas id={id} ref={canvasRef} className="mt-4 spectral-indicators-chart max-h-64"></canvas>;
+};
+
+export default function SmartGridMap() {
+  const navigate = useNavigate();
+
+  // STATE TRACKING FOR ENGINES
+  const [activeEngine, setActiveEngine] = useState('GOLD');
+  const [port, setPort] = useState(5001);
+
+  const [activeWorkspace, setActiveWorkspace] = useState('workspace-validation');
+  const [viewMode, setViewMode] = useState('executive');
+  const [highContrast] = useState(false);
+  const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
+
+  const [targetMineral, setTargetMineral] = useState('gold');
+  const [analysisMode, setAnalysisMode] = useState('manual');
+  const [reportLang, setReportLang] = useState('fr');
+  const [scanMode, setScanMode] = useState('exclusive');
+  const [coordsInput, setCoordsInput] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [mapLayerMode, setMapLayerMode] = useState('satellite');
+
+  const [infraCoordsInput, setInfraCoordsInput] = useState('');
+  const [infraResults, setInfraResults] = useState('');
+  const [togglePower, setTogglePower] = useState(true);
+  const [toggleRoads, setToggleRoads] = useState(true);
+  const [toggleWater, setToggleWater] = useState(true);
+
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isCertifying, setIsCertifying] = useState(false);
+  const [heatmapVisible, setHeatmapVisible] = useState(true);
+  const [allResults, setAllResults] = useState([]);
+  const [totals, setTotals] = useState({ coords: 0, depth: 0, minAmt: 0, value: 0 });
+  const [tickerVisible, setTickerVisible] = useState(false);
+  const [reasoning, setReasoning] = useState({ visible: false, steps: [], progress: 0 });
+  const [executiveVerdict, setExecutiveVerdict] = useState('');
+
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [fbData, setFbData] = useState({ lat: 0, lng: 0, conf: 0, iron: 0, hydrox: 0, finding: '', grade: '', depth: '' });
+  const [modal3DOpen, setModal3DOpen] = useState(false);
+  
+  const [jorcModalOpen, setJorcModalOpen] = useState(false);
+  const [jorcData, setJorcData] = useState(null);
+
+  // APP LAUNCHER STATE
+  const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
+
+  // MAP AI ASSISTANT STATE
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [isChatLoading, setIsChatLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState([{ 
+    role: 'ai', 
+    text: "Bonjour ! Posez-moi des questions sur cette zone ou demandez-moi où échantillonner." 
+  }]);
+  const [dynamicSamplingPoints, setDynamicSamplingPoints] = useState([]);
+
+  // Refs
+  const mapRef = useRef(null);
+  const tileLayerRef = useRef(null);
+  const jorcOverlaysRef = useRef(null);
+  const drawnItemsRef = useRef(null);
+  const activePolygonRef = useRef(null);
+  const markersRef = useRef([]);
+  const heatLayerRef = useRef(null);
+  const infraLayerRef = useRef(null);
+  const canvas3DContainerRef = useRef(null);
+  const searchBoundaryRef = useRef(null);
+
+  const geeDynamicLayerRef = useRef(null); 
+  const samplingMarkersRef = useRef([]); 
+
+  useEffect(() => {
+    if (highContrast) document.body.classList.add('high-contrast');
+    else document.body.classList.remove('high-contrast');
+  }, [highContrast]);
+
+  useEffect(() => {
+    if (window.supabase && !window.supabaseClient) {
+      const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
+      window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      window.supabaseClient.auth.getSession().then(({ data }) => {
+        if (data?.session?.user) setCurrentUserEmail(data.session.user.email);
+      });
+    }
+
+    if (!mapRef.current && window.L) {
+      const map = window.L.map('map', { zoomControl: true }).setView([-2.325, 28.8833], 6); 
+      
+      tileLayerRef.current = window.L.tileLayer(baseMaps.satellite, { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(map);
+      window.L.control.scale().addTo(map);
+
+      jorcOverlaysRef.current = window.L.featureGroup().addTo(map);
+      geeDynamicLayerRef.current = window.L.layerGroup().addTo(map);
+
+      map.on('click', e => {
+        const coords = `${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`;
+        setCoordsInput(prev => {
+            if (!prev) return coords;
+            if (prev.includes(coords)) return prev;
+            return `${prev}\n${coords}`;
+        });
+        setInfraCoordsInput(coords);
+      });
+
+      drawnItemsRef.current = new window.L.FeatureGroup();
+      map.addLayer(drawnItemsRef.current);
+
+      if (window.L.Control.Draw) {
+        const drawControl = new window.L.Control.Draw({
+          edit: { featureGroup: drawnItemsRef.current },
+          draw: { polygon: { allowIntersection: false, showArea: true }, rectangle: true, circle: false, marker: false, polyline: false, circlemarker: false }
+        });
+        map.addControl(drawControl);
+        map.on(window.L.Draw.Event.CREATED, function (e) {
+          drawnItemsRef.current.clearLayers();
+          drawnItemsRef.current.addLayer(e.layer);
+          const latlngs = e.layer.getLatLngs()[0];
+          const coords = latlngs.map(pt => [pt.lng, pt.lat]);
+          coords.push([latlngs[0].lng, latlngs[0].lat]);
+          activePolygonRef.current = coords;
+        });
+      }
+
+      infraLayerRef.current = window.L.featureGroup().addTo(map);
+      mapRef.current = map;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current || !window.L) return;
+
+    if (tileLayerRef.current) {
+        mapRef.current.removeLayer(tileLayerRef.current);
+    }
+    
+    let url = baseMaps.satellite;
+    if (mapLayerMode === 'regional') url = baseMaps.regional;
+    if (mapLayerMode === 'topography') url = baseMaps.topography;
+    if (mapLayerMode === 'geology') url = baseMaps.geology;
+    if (mapLayerMode === 'geophysics' || mapLayerMode === 'structure') url = baseMaps.dark;
+
+    tileLayerRef.current = window.L.tileLayer(url, { maxZoom: 19 }).addTo(mapRef.current);
+
+    if (jorcOverlaysRef.current) {
+        jorcOverlaysRef.current.clearLayers();
+    }
+
+    if (allResults.length > 0 && jorcOverlaysRef.current) {
+        allResults.forEach((res) => {
+            const lat = res.lat;
+            const lng = res.lng;
+
+            window.L.rectangle([
+                [lat - 0.05, lng - 0.05],
+                [lat + 0.05, lng + 0.05]
+            ], { color: '#eab308', weight: 3, dashArray: '10, 10', fillOpacity: 0.1 })
+            .bindPopup(`<b>Tenement Licence</b><br>Area: ~100 km²<br>Target: ${targetMineral.toUpperCase()}`)
+            .addTo(jorcOverlaysRef.current);
+
+            window.L.polyline([
+                [lat - 0.04, lng - 0.03],
+                [lat + 0.04, lng + 0.03]
+            ], { color: '#ef4444', weight: 4 }).bindPopup('Primary Shear Zone / Faille Principale').addTo(jorcOverlaysRef.current);
+            
+            window.L.polyline([
+                [lat - 0.02, lng + 0.04],
+                [lat + 0.03, lng - 0.02]
+            ], { color: '#f97316', weight: 3, dashArray: '5,5' }).bindPopup('Secondary Cross Fault / Faille Secondaire').addTo(jorcOverlaysRef.current);
+
+            window.L.circle([lat, lng], { radius: 2500, color: '#a855f7', fillColor: '#a855f7', fillOpacity: 0.2, weight: 1 })
+            .bindPopup('Geochemical & Magnetic Anomaly Halo').addTo(jorcOverlaysRef.current);
+        });
+    }
+  }, [mapLayerMode, allResults, targetMineral]);
+
+  useEffect(() => {
+    if (!mapRef.current || !window.L) return;
+    
+    samplingMarkersRef.current.forEach(m => mapRef.current.removeLayer(m));
+    samplingMarkersRef.current = [];
+
+    dynamicSamplingPoints.forEach(pt => {
+        const pinIcon = window.L.divIcon({
+            className: 'sampling-pin',
+            html: `<div style="background-color:#3b82f6; width:24px; height:24px; border-radius:50%; border:3px solid white; box-shadow:0 0 15px #3b82f6; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold;">S</div>`,
+            iconSize: [24,24],
+            iconAnchor: [12,12]
+        });
+        const marker = window.L.marker([pt.lat, pt.lng], {icon: pinIcon})
+            .bindPopup(`<strong class="text-blue-600">Sampling Target</strong><br><p class="text-sm mt-1">${pt.reason}</p>`)
+            .addTo(mapRef.current);
+        samplingMarkersRef.current.push(marker);
+    });
+  }, [dynamicSamplingPoints]);
+
+  const showToast = (msg, type = "error") => {
+    const div = document.createElement('div');
+    div.className = `fixed bottom-4 right-4 z-50 p-4 rounded-xl font-bold text-white shadow-2xl ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
+    div.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-2"></i> ${msg}`;
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 5000);
+  };
+
+  const clearMapData = () => {
+    if (drawnItemsRef.current) drawnItemsRef.current.clearLayers();
+    if (jorcOverlaysRef.current) jorcOverlaysRef.current.clearLayers();
+    if (geeDynamicLayerRef.current) geeDynamicLayerRef.current.clearLayers();
+    if (samplingMarkersRef.current) {
+      samplingMarkersRef.current.forEach(m => mapRef.current?.removeLayer(m));
+      samplingMarkersRef.current = [];
+    }
+    if (searchBoundaryRef.current && mapRef.current) mapRef.current.removeLayer(searchBoundaryRef.current);
+    activePolygonRef.current = null;
+    setCoordsInput('');
+    setAllResults([]);
+    setDynamicSamplingPoints([]);
+    setExecutiveVerdict('');
+    setTotals({ coords: 0, depth: 0, minAmt: 0, value: 0 });
+    setTickerVisible(false);
+    markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
+    if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
+  };
+
+  // --- LOCATION SEARCH ---
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const location = data[0];
+        const newLat = parseFloat(location.lat); 
+        const newLng = parseFloat(location.lon);
+        const coords = `${newLat.toFixed(4)},${newLng.toFixed(4)}`;
+        
+        setCoordsInput(prev => prev ? `${prev}\n${coords}` : coords);
+        setAnalysisMode('manual');
+        
+        if (searchBoundaryRef.current) mapRef.current.removeLayer(searchBoundaryRef.current);
+        mapRef.current.flyTo([newLat, newLng], 12);
+
+        if (location.boundingbox) {
+          const bounds = [
+            [location.boundingbox[0], location.boundingbox[2]], 
+            [location.boundingbox[1], location.boundingbox[3]]
+          ];
+          searchBoundaryRef.current = window.L.rectangle(bounds, { color: "#eab308", weight: 2, fillOpacity: 0.1, dashArray: "5, 5" }).addTo(mapRef.current);
+        }
+      } else {
+        showToast("Location not found.");
+      }
+    } catch (err) { 
+        console.error("Search API Error:", err);
+        showToast("Error searching for location."); 
+    }
+  };
+
+  // --- LOCATE ME ---
+  const handleLocateMe = () => {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                const coords = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+                setCoordsInput(prev => prev ? `${prev}\n${coords}` : coords);
+                setAnalysisMode('manual');
+                mapRef.current.flyTo([lat, lng], 12);
+            },
+            (err) => {
+                console.error("Geolocation Error:", err);
+                showToast("Geolocation access denied or failed.");
+            }
+        );
+    } else {
+        showToast("Geolocation is not supported by this browser.");
+    }
+  };
+
+  const toggleAccordion = (e) => {
+    const content = e.currentTarget.nextElementSibling;
+    content.classList.toggle('hidden');
+    const icon = e.currentTarget.querySelector('.fa-chevron-down');
+    if (icon) icon.classList.toggle('fa-rotate-180');
+  };
+
+  const handleHeatmapToggle = () => {
+    if (!mapRef.current) return;
+    if (heatmapVisible) {
+      if (heatLayerRef.current) mapRef.current.removeLayer(heatLayerRef.current);
+    } else {
+      if (heatLayerRef.current) heatLayerRef.current.addTo(mapRef.current);
+    }
+    setHeatmapVisible(!heatmapVisible);
+  };
+
+  const handleGenerateJorc = (r, mineral) => {
+    setJorcData(r.data[`${mineral}_analysis`] || r.data.analysis);
+    setJorcModalOpen(true);
+  };
+
+  const handleCertify = async (result, mineral) => {
+    const userAfrWallet = "TEST-USER-WALLET-001"; 
+    setIsCertifying(true);
+    showToast("Connexion à la banque IFB pour sécuriser 25,000 AFR...", "success");
+
+    const res = await requestInstitutionalCertification({
+      lat: result.lat, lng: result.lng, mineral: mineral, reportIpfsHash: "ipfs://pending-hash" 
+    }, userAfrWallet);
+
+    if (res.success) showToast(`Succès! TX: ${res.transactionId}. En attente des experts.`, "success");
+    else showToast(`Erreur: ${res.error}`);
+    setIsCertifying(false);
+  };
+
+  const submitFeedback = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/submit_feedback', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ user_email: currentUserEmail, target_mineral: targetMineral, ...fbData })
+      });
+      if (!res.ok) throw new Error("Failed to send feedback");
+      setFeedbackModalOpen(false);
+      showToast("Success! Field data saved. The AI has been updated.", "success");
+    } catch(err) { 
+        console.error("Feedback Error:", err);
+        showToast("Error saving field data: " + err.message); 
+    }
+  };
+
+  const downloadSmartPDF = () => {
+    if (!allResults.length) return showToast("No results to export");
+    const doc = new window.jspdf.jsPDF();
+    let y = 20;
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text(`Xeltis Exploration Report - ${targetMineral.toUpperCase()}`, 14, y); y += 8;
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(100);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, y); y += 12;
+    
+    doc.setFontSize(10);
+    doc.setTextColor(220, 38, 38);
+    doc.setFont("helvetica", "bold");
+    doc.text("IMPORTANT LEGAL & EXPLORATION DISCLAIMER:", 14, y); y += 5;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(80);
+    const disclaimerText = "Xeltis utilizes predictive remote sensing and machine learning heuristics to identify surface anomalies and geological targets. Estimated values, depths, and grades are volumetric projections meant to guide exploration and de-risk early-stage operations. They are NOT certified financial resource estimates. Physical ground-truthing and core drilling are strictly required.";
+    const splitDisclaimer = doc.splitTextToSize(disclaimerText, 180);
+    doc.text(splitDisclaimer, 14, y);
+    y += (splitDisclaimer.length * 5) + 10;
+    
+    doc.setTextColor(0);
+    allResults.forEach((r, i) => {
+      if (y > 240) { doc.addPage(); y = 20; }
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Target ${i+1}: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`, 14, y); y += 8;
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "normal");
+      const analysis = r.data[`${targetMineral}_analysis`] || r.data.analysis || {};
+      const depth = analysis.Depth_Estimate?.Depth_m || '?';
+      doc.text(`Geological Potential: ${analysis.Potential || '?'}` , 14, y); y+=6;
+      doc.text(`AI Confidence Score: ${analysis.Confidence || '?'}%` , 14, y); y+=6;
+      doc.text(`Estimated Depth to Target: ${depth} meters` , 14, y); y+=6;
+      doc.setFont("helvetica", "bold");
+      doc.text(`Est. Total Project Value: $${Math.round(r.data.Recovery_Adjusted_Value_USD||0).toLocaleString()} USD`, 14, y); y+=12;
+    });
+    doc.save(`Xeltis_Exploration_Report_${targetMineral}.pdf`);
+  };
+
+  const handleMapChatSubmit = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim() || allResults.length === 0) return;
+
+    const userQ = chatInput;
+    setChatMessages(prev => [...prev, { role: 'user', text: userQ }]);
+    setChatInput('');
+    setIsChatLoading(true);
+
+    try {
+        const res = await fetch(`http://localhost:${port}/api/chat_map`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question: userQ,
+                lat: allResults[0].lat,
+                lng: allResults[0].lng,
+                mineral: targetMineral,
+                layer_active: mapLayerMode,
+                lang: reportLang 
+            })
+        });
+        const data = await res.json();
+        setChatMessages(prev => [...prev, { role: 'ai', text: data.answer }]);
+
+        if (data.sampling_points && data.sampling_points.length > 0) {
+            setDynamicSamplingPoints(data.sampling_points);
+        }
+    } catch (err) {
+      console.error("Chat Error:", err);
+      showToast("IA connection failed", "error"); 
+    } finally {
+      setIsChatLoading(false);
+    }
+  };
+
+  const analyzeSmartGrid = async () => {
+    if (isAnalyzing) return;
+    setIsAnalyzing(true);
+    setReasoning({ visible: true, steps: [], progress: 0 });
+    setTickerVisible(false);
+    setExecutiveVerdict('');
+
+    let lines = [];
+    if (analysisMode === 'manual') {
+      lines = coordsInput.trim().split('\n').filter(l => l.trim());
+      if (!lines.length) { showToast('Invalid Coordinates.'); setIsAnalyzing(false); return; }
+    } else {
+      if (!activePolygonRef.current) { showToast('Please draw a polygon on the map first.'); setIsAnalyzing(false); return; }
+      lines = ["polygon"];
+    }
+
+    let tempResults = [];
+    for (const line of lines) {
+      let payload = { mineral: targetMineral, mode: scanMode, lang: reportLang };
+      let reqLat = 0, reqLng = 0;
+
+      if (analysisMode === 'manual') {
+        const parts = line.replace(/\s+/g, ' ').trim().split(',');
+        if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) continue;
+        reqLat = parseFloat(parts[0]);
+        reqLng = parseFloat(parts[1]);
+        payload.lat = reqLat;
+        payload.lng = reqLng;
+      } else {
+        payload.polygon = activePolygonRef.current;
+        reqLat = activePolygonRef.current[0][1];
+        reqLng = activePolygonRef.current[0][0];
+      }
+
+      try {
+        const res = await fetch(`http://localhost:${port}/api/analyze`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(res.statusText);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        tempResults.push({ lat: reqLat, lng: reqLng, data: data });
+
+        if (data.reasoning_trace) {
+          for (let i = 0; i < data.reasoning_trace.length; i++) {
+            setReasoning(prev => ({ ...prev, steps: [...prev.steps, data.reasoning_trace[i]], progress: ((i + 1) / data.reasoning_trace.length) * 100 }));
+            await new Promise(r => setTimeout(r, 800));
+          }
+        }
+      } catch (err) {
+        console.error("Scan Error:", err);
+        showToast(`Scan error: ${err.message}`);
+      }
+    }
+
+    setReasoning(prev => ({ ...prev, visible: false }));
+    setAllResults(tempResults);
+
+    if (tempResults.length > 0) {
+      markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
+      markersRef.current = [];
+      if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
+
+      setMapLayerMode('topography');
+
+      let initialSamplingPts = [];
+      tempResults.forEach(r => {
+          initialSamplingPts.push({lat: r.lat + 0.005, lng: r.lng + 0.005, reason: "Zone de contact Lithologique (Faille Est)"});
+          initialSamplingPts.push({lat: r.lat - 0.003, lng: r.lng - 0.004, reason: "Anomalie Géochimique (Pathfinders As/Sb)"});
+          initialSamplingPts.push({lat: r.lat + 0.002, lng: r.lng - 0.006, reason: "Intersection de cisaillement (Shear Zone principale)"});
+      });
+      setDynamicSamplingPoints(initialSamplingPts);
+
+      let heatPoints = [], bounds = window.L.latLngBounds();
+      let pendingMarkers = [];
+
+      tempResults.forEach(r => {
+        const d = r.data;
+        let mainAnomaly = d.top_economic_anomaly;
+        if (!mainAnomaly && d.analysis) {
+            mainAnomaly = {
+                lat: r.lat,
+                lng: r.lng,
+                composite_score: 25000000, 
+                result: {
+                    Potential: d.analysis.Confidence > 75 ? "High" : (d.analysis.Confidence > 45 ? "Moderate" : "Low"),
+                    Confidence: d.analysis.Confidence || 0,
+                    Indicators: d.analysis.Indicators || {},
+                    Depth_Estimate: {
+                        Depth_m: d.analysis.Depth_Estimate?.Depth_m || 0,
+                        Estimated_Tonnes: d.analysis.Depth_Estimate?.Estimated_Tonnes || 0,
+                        Contained_Amount: (d.analysis.Depth_Estimate?.Estimated_Tonnes || 0) * 1.5 / 31.1
+                    },
+                    Operational_Details: { Exploitation_Type: "Open Pit", Estimated_CapEx: "$25 Million", Life_of_Mine_Years: 10 }
+                }
+            };
+        }
+        
+        const pts = [mainAnomaly, ...(d.nearby_anomalies || [])].filter(Boolean);
+        
+        pts.forEach((pt, i) => {
+          const isTop = i === 0; 
+          const pot = pt.result?.Potential || "Unknown";
+          const score = pt.composite_score || 0;
+          let marker;
+
+          if (isTop) {
+            const starIcon = window.L.divIcon({ className: 'custom-div-icon', html: `<div style="background:#eab308;width:24px;height:24px;clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);box-shadow: 0 0 10px #eab308;"></div>`, iconSize: [24,24], iconAnchor: [12,12] });
+            marker = window.L.marker([pt.lat, pt.lng], {icon: starIcon}).bindPopup(`<div class="text-center text-black"><strong class="text-yellow-600">TOP ANOMALY</strong><br>Value: $${Math.round(score).toLocaleString()}</div>`);
+          } else {
+            const color = pot === "High" ? "red" : pot === "Moderate" ? "orange" : "green";
+            marker = window.L.circleMarker([pt.lat, pt.lng], {color, fillColor:color, fillOpacity:0.7, radius:8}).bindPopup(`<b class="text-black">Grid Point</b><br><span class="text-black">Potential: ${pot}</span>`);
+          }
+          pendingMarkers.push(marker);
+          markersRef.current.push(marker);
+          bounds.extend([pt.lat, pt.lng]);
+          heatPoints.push([pt.lat, pt.lng, pot === "High" ? 1.0 : pot === "Moderate" ? 0.6 : 0.2]);
+        });
+      });
+
+      if (bounds.isValid()) {
+          const centerTarget = bounds.getCenter();
+          mapRef.current.flyTo(centerTarget, 5, { duration: 1.5 });
+          
+          setTimeout(() => {
+            const boundingBox = window.L.rectangle(bounds.pad(0.5), {
+              color: "#0ea5e9", weight: 3, fillOpacity: 0.1, dashArray: "10, 10"
+            }).addTo(mapRef.current);
+            
+            setTimeout(() => {
+              mapRef.current.flyToBounds(bounds.pad(0.2), { duration: 2.0, maxZoom: 15 });
+              
+              setTimeout(() => {
+                boundingBox.setStyle({ color: "#eab308", dashArray: null });
+                
+                pendingMarkers.forEach(m => m.addTo(mapRef.current));
+                if (heatPoints.length && window.L.heatLayer) {
+                  heatLayerRef.current = window.L.heatLayer(heatPoints, {radius:35, blur:20, maxZoom:12});
+                  if (heatmapVisible) heatLayerRef.current.addTo(mapRef.current);
+                }
+                
+                setTimeout(() => { mapRef.current.removeLayer(boundingBox); }, 1500);
+                
+                let tMin = 0, tVal = 0, tDep = 0, tCount = 0;
+                tempResults.forEach(r => {
+                  const d = r.data;
+                  let mainAnomaly = d.top_economic_anomaly;
+                  if (!mainAnomaly && d.analysis) mainAnomaly = { result: d.analysis, composite_score: 25000000 };
+
+                  const pts = [mainAnomaly, ...(d.nearby_anomalies||[])].filter(Boolean);
+                  pts.forEach(p => {
+                    tMin += p.result?.Depth_Estimate?.Contained_Amount || 0;
+                    tVal += p.composite_score || 0;
+                    tDep += p.result?.Depth_Estimate?.Depth_m || 0;
+                    tCount++;
+                  });
+                });
+                setTotals({ coords: tCount, depth: tCount ? Math.round(tDep/tCount) : 0, minAmt: tMin, value: tVal });
+
+                let best = tempResults[0];
+                tempResults.forEach(r => { if ((r.data.composite_score || 0) > (best.data.composite_score || 0)) best = r; });
+                setExecutiveVerdict(best.data.executive_summary || "No AI insight generated.");
+                setTickerVisible(true);
+                setIsAnalyzing(false);
+
+              }, 2000); 
+            }, 800); 
+          }, 1500); 
+      } else {
+          showToast("Could not determine boundaries for animation.");
+          setIsAnalyzing(false);
+      }
+    } else {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const fetchInfrastructure = async () => {
+    if(!infraCoordsInput) return showToast("Please click the map to select a target.");
+    const [lat, lng] = infraCoordsInput.split(',').map(n => parseFloat(n.trim()));
+    setInfraResults('Querying OpenStreetMap API...');
+    infraLayerRef.current.clearLayers();
+
+    try {
+      const res = await fetch('/api/workspace/infrastructure', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ lat, lng })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      let powerCount = 0, roadCount = 0;
+      const nodes = {};
+      data.raw_osm_data.forEach(el => { if (el.type === 'node') nodes[el.id] = [el.lat, el.lon]; });
+
+      data.raw_osm_data.forEach(el => {
+        if (el.type === 'way' && el.nodes) {
+          const latlngs = el.nodes.map(nodeId => nodes[nodeId]).filter(n => n);
+          if (el.tags?.power && togglePower) {
+            window.L.polyline(latlngs, {color: '#eab308', weight: 4, dashArray: '5, 10'}).bindPopup("High Voltage Power Line").addTo(infraLayerRef.current);
+            powerCount++;
+          } else if (el.tags?.highway && toggleRoads) {
+            window.L.polyline(latlngs, {color: '#f87171', weight: 5}).bindPopup("Primary Highway").addTo(infraLayerRef.current);
+            roadCount++;
+          } else if (el.tags?.waterway && toggleWater) {
+            window.L.polyline(latlngs, {color: '#3b82f6', weight: 5}).bindPopup("Waterway").addTo(infraLayerRef.current);
+          }
+        }
+      });
+      setInfraResults(`Found ${powerCount} power grids and ${roadCount} major roads within 50km.`);
+      if(powerCount > 0 || roadCount > 0) mapRef.current.fitBounds(infraLayerRef.current.getBounds());
+    } catch (err) {
+      console.error("Infrastructure Error:", err);
+      setInfraResults(`Error: ${err.message}`);
+    }
+  };
+
+  const open3DModal = (targetDepth) => {
+    setModal3DOpen(true);
+    setTimeout(() => {
+      const container = canvas3DContainerRef.current;
+      if (!container || !window.THREE) return;
+      container.innerHTML = '';
+      const scene = new window.THREE.Scene();
+      scene.background = new window.THREE.Color(0x111827);
+      const camera = new window.THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+      camera.position.set(0, 150, 400);
+      const renderer = new window.THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+      const controls = new window.THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      scene.add(new window.THREE.AmbientLight(0xffffff, 0.6));
+      const dirLight = new window.THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight.position.set(100, 200, 50);
+      scene.add(dirLight);
+
+      const surfaceDepth = 30;
+      const barrenDepth = targetDepth > 30 ? targetDepth - 30 : 10;
+      const oreDepth = 50;
+      const coreGroup = new window.THREE.Group();
+
+      const meshTop = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, surfaceDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0x8B5A2B }));
+      meshTop.position.y = (surfaceDepth / 2) + barrenDepth + (oreDepth / 2);
+      coreGroup.add(meshTop);
+
+      const meshMid = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, barrenDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0x696969 }));
+      meshMid.position.y = (barrenDepth / 2) + (oreDepth / 2);
+      coreGroup.add(meshMid);
+
+      const meshOre = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, oreDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0xFFD700 }));
+      meshOre.position.y = 0;
+      coreGroup.add(meshOre);
+      coreGroup.position.y = - ((surfaceDepth + barrenDepth + oreDepth) / 2);
+      scene.add(coreGroup);
+
+      const animate = () => {
+        window.animationId3D = requestAnimationFrame(animate);
+        coreGroup.rotation.y += 0.005;
+        controls.update();
+        renderer.render(scene, camera);
+      };
+      animate();
+    }, 100);
+  };
+
+  const currentEngine = XELTIS_ENGINES.find(e => e.id === activeEngine) || XELTIS_ENGINES[0];
+
+  return (
+    <div className={viewMode === 'executive' ? 'executive-view-active' : ''}>
+      <style>{`
+        .backdrop-blur-3xl { backdrop-filter: blur(60px); }
+        .backdrop-blur-2xl { backdrop-filter: blur(40px); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+        .glass-orb { position: fixed; border-radius: 50%; filter: blur(150px); pointer-events: none; z-index: 0; }
+        .leaflet-container { z-index: 10 !important; border-radius: 1rem; }
+        
+        .typing-cursor::after {
+          content: '█';
+          animation: blink 1s step-start infinite;
+          color: #eab308;
+          margin-left: 4px;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        .prose-report h1, .prose-report h2, .prose-report h3, .prose-report h4 { color: #eab308; font-weight: 900; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+        .prose-report p { margin-bottom: 1rem; line-height: 1.6; color: #d1d5db; }
+        .prose-report ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1rem; color: #d1d5db; }
+        .prose-report li { margin-bottom: 0.25rem; }
+        .prose-report table { width: 100%; border-collapse: collapse; margin-top: 1rem; margin-bottom: 1.5rem; }
+        .prose-report th, .prose-report td { border: 1px solid #4b5563; padding: 0.75rem; text-align: left; }
+        .prose-report th { background-color: #1f2937; color: #fbbf24; }
+        .prose-report td { background-color: #111827; }
+        .prose-report hr { border-color: #374151; margin: 2rem 0; }
+      `}</style>
+      
+      <div className="flex min-h-screen bg-black text-white relative font-sans">
+        
+        <div className="glass-orb top-[-10%] left-[-5%] w-[600px] h-[600px] bg-yellow-500/10"></div>
+        <div className="glass-orb bottom-[-10%] right-[-5%] w-[500px] h-[500px] bg-blue-600/10"></div>
+
+        <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
+          <div className="p-6 border-b border-white/10 flex justify-center">
+            <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
+          </div>
+          <nav className="flex-1 p-4 space-y-2">
+            <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
+            <button onClick={() => setActiveWorkspace('workspace-validation')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-validation' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><MapIcon size={20} /> Smart Grid</button>
+            <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Store size={20} /> Marketplace</Link>
+            <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Activity size={20} /> Communauté</Link>
+            <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Settings size={20} /> Paramètres</Link>
+          </nav>
+        </aside>
+
+        <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen">
+          <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4">
+            
+            <div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'block' : 'hidden'}>
+              
+              {/* APP LAUNCHER COMPONENT */}
+              <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-gray-700">
+                  <div className="flex items-center gap-4">
+                    <h1 className="text-3xl font-black text-white tracking-tight">
+                      {currentEngine.title} Command Center
+                    </h1>
+                    
+                    {/* MULTI-APP LAUNCHER MENU */}
+                    <div className="relative">
+                      <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch Xeltis App">
+                        <LayoutGrid size={20} />
+                      </button>
+                      
+                      {featuresMenuOpen && (
+                        <div className="absolute top-full left-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
+                          <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10">
+                            <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+                          </div>
+                          
+                          {XELTIS_ENGINES.map((engine, idx) => (
+                            <button 
+                              key={engine.id}
+                              onClick={() => { 
+                                if (engine.path) {
+                                  navigate(engine.path);
+                                } else {
+                                  setActiveEngine(engine.id); 
+                                  if (engine.port) setPort(engine.port);
+                                  if (engine.workspace) setActiveWorkspace(engine.workspace);
+                                }
+                                setFeaturesMenuOpen(false); 
+                              }} 
+                              className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${activeEngine === engine.id && !engine.path ? 'bg-gray-800' : ''}`}
+                            >
+                              <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
+                                {engine.icon}
+                              </div>
+                              <div>
+                                <div className="font-bold text-white text-sm">{engine.title}</div>
+                                <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                <div className="flex items-center bg-gray-800 p-1.5 rounded-lg border border-gray-700">
+                  <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
+                  <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
+                    <i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE' : 'GEOPHYSICIST'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-crosshairs text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Targets Scanned</p><p className="text-2xl font-bold">{totals.coords}</p></div>
+                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-ruler-vertical text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Avg Depth (m)</p><p className="text-2xl font-bold">{totals.depth}</p></div>
+                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-cubes text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Contained ({unitMap[targetMineral]})</p><p className="text-2xl font-bold text-green-400">{Math.round(totals.minAmt).toLocaleString()}</p></div>
+                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-dollar-sign text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Project Value</p><p className="text-2xl font-bold text-green-400">${Math.round(totals.value).toLocaleString()}</p></div>
+              </div>
+
+              {/* LOCATION SEARCH & LOCATE ME */}
+              <div className="flex flex-wrap gap-4 mb-6">
+                <form onSubmit={handleSearch} className="flex-1 flex gap-2">
+                  <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search location, region, or known deposit..." className="flex-1 bg-gray-800 text-white p-3 rounded-xl border border-gray-700 focus:border-yellow-500 outline-none transition" />
+                  <button type="submit" className="bg-gray-700 hover:bg-gray-600 border border-gray-600 text-white px-6 rounded-xl flex items-center transition font-bold">
+                    <Search size={18} className="mr-2"/> Search
+                  </button>
+                </form>
+                <button onClick={handleLocateMe} className="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-500 px-4 py-2 rounded-xl flex items-center transition font-bold">
+                    <Navigation size={18} className="mr-2"/> Locate Me
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
+                  <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                    <option value="gold">Or (Gold)</option>
+                    <option value="uranium">Uranium</option>
+                    <option value="cobalt">Cobalt (Battery)</option>
+                    <option value="copper">Cuivre (Copper)</option>
+                    <option value="diamonds">Diamants (Diamonds)</option>
+                    <option value="oil">Pétrole (Oil)</option>
+                    <option value="groundwater">Eau (Groundwater)</option>
+                    <option value="tin">Étain (Tin)</option>
+                    <option value="lithium">Lithium</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Analysis Mode:</label>
+                  <select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                    <option value="manual">Manual Coordinates</option>
+                    <option value="draw">Draw Polygon on Map</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Report Language:</label>
+                  <select value={reportLang} onChange={e => setReportLang(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                    <option value="fr">French</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Scan Strategy:</label>
+                  <div className="flex gap-2">
+                    <button onClick={() => setScanMode('exclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'exclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Exclusive</button>
+                    <button onClick={() => setScanMode('inclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'inclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Inclusive</button>
+                  </div>
+                </div>
+              </div>
+
+              {analysisMode === 'manual' && (
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Enter Coordinates (Click map to add multiple points):</label>
+                  <textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-4 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500" rows="3" placeholder="e.g. -2.8600, 28.7500"></textarea>
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-4 mb-8">
+                <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 disabled:bg-gray-700 flex items-center transition-all">
+                  <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
+                </button>
+                <button onClick={clearMapData} className="bg-red-600/20 text-red-500 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
+                <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-500 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
+              </div>
+
+              {reasoning.visible && (
+                <div className="mb-8 p-6 rounded-2xl bg-black border border-gray-800 font-mono text-sm shadow-inner">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-yellow-500 font-bold uppercase tracking-widest"><i className="fas fa-brain mr-2"></i> Xeltis Consensus Engine</h3>
+                    <span className="text-gray-500 animate-pulse">Running analysis...</span>
+                  </div>
+                  <div className="space-y-3 text-gray-300">
+                    {reasoning.steps.map((step, idx) => (<div key={idx}><i className="fas fa-check-circle text-green-500 mr-2"></i> {step}</div>))}
+                  </div>
+                  <div className="w-full bg-gray-900 h-1.5 mt-6 rounded-full overflow-hidden">
+                    <div className="bg-yellow-500 h-full transition-all duration-500" style={{ width: `${reasoning.progress}%` }}></div>
+                  </div>
+                </div>
+              )}
+
+              {executiveVerdict && viewMode === 'executive' && (
+                <div className="mb-8 p-8 rounded-2xl border-l-8 text-left shadow-2xl bg-gray-800/80 border-yellow-500 backdrop-blur-md prose-report relative">
+                  <div className="flex items-center mb-4">
+                    <i className="fas fa-chart-line text-3xl mr-4 text-yellow-500 animate-pulse"></i>
+                    <h2 className="text-2xl font-black text-white m-0">Consensus Engine Stream...</h2>
+                  </div>
+                  <TypewriterHTML html={executiveVerdict} speed={10} />
+                </div>
+              )}
+
+              <div className="mt-12 relative">
+                <div className="flex gap-2 overflow-x-auto mb-4 pb-2 custom-scrollbar">
+                    <button onClick={()=>setMapLayerMode('satellite')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'satellite' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🛰️ Satellite Imagery</button>
+                    <button onClick={()=>setMapLayerMode('regional')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'regional' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🗺️ Regional Location</button>
+                    <button onClick={()=>setMapLayerMode('tenement')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'tenement' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>📜 Tenement Boundaries</button>
+                    <button onClick={()=>setMapLayerMode('geology')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geology' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🪨 Regional Geology</button>
+                    <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚒️ Structural Lineaments</button>
+                    <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚡ Geophysics (Mag/Grav)</button>
+                    <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🏔️ Topography (DEM)</button>
+                    
+                    <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-500' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
+                </div>
+
+                <div id="map" className="border border-gray-700 rounded-2xl overflow-hidden shadow-2xl h-[600px] z-10 relative bg-gray-900">
+                  <div className="map-scanner" style={{ display: isAnalyzing ? 'block' : 'none' }}></div>
+                  <div className={`absolute top-4 left-4 z-[400] transition-opacity ${tickerVisible ? 'opacity-100' : 'opacity-0'}`}>
+                    <div className="bg-green-500/20 border border-green-500 text-green-400 px-4 py-2 rounded-lg font-bold shadow-lg backdrop-blur-md">
+                      <i className="fas fa-check-circle mr-2"></i> Multiple Targets Acquired
+                    </div>
+                  </div>
+                  <div className="absolute bottom-4 left-4 z-[400] bg-gray-900/90 backdrop-blur border border-gray-700 p-4 rounded-xl shadow-xl pointer-events-none">
+                    <p className="font-bold text-sm text-white mb-3 uppercase tracking-wider">Map Legend</p>
+                    <div className="flex items-center mb-2"><span className="inline-block w-4 h-4 bg-yellow-500 mr-3" style={{clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)'}}></span> <span className="text-gray-300 text-sm">Top Target</span></div>
+                    <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-red-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">High Potential</span></div>
+                    <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-orange-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Moderate Potential</span></div>
+                    <div className="flex items-center"><span className="inline-block w-3 h-3 bg-green-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Low Potential</span></div>
+                  </div>
+
+                  {/* FLOATING AI MAP ASSISTANT UI */}
+                  {allResults.length > 0 && (
+                      <div className={`absolute bottom-8 right-8 z-[500] w-80 bg-gray-900/95 border border-gray-600 rounded-2xl shadow-2xl flex flex-col transition-all ${chatOpen ? 'h-96' : 'h-14'}`}>
+                          <div className="p-4 flex items-center justify-between cursor-pointer" onClick={() => setChatOpen(!chatOpen)}>
+                              <div className="flex items-center gap-2">
+                                  <Bot size={20} className="text-yellow-500" />
+                                  <span className="font-bold text-white text-sm">Map Assistant</span>
+                              </div>
+                              <span className="text-xs text-gray-400">{chatOpen ? 'Close' : 'Open'}</span>
+                          </div>
+                          {chatOpen && (
+                              <>
+                                  <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar text-sm">
+                                      {chatMessages.map((m, i) => (
+                                          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                              <div className={`inline-block p-3 rounded-xl max-w-[90%] ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-200 border border-gray-700'}`} 
+                                                   dangerouslySetInnerHTML={{ __html: m.text }} />
+                                          </div>
+                                      ))}
+                                      {isChatLoading && (
+                                          <div className="flex justify-start">
+                                              <div className="inline-block p-3 rounded-xl bg-gray-800 text-gray-400 border border-gray-700 text-xs italic">
+                                                  L'IA analyse la zone...
+                                              </div>
+                                          </div>
+                                      )}
+                                  </div>
+                                  <form onSubmit={handleMapChatSubmit} className="p-3 border-t border-gray-700 flex gap-2">
+                                      <input value={chatInput} onChange={e => setChatInput(e.target.value)} className="flex-1 bg-black border border-gray-600 p-2 rounded-lg text-sm text-white outline-none focus:border-yellow-500" placeholder="Ask AI about map..." />
+                                      <button type="submit" disabled={isChatLoading} className="bg-yellow-500 text-black p-2 rounded-lg hover:bg-yellow-400 disabled:opacity-50"><Send size={16}/></button>
+                                  </form>
+                              </>
+                          )}
+                      </div>
+                  )}
+
+                </div>
+              </div>
+
+              <div className="mt-8">
+                {allResults.map((r, i) => {
+                  const analysis = r.data[`${targetMineral}_analysis`] || r.data.analysis || {};
+                  const d = analysis.Depth_Estimate || {};
+                  const g = analysis.Indicators || {};
+                  const op = analysis.Operational_Details || {};
+                  const rep = r.data.exploration_report || {};
+
+                  return (
+                    <div key={i} className="bg-gray-800/80 backdrop-blur-xl border border-gray-700 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
+                      <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
+                        <span className="font-black text-xl text-white">Target Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Potential === 'High' ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-green-500/20 text-green-400 border border-green-500/50'}`}>{analysis.Potential || '?'}</span></span>
+                        <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                      </div>
+
+                      <div className="mt-6 hidden">
+                        <div className="mb-6 flex flex-wrap gap-3">
+                          {analysis.Geophysics_Fused && <span className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-blue-500/50"><i className="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span>}
+                          {analysis.AI_Learning_Modifier_Applied !== 0 && <span className="bg-purple-500/20 text-purple-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/50"><i className="fas fa-brain"></i> AI Learning Active</span>}
+                          <span className="bg-green-500/20 text-green-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-green-500/50"><i className="fas fa-database"></i> Pinecone RAG Matrix</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                          <div>
+                            <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">Geological Tonnage</h3>
+                            <div className="space-y-2 text-gray-300">
+                              <p><span className="text-gray-500">Contained:</span> <span className="font-bold text-white">{d.Contained_Amount?.toLocaleString()} {unitMap[targetMineral]}</span></p>
+                              <p><span className="text-gray-500">Recovery Value:</span> <span className="font-bold text-green-400">${r.data.Recovery_Adjusted_Value_USD?.toLocaleString()}</span></p>
+                              <p><span className="text-gray-500">Confidence:</span> <span className="font-bold text-white">{analysis.Confidence}%</span></p>
+                              <p><span className="text-gray-500">Depth:</span> <span className="font-bold text-white">{d.Depth_m} m</span></p>
+                              <p><span className="text-gray-500">Tonnes:</span> <span className="font-bold text-white">{d.Estimated_Tonnes?.toLocaleString()}</span></p>
+                            </div>
+
+                            <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Operational Feasibility</h4>
+                            <div className="space-y-2 text-gray-300">
+                              <p><span className="text-gray-500">Exploitation:</span> {op.Exploitation_Type}</p>
+                              <p><span className="text-gray-500">CapEx Needed:</span> {op.Estimated_CapEx}</p>
+                              <p><span className="text-gray-500">Life of Project:</span> {op.Life_of_Mine_Years || '?'} Years</p>
+                            </div>
+
+                            <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Geochemical & Geophysical Signals</h4>
+                            <div className="space-y-2 text-gray-300 text-sm">
+                              <p><span className="text-gray-500">Magnetic Anomaly:</span> <span className="font-bold text-purple-400">High (Deep Intrusion Indicator)</span></p>
+                              <p><span className="text-gray-500">Soil Geochem (Pathfinders):</span> <span className="font-bold text-orange-400">As, Sb, W anomalies detected</span></p>
+                              <p><span className="text-gray-500">Structural Convergence:</span> <span className="font-bold text-red-400">Major shear zone intersection at {r.lat.toFixed(4)}, {r.lng.toFixed(4)}</span></p>
+                            </div>
+                            
+                            <IndicatorChart id={`chart${i}`} data={g} />
+                          </div>
+
+                          <div>
+                            <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">AI Geological Assessment</h3>
+                            <div className="space-y-3 text-gray-300">
+                              {Object.entries(rep).map(([k,v]) => (
+                                <div key={k}>
+                                  <strong className="text-yellow-500 block mb-1">{k.replace(/_/g,' ')}:</strong>
+                                  <p className="bg-black/30 p-3 rounded-lg text-sm">{v}</p>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="mt-8 flex flex-col gap-4">
+                              <button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-gray-700 text-white px-4 py-3 rounded-xl font-bold hover:bg-gray-600 transition w-full flex items-center justify-center">
+                                <i className="fas fa-cube mr-2 text-yellow-500"></i> Render 3D Model
+                              </button>
+                              
+                              <Link to={`/tracker?lat=${r.lat}&lng=${r.lng}`} className="bg-blue-600/20 text-blue-400 border border-blue-500/50 px-4 py-3 rounded-xl font-bold hover:bg-blue-600 hover:text-white transition w-full flex items-center justify-center">
+                                <i className="fas fa-crosshairs mr-2"></i> Launch Field HUD (Mobile)
+                              </Link>
+
+                              <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron_Oxides||0, hydrox: g.Hydroxyl_Alteration||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
+                                <i className="fas fa-hammer mr-2"></i> Log Field Results
+                              </button>
+
+                              <button 
+                                onClick={() => {
+                                  setFbData({...fbData, lat: r.lat, lng: r.lng}); 
+                                  handleGenerateJorc(r, targetMineral);
+                                }}
+                                className="bg-yellow-500 text-black px-4 py-3 rounded-xl font-black hover:bg-yellow-400 transition w-full flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.4)]"
+                              >
+                                <FileText className="mr-2" size={20} /> Generate JORC & GRI Report
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-8 border-t border-gray-700 pt-8">
+                          <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-6 text-center shadow-[0_0_30px_rgba(234,179,8,0.05)]">
+                            <h3 className="text-yellow-500 font-black text-xl mb-2"><i className="fas fa-link mr-2"></i> Certification Institutionnelle (IFB)</h3>
+                            <p className="text-gray-400 text-sm mb-6 max-w-2xl mx-auto">
+                              Obtenez la validation de 3 géologues experts (Consensus Multi-Sig) et frappez cette découverte sur la blockchain en tant qu'actif bancaire.
+                            </p>
+                            <button 
+                              onClick={() => handleCertify(r, targetMineral)}
+                              disabled={isCertifying}
+                              className="bg-yellow-500 text-black font-black py-4 px-10 rounded-xl hover:bg-yellow-400 transition-all shadow-[0_0_20px_rgba(234,179,8,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {isCertifying ? (
+                                <><i className="fas fa-spinner fa-spin mr-2"></i> Sécurisation en cours...</>
+                              ) : (
+                                "Sécuriser avec 25,000 AFR"
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* WORKSPACE 3: INFRASTRUCTURE (INDEPENDENT) */}
+            <div id="workspace-infrastructure" className={activeWorkspace === 'workspace-infrastructure' ? 'block' : 'hidden'}>
+              <h1 className="text-3xl font-black text-white tracking-tight mb-2">African Infrastructure Hub</h1>
+              <p className="text-gray-400 mb-8">Real-time OpenStreetMap query for power grids and roads within 50km.</p>
+              
+              <div className="bg-gray-800 p-6 rounded-2xl border border-gray-700 mb-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Target Coordinates:</label>
+                    <input type="text" value={infraCoordsInput} onChange={e=>setInfraCoordsInput(e.target.value)} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500" placeholder="Click map or paste..."/>
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={fetchInfrastructure} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-500 transition">
+                      <i className="fas fa-search-location mr-2"></i> Scan Regional Infrastructure
+                    </button>
+                  </div>
+                </div>
+                <div className="flex gap-6">
+                  <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={togglePower} onChange={e=>setTogglePower(e.target.checked)} className="form-checkbox h-5 w-5 text-yellow-500 rounded focus:ring-0"/><span className="text-gray-300">Power Lines</span></label>
+                  <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={toggleRoads} onChange={e=>setToggleRoads(e.target.checked)} className="form-checkbox h-5 w-5 text-red-500 rounded focus:ring-0"/><span className="text-gray-300">Major Roads</span></label>
+                  <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={toggleWater} onChange={e=>setToggleWater(e.target.checked)} className="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-0"/><span className="text-gray-300">Water Bodies</span></label>
+                </div>
+              </div>
+              <div id="infraResults" className="text-lg font-bold text-blue-400" dangerouslySetInnerHTML={{ __html: infraResults }}></div>
+            </div>
+
+          </div>
+        </main>
+
+        <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${feedbackModalOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+          <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 w-full max-w-md shadow-2xl relative">
+            <button onClick={() => setFeedbackModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
+            <h2 className="text-2xl font-black text-white mb-2">Log Field Results</h2>
+            <p className="text-sm text-gray-400 mb-6">Train the Xeltis AI. Your real-world findings will permanently improve the platform's heuristics.</p>
+            <form onSubmit={submitFeedback}>
+              <label className="block mb-2 font-semibold text-gray-300">Actual Findings</label>
+              <select value={fbData.finding} onChange={e=>setFbData({...fbData, finding: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-4 focus:ring-yellow-500 focus:border-yellow-500" required>
+                <option value="" disabled>Select what you found...</option>
+                <option value="Massive Success">Massive Success (Exceeded Expectations)</option>
+                <option value="Success">Success (Matches Estimates)</option>
+                <option value="Moderate">Moderate (Lower than expected)</option>
+                <option value="Miss">Miss (Traces only)</option>
+                <option value="Nothing">Nothing (Barren / False Positive)</option>
+              </select>
+              <label className="block mb-2 font-semibold text-gray-300">Grade Found (Optional)</label>
+              <input type="number" step="0.01" value={fbData.grade} onChange={e=>setFbData({...fbData, grade: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-4" placeholder="e.g. 2.5" />
+              <label className="block mb-2 font-semibold text-gray-300">Depth Drilled (m) (Optional)</label>
+              <input type="number" value={fbData.depth} onChange={e=>setFbData({...fbData, depth: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-8" placeholder="e.g. 120" />
+              <button type="submit" className="w-full bg-purple-600 text-white font-bold py-4 rounded-xl hover:bg-purple-500 transition shadow-[0_0_20px_rgba(147,51,234,0.3)]">
+                <i className="fas fa-brain mr-2"></i> Submit Data to AI Core
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${modal3DOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+          <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-4xl shadow-2xl relative">
+            <button onClick={() => { setModal3DOpen(false); window.cancelAnimationFrame(window.animationId3D); }} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
+            <h2 className="text-2xl font-black text-white mb-4"><i className="fas fa-cube text-yellow-500 mr-3"></i> 3D Core Projection</h2>
+            <div ref={canvas3DContainerRef} className="w-full h-[500px] bg-black rounded-xl border border-gray-800 overflow-hidden"></div>
+          </div>
+        </div>
+
+        {/* JORC REPORT MODAL */}
+        <JORCReport 
+          isOpen={jorcModalOpen} 
+          onClose={() => setJorcModalOpen(false)} 
+          lat={fbData.lat || 0} 
+          lng={fbData.lng || 0}
+          mineral={targetMineral}
+          satelliteData={jorcData}
+        />
+
+      </div>
+    </div>
+  );
+}

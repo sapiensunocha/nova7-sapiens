@@ -1,0 +1,126 @@
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+
+// Import all our Pages
+import Home from './pages/Home';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import EmailVerification from './pages/EmailVerification';
+import Confirmation from './pages/Confirmation';
+
+// Protected App Pages
+import SmartGridMap from './pages/SmartGridMap';
+import Dashboard from './pages/Dashboard';
+import Profile from './pages/Profile';
+import Community from './pages/Community';
+import Investment from './pages/Investment';
+import Resources from './pages/Resources';
+import Settings from './pages/Settings';
+
+// DEDICATED XELTIS ENGINE PAGES
+import Defense from './pages/Defense';
+import Operations from './pages/Operations';
+import Disaster from './pages/Disaster'; 
+import CarbonReport from './pages/CarbonReport'; // <-- CORRECTED EXACT FILE NAME
+
+// Legal Pages
+import PrivacyPolicy from './pages/PrivacyPolicy';
+import TermsOfService from './pages/TermsOfService';
+import UserDataDeletion from './pages/UserDataDeletion';
+
+// MOVED OUTSIDE: This fixes the "Cannot create components during render" error
+const ProtectedRoute = ({ session, children }) => {
+  if (!session) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+};
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Initialize Supabase globally
+    if (!window.supabaseClient && window.supabase) {
+      const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
+      window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    const supabase = window.supabaseClient;
+
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        setSession(data.session);
+        setLoading(false);
+      });
+
+      const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+        setSession(session);
+      });
+
+      return () => {
+        if (authListener && authListener.subscription) {
+          authListener.subscription.unsubscribe();
+        }
+      };
+    } else {
+      setTimeout(() => setLoading(false), 0);
+    }
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="h-screen w-screen bg-black flex flex-col items-center justify-center text-yellow-400 font-bold">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-400 mb-4"></div>
+        Initialisation de Xeltis Enterprise...
+      </div>
+    );
+  }
+
+  return (
+    <Router>
+      <Routes>
+        {/* PUBLIC ROUTES */}
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/email-verification" element={<EmailVerification />} />
+        <Route path="/confirmation" element={<Confirmation />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms-of-service" element={<TermsOfService />} />
+        <Route path="/user-data-deletion" element={<UserDataDeletion />} />
+
+        {/* PROTECTED ROUTES */}
+        <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute session={session}><Dashboard /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute session={session}><Profile /></ProtectedRoute>} />
+        <Route path="/community" element={<ProtectedRoute session={session}><Community /></ProtectedRoute>} />
+        <Route path="/investment" element={<ProtectedRoute session={session}><Investment /></ProtectedRoute>} />
+        <Route path="/resources" element={<ProtectedRoute session={session}><Resources /></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute session={session}><Settings /></ProtectedRoute>} />
+
+        {/* DEDICATED XELTIS ROUTES */}
+        <Route path="/defense" element={<ProtectedRoute session={session}><Defense /></ProtectedRoute>} />
+        <Route path="/operations" element={<ProtectedRoute session={session}><Operations /></ProtectedRoute>} />
+        <Route path="/disaster" element={<ProtectedRoute session={session}><Disaster /></ProtectedRoute>} /> 
+        
+        {/* CARBON ROUTE */}
+        <Route 
+          path="/carbon" 
+          element={
+            <ProtectedRoute session={session}>
+              <CarbonReport isOpen={true} onClose={() => window.location.href = '/map'} />
+            </ProtectedRoute>
+          } 
+        /> 
+
+        {/* FALLBACK ROUTE */}
+        <Route path="*" element={<Navigate to={session ? "/map" : "/login"} replace />} />
+      </Routes>
+    </Router>
+  );
+}

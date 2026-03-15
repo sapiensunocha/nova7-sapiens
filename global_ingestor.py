@@ -1,0 +1,422 @@
+import os
+import json
+import time
+import logging
+import requests
+import re
+from supabase import create_client, Client
+from groq import Groq
+from google import genai
+from google.genai import types
+from dotenv import load_dotenv
+from ddgs import DDGS 
+
+# 1. LOAD ENVIRONMENT VARIABLES
+load_dotenv()
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
+
+SUPABASE_URL = os.getenv('SUPABASE_URL')
+SUPABASE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY') 
+GROQ_API_KEY = os.getenv('GROQ_API_KEY')
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+GOOGLE_API_KEY = os.getenv('Google_Custom_Search_API_Key')
+GOOGLE_CX = os.getenv('GOOGLE_CX')
+
+if not SUPABASE_KEY or not SUPABASE_URL:
+    raise ValueError("❌ SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing!")
+
+# Setup Clients
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+groq_client = None
+if GROQ_API_KEY:
+    groq_client = Groq(api_key=GROQ_API_KEY)
+
+# Modern Google GenAI Client
+gemini_client = None
+if GEMINI_API_KEY:
+    gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+
+# ---------------------------------------------------------
+# CRAWLER SETTINGS
+# ---------------------------------------------------------
+START_YEAR = 1998 # <--- Resuming exactly where it crashed!
+END_YEAR = 2026
+MINERALS = "gold copper cobalt diamonds uranium lithium tin tantalum tungsten oil"
+
+GOOGLE_SEARCH_USAGE = 0 
+GOOGLE_SEARCH_LIMIT = 90
+
+# Focused ONLY on DRC for your immediate customers!
+TARGET_COUNTRIES = [
+    "Democratic Republic of Congo"
+]
+
+COUNTRY_LANGS = {
+    "Democratic Republic of Congo": "French", "Mali": "French",
+    "Angola": "Portuguese", "Brazil": "Portuguese",
+    "Russia": "Russian", "Kazakhstan": "Russian",
+    "Chile": "Spanish", "Peru": "Spanish", "Mexico": "Spanish",
+    "China": "Chinese"
+}
+
+def get_local_geo_terms(country):
+    lang = COUNTRY_LANGS.get(country, "English")
+    if lang == "French": return "géologie minier"
+    if lang == "Spanish": return "geología minería"
+    if lang == "Portuguese": return "geologia mineração"
+    if lang == "Russian": return "геология месторождение"
+    return "geology mining"
+
+# ---------------------------------------------------------
+# SCHEMA SANITIZATION ALLOW-LIST
+# ---------------------------------------------------------
+VALID_COLUMNS = [
+    "title", "source_url", "publication_date", "authors", "raw_text_content", 
+    "reputation_level", "institution_name", "country", "region_province", "district_local_area", 
+    "latitude", "longitude", "elevation", "map_sheet_grid_reference",
+    "geological_formation_name", "rock_types_lithology", "host_rock_type", 
+    "age_of_formation", "stratigraphy_description", "depth_to_bedrock_est",
+    "tectonic_plate", "tectonic_setting_type", "distance_to_plate_boundary_km", "major_tectonic_province", 
+    "craton_presence", "mobile_belt_presence", "orogeny_event_name", "orogenic_age_my", 
+    "orogenic_belt_distance_km", "orogenic_mineralization_potential", "metamorphic_grade", 
+    "compression_collision_evidence", "rift_zone_presence", "rift_type", 
+    "distance_to_rift_fault_km", "sedimentary_basin_presence", "basin_type", "basin_age_my",
+    "volcanic_province", "volcanic_rock_type", "distance_to_volcano_km", "volcanic_age_my", 
+    "hydrothermal_system_evidence", "magmatic_intrusion_presence", "intrusion_type",
+    "structural_features", "major_fault_presence", "faults_present", "fault_type", 
+    "fault_directions", "distance_to_major_fault_km", "fracture_density", "shear_zone_presence", 
+    "fold_structure_type", "river_bed_around", "paleo_channel_indicators", "outcrop_presence", 
+    "visible_mineralization", "type_of_surface_mineral", "mineral_alteration_zones", 
+    "hydrothermal_alteration_type", "hot_springs_presence", "geothermal_gradient_c_km", 
+    "fluid_inclusion_evidence", "deposit_model_type", "ore_fluid_source", "metal_association_pattern", 
+    "alteration_halo_size_km", "color_indicators", "weathering_characteristics", 
+    "sample_id", "sample_type", "mineral_type_detected", "primary_commodity", "secondary_commodities", 
+    "concentration_ppm", "concentration_percent", "trace_elements_detected", 
+    "ph_level", "organic_content_percent", "assay_method", "lab_name", "quality_control_result",
+    "geophysical_survey_type", "magnetic_anomaly", "gravity_anomaly", 
+    "electromagnetic_conductivity", "resistivity_reading", "seismic_indicator",
+    "sampling_method", "sample_depth", "sample_weight", "date_collected", "collected_by", 
+    "drill_hole_id", "drill_method", "hole_depth", "mineral_intercept_depth", 
+    "intercept_length", "grade_of_ore_intercept", "estimated_ore_volume", 
+    "estimated_ore_tonnage", "average_grade", "economic_cutoff_grade", "confidence_level",
+    "historical_mining_presence", "past_mine_name", "distance_to_past_mine_km", 
+    "past_production_mineral", "past_production_volume", "year_mining_started", "year_mining_ended",
+    "artisanal_mining_activity", "asm_mineral_type", "estimated_asm_workers", 
+    "active_asm_sites_nearby", "asm_intensity", "alluvial_mineral_presence", 
+    "heavy_mineral_concentrates", "stream_gold_presence", "local_mineral_trade_activity", 
+    "reported_mineral_discoveries_nearby", 
+    "previous_geological_survey_conducted", "previous_exploration_company", 
+    "previous_drilling_conducted", "number_of_drill_holes", "previous_resource_estimate",
+    "mineral_system_type_match", "geological_favorability_score", "exploration_priority_rank",
+    "distance_to_road_km", "distance_to_water_km", "terrain_type", "protected_area_status", 
+    "land_ownership", "environmental_sensitivity", "social_demographic_details", "exploration_license_id", 
+    "license_holder", "license_expiry_date", "mining_rights_status", "estimated_extraction_cost", 
+    "market_price_of_mineral", "infrastructure_availability", "estimated_profitability",
+    "minerals_present", "exploration_status", "recommended_next_step", "notes_observations",
+    "geological_tags"
+]
+
+# ---------------------------------------------------------
+# TIER 4: CUSTOM PYTHON HEURISTIC FALLBACK
+# ---------------------------------------------------------
+def custom_heuristic_extractor(document):
+    # Added string conversion to prevent NoneType crashes
+    text = str(document.get('raw_text') or '').lower()
+    found_minerals = [m for m in ["gold", "copper", "cobalt", "diamonds", "tin", "zinc", "lithium", "uranium"] if m in text]
+    found_rocks = [r for r in ["granite", "basalt", "schist", "quartz", "pegmatite", "kimberlite", "gneiss"] if r in text]
+    
+    return {
+        "title": document.get('title', ''),
+        "source_url": document.get('source_url', ''),
+        "publication_date": document.get('publication_year', None),
+        "authors": document.get('authors', []),
+        "raw_text_content": document.get('raw_text', ''),
+        "primary_commodity": found_minerals[0] if found_minerals else None,
+        "secondary_commodities": ", ".join(found_minerals[1:]) if len(found_minerals) > 1 else None,
+        "rock_types_lithology": found_rocks,
+        "faults_present": "fault" in text or "shear" in text or "fracture" in text,
+        "craton_presence": "craton" in text,
+        "orogeny_event_name": "pan-african" if "pan-african" in text else "kibaran" if "kibaran" in text else None,
+        "historical_mining_presence": "historical" in text or "past production" in text or "ancient" in text,
+        "artisanal_mining_activity": "artisanal" in text or "asm" in text or "creuseur" in text,
+        "minerals_present": len(found_minerals) > 0,
+        "notes_observations": "Extracted via Custom Python Heuristic (AI APIs Unavailable)."
+    }
+
+# ---------------------------------------------------------
+# THE WATERFALL AI EXTRACTION ENGINE
+# ---------------------------------------------------------
+def extract_schema_via_waterfall(document):
+    # FIXED: Safely handling missing titles to prevent crashes
+    safe_title = str(document.get('title') or 'Untitled Document')
+    logging.info(f"🧠 Extracting data for: {safe_title[:40]}...")
+    
+    prompt = f"""
+    You are an expert geological data extraction AI. Read the following text. 
+    CRITICAL: Translate into English/French if necessary and extract into a STRICT JSON object.
+    Use null or "" if missing. Map exactly to these keys:
+    
+    TEXT: {document.get('raw_text', '')}
+    
+    OUTPUT STRICT JSON:
+    "reputation_level", "institution_name", "country", "region_province", "district_local_area", 
+    "latitude" (float), "longitude" (float), "elevation" (float), "map_sheet_grid_reference",
+    "geological_formation_name", "rock_types_lithology" (array), "host_rock_type", 
+    "age_of_formation", "stratigraphy_description", "depth_to_bedrock_est" (float),
+    "tectonic_plate", "tectonic_setting_type", "distance_to_plate_boundary_km" (float), "major_tectonic_province", 
+    "craton_presence" (boolean), "mobile_belt_presence" (boolean), "orogeny_event_name", "orogenic_age_my" (float), 
+    "orogenic_belt_distance_km" (float), "orogenic_mineralization_potential", "metamorphic_grade", 
+    "compression_collision_evidence" (boolean), "rift_zone_presence" (boolean), "rift_type", 
+    "distance_to_rift_fault_km" (float), "sedimentary_basin_presence" (boolean), "basin_type", "basin_age_my" (float),
+    "volcanic_province", "volcanic_rock_type", "distance_to_volcano_km" (float), "volcanic_age_my" (float), 
+    "hydrothermal_system_evidence" (boolean), "magmatic_intrusion_presence" (boolean), "intrusion_type",
+    "structural_features", "major_fault_presence" (boolean), "faults_present" (boolean), "fault_type", 
+    "fault_directions", "distance_to_major_fault_km" (float), "fracture_density", "shear_zone_presence" (boolean), 
+    "fold_structure_type", "river_bed_around", "paleo_channel_indicators", "outcrop_presence" (boolean), 
+    "visible_mineralization" (boolean), "type_of_surface_mineral", "mineral_alteration_zones" (array), 
+    "hydrothermal_alteration_type", "hot_springs_presence" (boolean), "geothermal_gradient_c_km" (float), 
+    "fluid_inclusion_evidence" (boolean), "deposit_model_type", "ore_fluid_source", "metal_association_pattern", 
+    "alteration_halo_size_km" (float), "color_indicators", "weathering_characteristics", 
+    "sample_id", "sample_type", "mineral_type_detected", "primary_commodity", "secondary_commodities", 
+    "concentration_ppm" (float), "concentration_percent" (float), "trace_elements_detected" (array), 
+    "ph_level" (float), "organic_content_percent" (float), "assay_method", "lab_name", "quality_control_result",
+    "geophysical_survey_type", "magnetic_anomaly" (float), "gravity_anomaly" (float), 
+    "electromagnetic_conductivity" (float), "resistivity_reading" (float), "seismic_indicator",
+    "sampling_method", "sample_depth" (float), "sample_weight" (float), "date_collected", "collected_by", 
+    "drill_hole_id", "drill_method", "hole_depth" (float), "mineral_intercept_depth" (float), 
+    "intercept_length" (float), "grade_of_ore_intercept" (float), "estimated_ore_volume" (float), 
+    "estimated_ore_tonnage" (float), "average_grade" (float), "economic_cutoff_grade" (float), "confidence_level",
+    "historical_mining_presence" (boolean), "past_mine_name", "distance_to_past_mine_km" (float), 
+    "past_production_mineral", "past_production_volume" (float), "year_mining_started" (int), "year_mining_ended" (int),
+    "artisanal_mining_activity" (boolean), "asm_mineral_type", "estimated_asm_workers" (int), 
+    "active_asm_sites_nearby" (int), "asm_intensity", "alluvial_mineral_presence" (boolean), 
+    "heavy_mineral_concentrates" (boolean), "stream_gold_presence" (boolean), "local_mineral_trade_activity" (boolean), 
+    "reported_mineral_discoveries_nearby", 
+    "previous_geological_survey_conducted" (boolean), "previous_exploration_company", 
+    "previous_drilling_conducted" (boolean), "number_of_drill_holes" (int), "previous_resource_estimate" (boolean),
+    "mineral_system_type_match" (boolean), "geological_favorability_score" (float), "exploration_priority_rank",
+    "distance_to_road_km" (float), "distance_to_water_km" (float), "terrain_type", "protected_area_status", 
+    "land_ownership", "environmental_sensitivity", "social_demographic_details", "exploration_license_id", 
+    "license_holder", "license_expiry_date", "mining_rights_status", "estimated_extraction_cost" (float), 
+    "market_price_of_mineral" (float), "infrastructure_availability", "estimated_profitability",
+    "minerals_present" (boolean), "exploration_status", "recommended_next_step", "notes_observations",
+    "geological_tags" (array)
+    """
+
+    data = None
+
+    if groq_client and not data:
+        try:
+            res = groq_client.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model="llama-3.3-70b-versatile", response_format={"type": "json_object"}, temperature=0.1
+            )
+            data = json.loads(res.choices[0].message.content)
+            logging.info("   -> Success: Groq")
+        except Exception:
+            logging.warning(f"   -> ⚠️ Groq Failed (Rate Limit). Swapping to Gemini...")
+
+    if gemini_client and not data:
+        try:
+            res = gemini_client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.1
+                )
+            )
+            data = json.loads(res.text)
+            logging.info("   -> Success: Gemini")
+        except Exception as e:
+            logging.warning(f"   -> ⚠️ Gemini Failed. Swapping to Local Ollama...")
+
+    if not data:
+        try:
+            res = requests.post('http://localhost:11434/api/generate', 
+                                json={"model": "llama3", "prompt": prompt, "format": "json", "stream": False}, 
+                                timeout=180)
+            if res.status_code == 200:
+                data = json.loads(res.json()['response'])
+                logging.info("   -> Success: Local Ollama")
+        except Exception:
+            logging.warning(f"   -> ⚠️ Ollama Offline. Falling back to Custom Heuristic Script...")
+
+    if not data:
+        data = custom_heuristic_extractor(document)
+        logging.info("   -> Success: Custom Python Script")
+
+    data["title"] = document.get("title", "")
+    data["source_url"] = document.get("source_url", "")
+    data["publication_date"] = document.get("publication_year", None)
+    data["authors"] = document.get("authors", [])
+    data["raw_text_content"] = document.get("raw_text", "")
+
+    return data
+
+# ---------------------------------------------------------
+# FETCH AND INGEST LOGIC 
+# ---------------------------------------------------------
+def fetch_openalex_reports(country, year, limit=5):
+    query = f"geology {country}"
+    url = "https://api.openalex.org/works"
+    params = {"search": query, "filter": f"publication_year:{year}", "per-page": limit}
+    headers = {"User-Agent": "mailto:mining_ai_platform@xeltis.com"}
+    
+    for attempt in range(2):
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=10)
+            if response.status_code == 429:
+                time.sleep(10 * (attempt + 1))
+                continue
+                
+            response.raise_for_status()
+            data = response.json()
+            documents = []
+            
+            for work in data.get('results', []):
+                abstract = work.get('abstract_inverted_index')
+                if not abstract: continue
+                words = max([max(positions) for positions in abstract.values()]) + 1
+                text_array = [""] * words
+                for word, positions in abstract.items():
+                    for pos in positions: text_array[pos] = word
+                documents.append({
+                    "title": work.get('title'), 
+                    "source_url": work.get('doi'),
+                    "publication_year": work.get('publication_year'),
+                    "authors": [a.get('author', {}).get('display_name') for a in work.get('authorships', [])],
+                    "raw_text": " ".join(text_array)
+                })
+            return documents
+        except Exception:
+            break
+    return []
+
+def fetch_fallback_web(country, search_type, year=None):
+    global GOOGLE_SEARCH_USAGE
+    
+    local_terms = get_local_geo_terms(country)
+    minerals = "gold copper cobalt diamonds lithium uranium tin"
+    
+    if search_type == "ancient":
+        query = f"{country} ancient historical mining {minerals}"
+        year_to_log = "Ancient Era"
+    else:
+        query = f"{country} {local_terms} {minerals} report {year}"
+        year_to_log = year
+        
+    documents = []
+    
+    # WEB TIER 1: DuckDuckGo 
+    try:
+        time.sleep(2)
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=3))
+            for result in results:
+                if len(result.get('body', '')) > 15:
+                    documents.append({
+                        "title": result.get('title', f'Report {country} {year_to_log}'),
+                        "source_url": result.get('href', ''),
+                        "publication_year": year if isinstance(year, int) else None, 
+                        "authors": ["DDG Web Extraction"], 
+                        "raw_text": result.get('body', '')
+                    })
+        if documents:
+            return documents
+    except Exception as e:
+        logging.warning(f"⚠️ DuckDuckGo failed. Shifting to Google Custom API...")
+
+    # WEB TIER 2: Google Custom Search API
+    if GOOGLE_API_KEY and GOOGLE_CX and GOOGLE_SEARCH_USAGE < GOOGLE_SEARCH_LIMIT:
+        logging.info(f"🌐 Using Google Custom Search ({GOOGLE_SEARCH_USAGE}/{GOOGLE_SEARCH_LIMIT} used today)")
+        url = "https://www.googleapis.com/customsearch/v1"
+        params = {
+            "key": GOOGLE_API_KEY,
+            "cx": GOOGLE_CX,
+            "q": query,
+            "num": 3
+        }
+        try:
+            res = requests.get(url, params=params, timeout=10)
+            GOOGLE_SEARCH_USAGE += 1
+            if res.status_code == 200:
+                data = res.json()
+                for item in data.get("items", []):
+                    snippet = item.get("snippet", "")
+                    if len(snippet) > 15:
+                        documents.append({
+                            "title": item.get('title', f'Report {country} {year_to_log}'),
+                            "source_url": item.get('link', ''),
+                            "publication_year": year if isinstance(year, int) else None, 
+                            "authors": ["Google API Extraction"], 
+                            "raw_text": snippet
+                        })
+        except Exception as e:
+            logging.error(f"❌ Google Custom API Error: {e}")
+
+    return documents
+
+def ingest_to_database(structured_data):
+    if not structured_data: return
+    
+    # SANITIZE: Strip hallucinated keys to prevent DB crashes
+    sanitized_data = {k: v for k, v in structured_data.items() if k in VALID_COLUMNS}
+    
+    try:
+        supabase.table('geo_document_matrix').insert(sanitized_data).execute()
+        logging.info("✅ Inserted row into Database.")
+    except Exception as e:
+        logging.error(f"❌ DB Insert Failed: {e}")
+
+def print_database_completeness_report(country, year):
+    logging.info(f"\n========== CHECKPOINT: {country} ({year}) ==========")
+    try:
+        total_res = supabase.table('geo_document_matrix').select("doc_id", count="exact").limit(1).execute()
+        total_rows = total_res.count
+        logging.info(f"TOTAL ROWS IN DATABASE SO FAR: {total_rows}")
+        
+        report = supabase.rpc('get_column_completeness').execute()
+        for row in report.data:
+            col_name = row['column_name']
+            count = row['non_null_count']
+            if count > 0: 
+                percentage = (count / total_rows) * 100
+                logging.info(f"   - {col_name.ljust(35)}: {count} rows ({percentage:.1f}%)")
+    except Exception as e:
+        pass
+    logging.info("========================================================\n")
+
+if __name__ == "__main__":
+    logging.info(f"🚀 INITIATING DUAL-WATERFALL CRAWL FOR {TARGET_COUNTRIES[0].upper()} ({START_YEAR}-{END_YEAR})")
+    
+    for country in TARGET_COUNTRIES:
+        
+        # Only run the Ancient script if we are starting fresh at 1980
+        if START_YEAR == 1980:
+            logging.info(f"\n📜 Scanning 2000-Year Ancient Archeomining History for: {country}")
+            ancient_docs = fetch_fallback_web(country, search_type="ancient")
+            for index, doc in enumerate(ancient_docs):
+                json_data = extract_schema_via_waterfall(doc)
+                ingest_to_database(json_data)
+                time.sleep(1.5)
+            
+        for year in range(START_YEAR, END_YEAR + 1):
+            logging.info(f"\n📍 Targeting: {country} | 📅 Year: {year}")
+            
+            docs = fetch_openalex_reports(country, year, limit=10)
+            if not docs: 
+                docs = fetch_fallback_web(country, search_type="modern", year=year)
+            if not docs: 
+                logging.info(f"⏭️ No data found at all for {country} in {year}. Skipping.")
+                continue
+                
+            for index, doc in enumerate(docs):
+                json_data = extract_schema_via_waterfall(doc)
+                ingest_to_database(json_data)
+                time.sleep(1.5) 
+                
+            print_database_completeness_report(country, year)
+            
+    logging.info("✅ DRC CRAWL COMPLETE.")

@@ -1,0 +1,729 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { LayoutDashboard, Map as MapIcon, Store, Activity, Settings, UserCircle, LogOut, Zap, Upload, BarChart2 } from 'lucide-react';
+// Xeltis Configuration
+const API_URL = '/api'; // Adjust to your GCP backend URL if needed
+const unitMap = {
+'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
+'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE'
+};
+// Sub-component to handle Chart.js rendering cleanly in React
+const IndicatorChart = ({ id, data }) => {
+const canvasRef = useRef(null);
+const chartInstance = useRef(null);
+useEffect(() => {
+if (canvasRef.current && window.Chart && data) {
+if (chartInstance.current) chartInstance.current.destroy();
+chartInstance.current = new window.Chart(canvasRef.current, {
+type: 'bar',
+data: {
+labels: Object.keys(data).map(k => k.replace(/_/g, ' ')),
+datasets: [{
+label: 'Spectral Indicators',
+data: Object.values(data),
+backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40']
+          }]
+        },
+options: {
+responsive: true,
+plugins: { title: { display: true, text: 'Geological Indicators' } },
+scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+return () => { if (chartInstance.current) chartInstance.current.destroy(); };
+  }, [data]);
+return <canvas id={id} ref={canvasRef} className="mt-4 spectral-indicators-chart"></canvas>;
+};
+export default function SmartGridMap() {
+// Global State
+const [activeWorkspace, setActiveWorkspace] = useState('workspace-validation');
+const [viewMode, setViewMode] = useState('executive');
+const [highContrast, setHighContrast] = useState(false);
+const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
+// Input States
+const [targetMineral, setTargetMineral] = useState('gold');
+const [analysisMode, setAnalysisMode] = useState('manual');
+const [reportLang, setReportLang] = useState('fr');
+const [scanMode, setScanMode] = useState('exclusive');
+const [coordsInput, setCoordsInput] = useState('');
+// Infrastructure States
+const [infraCoordsInput, setInfraCoordsInput] = useState('');
+const [infraResults, setInfraResults] = useState('');
+const [togglePower, setTogglePower] = useState(true);
+const [toggleRoads, setToggleRoads] = useState(true);
+const [toggleWater, setToggleWater] = useState(true);
+// Core App State
+const [isAnalyzing, setIsAnalyzing] = useState(false);
+const [heatmapVisible, setHeatmapVisible] = useState(true);
+const [allResults, setAllResults] = useState([]);
+const [totals, setTotals] = useState({ coords: 0, depth: 0, minAmt: 0, value: 0 });
+const [tickerVisible, setTickerVisible] = useState(false);
+const [reasoning, setReasoning] = useState({ visible: false, steps: [], progress: 0 });
+const [executiveVerdict, setExecutiveVerdict] = useState('');
+// Modals
+const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+const [fbData, setFbData] = useState({ lat: 0, lng: 0, conf: 0, iron: 0, hydrox: 0, finding: '', grade: '', depth: '' });
+const [modal3DOpen, setModal3DOpen] = useState(false);
+// Refs for Imperative DOM Libraries
+const mapRef = useRef(null);
+const drawnItemsRef = useRef(null);
+const activePolygonRef = useRef(null);
+const markersRef = useRef([]);
+const heatLayerRef = useRef(null);
+const infraLayerRef = useRef(null);
+const canvas3DContainerRef = useRef(null);
+// ─── INITIALIZATION ──────────────────────────────────────────────────
+useEffect(() => {
+if (highContrast) document.body.classList.add('high-contrast');
+else document.body.classList.remove('high-contrast');
+  }, [highContrast]);
+useEffect(() => {
+// Supabase Init
+if (window.supabase) {
+const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
+window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.supabaseClient.auth.getSession().then(({ data }) => {
+if (data?.session?.user) setCurrentUserEmail(data.session.user.email);
+      });
+    }
+// Leaflet Map Init
+if (!mapRef.current && window.L) {
+const map = window.L.map('map', { zoomControl: true }).setView([28.8833, -2.325], 13);
+window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(map);
+window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(map);
+window.L.control.scale().addTo(map);
+map.on('click', e => {
+const coords = `${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`;
+setCoordsInput(prev => prev ? `${prev}\n${coords}` : coords);
+setInfraCoordsInput(coords);
+      });
+// Drawing Controls
+drawnItemsRef.current = new window.L.FeatureGroup();
+map.addLayer(drawnItemsRef.current);
+if (window.L.Control.Draw) {
+const drawControl = new window.L.Control.Draw({
+edit: { featureGroup: drawnItemsRef.current },
+draw: { polygon: { allowIntersection: false, showArea: true }, rectangle: true, circle: false, marker: false, polyline: false, circlemarker: false }
+        });
+map.addControl(drawControl);
+map.on(window.L.Draw.Event.CREATED, function (e) {
+drawnItemsRef.current.clearLayers();
+drawnItemsRef.current.addLayer(e.layer);
+const latlngs = e.layer.getLatLngs()[0];
+const coords = latlngs.map(pt => [pt.lng, pt.lat]);
+coords.push([latlngs[0].lng, latlngs[0].lat]);
+activePolygonRef.current = coords;
+        });
+      }
+infraLayerRef.current = window.L.featureGroup().addTo(map);
+mapRef.current = map;
+    }
+  }, []);
+// ─── UTILITIES ──────────────────────────────────────────────────
+const showToast = (msg, type = "error") => {
+const div = document.createElement('div');
+div.className = `toast ${type}`;
+div.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-2"></i> ${msg}`;
+document.body.appendChild(div);
+setTimeout(() => div.remove(), 5000);
+  };
+const clearMapData = () => {
+if (drawnItemsRef.current) drawnItemsRef.current.clearLayers();
+activePolygonRef.current = null;
+setCoordsInput('');
+setAllResults([]);
+setExecutiveVerdict('');
+setTotals({ coords: 0, depth: 0, minAmt: 0, value: 0 });
+markersRef.current.forEach(m => mapRef.current.removeLayer(m));
+if (heatLayerRef.current) mapRef.current.removeLayer(heatLayerRef.current);
+  };
+const toggleAccordion = (e) => {
+const content = e.currentTarget.nextElementSibling;
+content.classList.toggle('open');
+const icon = e.currentTarget.querySelector('.fa-chevron-down');
+if (icon) icon.classList.toggle('fa-rotate-180');
+  };
+const handleHeatmapToggle = () => {
+if (!mapRef.current) return;
+if (heatmapVisible) {
+if (heatLayerRef.current) mapRef.current.removeLayer(heatLayerRef.current);
+    } else {
+if (heatLayerRef.current) heatLayerRef.current.addTo(mapRef.current);
+    }
+setHeatmapVisible(!heatmapVisible);
+  };
+// ─── PDF EXPORT ──────────────────────────────────────────────────
+const downloadSmartPDF = () => {
+if (!allResults.length) return showToast("No results to export");
+const doc = new window.jspdf.jsPDF();
+let y = 20;
+doc.setFontSize(18);
+doc.setFont("helvetica", "bold");
+doc.text(`Xeltis Exploration Report - ${targetMineral.toUpperCase()}`, 14, y); y += 8;
+doc.setFontSize(10);
+doc.setFont("helvetica", "normal");
+doc.setTextColor(100);
+doc.text(`Generated: ${new Date().toLocaleString()}`, 14, y); y += 12;
+doc.setFontSize(10);
+doc.setTextColor(220, 38, 38);
+doc.setFont("helvetica", "bold");
+doc.text("IMPORTANT LEGAL & EXPLORATION DISCLAIMER:", 14, y); y += 5;
+doc.setFont("helvetica", "normal");
+doc.setTextColor(80);
+const disclaimerText = "Xeltis utilizes predictive remote sensing and machine learning heuristics to identify surface anomalies and geological targets. Estimated values, depths, and grades are volumetric projections meant to guide exploration and de-risk early-stage operations. They are NOT certified financial resource estimates. Physical ground-truthing and core drilling are strictly required.";
+const splitDisclaimer = doc.splitTextToSize(disclaimerText, 180);
+doc.text(splitDisclaimer, 14, y);
+y += (splitDisclaimer.length * 5) + 10;
+doc.setTextColor(0);
+allResults.forEach((r, i) => {
+if (y > 240) { doc.addPage(); y = 20; }
+doc.setFontSize(14);
+doc.setFont("helvetica", "bold");
+doc.text(`Target ${i+1}: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`, 14, y); y += 8;
+doc.setFontSize(11);
+doc.setFont("helvetica", "normal");
+const analysis = r.data[`${targetMineral}_analysis`] || {};
+const depth = analysis.Depth_Estimate?.Depth_m || '?';
+doc.text(`Geological Potential: ${analysis.Potential || '?'}` , 14, y); y+=6;
+doc.text(`AI Confidence Score: ${analysis.Confidence || '?'}%` , 14, y); y+=6;
+doc.text(`Estimated Depth to Target: ${depth} meters` , 14, y); y+=6;
+doc.setFont("helvetica", "bold");
+doc.text(`Est. Total Project Value: $${Math.round(r.data.Recovery_Adjusted_Value_USD||0).toLocaleString()} USD`, 14, y); y+=12;
+    });
+doc.save(`Xeltis_Exploration_Report_${targetMineral}.pdf`);
+  };
+// ─── API & ANALYSIS ──────────────────────────────────────────────────
+const analyzeSmartGrid = async () => {
+if (isAnalyzing) return;
+setIsAnalyzing(true);
+setReasoning({ visible: true, steps: [], progress: 0 });
+setTickerVisible(false);
+setExecutiveVerdict('');
+let lines = [];
+if (analysisMode === 'manual') {
+lines = coordsInput.trim().split('\n').filter(l => l.trim());
+if (!lines.length) { showToast('Invalid Coordinates.'); setIsAnalyzing(false); return; }
+    } else {
+if (!activePolygonRef.current) { showToast('Please draw a polygon on the map first.'); setIsAnalyzing(false); return; }
+lines = ["polygon"];
+    }
+let tempResults = [];
+for (const line of lines) {
+let payload = { mineral: targetMineral, mode: scanMode, lang: reportLang };
+let reqLat = 0, reqLng = 0;
+if (analysisMode === 'manual') {
+const parts = line.replace(/\s+/g, ' ').trim().split(',');
+if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) continue;
+reqLat = parseFloat(parts[0]);
+reqLng = parseFloat(parts[1]);
+payload.lat = reqLat;
+payload.lng = reqLng;
+      } else {
+payload.polygon = activePolygonRef.current;
+reqLat = activePolygonRef.current[0][1];
+reqLng = activePolygonRef.current[0][0];
+      }
+try {
+if (window.supabaseClient) {
+window.supabaseClient.from('search_history').insert([{
+user_email: currentUserEmail, lat: reqLat, lng: reqLng, target_mineral: targetMineral, is_polygon: analysisMode === 'draw', created_at: new Date().toISOString()
+          }]).then();
+        }
+const res = await fetch(`${API_URL}/analyze`, {
+method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+if (!res.ok) throw new Error(res.statusText);
+const data = await res.json();
+if (data.error) throw new Error(data.error);
+tempResults.push({ lat: reqLat, lng: reqLng, data: data });
+if (data.reasoning_trace) {
+for (let i = 0; i < data.reasoning_trace.length; i++) {
+setReasoning(prev => ({ ...prev, steps: [...prev.steps, data.reasoning_trace[i]], progress: ((i + 1) / data.reasoning_trace.length) * 100 }));
+await new Promise(r => setTimeout(r, 800));
+          }
+        }
+      } catch (err) {
+showToast(`Scan error: ${err.message}`);
+      }
+    }
+setReasoning(prev => ({ ...prev, visible: false }));
+setAllResults(tempResults);
+if (tempResults.length > 0) {
+markersRef.current.forEach(m => mapRef.current.removeLayer(m));
+markersRef.current = [];
+if (heatLayerRef.current) mapRef.current.removeLayer(heatLayerRef.current);
+let heatPoints = [], bounds = window.L.latLngBounds();
+tempResults.forEach(r => {
+const d = r.data;
+const pts = [d.top_economic_anomaly, ...(d.nearby_anomalies || [])].filter(Boolean);
+pts.forEach((pt, i) => {
+const isTop = i === 0 && d.top_economic_anomaly;
+const pot = pt.result?.Potential || "Unknown";
+const score = pt.composite_score || 0;
+let marker;
+if (isTop) {
+const starIcon = window.L.divIcon({ className: 'custom-div-icon', html: `<div style="background:#9333ea;width:24px;height:24px;clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);"></div>`, iconSize: [24,24], iconAnchor: [12,12] });
+marker = window.L.marker([pt.lat, pt.lng], {icon: starIcon}).addTo(mapRef.current).bindPopup(`<div class="text-center"><strong class="text-purple-700">TOP ANOMALY</strong><br>Value: $${Math.round(score).toLocaleString()}</div>`);
+          } else {
+const color = pot === "High" ? "red" : pot === "Moderate" ? "orange" : "green";
+marker = window.L.circleMarker([pt.lat, pt.lng], {color, fillColor:color, fillOpacity:0.7, radius:8}).addTo(mapRef.current).bindPopup(`<b>Grid Point</b><br>Potential: ${pot}`);
+          }
+markersRef.current.push(marker);
+bounds.extend([pt.lat, pt.lng]);
+heatPoints.push([pt.lat, pt.lng, pot === "High" ? 1.0 : pot === "Moderate" ? 0.6 : 0.2]);
+        });
+      });
+if (heatPoints.length && window.L.heatLayer) {
+heatLayerRef.current = window.L.heatLayer(heatPoints, {radius:35, blur:20, maxZoom:12});
+if (heatmapVisible) heatLayerRef.current.addTo(mapRef.current);
+      }
+if (markersRef.current.length) mapRef.current.fitBounds(bounds.pad(0.2));
+let tMin = 0, tVal = 0, tDep = 0, tCount = 0;
+tempResults.forEach(r => {
+const pts = [r.data.top_economic_anomaly, ...(r.data.nearby_anomalies||[])].filter(Boolean);
+pts.forEach(p => {
+tMin += p.result?.Depth_Estimate?.Contained_Amount || 0;
+tVal += p.composite_score || 0;
+tDep += p.result?.Depth_Estimate?.Depth_m || 0;
+tCount++;
+        });
+      });
+setTotals({ coords: tCount, depth: tCount ? Math.round(tDep/tCount) : 0, minAmt: tMin, value: tVal });
+let best = tempResults[0];
+tempResults.forEach(r => { if ((r.data.composite_score || 0) > (best.data.composite_score || 0)) best = r; });
+setExecutiveVerdict(best.data.executive_summary || "No AI insight generated.");
+setTickerVisible(true);
+    }
+setIsAnalyzing(false);
+  };
+const fetchInfrastructure = async () => {
+if(!infraCoordsInput) return showToast("Please click the map to select a target.");
+const [lat, lng] = infraCoordsInput.split(',').map(n => parseFloat(n.trim()));
+setInfraResults('Querying OpenStreetMap API...');
+infraLayerRef.current.clearLayers();
+try {
+const res = await fetch('/api/workspace/infrastructure', {
+method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ lat, lng })
+        });
+const data = await res.json();
+if (data.error) throw new Error(data.error);
+let powerCount = 0, roadCount = 0;
+const nodes = {};
+data.raw_osm_data.forEach(el => { if (el.type === 'node') nodes[el.id] = [el.lat, el.lon]; });
+data.raw_osm_data.forEach(el => {
+if (el.type === 'way' && el.nodes) {
+const latlngs = el.nodes.map(nodeId => nodes[nodeId]).filter(n => n);
+if (el.tags?.power && togglePower) {
+window.L.polyline(latlngs, {color: '#eab308', weight: 4, dashArray: '5, 10'}).bindPopup("High Voltage Power Line").addTo(infraLayerRef.current);
+powerCount++;
+                } else if (el.tags?.highway && toggleRoads) {
+window.L.polyline(latlngs, {color: '#1f2937', weight: 5}).bindPopup("Primary Highway").addTo(infraLayerRef.current);
+roadCount++;
+                } else if (el.tags?.waterway && toggleWater) {
+window.L.polyline(latlngs, {color: '#3b82f6', weight: 5}).bindPopup("Waterway").addTo(infraLayerRef.current);
+                }
+            }
+        });
+setInfraResults(`Found ${powerCount} power grids and ${roadCount} major roads within 50km.`);
+if(powerCount > 0 || roadCount > 0) mapRef.current.fitBounds(infraLayerRef.current.getBounds());
+    } catch (err) {
+setInfraResults(`Error: ${err.message}`);
+    }
+  };
+const submitFeedback = async (e) => {
+e.preventDefault();
+try {
+const res = await fetch('/api/submit_feedback', {
+method: 'POST', headers: {'Content-Type': 'application/json'},
+body: JSON.stringify({ user_email: currentUserEmail, target_mineral: targetMineral, ...fbData })
+      });
+if (!res.ok) throw new Error("Failed to send feedback");
+setFeedbackModalOpen(false);
+showToast("Success! Field data saved. The AI has been updated.", "success");
+    } catch(err) { showToast("Error saving field data: " + err.message); }
+  };
+// ─── 3D WEBGL ──────────────────────────────────────────────────
+const open3DModal = (targetDepth) => {
+setModal3DOpen(true);
+setTimeout(() => {
+const container = canvas3DContainerRef.current;
+if (!container || !window.THREE) return;
+container.innerHTML = '';
+const scene = new window.THREE.Scene();
+scene.background = new window.THREE.Color(0x111827);
+const camera = new window.THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+camera.position.set(0, 150, 400);
+const renderer = new window.THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(container.clientWidth, container.clientHeight);
+container.appendChild(renderer.domElement);
+const controls = new window.THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new window.THREE.AmbientLight(0xffffff, 0.6));
+const dirLight = new window.THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(100, 200, 50);
+scene.add(dirLight);
+const surfaceDepth = 30;
+const barrenDepth = targetDepth > 30 ? targetDepth - 30 : 10;
+const oreDepth = 50;
+const coreGroup = new window.THREE.Group();
+const meshTop = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, surfaceDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0x8B5A2B }));
+meshTop.position.y = (surfaceDepth / 2) + barrenDepth + (oreDepth / 2);
+coreGroup.add(meshTop);
+const meshMid = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, barrenDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0x696969 }));
+meshMid.position.y = (barrenDepth / 2) + (oreDepth / 2);
+coreGroup.add(meshMid);
+const meshOre = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, oreDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0xFFD700 }));
+meshOre.position.y = 0;
+coreGroup.add(meshOre);
+coreGroup.position.y = - ((surfaceDepth + barrenDepth + oreDepth) / 2);
+scene.add(coreGroup);
+const animate = () => {
+window.animationId3D = requestAnimationFrame(animate);
+coreGroup.rotation.y += 0.005;
+controls.update();
+renderer.render(scene, camera);
+      };
+animate();
+    }, 100);
+  };
+// ─── RENDER ──────────────────────────────────────────────────
+return (
+<div className={viewMode === 'executive' ? 'executive-view-active' : ''}>
+<style>{`
+.backdrop-blur-3xl { backdrop-filter: blur(60px); }
+.backdrop-blur-2xl { backdrop-filter: blur(40px); }
+/* Custom Scrollbar for the glassy feel */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+/* Background Orbs (Place these in the JSX before the Sidebar) */
+.glass-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(150px);
+  pointer-events: none;
+  z-index: 0;
+}
+`}</style>
+<div className="flex min-h-screen bg-black text-gray-300 relative">
+{/* GLOW ORBS */}
+<div className="glass-orb top-[-10%] left-[-5%] w-[600px] h-[600px] bg-yellow-500/10"></div>
+<div className="glass-orb bottom-[-10%] right-[-5%] w-[500px] h-[500px] bg-blue-600/10"></div>
+<header className="mobile-header md:hidden">
+<button className="p-2 text-gray-700 hover:text-xeltis-gold"><i className="fas fa-bars text-2xl"></i></button>
+<img src="/xeltis-logo.png" alt="Logo" className="sidebar-logo-img" style={{filter: 'brightness(0) invert(1)'}} />
+<a href="#" className="p-2 text-gray-700 hover:text-xeltis-gold"><i className="fas fa-sign-out-alt text-xl"></i></a>
+</header>
+<aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
+<div className="p-6 border-b border-white/10 flex justify-center">
+<img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
+</div>
+<nav className="flex-1 p-4 space-y-2">
+{/* Use standard Links for the new React pages */}
+<Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
+<button onClick={() => setActiveWorkspace('workspace-validation')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-validation' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><MapIcon size={20} /> Smart Grid</button>
+<button onClick={() => setActiveWorkspace('workspace-infrastructure')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-infrastructure' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><Zap size={20} /> Infrastructure Hub</button>
+<button onClick={() => setActiveWorkspace('workspace-operations')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-operations' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><Upload size={20} /> Mine Operations (Drones)</button>
+<button onClick={() => setActiveWorkspace('workspace-intelligence')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-intelligence' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><BarChart2 size={20} /> Market Intelligence</button>
+<Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Store size={20} /> Marketplace</Link>
+<Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Activity size={20} /> Communauté</Link>
+<Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Settings size={20} /> Paramètres</Link>
+</nav>
+<div className="p-4 border-t border-white/10">
+<Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><UserCircle size={20} /> Profil</Link>
+<button onClick={() => window.supabaseClient.auth.signOut()} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Déconnexion</button>
+<button onClick={() => setHighContrast(!highContrast)} className="flex items-center gap-3 p-3 w-full rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Settings size={20} /> High Contrast</button>
+</div>
+</aside>
+<main className="ml-64 p-8 w-full relative z-10 overflow-y-auto bg-black min-h-screen">
+<div className="max-w-6xl mx-auto bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4">
+<div className="profile-card">
+{/* WORKSPACE 1: VALIDATION */}
+<div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'workspace-panel' : 'hidden'}>
+<div className="flex flex-wrap items-center justify-between mb-4 pb-2 border-b border-gray-200">
+<h1 className="profile-section-title border-none mb-0 pb-0">AI & Geophysics Data Fusion</h1>
+<div className="flex items-center bg-gray-100 p-1.5 rounded-lg">
+<span className="mr-3 text-xs font-bold text-gray-600 uppercase tracking-wide">View Mode:</span>
+<button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`text-white px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-purple-600 hover:bg-purple-700'}`}>
+<i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE MODE' : 'GEOPHYSICIST MODE'}
+</button>
+</div>
+</div>
+<div id="summary" className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+<div className="summary-card text-gray-800"><i className="fas fa-crosshairs text-xeltis-gold text-2xl mb-2"></i><p><strong>Points/Areas Scanned</strong></p><p>{totals.coords}</p></div>
+
+<div className="summary-card text-gray-800"><i className="fas fa-ruler-vertical text-xeltis-gold text-2xl mb-2"></i><p><strong>Avg Depth (m)</strong></p><p>{totals.depth}</p></div>
+
+<div className="summary-card text-gray-800"><i className="fas fa-cubes text-xeltis-gold text-2xl mb-2"></i><p><strong>Total Mineral ({unitMap[targetMineral]})</strong></p><p>{Math.round(totals.minAmt).toLocaleString()}</p></div>
+
+<div className="summary-card text-gray-800"><i className="fas fa-dollar-sign text-xeltis-gold text-2xl mb-2"></i><p><strong>Total Project Value ($)</strong></p><p>{Math.round(totals.value).toLocaleString()}</p></div>
+</div>
+<div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+<div>
+<label className="block text-sm font-medium text-gray-700 mb-2">Target Mineral / Resource: <span className="info-tooltip"><i className="fas fa-info-circle"></i><span className="tooltip-text">Select the specific commodity you are exploring for.</span></span></label>
+<select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold">
+<option value="gold">Or (Gold)</option>
+<option value="uranium">Uranium</option>
+<option value="cobalt">Cobalt (Battery Metals)</option>
+<option value="copper">Cuivre (Copper)</option>
+<option value="diamonds">Diamants (Diamonds)</option>
+<option value="oil">Pétrole (Oil / Hydrocarbons)</option>
+<option value="groundwater">Eau Souterraine (Groundwater)</option>
+<option value="tin" className="font-bold text-blue-600">Étain (Tin / Cassiterite)</option>
+<option value="tungsten" className="font-bold text-blue-600">Tungstène (Tungsten)</option>
+<option value="tantalum" className="font-bold text-blue-600">Tantale (Tantalum / Coltan)</option>
+<option value="lithium" className="font-bold text-green-600">Lithium (Hard-Rock)</option>
+</select>
+</div>
+<div>
+<label className="block text-sm font-medium text-gray-700 mb-2">Analysis Mode:</label>
+<select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold">
+<option value="manual">Manual Point Entry (Lat, Lng)</option>
+<option value="draw">Draw Polygon on Map</option>
+</select>
+</div>
+<div>
+<label className="block text-sm font-medium text-gray-700 mb-2">Report Language:</label>
+<select value={reportLang} onChange={e => setReportLang(e.target.value)} className="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold">
+<option value="en">English</option>
+<option value="fr">French</option>
+<option value="sw">Swahili</option>
+</select>
+</div>
+<div>
+<label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Scan Strategy:</label>
+<div className="flex gap-2">
+<button onClick={() => setScanMode('exclusive')} className={`flex-1 py-2 rounded-md transition-all ${scanMode === 'exclusive' ? 'bg-white border-2 border-xeltis-gold text-black font-bold shadow-sm' : 'bg-gray-200 text-gray-600 font-bold'}`}>Exclusive</button>
+<button onClick={() => setScanMode('inclusive')} className={`flex-1 py-2 rounded-md transition-all ${scanMode === 'inclusive' ? 'bg-white border-2 border-xeltis-gold text-black font-bold shadow-sm' : 'bg-gray-200 text-gray-600 font-bold'}`}>Inclusive (All)</button>
+</div>
+</div>
+</div>
+{analysisMode === 'manual' && (
+<div className="mb-4">
+<label className="block text-sm font-medium text-gray-700 mb-2">Enter Coordinates (lat,lng per line): <span className="text-xs text-gray-500 font-normal ml-2">Smart Grid runs Data Fusion on a 2.5km Grid.</span></label>
+<textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-2 border rounded-lg focus:ring-xeltis-gold focus:border-xeltis-gold" rows="5" placeholder="28.8833,-2.325&#10;-2.325,28.8833"></textarea>
+<p className="text-sm text-gray-500 mt-1">Format: latitude, longitude (e.g., 28.8833, -2.325).</p>
+</div>
+            )}
+<div className="flex flex-wrap gap-4 mb-6">
+<button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold shadow-md hover:bg-blue-700 disabled:bg-gray-400 flex items-center transition-colors">
+<i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : 'Run Live Triangulation Analysis'}
+</button>
+<button onClick={clearMapData} className="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 font-bold transition-colors"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
+<button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition-colors"><i className="fas fa-file-pdf mr-2"></i> Download Certified Report</button>
+<button onClick={handleHeatmapToggle} className="bg-gray-600 text-white px-6 py-2 rounded-lg hover:bg-gray-700 transition-colors"><i className="fas fa-fire mr-2"></i> Toggle Heatmap</button>
+</div>
+{allResults.length > 0 && (
+<div className="mt-6">
+<h2 className="profile-section-title">Coordinate Comparison (Full Grid Analysis)</h2>
+<div className="overflow-x-auto">
+<table className="table-auto w-full text-sm">
+<thead>
+<tr className="bg-gray-200 text-gray-800">
+<th className="p-2 text-left">Coordinates</th><th className="p-2 text-left">Potential</th><th className="p-2 text-left">Contained Amount</th><th className="p-2 text-left">Value ($)</th><th className="p-2 text-left">Confidence (%)</th><th className="p-2 text-left">Tonnes</th><th className="p-2 text-left">Exploitation</th>
+</tr>
+</thead>
+<tbody>
+{allResults.flatMap(r => [r.data.top_economic_anomaly, ...(r.data.nearby_anomalies||[])].filter(Boolean)).map((p, idx) => (
+<tr key={idx} className="border-b border-gray-200">
+<td className="p-2">{p.lat.toFixed(4)}, {p.lng.toFixed(4)}</td>
+<td className={`p-2 ${p.result?.Potential === 'High' ? 'text-red-600 font-bold' : p.result?.Potential === 'Moderate' ? 'text-orange-500 font-bold' : 'text-green-600'}`}>{p.result?.Potential || '?'}</td>
+<td className="p-2">{p.result?.Depth_Estimate?.Contained_Amount?.toLocaleString() ?? '—'}</td>
+<td className="p-2">${Math.round(p.composite_score||0).toLocaleString()}</td>
+<td className="p-2">{p.result?.Confidence ?? '?'}%</td>
+<td className="p-2">{p.result?.Depth_Estimate?.Estimated_Tonnes?.toLocaleString() ?? '—'}</td>
+<td className="p-2">{p.result?.Operational_Details?.Exploitation_Type ?? '?'}</td>
+</tr>
+                      ))}
+</tbody>
+</table>
+</div>
+</div>
+            )}
+{reasoning.visible && (
+<div className="mt-6 p-6 rounded-xl bg-black text-white border border-gray-800 font-mono text-sm">
+<div className="flex justify-between items-center mb-4">
+<h3 className="text-xeltis-gold font-bold uppercase tracking-widest"><i className="fas fa-brain mr-2"></i> Xeltis Reasoning Plan</h3>
+<span className="text-gray-500 animate-pulse">Running analysis...</span>
+</div>
+<div className="space-y-3">
+{reasoning.steps.map((step, idx) => (<div key={idx}><i className="fas fa-check-circle text-green-500 mr-2"></i> {step}</div>))}
+</div>
+<div className="w-full bg-gray-900 h-1 mt-6 rounded-full overflow-hidden">
+<div className="bg-xeltis-gold h-full transition-all duration-500" style={{ width: `${reasoning.progress}%` }}></div>
+</div>
+</div>
+            )}
+{executiveVerdict && (
+<div className="executive-view-only mt-6 p-6 rounded-xl border-l-8 text-left text-xl font-bold shadow-lg bg-white border-blue-600">
+<div className="flex items-start mb-3">
+<i className="fas fa-robot text-4xl mr-4 mt-2 text-blue-600"></i>
+<div className="leading-relaxed text-gray-900 w-full" dangerouslySetInnerHTML={{ __html: executiveVerdict }}></div>
+</div>
+</div>
+            )}
+<div className="mt-6">
+{allResults.map((r, i) => {
+const analysis = r.data[`${targetMineral}_analysis`] || {};
+const d = analysis.Depth_Estimate || {};
+const g = analysis.Indicators || {};
+const op = analysis.Operational_Details || {};
+const rep = r.data.exploration_report || {};
+return (
+<div key={i} className="bg-white rounded-lg shadow-md p-4 mb-6 text-gray-800 relative">
+<div className="accordion-header" onClick={toggleAccordion}>
+<span className="font-bold text-lg">Coordinate/Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} — {analysis.Potential || '?'}</span>
+<i className="fas fa-chevron-down"></i>
+</div>
+<div className="accordion-content">
+<div className="mb-4 mt-2 flex flex-wrap gap-2 technical-indicators-list">
+{analysis.Geophysics_Fused ? <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-1 rounded border border-blue-400"><i className="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span> : <span className="bg-gray-100 text-gray-600 text-xs font-semibold px-2 py-1 rounded border border-gray-300">Geophysics: Surface Only</span>}
+{analysis.AI_Learning_Modifier_Applied !== 0 && <span className="bg-purple-100 text-purple-800 text-xs font-semibold px-2 py-1 rounded border border-purple-400 ml-2"><i className="fas fa-brain"></i> AI Learning Active</span>}
+<span className="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded border border-green-400 ml-2"><i className="fas fa-globe"></i> Live Web Triangulation</span>
+</div>
+<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div className="technical-indicators-list">
+<h3 className="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">Geological Analysis</h3>
+<p><strong>Contained Resource:</strong> {d.Contained_Amount?.toLocaleString()} {unitMap[targetMineral]}</p>
+<p><strong>Recovery Value:</strong> ${r.data.Recovery_Adjusted_Value_USD?.toLocaleString()}</p>
+<p><strong>Potential:</strong> {analysis.Potential}</p>
+<p><strong>Confidence:</strong> {analysis.Confidence}%</p>
+<p><strong>Depth:</strong> {d.Depth_m} m</p>
+<p><strong>Tonnes/Volume:</strong> {d.Estimated_Tonnes?.toLocaleString()}</p>
+<h4 className="font-semibold mt-5 mb-2 border-b pb-1 border-gray-200">Operational Estimates</h4>
+<p><strong>Exploitation Type:</strong> {op.Exploitation_Type}</p>
+<p><strong>CapEx Needed:</strong> {op.Estimated_CapEx}</p>
+<p><strong>Life of Project:</strong> {op.Life_of_Mine_Years} Years</p>
+<p><strong>Risk Profile:</strong> {op.Site_Risk}</p>
+{/* Live Rendered Chart.js Canvas Component */}
+<IndicatorChart id={`chart${i}`} data={g} />
+</div>
+<div>
+<h3 className="font-semibold text-lg mb-3 border-b pb-1 border-gray-200">Exploration Report</h3>
+{Object.entries(rep).map(([k,v]) => (k === 'How_to_Exploit' ? <React.Fragment key={k}><p><strong>{k.replace(/_/g,' ')}:</strong></p><div className="how-to-exploit mt-1">{v}</div></React.Fragment> : <p key={k} className="mb-1"><strong>{k.replace(/_/g,' ')}:</strong> {v}</p>))}
+<div className="exploitation-details mt-4 technical-indicators-list">
+<h4 className="font-semibold text-sm mb-2">Nature & Machinery</h4>
+<p><strong>Gisement:</strong> {op.Nature_of_Gisement}</p>
+<p><strong>Required Machinery:</strong> {op.Required_Materials}</p>
+</div>
+<div className="mt-6 flex flex-col gap-3">
+<button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-gray-800 text-xeltis-gold px-4 py-3 rounded font-bold shadow hover:bg-gray-900 transition w-full text-center border border-xeltis-gold">
+<i className="fas fa-cube mr-2"></i> View 3D Deposit Model
+</button>
+<div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-center technical-indicators-list">
+<p className="text-sm text-yellow-800 mb-2 font-semibold">Trenching or drilling this site?</p>
+<button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron_Oxides||0, hydrox: g.Hydroxyl_Alteration||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-xeltis-gold text-black px-4 py-2 rounded font-bold shadow hover:bg-yellow-500 transition w-full">
+<i className="fas fa-hammer mr-2"></i> Log Field Results
+</button>
+</div>
+</div>
+</div>
+</div>
+                );
+              })}
+</div>
+<div className="mt-8 p-6 bg-blue-50 border border-blue-200 rounded-lg text-center">
+<h4 className="text-blue-900 font-bold mb-2">Need a high-fidelity Sector Strategy?</h4>
+<p className="text-sm text-blue-700 mb-4">Explore other specialized features for large-scale concessions and environmental monitoring.</p>
+<button onClick={() => alert('Contact sapiens@xeltis.org for more features.')} className="bg-blue-600 text-white px-6 py-2 rounded font-bold hover:bg-blue-700">Explore Other Xeltis Features</button>
+<p className="mt-4 text-xs text-blue-500">Additional questions? Reach out to our strategy team: <a href="mailto:sapiens@xeltis.org" className="underline font-bold">sapiens@xeltis.org</a></p>
+</div>
+{/* WORKSPACE 2: INFRASTRUCTURE */}
+<div id="workspace-infrastructure" className={activeWorkspace === 'workspace-infrastructure' ? 'workspace-panel' : 'hidden'}>
+<h1 className="profile-section-title border-b-2 border-blue-500 mb-4 pb-2">African Infrastructure Hub</h1>
+<p className="text-sm text-gray-600 mb-6">Real-time OpenStreetMap query for power grids and roads within 50km.</p>
+<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+<div>
+<label className="block text-sm font-medium text-gray-700 mb-2">Target Coordinates:</label>
+<input type="text" value={infraCoordsInput} onChange={e=>setInfraCoordsInput(e.target.value)} className="w-full p-2 border rounded-lg bg-gray-50 text-gray-900" placeholder="Click map or paste..."/>
+</div>
+<div className="flex items-end">
+<button onClick={fetchInfrastructure} className="w-full bg-blue-600 text-white font-bold py-2 rounded-lg hover:bg-blue-700 transition">
+<i className="fas fa-search-location mr-2"></i> Scan Infrastructure
+</button>
+</div>
+</div>
+<div className="flex gap-4 mb-4">
+<label className="flex items-center space-x-2"><input type="checkbox" checked={togglePower} onChange={e=>setTogglePower(e.target.checked)} className="form-checkbox h-5 w-5 text-yellow-500"/><span>Power Lines</span></label>
+<label className="flex items-center space-x-2"><input type="checkbox" checked={toggleRoads} onChange={e=>setToggleRoads(e.target.checked)} className="form-checkbox h-5 w-5 text-gray-800"/><span>Major Roads</span></label>
+<label className="flex items-center space-x-2"><input type="checkbox" checked={toggleWater} onChange={e=>setToggleWater(e.target.checked)} className="form-checkbox h-5 w-5 text-blue-500"/><span>Water Bodies</span></label>
+</div>
+<div id="infraResults" className="text-sm font-bold text-gray-800 mb-4" dangerouslySetInnerHTML={{ __html: infraResults }}></div>
+</div>
+{/* WORKSPACE 3: OPERATIONS */}
+<div id="workspace-operations" className={activeWorkspace === 'workspace-operations' ? 'workspace-panel' : 'hidden'}>
+<h1 className="profile-section-title border-b-2 border-green-500 mb-4 pb-2">Drone & Satellite Monitoring</h1>
+<p className="text-sm text-gray-600 mb-6">Historical satellite tracking and Drone GeoTIFF uploads.</p>
+<div className="p-8 border-2 border-dashed border-gray-300 rounded-xl text-center bg-gray-50">
+<i className="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+<p className="text-gray-600 font-bold">Drag and Drop Drone GeoTIFF (.tif)</p>
+<p className="text-xs text-gray-600 mt-2">Maximum file size: 500MB</p>
+</div>
+<button onClick={()=>alert('Historical API connecting...')} className="mt-4 w-full bg-green-600 text-white font-bold py-2 rounded-lg hover:bg-green-700">Fetch 6-Month Satellite History</button>
+</div>
+{/* WORKSPACE 4: INTELLIGENCE */}
+<div id="workspace-intelligence" className={activeWorkspace === 'workspace-intelligence' ? 'workspace-panel' : 'hidden'}>
+<h1 className="profile-section-title border-b-2 border-purple-500 mb-4 pb-2">Market Intelligence & Tenders</h1>
+<button onClick={()=>alert('World Bank API connecting...')} className="w-full bg-purple-600 text-white font-bold py-2 rounded-lg hover:bg-purple-700">Scan Global Procurement Tenders</button>
+</div>
+{/* THE MAP (Always visible, outside workspaces) */}
+<div id="map" className="relative mt-6 border-4 border-gray-200">
+<div className="map-scanner" style={{ display: isAnalyzing ? 'block' : 'none' }}></div>
+<div className={`investor-ticker ${tickerVisible ? 'visible' : ''}`}>
+<div className="ticker-icon"><i className="fas fa-check"></i></div>
+<div className="flex flex-col">
+<span className="text-xs font-bold text-gray-500 tracking-wider">AI ANALYSIS COMPLETE</span>
+<span className="text-lg font-bold text-gray-800">Grid Analyzed successfully.</span>
+</div>
+</div>
+<div className="legend text-gray-900">
+<p className="font-bold text-sm mb-2">Exploration Legend</p>
+<div className="flex items-center mb-1"><span className="inline-block w-3 h-3 bg-purple-600 mr-2" style={{clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)'}}></span> Top Economic Anomaly / Area</div>
+<div className="flex items-center mb-1"><span className="inline-block w-3 h-3 bg-red-500 rounded-full mr-2"></span> High Potential</div>
+<div className="flex items-center mb-1"><span className="inline-block w-3 h-3 bg-orange-500 rounded-full mr-2"></span> Moderate Potential</div>
+<div className="flex items-center mb-1"><span className="inline-block w-3 h-3 bg-green-500 rounded-full mr-2"></span> Low Potential</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+{/* FEEDBACK MODAL */}
+<div className={`modal-overlay ${feedbackModalOpen ? 'open' : ''}`}>
+<div className="modal-content text-gray-800">
+<span className="modal-close" onClick={() => setFeedbackModalOpen(false)}>&times;</span>
+<h2 className="text-2xl font-bold mb-2">Log Field Drill Results</h2>
+<p className="text-sm text-gray-500 mb-6">Train the Xeltis AI. Your real-world findings will permanently improve the platform's heuristics.</p>
+<form onSubmit={submitFeedback}>
+<label className="block mb-2 font-semibold">Actual Findings</label>
+<select value={fbData.finding} onChange={e=>setFbData({...fbData, finding: e.target.value})} className="w-full p-2 border rounded-lg mb-4" required>
+<option value="" disabled>Select what you found...</option>
+<option value="Massive Success">Massive Success (Exceeded Expectations)</option>
+<option value="Success">Success (Matches Estimates)</option>
+<option value="Moderate">Moderate (Lower than expected)</option>
+<option value="Miss">Miss (Traces only)</option>
+<option value="Nothing">Nothing (Barren / False Positive)</option>
+</select>
+<label className="block mb-2 font-semibold">Grade Found (Optional)</label>
+<input type="number" step="0.01" value={fbData.grade} onChange={e=>setFbData({...fbData, grade: e.target.value})} className="w-full p-2 border rounded-lg mb-4" placeholder="e.g. 2.5" />
+<label className="block mb-2 font-semibold">Depth Drilled (m) (Optional)</label>
+<input type="number" value={fbData.depth} onChange={e=>setFbData({...fbData, depth: e.target.value})} className="w-full p-2 border rounded-lg mb-6" placeholder="e.g. 120" />
+<button type="submit" className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">
+<i className="fas fa-brain mr-2"></i> Submit Data to AI Core
+</button>
+</form>
+</div>
+</div>
+{/* 3D MODAL */}
+<div className={`modal-overlay ${modal3DOpen ? 'open' : ''}`}>
+<div className="modal-content text-gray-800" style={{maxWidth: '800px'}}>
+<span className="modal-close" onClick={() => { setModal3DOpen(false); window.cancelAnimationFrame(window.animationId3D); }}>&times;</span>
+<h2 className="text-2xl font-bold mb-2"><i className="fas fa-cube text-xeltis-gold mr-2"></i> 3D Deposit Projections</h2>
+<div ref={canvas3DContainerRef} className="w-full h-96 bg-gray-900 rounded-lg flex items-center justify-center relative overflow-hidden"></div>
+</div>
+</div>
+</div>
+  );
+}

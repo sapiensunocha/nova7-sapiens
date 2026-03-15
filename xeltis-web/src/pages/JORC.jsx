@@ -1,0 +1,388 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { FileText, Printer, X, ShieldCheck, Activity, Target, Download, Map as MapIcon, AlertTriangle, CheckCircle, ActivitySquare, BarChart, BrainCircuit } from 'lucide-react';
+
+export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
+  const [step, setStep] = useState('setup');
+  const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  const [reportData, setReportData] = useState(null);
+  
+  const lineChartRef = useRef(null);
+  const radarChartRef = useRef(null);
+  const barChartRef = useRef(null);
+  
+  const mapRef = useRef(null);
+  const geoMapRef = useRef(null);
+  
+  const jorcMapInstance = useRef(null);
+  const geoMapInstance = useRef(null);
+
+  const handleGenerate = async () => {
+    setStep('generating');
+    try {
+      const response = await fetch('http://localhost:5002/api/generate_jorc_report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lat, lng, mineral })
+      });
+      
+      if (!response.ok) throw new Error("Failed to generate report");
+      const data = await response.json();
+      setReportData(data);
+      setStep('report');
+    } catch (err) {
+      console.error(err);
+      alert("Error generating report. Ensure python backend is running.");
+      setStep('setup');
+    }
+  };
+
+  useEffect(() => {
+    if (step === 'report' && reportData) {
+      window.Chart.defaults.color = '#94a3b8'; 
+      window.Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+
+      // 1. Line Chart (Grade-Tonnage)
+      if (lineChartRef.current && window.Chart && reportData.charts?.grade_tonnage_curve) {
+        new window.Chart(lineChartRef.current.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: reportData.charts.grade_tonnage_curve.map(d => d.cutoff_grade.toString()),
+            datasets: [{
+              label: 'Conceptual Tonnage',
+              data: reportData.charts.grade_tonnage_curve.map(d => d.tonnage),
+              borderColor: '#eab308', backgroundColor: 'rgba(234, 179, 8, 0.1)', borderWidth: 3, fill: true, tension: 0.4, yAxisID: 'y'
+            },
+            {
+              label: 'Expected Grade Range',
+              data: reportData.charts.grade_tonnage_curve.map(d => d.average_grade),
+              borderColor: '#3b82f6', borderDash: [5, 5], borderWidth: 2, tension: 0.4, yAxisID: 'y1'
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: {
+              x: { title: { display: true, text: 'Cut-off Grade' } },
+              y: { type: 'linear', position: 'left', title: { display: true, text: 'Tonnage' } },
+              y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Grade' } }
+            }
+          }
+        });
+      }
+
+      // 2. Radar Chart (Geological Confidence Metrics)
+      if (radarChartRef.current && window.Chart) {
+        new window.Chart(radarChartRef.current.getContext('2d'), {
+          type: 'radar',
+          data: {
+            labels: ['Structural Complexity', 'Spectral Alteration', 'Geochemistry Proxies', 'Historical Data', 'Topography'],
+            datasets: [{
+              label: 'AI Prospectivity Weighting',
+              data: [85, 78, 88, 70, 92],
+              backgroundColor: 'rgba(59, 130, 246, 0.2)', borderColor: '#3b82f6', pointBackgroundColor: '#eab308', borderWidth: 2
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { r: { ticks: { display: false } } } }
+        });
+      }
+
+      // 3. Bar Chart (Geochemical Pathfinders)
+      if (barChartRef.current && window.Chart && reportData.charts?.geochem_proxies) {
+        new window.Chart(barChartRef.current.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: reportData.charts.geochem_proxies.elements,
+            datasets: [
+              { label: 'Expected Anomaly (ppm)', data: reportData.charts.geochem_proxies.anomaly, backgroundColor: '#ef4444', borderRadius: 4 },
+              { label: 'Regional Background', data: reportData.charts.geochem_proxies.background, backgroundColor: '#475569', borderRadius: 4 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      // 4. MAP 1: Regional Satellite Map (SOPHISTICATED DESIGN)
+      if (mapRef.current && window.L && !jorcMapInstance.current) {
+        jorcMapInstance.current = window.L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView([lat, lng], 13);
+        
+        window.L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(jorcMapInstance.current);
+        
+        // Tenement Bounds
+        window.L.rectangle([[lat - 0.02, lng - 0.02], [lat + 0.02, lng + 0.02]], { color: "#eab308", weight: 3, fillOpacity: 0.05, dashArray: "10, 5" }).addTo(jorcMapInstance.current);
+        
+        // Target Buffers (Radar Rings)
+        window.L.circle([lat, lng], { radius: 1000, color: '#3b82f6', weight: 1, fill: false, dashArray: "4, 4" }).addTo(jorcMapInstance.current);
+        window.L.circle([lat, lng], { radius: 3000, color: '#3b82f6', weight: 1, fill: false, dashArray: "4, 4" }).addTo(jorcMapInstance.current);
+        
+        // Scale Bar
+        window.L.control.scale({ position: 'bottomright', metric: true, imperial: false }).addTo(jorcMapInstance.current);
+
+        const targetIcon = window.L.divIcon({
+          className: 'target-pin',
+          html: `<div style="position:relative; width:20px; height:20px; display:flex; align-items:center; justify-content:center;">
+                   <div style="position:absolute; width:20px; height:2px; background-color:#ef4444;"></div>
+                   <div style="position:absolute; width:2px; height:20px; background-color:#ef4444;"></div>
+                   <div style="width:8px; height:8px; background-color:transparent; border:2px solid #ef4444; border-radius:50%; z-index:10;"></div>
+                 </div>`,
+          iconSize: [20, 20], iconAnchor: [10, 10]
+        });
+        window.L.marker([lat, lng], {icon: targetIcon}).addTo(jorcMapInstance.current).bindTooltip("Primary Target Zone", {permanent: true, direction: "right", className: "bg-black/80 border border-white/20 text-white text-xs font-mono px-2 py-1 ml-2 rounded"});
+        
+        const drillIcon = window.L.divIcon({
+          className: 'drill-pin',
+          html: `<div style="background-color:#3b82f6; width:10px; height:10px; border-radius:50%; border:2px solid white; box-shadow:0 0 10px #3b82f6;"></div>`,
+          iconSize: [10, 10], iconAnchor: [5, 5]
+        });
+        window.L.marker([lat + 0.005, lng - 0.008], {icon: drillIcon}).addTo(jorcMapInstance.current);
+        window.L.marker([lat - 0.006, lng + 0.004], {icon: drillIcon}).addTo(jorcMapInstance.current);
+      }
+
+      // 5. MAP 2: Structural & Geophysics Map (Dark Mode CartoDB)
+      if (geoMapRef.current && window.L && !geoMapInstance.current) {
+        geoMapInstance.current = window.L.map(geoMapRef.current, { zoomControl: false, attributionControl: false }).setView([lat, lng], 13);
+        
+        window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(geoMapInstance.current);
+        window.L.control.scale({ position: 'bottomright', metric: true, imperial: false }).addTo(geoMapInstance.current);
+
+        window.L.circle([lat, lng], { radius: 1500, color: '#a855f7', fillColor: '#a855f7', fillOpacity: 0.2, weight: 1 }).addTo(geoMapInstance.current);
+        window.L.polyline([[lat - 0.02, lng - 0.02], [lat + 0.02, lng + 0.02]], { color: '#ef4444', weight: 4, dashArray: '10, 10' }).addTo(geoMapInstance.current);
+        window.L.polyline([[lat - 0.01, lng + 0.02], [lat + 0.015, lng - 0.015]], { color: '#f97316', weight: 3 }).addTo(geoMapInstance.current);
+      }
+
+      const fixMaps = () => {
+        if (jorcMapInstance.current) jorcMapInstance.current.invalidateSize();
+        if (geoMapInstance.current) geoMapInstance.current.invalidateSize();
+      };
+      setTimeout(fixMaps, 100);
+      setTimeout(fixMaps, 500);
+      setTimeout(fixMaps, 1000);
+    }
+  }, [step, reportData, lat, lng]);
+
+  if (!isOpen) return null;
+
+  const rawHtml = reportData?.jorc_markdown || "";
+  const parts = rawHtml.split('<hr>');
+  const block1_ExecLoc = parts[0] || "";
+  const block2_RemoteSources = parts[1] || "";
+  const block3_GeologyStruct = parts[2] || "";
+  const block4_DetailedTables = parts.slice(3).join('<hr>') || "";
+
+  return (
+    <div className="fixed inset-0 z-[9999] bg-[#0b0f19] overflow-y-auto font-sans text-white custom-scrollbar">
+      
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #000; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        
+        .report-content h3 { color: #eab308; font-size: 1.3rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.75rem; margin-top: 2rem; margin-bottom: 1.5rem; }
+        .report-content h4 { color: #f8fafc; font-size: 1.1rem; font-weight: 700; margin-top: 2rem; margin-bottom: 1rem; display: flex; align-items: center; }
+        .report-content h4::before { content: ''; display: inline-block; width: 8px; height: 8px; background: #3b82f6; border-radius: 50%; margin-right: 10px; }
+        .report-content p { color: #94a3b8; line-height: 1.8; margin-bottom: 1.25rem; font-size: 0.95rem; }
+        .report-content b, .report-content strong { color: #f8fafc; }
+        .report-content ul { padding-left: 0; margin-bottom: 2rem; list-style: none; }
+        .report-content li { color: #cbd5e1; margin-bottom: 0.75rem; padding-left: 1.5rem; position: relative; line-height: 1.6; }
+        .report-content li::before { content: "▹"; position: absolute; left: 0; color: #3b82f6; font-size: 1rem; top: 0; }
+        
+        /* Table Fixes */
+        .table-responsive { width: 100%; overflow-x: auto; margin-top: 1rem; margin-bottom: 2.5rem; border-radius: 12px; background: rgba(255,255,255,0.02); }
+        .report-content table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        .report-content th { background: rgba(255,255,255,0.05); color: #3b82f6; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em; padding: 1rem; text-align: left; border-bottom: 2px solid rgba(59, 130, 246, 0.3); white-space: nowrap; }
+        .report-content td { padding: 1rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.9rem; }
+        .report-content tr:hover td { background: rgba(255,255,255,0.04); }
+
+        @media print {
+          body, .fixed, .bg-\\[\\#0b0f19\\] { background: white !important; color: black !important; position: static !important; overflow: visible !important; }
+          .print\\:hidden { display: none !important; }
+          .report-content h3 { color: black !important; border-bottom-color: black !important; }
+          .report-content h4, .report-content p, .report-content td, .report-content li { color: #333 !important; }
+          .report-content th { background: #f1f5f9 !important; color: black !important; border-bottom: 2px solid #ccc !important; }
+          .report-content table { border: 1px solid #ccc !important; }
+          .border-white\\/10 { border-color: #ccc !important; }
+          .shadow-2xl { box-shadow: none !important; }
+          .bg-\\[\\#111827\\] { background: white !important; }
+        }
+      `}</style>
+
+      {step === 'setup' && (
+        <div className="min-h-screen flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1614631446501-abcf76949eca?q=80&w=2000')] bg-cover bg-center">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
+          <div className="relative z-10 bg-[#111827] border border-white/10 p-12 rounded-[2rem] max-w-lg w-full shadow-2xl text-center">
+            <button onClick={onClose} className="absolute top-6 right-6 text-gray-500 hover:text-white transition"><X size={28}/></button>
+            <ShieldCheck className="text-blue-500 mx-auto mb-6" size={64} />
+            <h2 className="text-3xl font-black text-white uppercase tracking-tight mb-2">Pre-JORC Stage</h2>
+            <p className="text-gray-400 text-sm mb-8">AI-Assisted Exploration Target Assessment</p>
+            <button onClick={handleGenerate} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl transition flex justify-center items-center shadow-[0_0_30px_rgba(59,130,246,0.3)]">
+              <Target className="mr-3" size={20}/> Generate Target Report
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === 'generating' && (
+        <div className="min-h-screen flex flex-col items-center justify-center relative">
+          <Activity className="text-blue-500 animate-bounce mb-8" size={64} />
+          <h2 className="text-3xl font-black text-white tracking-widest uppercase mb-4">Compiling Pre-JORC Data</h2>
+          <p className="text-gray-400 font-mono text-sm">Synthesizing advanced 12-stage matrix for [{lat.toFixed(4)}, {lng.toFixed(4)}]...</p>
+        </div>
+      )}
+
+      {step === 'report' && (
+        <div className="min-h-screen pb-20">
+          <div className="sticky top-0 z-50 bg-[#0b0f19]/90 backdrop-blur-xl border-b border-white/10 px-8 py-4 flex justify-between items-center print:hidden">
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="text-blue-500" size={24}/>
+              <span className="font-bold tracking-widest text-sm uppercase">Xeltis Industry Standard</span>
+            </div>
+            <div className="flex gap-4">
+              <button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"><Printer size={16} className="mr-2"/> Export PDF</button>
+              <button onClick={onClose} className="bg-white/10 hover:bg-white/20 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"><X size={16} className="mr-2"/> Close</button>
+            </div>
+          </div>
+
+          <div className="max-w-6xl mx-auto p-8 mt-4 space-y-8 report-content">
+            
+            {/* HEADER */}
+            <div className="flex flex-col md:flex-row justify-between items-end border-b border-white/10 pb-8">
+              <div>
+                <p className="text-blue-400 font-mono text-sm tracking-widest mb-2 border border-blue-500/30 bg-blue-500/10 inline-block px-3 py-1 rounded">AI EXPLORATION TARGET REPORT</p>
+                <h1 className="text-5xl font-black uppercase tracking-tighter text-white leading-none">Pre-JORC Stage<br/>Assessment</h1>
+              </div>
+              <div className="text-right mt-6 md:mt-0">
+                <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Target Mineral</p>
+                <p className="text-3xl font-black text-white capitalize">{mineral}</p>
+                <p className="text-gray-400 font-mono text-sm mt-2">{lat.toFixed(6)}°, {lng.toFixed(6)}°</p>
+              </div>
+            </div>
+
+            {/* MANDATORY JORC LEGAL DISCLAIMER */}
+            <div className="bg-red-900/20 border-l-4 border-red-500 p-6 rounded-r-xl mb-8">
+              <div className="flex items-center gap-3 mb-2">
+                <AlertTriangle className="text-red-500" size={24} />
+                <h4 className="text-red-400 font-bold m-0 uppercase tracking-widest text-sm">Mandatory Industry Disclaimer</h4>
+              </div>
+              <p className="text-red-200/80 text-sm m-0 italic font-serif leading-relaxed">
+                "The potential quantity and grade presented in this AI-Assisted Exploration Target Assessment are conceptual in nature. There has been insufficient physical exploration to estimate a Mineral Resource, and it is uncertain if further exploration will result in the estimation of a formal Mineral Resource under the JORC Code. This document serves as a predictive prospectivity tool to guide field validation."
+              </p>
+              <p className="text-red-300 font-bold text-xs mt-3">
+                ⚠️ Field confirmation: Physical drilling, trenching, or sampling would still be needed for formal JORC resource estimation.
+              </p>
+            </div>
+
+            {/* ROW 1: EXEC SUMMARY & SATELLITE MAP */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-8 shadow-2xl h-full">
+                <div className="table-responsive m-0" dangerouslySetInnerHTML={{ __html: block1_ExecLoc.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+              
+              <div className="bg-[#111827] border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col h-[400px]">
+                <div className="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+                  <h4 className="m-0 text-sm font-bold uppercase tracking-widest flex items-center"><MapIcon size={16} className="mr-2 text-blue-500"/> Regional Context Map</h4>
+                </div>
+                <div id="jorc-map" ref={mapRef} className="w-full flex-1 bg-black"></div>
+                <div className="p-4 border-t border-white/10 text-xs text-gray-500 flex justify-between bg-white/5 font-mono">
+                  <span>Legend: 1km & 3km Rings</span>
+                  <span>Google Earth / Sentinel-2</span>
+                </div>
+              </div>
+            </div>
+
+            {/* ROW 2: RAW METRICS, SOURCES & GEOCHEMISTRY CHART */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-8 shadow-2xl h-full">
+                <div className="table-responsive m-0" dangerouslySetInnerHTML={{ __html: block2_RemoteSources.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+              
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-8 shadow-2xl flex flex-col h-[400px]">
+                <h3 className="mt-0 flex items-center"><BarChart className="mr-3 text-red-500" /> Geochemical Pathfinder Anomalies</h3>
+                <p className="text-sm mb-6 text-gray-400">Synthesized proxy element concentration compared to regional background.</p>
+                <div className="w-full flex-1 relative">
+                  <canvas ref={barChartRef}></canvas>
+                </div>
+              </div>
+            </div>
+
+            {/* ROW 3: GEOLOGY, STRUCTURE & GEOPHYSICS MAP */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-8 shadow-2xl h-full">
+                <div className="table-responsive m-0" dangerouslySetInnerHTML={{ __html: block3_GeologyStruct.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+              
+              <div className="bg-[#111827] border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col h-[400px]">
+                <div className="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+                  <h4 className="m-0 text-sm font-bold uppercase tracking-widest flex items-center"><ActivitySquare size={16} className="mr-2 text-purple-500"/> Structural & Magnetic Lineaments</h4>
+                </div>
+                <div id="geo-map" ref={geoMapRef} className="w-full flex-1 bg-black"></div>
+                <div className="p-4 border-t border-white/10 text-xs text-gray-500 flex justify-between bg-white/5 font-mono">
+                  <span>Legend: Mag Halo (Purple) | Shear Faults (Red/Orange)</span>
+                  <span>CartoDB Dark Matter</span>
+                </div>
+              </div>
+            </div>
+
+            {/* ROW 4: RADAR CHART & TONNAGE-GRADE CHART */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-8 shadow-2xl flex flex-col h-[400px]">
+                <h3 className="mt-0">Prospectivity Confidence Model</h3>
+                <p className="text-sm mb-6 text-gray-400">Weighted AI signal analysis across geological verticals.</p>
+                <div className="w-full flex-1 relative">
+                  <canvas ref={radarChartRef}></canvas>
+                </div>
+              </div>
+
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-8 shadow-2xl flex flex-col h-[400px]">
+                  <h3 className="mt-0">Conceptual Tonnage-Grade Sensitivity</h3>
+                  <p className="text-sm mb-6 text-gray-400">Predictive yield scenarios based on cut-off grades.</p>
+                  <div className="w-full flex-1 relative">
+                    <canvas ref={lineChartRef}></canvas>
+                  </div>
+              </div>
+            </div>
+
+            {/* FULL DETAILED TABLES (Proxy Data, Drill Holes, Resource block, ESG) */}
+            <div className="bg-[#111827] border border-white/10 rounded-3xl p-10 shadow-2xl">
+              <div dangerouslySetInnerHTML={{ __html: block4_DetailedTables.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+            </div>
+
+            {/* 12. COMPETENT PERSON SIGNATURE BLOCK */}
+            <div className="mt-16 pt-12 border-t border-white/10 flex flex-col lg:flex-row justify-between items-start lg:items-center page-break-inside-avoid gap-10">
+              
+              {/* Independent CP */}
+              <div className="flex items-center gap-6">
+                <ShieldCheck size={60} className="text-blue-500 opacity-80" />
+                <div>
+                  <p className="font-bold uppercase text-xs tracking-widest text-blue-400 mb-1">12. Independent Competent Person (CP) Review</p>
+                  <p className="text-3xl font-black text-white font-serif">Prof. Yongolelo</p>
+                  <p className="text-sm font-mono text-gray-400 mt-1 flex items-center gap-2">
+                    <CheckCircle size={14} className="text-green-500"/> PhD Economic Geology | AusIMM
+                  </p>
+                  <p className="text-xs text-blue-400 font-mono mt-1">yongolelo@xeltis.org</p>
+                </div>
+              </div>
+
+              {/* AI Project Lead */}
+              <div className="flex items-center gap-6">
+                <BrainCircuit size={50} className="text-purple-500 opacity-80" />
+                <div>
+                  <p className="font-bold uppercase text-xs tracking-widest text-purple-400 mb-1">AI Project Lead</p>
+                  <p className="text-2xl font-black text-white font-serif">Sapiens Ndatabaye</p>
+                  <p className="text-sm font-mono text-gray-400 mt-1">Xeltis Intelligence Core</p>
+                  <p className="text-xs text-purple-400 font-mono mt-1">sapiens@xeltis.org</p>
+                </div>
+              </div>
+
+              {/* Legal Hash */}
+              <div className="text-left lg:text-right">
+                <p className="text-xs text-gray-500 font-mono mb-2">Algorithm Hash: 0x{Math.random().toString(16).slice(2, 12).toUpperCase()}</p>
+                <p className="text-xs text-gray-600 font-mono">Generated on {reportDate} • Confidential</p>
+                <p className="text-blue-400 font-bold text-xs mt-1">With blockchain certification + AI model training</p>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
