@@ -92,7 +92,6 @@ export default function SmartGridMap() {
 
   // STATE TRACKING FOR ENGINES
   const [activeEngine, setActiveEngine] = useState('GOLD');
-  const [port, setPort] = useState(5001);
 
   const [activeWorkspace, setActiveWorkspace] = useState('workspace-validation');
   const [viewMode, setViewMode] = useState('executive');
@@ -472,7 +471,7 @@ export default function SmartGridMap() {
     setIsChatLoading(true);
 
     try {
-        const res = await fetch(`${port}/api/chat_map`, {
+        const res = await fetch(`/api/chat_map`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -533,7 +532,7 @@ export default function SmartGridMap() {
       }
 
       try {
-        const res = await fetch(`${port}/api/analyze`, {
+        const res = await fetch(`/api/analyze`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(res.statusText);
@@ -846,7 +845,6 @@ export default function SmartGridMap() {
                                   navigate(engine.path);
                                 } else {
                                   setActiveEngine(engine.id); 
-                                  if (engine.port) setPort(engine.port);
                                   if (engine.workspace) setActiveWorkspace(engine.workspace);
                                 }
                                 setFeaturesMenuOpen(false); 
