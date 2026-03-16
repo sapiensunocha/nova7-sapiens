@@ -271,18 +271,36 @@ def compute_multimineral_proxies(aoi):
 def assess_mineral_potential(stats, target_mineral="gold"):
     if not stats: return {"Potential": "Low", "Confidence": 0, "Depth_Estimate": {}}
     
-    iron, hydrox, silica = stats.get("Iron_Oxide_Index", 0), stats.get("Hydroxyl_Index", 0), stats.get("Silica_Index", 0)
-    structure, slope = abs(stats.get("Structural_Complexity", 0) or 0), stats.get("Slope", 0)
+    iron = stats.get("Iron_Oxide_Index", 0.1) or 0.1
+    hydrox = stats.get("Hydroxyl_Index", 0) or 0
+    silica = stats.get("Silica_Index", 0) or 0
+    structure = abs(stats.get("Structural_Complexity", 0) or 0)
+    slope = stats.get("Slope", 0) or 0
 
     score = (iron * 40) + (structure * 0.5) 
     confidence = min(94, max(12, int(score)))
     depth = max(10, 150 - int(slope * 2 + hydrox * 10))
-    tonnes = int(depth * 2500 * 19.3 * iron * 1.5 * 0.001)
+    
+    # 🛑 ANTI-HALLUCINATION MATH: Base rock volume * realistic grade
+    ore_tonnes = depth * 2500 * 2.7 * iron  # Area * depth * avg rock density (2.7)
+    
+    # Realistic Grades: Gold (oz/t), Diamonds (carats/t), Base Metals (% to tonnes)
+    grades = {
+        "gold": 0.064,         # ~2 g/t converted to oz
+        "diamonds": 1.0,       # ~1 carat/t
+        "copper": 0.015,       # 1.5% Cu
+        "cobalt": 0.005,       # 0.5% Co
+        "uranium": 2.2,        # 2.2 lbs/t
+        "lithium": 0.012,      # 1.2% Li
+        "tin": 0.01            # 1% Sn
+    }
+    grade_multiplier = grades.get(target_mineral.lower(), 0.01)
+    contained_product = int(ore_tonnes * grade_multiplier)
     
     return {
         "Confidence": confidence,
         "Indicators": {"Iron": iron, "Silica": silica, "Structure": structure, "Slope": slope},
-        "Depth_Estimate": {"Depth_m": depth, "Estimated_Tonnes": max(0, tonnes)}
+        "Depth_Estimate": {"Depth_m": depth, "Estimated_Tonnes": contained_product}
     }
 
 @app.route('/api/analyze', methods=['POST'])
