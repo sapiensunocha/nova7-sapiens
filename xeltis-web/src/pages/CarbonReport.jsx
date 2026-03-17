@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { 
   Leaf, Printer, Activity, Map as MapIcon, 
   CheckCircle, Trees, Terminal, Sprout, Trash2, Server, Thermometer, Wind, Zap, Hash,
-  LayoutGrid, Search, Navigation, LayoutDashboard, MapPin, Store, Settings
+  LayoutGrid, Search, Navigation, LayoutDashboard, MapPin, Store, Settings,
+  AlertTriangle, DollarSign, Calendar, Layers
 } from 'lucide-react';
 
 const XELTIS_ENGINES = [
@@ -18,7 +19,7 @@ const XELTIS_ENGINES = [
 export default function CarbonReport({ lat, lng, projectType = "Afforestation / Remediation" }) {
   const navigate = useNavigate();
   
-  // Location States (Overrides props if user searches/clicks)
+  // Location States
   const [localLat, setLocalLat] = useState(Number(lat) || 0);
   const [localLng, setLocalLng] = useState(Number(lng) || 0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -28,13 +29,23 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
   
   // App States
   const [step, setStep] = useState('setup');
-  const [activeModule, setActiveModule] = useState('carbon'); // carbon, agriculture, ewaste, indoor
+  const [activeModule, setActiveModule] = useState('carbon'); 
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
-  
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportData, setReportData] = useState(null);
   const [terminalLogs, setTerminalLogs] = useState([]);
   
+  // --- PROPERTY INTELLIGENCE STATES ---
+  const [properties, setProperties] = useState([]);
+  const [selectedProperty, setSelectedProperty] = useState(null);
+  const [isScanningIntel, setIsScanningIntel] = useState(false);
+  const propertyMarkersGroupRef = useRef(null);
+  
+  // --- NEW: MAP LAYER STATE ---
+  const [mapLayerType, setMapLayerType] = useState('dark'); // 'dark' or 'satellite'
+  const darkLayerRef = useRef(null);
+  const satelliteLayerRef = useRef(null);
+
   // Refs
   const terminalIntervalRef = useRef(null);
   const setupMapRef = useRef(null);
@@ -56,7 +67,6 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
   const barChartRef = useRef(null);
   const greenBarChartRef = useRef(null);
 
-  // Sync props to local state if they change externally
   useEffect(() => {
     if (lat && lng && step === 'setup') {
       setLocalLat(Number(lat));
@@ -69,10 +79,20 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
   useEffect(() => {
     if (step === 'setup' && setupMapRef.current && window.L && !setupMapInstance.current) {
       setupMapInstance.current = window.L.map(setupMapRef.current).setView([localLat || 48.8566, localLng || 2.3522], localLat ? 12 : 3);
-      window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(setupMapInstance.current);
+      
+      // Initialize Base Layers
+      darkLayerRef.current = window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
+      satelliteLayerRef.current = window.L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 });
+      
+      // Default to Dark
+      darkLayerRef.current.addTo(setupMapInstance.current);
       
       drawnItemsRef.current = new window.L.FeatureGroup();
       setupMapInstance.current.addLayer(drawnItemsRef.current);
+
+      // Initialize the Property Markers Layer
+      propertyMarkersGroupRef.current = new window.L.LayerGroup();
+      setupMapInstance.current.addLayer(propertyMarkersGroupRef.current);
 
       if (window.L.Control.Draw) {
         const drawControl = new window.L.Control.Draw({
@@ -107,11 +127,33 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
     }
   }, [step, analysisMode, localLat, localLng]);
 
+  // --- TOGGLE MAP LAYER EFFECT ---
+  useEffect(() => {
+      if (setupMapInstance.current && darkLayerRef.current && satelliteLayerRef.current) {
+          if (mapLayerType === 'dark') {
+              setupMapInstance.current.removeLayer(satelliteLayerRef.current);
+              darkLayerRef.current.addTo(setupMapInstance.current);
+          } else {
+              setupMapInstance.current.removeLayer(darkLayerRef.current);
+              satelliteLayerRef.current.addTo(setupMapInstance.current);
+          }
+      }
+  }, [mapLayerType]);
+
   // Update Setup Map Marker
   useEffect(() => {
     if (setupMapInstance.current && localLat !== 0 && analysisMode !== 'draw') {
-      setupMapInstance.current.flyTo([localLat, localLng], 12);
-      setupMapInstance.current.eachLayer((layer) => { if (layer instanceof window.L.Marker) setupMapInstance.current.removeLayer(layer); });
+      // Only flyTo if we don't have a county boundary we just zoomed to
+      if (!searchBoundaryRef.current || !setupMapInstance.current.hasLayer(searchBoundaryRef.current)) {
+          setupMapInstance.current.flyTo([localLat, localLng], 12);
+      }
+      
+      // Remove only standard markers, leave property dots alone
+      setupMapInstance.current.eachLayer((layer) => { 
+          if (layer instanceof window.L.Marker && (!layer.options.icon || !layer.options.icon.options.className?.includes('property-dot') && !layer.options.icon.options.className?.includes('radar-pulse-icon'))) {
+              setupMapInstance.current.removeLayer(layer); 
+          }
+      });
       
       const themeColor = activeModule === 'agriculture' ? '#84cc16' : activeModule === 'ewaste' ? '#f97316' : activeModule === 'indoor' ? '#06b6d4' : '#10b981';
       const pinIcon = window.L.divIcon({
@@ -123,7 +165,72 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
     }
   }, [localLat, localLng, analysisMode, activeModule]);
 
-  // Handlers for Location Search
+  // ─── PROPERTY INTELLIGENCE LOGIC ───
+  const plotPropertiesOnMap = (propsData, centerLat, centerLng) => {
+    if (!propertyMarkersGroupRef.current || !setupMapInstance.current) return;
+    propertyMarkersGroupRef.current.clearLayers();
+
+    const centerPulse = window.L.divIcon({
+        className: 'radar-pulse-icon',
+        html: `<div style="width:100px; height:100px; border-radius:50%; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.5); transform:translate(-50%, -50%); animation: radar-pulse 2s infinite;"></div>`,
+        iconSize: [0, 0]
+    });
+    window.L.marker([centerLat, centerLng], { icon: centerPulse, interactive: false }).addTo(propertyMarkersGroupRef.current);
+
+    propsData.forEach(prop => {
+        const isOffMarket = prop.first_level_features.status.includes("Off Market");
+        const color = isOffMarket ? '#ef4444' : '#10b981';
+
+        const dotIcon = window.L.divIcon({
+            className: 'property-dot',
+            html: `<div style="background-color:${color}; width:14px; height:14px; border-radius:50%; border:2px solid #000; box-shadow: 0 0 10px ${color}; cursor:pointer; transition: transform 0.2s;"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7]
+        });
+
+        const marker = window.L.marker([prop.coordinates.lat, prop.coordinates.lng], { icon: dotIcon });
+        marker.on('click', () => {
+            setSelectedProperty(prop);
+            setupMapInstance.current.flyTo([prop.coordinates.lat, prop.coordinates.lng], 14, { duration: 0.5 });
+        });
+        propertyMarkersGroupRef.current.addLayer(marker);
+    });
+  };
+
+  const triggerIntelligenceScan = async () => {
+    if (localLat === 0 || localLng === 0) {
+        alert("Please select a location on the map first.");
+        return;
+    }
+    
+    setIsScanningIntel(true);
+    setSelectedProperty(null);
+    setProperties([]);
+    
+    try {
+        const response = await fetch('/api/property_intelligence', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                lat: localLat, 
+                lng: localLng,
+                polygon: activePolygon // Passes the shape to backend
+            })
+        });
+        if (!response.ok) throw new Error("API Failed");
+        
+        const data = await response.json();
+        setProperties(data.properties || []);
+        plotPropertiesOnMap(data.properties || [], localLat, localLng);
+        
+    } catch (err) {
+        console.error(err);
+        alert("Error connecting to Intelligence Engine. Ensure backend is running.");
+    } finally {
+        setIsScanningIntel(false);
+    }
+  };
+
   const handleCoordsChange = (e) => {
     const val = e.target.value;
     setCoordsInput(val);
@@ -136,26 +243,64 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
     }
   };
 
+  // --- NEW: ADVANCED SEARCH WITH POLYGON GEOJSON ---
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}`);
+      // Added polygon_geojson=1 to get county/region shapes!
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&polygon_geojson=1`);
       const data = await res.json();
+      
       if (data && data.length > 0) {
         const location = data[0];
-        const newLat = parseFloat(location.lat); const newLng = parseFloat(location.lon);
-        setLocalLat(newLat); setLocalLng(newLng);
+        const newLat = parseFloat(location.lat); 
+        const newLng = parseFloat(location.lon);
+        
+        setLocalLat(newLat); 
+        setLocalLng(newLng);
         setCoordsInput(`${newLat.toFixed(5)}, ${newLng.toFixed(5)}`);
-        setAnalysisMode('point');
-        if (searchBoundaryRef.current) setupMapInstance.current.removeLayer(searchBoundaryRef.current);
-        if (drawnItemsRef.current) drawnItemsRef.current.clearLayers();
-        setupMapInstance.current.flyTo([newLat, newLng], 12);
-      } else alert("Location not found. Please try a different search.");
-    } catch (err) { console.error(err); alert("Error searching for location."); }
+        
+        // Clear previous boundary and drawings
+        if (searchBoundaryRef.current && setupMapInstance.current) {
+            setupMapInstance.current.removeLayer(searchBoundaryRef.current);
+        }
+        if (drawnItemsRef.current) {
+            drawnItemsRef.current.clearLayers();
+        }
+
+        // If Nominatim returns a GeoJSON shape for the county/city, draw it!
+        if (location.geojson && (location.geojson.type === 'Polygon' || location.geojson.type === 'MultiPolygon')) {
+            searchBoundaryRef.current = window.L.geoJSON(location.geojson, {
+                style: {
+                    color: '#10b981', 
+                    weight: 3, 
+                    fillOpacity: 0.1,
+                    dashArray: '5, 10'
+                }
+            }).addTo(setupMapInstance.current);
+            
+            // Zoom exactly to the county boundaries
+            setupMapInstance.current.fitBounds(searchBoundaryRef.current.getBounds());
+            
+            // Set the active polygon state for the backend
+            setActivePolygon(location.geojson);
+            setAnalysisMode('polygon');
+        } else {
+            // Fallback if no shape is provided
+            setupMapInstance.current.flyTo([newLat, newLng], 12);
+            setAnalysisMode('point');
+            setActivePolygon(null);
+        }
+      } else {
+          alert("Location not found. Please try a different search.");
+      }
+    } catch (err) { 
+        console.error(err); 
+        alert("Error searching for location."); 
+    }
   };
 
-  // --- LOCATE ME FUNCTION ---
   const handleLocateMe = () => {
     if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -184,7 +329,7 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
       navigate(path);
   };
 
-  // ─── TERMINAL & GENERATION (Simplified Terminology) ───
+  // ─── TERMINAL & GENERATION ───
   const simulateTerminal = () => {
     let logs = [];
     if (activeModule === 'carbon') {
@@ -357,7 +502,6 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
   }, [step, reportData, localLat, localLng, activeModule]);
 
 
-  // Determine theme colors dynamically based on module
   const theme = {
     carbon: { main: '#10b981', bg: 'bg-[#0a0a0a]', card: 'bg-gray-900/60', border: 'border-emerald-500/20', title: 'Carbon & Forestry', mapColor: 'text-emerald-500', icon: <Trees className="text-emerald-500 mr-3" size={28}/> },
     agriculture: { main: '#84cc16', bg: 'bg-[#0a0a0a]', card: 'bg-gray-900/60', border: 'border-[#84cc16]/20', title: 'Agriculture Health', mapColor: 'text-[#84cc16]', icon: <Sprout className="text-[#84cc16] mr-3" size={28}/> },
@@ -378,13 +522,17 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
   );
 
   return (
-    <div className={`flex min-h-screen ${theme.bg} text-white font-sans selection:bg-emerald-500 selection:text-white`}>
+    <div className={`flex min-h-screen ${theme.bg} text-white font-sans selection:bg-emerald-500 selection:text-white relative`}>
       
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 8px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: #000; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: ${theme.main}; border-radius: 10px; opacity: 0.5; } 
         
+        .property-dot:hover div { transform: scale(1.4); }
+        
+        @keyframes radar-pulse { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(2); opacity: 0; } }
+
         .report-content h3 { color: ${theme.main}; font-size: 1.3rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.75rem; margin-top: 2rem; margin-bottom: 1.5rem; }
         .report-content h4 { color: #f8fafc; font-size: 1.1rem; font-weight: 700; margin-top: 2rem; margin-bottom: 1rem; display: flex; align-items: center; }
         .report-content p { color: #cbd5e1; line-height: 1.8; margin-bottom: 1.25rem; font-size: 0.95rem; }
@@ -404,7 +552,6 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
         .crosshair-h { position: absolute; width: 100%; height: 2px; background-color: var(--scan-color); opacity: 0.7; }
         .crosshair-v { position: absolute; width: 2px; height: 100%; background-color: var(--scan-color); opacity: 0.7; }
         .radar-ping { position: absolute; width: 100%; height: 100%; border: 2px solid var(--scan-color); border-radius: 50%; animation: radar-pulse 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
-        @keyframes radar-pulse { 0% { transform: scale(0.5); opacity: 0; } 50% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
       `}</style>
 
       {/* Ambient Background Orbs */}
@@ -435,7 +582,6 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
               {theme.icon}
               <h1 className="text-3xl font-black text-white tracking-wide uppercase m-0">{theme.title}</h1>
               
-              {/* App Switcher */}
               <div className="relative ml-2">
                   <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch App">
                       <LayoutGrid size={20} />
@@ -468,7 +614,7 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
                     {/* Search & Mode Toggles */}
                     <div className="flex flex-col sm:flex-row gap-3">
                         <form onSubmit={handleSearch} className="flex-1 flex gap-2">
-                          <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search location or facility..." className={`flex-1 bg-black/50 text-white p-3 rounded-xl border border-gray-800 focus:${theme.border} outline-none transition text-sm`} />
+                          <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search county, region, or address..." className={`flex-1 bg-black/50 text-white p-3 rounded-xl border border-gray-800 focus:${theme.border} outline-none transition text-sm`} />
                           <button type="submit" className="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white px-5 rounded-xl flex items-center transition font-bold text-sm"><Search size={16} className="mr-2"/> Search</button>
                         </form>
                         <button onClick={handleLocateMe} className="bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/40 px-4 py-2 rounded-xl flex items-center transition font-bold text-sm shrink-0">
@@ -476,9 +622,19 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
                         </button>
                     </div>
 
-                    <div className="bg-black/50 p-1 border border-gray-800 rounded-xl flex shrink-0 self-start">
-                        <button onClick={() => setAnalysisMode('point')} className={`px-4 py-2 rounded-lg text-xs font-bold transition ${analysisMode === 'point' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-white'}`}>Point Coordinate</button>
-                        <button onClick={() => setAnalysisMode('draw')} className={`px-4 py-2 rounded-lg text-xs font-bold transition ${analysisMode === 'draw' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-white'}`}>Draw Area</button>
+                    <div className="flex items-center gap-3">
+                        <div className="bg-black/50 p-1 border border-gray-800 rounded-xl flex shrink-0 self-start">
+                            <button onClick={() => setAnalysisMode('point')} className={`px-4 py-2 rounded-lg text-xs font-bold transition ${analysisMode === 'point' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-white'}`}>Point Coordinate</button>
+                            <button onClick={() => setAnalysisMode('draw')} className={`px-4 py-2 rounded-lg text-xs font-bold transition ${analysisMode === 'draw' || analysisMode === 'polygon' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-white'}`}>Select Area</button>
+                        </div>
+                        {/* PROPERTY SCAN BUTTON */}
+                        <button 
+                            onClick={triggerIntelligenceScan} 
+                            disabled={isScanningIntel}
+                            className={`px-4 py-2 border rounded-xl flex items-center transition font-bold text-sm shrink-0 ${isScanningIntel ? 'bg-gray-800 border-gray-700 text-gray-500' : 'bg-emerald-900/30 border-emerald-500/50 text-emerald-400 hover:bg-emerald-900/50'}`}>
+                            {isScanningIntel ? <Terminal size={16} className="mr-2 animate-pulse" /> : <MapIcon size={16} className="mr-2" />}
+                            {isScanningIntel ? 'Scanning...' : 'Scan Properties'}
+                        </button>
                     </div>
 
                     {/* Coordinates Input Display */}
@@ -489,16 +645,42 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
                          ) : (
                            <div className="text-white font-mono text-sm flex items-center">
                              {localLat === 0 ? "Awaiting Coordinates..." : `${localLat.toFixed(5)}, ${localLng.toFixed(5)}`}
-                             {analysisMode === 'draw' && <span className="ml-3 text-[10px] bg-emerald-900/50 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/30">POLYGON</span>}
+                             {analysisMode === 'polygon' && <span className="ml-3 text-[10px] bg-blue-900/50 text-blue-400 px-2 py-0.5 rounded border border-blue-500/30">COUNTY SHAPE</span>}
+                             {analysisMode === 'draw' && <span className="ml-3 text-[10px] bg-emerald-900/50 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/30">CUSTOM POLYGON</span>}
                            </div>
                          )}
                     </div>
 
                     {/* Setup Leaflet Map */}
                     <div ref={setupMapRef} className="w-full flex-1 min-h-[400px] bg-black rounded-2xl border border-gray-800 relative overflow-hidden">
-                         <div className={`absolute bottom-4 right-4 bg-black/80 backdrop-blur border border-gray-700 p-2 rounded z-[400] text-[10px] font-mono pointer-events-none ${theme.mapColor}`}>
-                             Select Location on Map
+                         
+                         {/* --- NEW: MAP LAYER TOGGLE --- */}
+                         <div className="absolute top-4 right-4 z-[400] flex bg-black/80 backdrop-blur border border-gray-700 p-1 rounded-lg">
+                             <button 
+                                onClick={(e) => { e.stopPropagation(); setMapLayerType('dark'); }} 
+                                className={`px-3 py-1.5 text-xs font-bold rounded flex items-center transition ${mapLayerType === 'dark' ? 'bg-gray-800 text-white' : 'text-gray-400 hover:text-white'}`}>
+                                Dark Grid
+                             </button>
+                             <button 
+                                onClick={(e) => { e.stopPropagation(); setMapLayerType('satellite'); }} 
+                                className={`px-3 py-1.5 text-xs font-bold rounded flex items-center transition ${mapLayerType === 'satellite' ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/30' : 'text-gray-400 hover:text-white'}`}>
+                                <Layers size={14} className="mr-1.5"/> Satellite
+                             </button>
                          </div>
+
+                         <div className={`absolute bottom-4 right-4 bg-black/80 backdrop-blur border border-gray-700 p-2 rounded z-[400] text-[10px] font-mono pointer-events-none ${theme.mapColor} flex flex-col gap-1`}>
+                             <span>Select Location on Map</span>
+                             {properties.length > 0 && (
+                               <span className="text-white mt-1 border-t border-gray-700 pt-1">Found {properties.length} Properties</span>
+                             )}
+                         </div>
+                         {isScanningIntel && (
+                             <div className="absolute inset-0 z-[500] bg-black/50 backdrop-blur-sm flex items-center justify-center">
+                                 <div className="text-emerald-400 flex items-center font-mono animate-pulse">
+                                     <Terminal size={18} className="mr-2" /> Mapping Intelligence...
+                                 </div>
+                             </div>
+                         )}
                     </div>
                 </div>
 
@@ -741,6 +923,100 @@ export default function CarbonReport({ lat, lng, projectType = "Afforestation / 
               </div>
             </div>
           )}
+          
+          {/* ─── RIGHT SIDE PANEL PROPERTY DETAILS ─── */}
+          <div className={`fixed top-0 right-0 bottom-0 w-96 bg-black/95 backdrop-blur-xl border-l border-gray-800 z-[1000] transform transition-transform duration-300 ease-in-out flex flex-col shadow-2xl ${selectedProperty && step === 'setup' ? 'translate-x-0' : 'translate-x-full'}`}>
+            {selectedProperty && (
+                <>
+                {/* Panel Header */}
+                <div className="p-6 border-b border-gray-800 relative">
+                    <button onClick={() => setSelectedProperty(null)} className="absolute top-4 right-4 text-gray-500 hover:text-white transition">✕</button>
+                    <div className="flex items-center gap-2 mb-2">
+                        <div className={`w-3 h-3 rounded-full ${selectedProperty.first_level_features.status.includes('Off Market') ? 'bg-red-500' : 'bg-emerald-500'}`}></div>
+                        <span className="text-xs font-bold uppercase tracking-widest text-gray-400">{selectedProperty.id}</span>
+                    </div>
+                    <h2 className="text-2xl font-black text-white leading-tight">{selectedProperty.first_level_features.type}</h2>
+                    <p className="text-gray-500 text-sm font-mono mt-1">{selectedProperty.coordinates.lat.toFixed(5)}, {selectedProperty.coordinates.lng.toFixed(5)}</p>
+                </div>
+
+                {/* Scrollable Content */}
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+                    {/* Level 1: Core Metrics */}
+                    <div>
+                        <h3 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-3">Level 1: Market Features</h3>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-gray-900/50 border border-gray-800 p-4 rounded-xl">
+                                <MapIcon size={16} className="text-gray-400 mb-2"/>
+                                <div className="text-xl font-bold text-white">{selectedProperty.first_level_features.acreage} <span className="text-xs text-gray-500">AC</span></div>
+                            </div>
+                            <div className="bg-gray-900/50 border border-gray-800 p-4 rounded-xl">
+                                <DollarSign size={16} className="text-emerald-400 mb-2"/>
+                                <div className="text-xl font-bold text-emerald-400">{selectedProperty.first_level_features.price_estimate}</div>
+                            </div>
+                            <div className="col-span-2 bg-gray-900/50 border border-gray-800 p-4 rounded-xl flex justify-between items-center">
+                                <span className="text-sm text-gray-400">Status</span>
+                                <span className={`text-xs font-bold uppercase tracking-wider px-2 py-1 rounded ${selectedProperty.first_level_features.status.includes('Off Market') ? 'bg-red-900/30 text-red-400 border border-red-500/30' : 'bg-emerald-900/30 text-emerald-400 border border-emerald-500/30'}`}>
+                                    {selectedProperty.first_level_features.status}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr className="border-gray-800" />
+
+                    {/* Level 2: Predictive Intelligence */}
+                    <div>
+                        <h3 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-3">Level 2: Predictive Intelligence</h3>
+                        <div className="bg-blue-900/10 border border-blue-500/20 p-5 rounded-xl mb-4">
+                            <div className="flex items-center mb-3">
+                                <Calendar size={16} className="text-blue-400 mr-2"/>
+                                <span className="text-sm font-bold text-blue-400">Tax Record Analysis</span>
+                            </div>
+                            <div className="flex justify-between items-end">
+                                <span className="text-xs text-gray-400">Last Sale Date</span>
+                                <span className="text-2xl font-black font-mono text-white">{selectedProperty.second_level_features.last_sale_year}</span>
+                            </div>
+                            <div className="mt-4 pt-4 border-t border-blue-500/10">
+                                <span className="text-xs text-gray-400 block mb-1">Likelihood to Sell</span>
+                                <span className={`text-sm font-bold ${selectedProperty.second_level_features.likelihood_to_sell.includes('HIGH') ? 'text-emerald-400' : 'text-orange-400'}`}>
+                                    {selectedProperty.second_level_features.likelihood_to_sell}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="space-y-3">
+                            <div className="bg-gray-900/50 border border-gray-800 p-4 rounded-xl flex justify-between items-center">
+                                <div className="flex items-center"><Trees size={16} className="text-emerald-500 mr-2"/><span className="text-sm text-gray-300">Est. Carbon Cap.</span></div>
+                                <span className="font-mono text-emerald-400 font-bold">{selectedProperty.second_level_features.est_carbon_tco2e} tCO2e</span>
+                            </div>
+                            
+                            {selectedProperty.second_level_features.remediation_cost !== "N/A" && (
+                            <div className="bg-orange-900/10 border border-orange-500/20 p-4 rounded-xl flex justify-between items-center">
+                                <div className="flex items-center"><AlertTriangle size={16} className="text-orange-500 mr-2"/><span className="text-sm text-orange-200">Remediation Cost</span></div>
+                                <span className="font-mono text-orange-400 font-bold">{selectedProperty.second_level_features.remediation_cost}</span>
+                            </div>
+                            )}
+
+                            {selectedProperty.second_level_features.buffer_repair_cost !== "N/A" && (
+                            <div className="bg-emerald-900/10 border border-emerald-500/20 p-4 rounded-xl flex justify-between items-center">
+                                <div className="flex items-center"><Leaf size={16} className="text-emerald-500 mr-2"/><span className="text-sm text-emerald-200">Buffer Repair</span></div>
+                                <span className="font-mono text-emerald-400 font-bold">{selectedProperty.second_level_features.buffer_repair_cost}</span>
+                            </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+                
+                {/* Panel Footer Action */}
+                <div className="p-6 border-t border-gray-800">
+                    <button onClick={handleGenerate} className="w-full bg-white text-black hover:bg-gray-200 transition font-black py-3 rounded-xl flex items-center justify-center">
+                        Generate Deep Acquisition Report
+                    </button>
+                </div>
+                </>
+            )}
+          </div>
+
         </div>
       </main>
     </div>
