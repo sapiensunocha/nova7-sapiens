@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FileText, Printer, X, ShieldCheck, Activity, Target, Download, Map as MapIcon, AlertTriangle, CheckCircle, ActivitySquare, BarChart, BrainCircuit } from 'lucide-react';
+import { 
+  FileText, Printer, X, ShieldCheck, Activity, Target, Download, 
+  Map as MapIcon, AlertTriangle, CheckCircle, ActivitySquare, BarChart, 
+  BrainCircuit, Landmark, FileKey 
+} from 'lucide-react';
 
 export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportData, setReportData] = useState(null);
+  const [cadastreData, setCadastreData] = useState(null); // 🟢 NEW STATE FOR MICA
   
   const lineChartRef = useRef(null);
   const radarChartRef = useRef(null);
@@ -19,19 +24,36 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
   const handleGenerate = async () => {
     setStep('generating');
     try {
-      const response = await fetch('/api/generate_jorc_report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat, lng, mineral })
-      });
+      // 🟢 PARALLEL FETCH: Call both the JORC engine and the MICA Cadastre engine at the same time
+      const [jorcResponse, cadastreResponse] = await Promise.all([
+        fetch('/api/generate_jorc_report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lat, lng, mineral })
+        }),
+        fetch('/api/cadastre', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lat, lng, country: "DRC" })
+        })
+      ]);
       
-      if (!response.ok) throw new Error("Failed to generate report");
-      const data = await response.json();
-      setReportData(data);
+      if (!jorcResponse.ok) throw new Error("Failed to generate JORC report");
+      
+      const jData = await jorcResponse.json();
+      const cData = await cadastreResponse.json();
+      
+      setReportData(jData);
+      
+      // If Cadastre fails, we don't want it to crash the whole report, so we check if it exists
+      if (cData && cData.cadastre_status) {
+        setCadastreData(cData.cadastre_status);
+      }
+
       setStep('report');
     } catch (err) {
       console.error(err);
-      alert("Error generating report. Ensure python backend is running.");
+      alert("Error generating report. Ensure master python backend (Port 5003) is running.");
       setStep('setup');
     }
   };
@@ -268,6 +290,42 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
                 ⚠️ Field confirmation: Physical drilling, trenching, or sampling would still be needed for formal JORC resource estimation.
               </p>
             </div>
+
+            {/* 🟢 CADASTRE MINIER (LAND TENURE) BLOCK */}
+            {cadastreData && (
+              <div className="bg-blue-900/10 border border-blue-500/30 p-6 rounded-2xl mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shadow-inner">
+                <div className="flex items-center gap-4">
+                  <div className={`p-3 rounded-xl border ${cadastreData.status === 'AVAILABLE' ? 'bg-green-500/20 border-green-500/30 text-green-400' : 'bg-blue-500/20 border-blue-500/30 text-blue-400'}`}>
+                    <Landmark size={28} />
+                  </div>
+                  <div>
+                    <p className="text-gray-400 font-bold uppercase tracking-widest text-xs mb-1 flex items-center"><FileKey size={12} className="mr-1"/> Land Tenure (CAMI)</p>
+                    <h3 className={`text-2xl font-black m-0 border-none p-0 mt-0 ${cadastreData.status === 'AVAILABLE' ? 'text-green-400' : 'text-white'}`}>
+                      {cadastreData.status}
+                    </h3>
+                  </div>
+                </div>
+                
+                <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4 w-full">
+                    <div>
+                      <p className="text-gray-500 text-[10px] uppercase tracking-widest mb-1">Current Owner</p>
+                      <p className={`font-bold text-sm ${cadastreData.owner === 'NONE' ? 'text-gray-500' : 'text-gray-200'}`}>{cadastreData.owner}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-[10px] uppercase tracking-widest mb-1">License Type</p>
+                      <p className="font-bold text-gray-200 text-sm">{cadastreData.license_type}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-[10px] uppercase tracking-widest mb-1">License ID</p>
+                      <p className="font-mono text-blue-400 text-sm">{cadastreData.license_id}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-[10px] uppercase tracking-widest mb-1">Expiry / Renewal</p>
+                      <p className="font-mono text-gray-300 text-sm">{cadastreData.expiry_date}</p>
+                    </div>
+                </div>
+              </div>
+            )}
 
             {/* ROW 1: EXEC SUMMARY & SATELLITE MAP */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
