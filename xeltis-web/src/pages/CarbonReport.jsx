@@ -1,14 +1,26 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { 
   Search, Layers, Target, Activity, Crosshair, List, BarChart3, X, Cpu, 
   Filter, Trash2, Shield, HardHat, TreePine, LineChart, LayoutDashboard, 
-  Map as MapIcon, Store, Settings, UserCircle, LogOut, Grid, Globe, DollarSign
+  Map as MapIcon, Store, Settings, UserCircle, LogOut, Grid, Globe, DollarSign, Info, Terminal, Image as ImageIcon
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw';
 import 'leaflet-draw/dist/leaflet.draw.css';
+
+// Honest, clear descriptions of the backend processes
+const SCAN_STEPS = [
+  "Connecting to Google Earth Engine...",
+  "Loading ESA WorldCover 10m land classification data...",
+  "Identifying unlisted forest and farmland parcels...",
+  "Retrieving active market listings...",
+  "Matching market data with parcel boundaries...",
+  "Checking proximity to EPA Superfund and Brownfield sites...",
+  "Estimating 30-year carbon yield potential...",
+  "Generating final data summary..."
+];
 
 export default function LandAcquisitionEngine() {
   const navigate = useNavigate();
@@ -21,18 +33,27 @@ export default function LandAcquisitionEngine() {
   const [properties, setProperties] = useState([]);
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [scanStep, setScanStep] = useState(0); 
   const [mapLayerType, setMapLayerType] = useState('dark');
+  const [clickedCoord, setClickedCoord] = useState(null); 
   
   const [activePolygon, setActivePolygon] = useState(null);
   const [hasSearchBoundary, setHasSearchBoundary] = useState(false);
-  const [minAcres, setMinAcres] = useState(10);
-  const [maxAcres, setMaxAcres] = useState(500);
-  const [areaMetrics, setAreaMetrics] = useState(null);
   
-  // AI Typewriter State
+  // DYNAMIC ADVANCED FILTERS
+  const [minAcres, setMinAcres] = useState(10);
+  const [maxAcres, setMaxAcres] = useState(5000);
+  const [statusFilter, setStatusFilter] = useState('ALL'); 
+  const [minCarbon, setMinCarbon] = useState(0);
+  const [maxDom, setMaxDom] = useState(365); 
+  const [minYear, setMinYear] = useState(1970); 
+  const [maxYear, setMaxYear] = useState(new Date().getFullYear());
+  
+  const [areaMetrics, setAreaMetrics] = useState(null);
   const [aiSummary, setAiSummary] = useState("");
   const [displayedSummary, setDisplayedSummary] = useState("");
   const [showDataView, setShowDataView] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
@@ -42,13 +63,22 @@ export default function LandAcquisitionEngine() {
   const darkLayerRef = useRef(null);
   const satelliteLayerRef = useRef(null);
 
-  // Initialize Map & Drawing Tools
+  // -------------------------------------------------------------
+  // INITIALIZE MAP
+  // -------------------------------------------------------------
   useEffect(() => {
     if (mapRef.current && !mapInstance.current) {
-      mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([localLat, localLng], 12);
+      mapInstance.current = L.map(mapRef.current, { 
+          zoomControl: false,
+          touchZoom: true,
+          scrollWheelZoom: true
+      }).setView([localLat, localLng], 12);
+      
       darkLayerRef.current = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
       satelliteLayerRef.current = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 });
       darkLayerRef.current.addTo(mapInstance.current);
+
+      L.control.scale({ position: 'bottomleft', imperial: true, metric: true }).addTo(mapInstance.current);
 
       if (L.Control.Draw) {
         drawnItemsRef.current = new L.FeatureGroup();
@@ -80,20 +110,21 @@ export default function LandAcquisitionEngine() {
       });
 
       mapInstance.current.on(L.Draw.Event.DELETED, () => setActivePolygon(null));
+      
+      mapInstance.current.on('click', (e) => {
+          setClickedCoord({ lat: e.latlng.lat.toFixed(5), lng: e.latlng.lng.toFixed(5) });
+          setTimeout(() => setClickedCoord(null), 4000);
+      });
+
       propertyMarkersGroupRef.current = L.layerGroup().addTo(mapInstance.current);
       L.control.zoom({ position: 'bottomright' }).addTo(mapInstance.current);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Smooth Typewriter Effect for AI Summary
   useEffect(() => {
-    if (!aiSummary) {
-      setDisplayedSummary("");
-      return;
-    }
-    let i = 0;
-    setDisplayedSummary("");
+    if (!aiSummary) { setDisplayedSummary(""); return; }
+    let i = 0; setDisplayedSummary("");
     const intervalId = setInterval(() => {
       setDisplayedSummary(aiSummary.slice(0, i + 1));
       i++;
@@ -102,14 +133,12 @@ export default function LandAcquisitionEngine() {
     return () => clearInterval(intervalId);
   }, [aiSummary]);
 
-  // Update map view on coordinate change
   useEffect(() => {
     if (mapInstance.current && localLat && localLng && !searchBoundaryRef.current && !activePolygon) {
       mapInstance.current.flyTo([localLat, localLng], 12);
     }
   }, [localLat, localLng, activePolygon]);
 
-  // Toggle Layers
   useEffect(() => {
       if (mapInstance.current) {
           if (mapLayerType === 'dark') {
@@ -121,6 +150,116 @@ export default function LandAcquisitionEngine() {
           }
       }
   }, [mapLayerType]);
+
+  const dataRanges = useMemo(() => {
+      if (!properties || properties.length === 0) return null;
+      let minA = Infinity, maxA = 0, minC = Infinity, maxC = 0, minY = Infinity, maxY = 0;
+      
+      properties.forEach(p => {
+         const acres = parseFloat(p.acreage) || 0;
+         if (acres < minA && acres > 0) minA = acres;
+         if (acres > maxA) maxA = acres;
+         const c = p.esg?.carbon_yield_30yr_tons || 0;
+         if (c < minC) minC = c;
+         if (c > maxC) maxC = c;
+         let y = new Date().getFullYear();
+         if (typeof p.last_sale_year === 'string' && !p.last_sale_year.includes('ACTIVE')) {
+             const match = p.last_sale_year.match(/\d{4}/);
+             if (match) y = parseInt(match[0], 10);
+         }
+         if (y < minY) minY = y;
+         if (y > maxY) maxY = y;
+      });
+      
+      return { 
+          minA: minA === Infinity ? 0 : Math.floor(minA), maxA: Math.ceil(maxA), 
+          minC: minC === Infinity ? 0 : Math.floor(minC), maxC: Math.ceil(maxC), 
+          minY: minY === Infinity ? 1970 : minY, maxY 
+      };
+  }, [properties]);
+
+  const filteredProperties = useMemo(() => {
+      return properties.filter(p => {
+          const acres = parseFloat(p.acreage);
+          if (!isNaN(acres) && (acres < minAcres || acres > maxAcres)) return false;
+          
+          const isOffMarket = p.status.toUpperCase().includes('OFF');
+          const isOnMarket = !isOffMarket;
+
+          if (statusFilter === 'ON_MARKET' && !isOnMarket) return false;
+          if (statusFilter === 'OFF_MARKET' && isOnMarket) return false;
+          
+          const carbon = parseFloat(p.esg?.carbon_yield_30yr_tons) || 0;
+          if (carbon < minCarbon) return false;
+          
+          if (isOnMarket) {
+              const domMatch = String(p.last_sale_year).match(/(\d+)\sDOM/);
+              if (domMatch && parseInt(domMatch[1]) > maxDom) return false;
+          }
+          
+          let year = null;
+          if (typeof p.last_sale_year === 'string') {
+              if (p.last_sale_year.includes('ACTIVE')) year = new Date().getFullYear();
+              else {
+                  const match = p.last_sale_year.match(/\d{4}/);
+                  if (match) year = parseInt(match[0], 10);
+                  else if (p.last_sale_year.includes('PRE-2010')) year = 2009;
+              }
+          }
+          if (year !== null && (year < minYear || year > maxYear)) return false;
+          
+          return true;
+      });
+  }, [properties, minAcres, maxAcres, statusFilter, minCarbon, maxDom, minYear, maxYear]);
+
+  useEffect(() => {
+      if (!mapInstance.current || !propertyMarkersGroupRef.current) return;
+      propertyMarkersGroupRef.current.clearLayers();
+
+      if (filteredProperties.length === 0) {
+          setAreaMetrics(null);
+          return;
+      }
+
+      let totalAcres = 0; let onMarket = 0; let highLikelihood = 0;
+      
+      filteredProperties.forEach((prop, index) => {
+          totalAcres += (typeof prop.acreage === 'number' ? prop.acreage : 0);
+          const isOffMarket = prop.status.toUpperCase().includes('OFF');
+          if (!isOffMarket) onMarket++;
+          if (prop.likelihood_score === "HIGH" || prop.predictive_layer?.acquisition_priority?.includes("TIER 1")) highLikelihood++;
+          
+          const color = isOffMarket ? '#10b981' : '#ef4444';
+          const staggeredDelay = (index * 0.08).toFixed(2);
+          
+          const dotIcon = L.divIcon({
+              className: 'custom-radar-marker',
+              html: `
+                <div class="radar-wrapper" style="animation-delay: ${staggeredDelay}s;">
+                  <div class="radar-pulse" style="background-color:${color};"></div>
+                  <div class="radar-core" style="background-color:${color}; box-shadow: 0 0 15px ${color};"></div>
+                </div>
+              `,
+              iconSize: [24, 24],
+          });
+          
+          const marker = L.marker([prop.lat, prop.lng], { icon: dotIcon });
+          marker.on('click', () => {
+              setSelectedProperty(prop);
+              mapInstance.current.flyTo([prop.lat, prop.lng], 16, { duration: 1.0 });
+          });
+          propertyMarkersGroupRef.current.addLayer(marker);
+      });
+
+      setAreaMetrics({ 
+          total: filteredProperties.length, 
+          acres: totalAcres.toFixed(1), 
+          onMarket, 
+          offMarket: filteredProperties.length - onMarket, 
+          highLikelihood 
+      });
+
+  }, [filteredProperties]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -135,11 +274,9 @@ export default function LandAcquisitionEngine() {
         
         if (mapInstance.current) {
             mapInstance.current.flyTo([parseFloat(location.lat), parseFloat(location.lon)], 12, {
-                duration: 2.5,
-                easeLinearity: 0.25
+                duration: 2.5, easeLinearity: 0.25
             });
         }
-
         if (searchBoundaryRef.current) {
             mapInstance.current.removeLayer(searchBoundaryRef.current);
             setHasSearchBoundary(false);
@@ -168,69 +305,47 @@ export default function LandAcquisitionEngine() {
         const lngs = activePolygon.map(p => p[0]);
         const sizeEstimate = (Math.max(...lats) - Math.min(...lats)) * (Math.max(...lngs) - Math.min(...lngs));
         if (sizeEstimate > 0.05) {
-            alert("The selected area is too large for surgical analysis. Please draw a smaller polygon.");
+            setErrorMessage("The selected area is too large for detailed analysis. Please draw a smaller boundary.");
             return;
         }
     }
     
     setIsScanning(true);
+    setScanStep(0); 
     setSelectedProperty(null);
     setAreaMetrics(null);
     setAiSummary("");
     setShowDataView(false);
+    setErrorMessage(""); 
+    setProperties([]); 
     if (propertyMarkersGroupRef.current) propertyMarkersGroupRef.current.clearLayers();
     
+    const stepInterval = setInterval(() => {
+        setScanStep(prev => (prev < SCAN_STEPS.length - 1 ? prev + 1 : prev));
+    }, 1800); 
+
     try {
-        const response = await fetch('/api/property_intelligence', {
+        const BACKEND_URL = 'http://localhost:5003';
+        const response = await fetch(`${BACKEND_URL}/api/property_intelligence`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                lat: localLat, lng: localLng, minAcres: minAcres, maxAcres: maxAcres, polygon: activePolygon
+                lat: localLat, lng: localLng, minAcres: 0, maxAcres: 100000, polygon: activePolygon
             })
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Failed to scan area");
+        if (!response.ok) throw new Error(data.message || "Failed to analyze area");
         
-        const foundProps = data.properties || [];
-        setProperties(foundProps);
-        let totalAcres = 0; let onMarket = 0; let highLikelihood = 0;
+        clearInterval(stepInterval);
+        setScanStep(SCAN_STEPS.length); 
         
-        foundProps.forEach((prop) => {
-            totalAcres += (typeof prop.acreage === 'number' ? prop.acreage : 0);
-            if (prop.status === "ON MARKET") onMarket++;
-            if (prop.likelihood_score === "HIGH" || prop.predictive_layer?.acquisition_priority?.includes("TIER 1")) highLikelihood++;
-            
-            const color = prop.status === "ON MARKET" ? '#ef4444' : '#10b981';
-            const delay = (Math.random() * 0.4).toFixed(2);
-            
-            const dotIcon = L.divIcon({
-                className: 'custom-radar-marker',
-                html: `
-                  <div class="radar-wrapper" style="animation-delay: ${delay}s;">
-                    <div class="radar-pulse" style="background-color:${color};"></div>
-                    <div class="radar-core" style="background-color:${color}; box-shadow: 0 0 15px ${color};"></div>
-                  </div>
-                `,
-                iconSize: [24, 24],
-            });
-            
-            const marker = L.marker([prop.lat, prop.lng], { icon: dotIcon });
-            marker.on('click', () => {
-                setSelectedProperty(prop);
-                // Center the point to ensure modal displays beautifully over it
-                mapInstance.current.flyTo([prop.lat, prop.lng], 16, { duration: 1.0 });
-            });
-            propertyMarkersGroupRef.current.addLayer(marker);
-        });
-
-        if (foundProps.length > 0) {
-            setAreaMetrics({ total: foundProps.length, acres: totalAcres.toFixed(1), onMarket, offMarket: foundProps.length - onMarket, highLikelihood });
-        }
-        setAiSummary(data.ai_summary || "Scan complete. Processing targets.");
+        setProperties(data.properties || []);
+        setAiSummary(data.ai_summary || "Analysis complete. Adjust parameters to filter results.");
     } catch (err) {
-        alert(err.message.includes("AREA_TOO_LARGE") ? "Target area is too massive." : "API Connection Failed.");
+        clearInterval(stepInterval);
+        setErrorMessage(err.message.includes("AREA_TOO_LARGE") ? "Target area is too large." : err.message || "Connection Failed.");
     } finally {
-        setIsScanning(false);
+        setTimeout(() => setIsScanning(false), 500); 
     }
   };
 
@@ -239,9 +354,6 @@ export default function LandAcquisitionEngine() {
     navigate('/login');
   };
 
-  const filteredProperties = properties.filter(p => p.acreage >= minAcres && p.acreage <= maxAcres);
-
-  // Parse NDVI to percentage for progress bar (assuming -1 to 1 range, shifting to 0-100%)
   const getNdviPercentage = (ndvi) => {
       const val = parseFloat(ndvi) || 0;
       return Math.min(Math.max(((val + 1) / 2) * 100, 0), 100);
@@ -250,17 +362,13 @@ export default function LandAcquisitionEngine() {
   return (
     <div className="flex h-screen bg-black text-white font-sans overflow-hidden relative">
       <style>{`
-        /* Global & Scrollbars */
         .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
         .table-row:hover td { background-color: rgba(16, 185, 129, 0.1); }
         .leaflet-draw-toolbar a { background-color: #111 !important; color: #10b981 !important; border-color: #333 !important; }
-        
-        /* NASA Typewriter */
         .blinking-cursor::after { content: '|'; animation: blink 1s step-end infinite; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
         
-        /* Highly Visible Radar Markers */
         .radar-wrapper { position: relative; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; opacity: 0; transform: scale(0); animation: mapPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
         .radar-core { width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; position: relative; z-index: 2; }
         .radar-pulse { position: absolute; width: 100%; height: 100%; border-radius: 50%; animation: radarPulse 2s infinite; z-index: 1; }
@@ -268,24 +376,36 @@ export default function LandAcquisitionEngine() {
         
         @keyframes mapPop { 0% { opacity: 0; transform: scale(0); } 70% { transform: scale(1.3); } 100% { opacity: 1; transform: scale(1); } }
         @keyframes radarPulse { 0% { transform: scale(0.8); opacity: 0.8; } 100% { transform: scale(2.5); opacity: 0; } }
-        
-        /* Modal Popup Animation */
         @keyframes modalEnter { from { opacity: 0; transform: translate(-50%, -45%) scale(0.95); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
         .animate-modal { animation: modalEnter 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        .global-scanner-line {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(16,185,129,0) 0%, rgba(16,185,129,0.15) 50%, rgba(16,185,129,0) 100%);
+            background-size: 100% 20%; background-repeat: no-repeat;
+            animation: scan-sweep 3s infinite linear; pointer-events: none; z-index: 400;
+        }
+        @keyframes scan-sweep { 0% { background-position: 0 -100%; } 100% { background-position: 0 500%; } }
+        
+        .radar-grid-overlay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 80vh; height: 80vh; border-radius: 50%;
+            border: 1px solid rgba(16,185,129,0.2); box-shadow: 0 0 100px rgba(16,185,129,0.1) inset;
+            animation: pulse-ring 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1); pointer-events: none; z-index: 399;
+        }
+        @keyframes pulse-ring { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } 50% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
       `}</style>
 
-      {/* Ambient Background Orbs */}
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
 
-      {/* ---------------- SIDEBAR ---------------- */}
       <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-[1000]">
         <div className="p-6 border-b border-white/10 flex justify-center">
           <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
         </div>
         <nav className="flex-1 p-4 space-y-2">
           <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portfolio</Link>
-          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl bg-emerald-600 text-white font-bold shadow-lg shadow-emerald-900/20"><MapIcon size={20} /> Smart Grid</Link>
+          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl bg-emerald-600 text-white font-bold shadow-lg shadow-emerald-900/20"><MapIcon size={20} /> Map View</Link>
           <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
           <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Community</Link>
           <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Settings</Link>
@@ -296,47 +416,105 @@ export default function LandAcquisitionEngine() {
         </div>
       </aside>
 
-      {/* ---------------- MAIN MAP AREA ---------------- */}
       <main className="ml-64 flex-1 relative h-screen overflow-hidden">
         <div ref={mapRef} className="w-full h-full z-0"></div>
         
-        {/* TOP CONTROLS (Search & Navigation Grids) */}
+        {isScanning && (
+            <>
+                <div className="global-scanner-line"></div>
+                <div className="radar-grid-overlay"></div>
+            </>
+        )}
+
+        {/* Floating Coordinate Toast */}
+        {clickedCoord && (
+            <div className="absolute bottom-[20%] left-1/2 transform -translate-x-1/2 bg-black/80 backdrop-blur border border-emerald-500/50 text-emerald-400 font-mono text-[10px] px-4 py-2 rounded-full z-[1000] shadow-lg flex items-center gap-2 animate-pulse">
+                <Target size={12}/> LAT: {clickedCoord.lat} | LNG: {clickedCoord.lng}
+            </div>
+        )}
+
+        {errorMessage && (
+          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[500] bg-red-600/90 text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+            <X size={18} />
+            <span className="font-medium">{errorMessage}</span>
+            <button onClick={() => setErrorMessage("")} className="ml-auto text-xs underline">Dismiss</button>
+          </div>
+        )}
+
+        {/* TOP CONTROLS */}
         <div className="absolute top-4 left-4 right-4 z-[400] flex justify-between items-start pointer-events-none">
             
-            {/* Search & Filters (Left side of map view) */}
-            <div className="flex flex-col gap-2 w-full max-w-2xl pointer-events-auto">
+            <div className="flex flex-col gap-2 w-full max-w-4xl pointer-events-auto">
                 <div className="flex gap-2 w-full">
                     <form onSubmit={handleSearch} className="flex-1 flex items-center bg-black/90 backdrop-blur border border-gray-800 rounded-lg p-2 shadow-2xl transition focus-within:border-emerald-500">
                         <Search size={18} className="text-gray-500 mx-2" />
                         <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search Region..." className="bg-transparent text-white outline-none w-full text-sm font-mono"/>
                     </form>
-                    <button onClick={triggerScan} disabled={isScanning} className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 rounded-lg font-black text-sm uppercase tracking-widest flex items-center shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all">
+                    <button onClick={triggerScan} disabled={isScanning} className={`px-6 rounded-lg font-black text-sm uppercase tracking-widest flex items-center shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all ${isScanning ? 'bg-emerald-900 text-emerald-500 cursor-not-allowed border border-emerald-500/50' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}`}>
                         {isScanning ? <Activity className="animate-spin mr-2" size={16}/> : <Target className="mr-2" size={16}/>}
-                        {isScanning ? 'Processing...' : 'Execute Scan'}
+                        {isScanning ? 'Running Analysis...' : 'Run Analysis'}
                     </button>
                 </div>
-                
-                <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-3 bg-black/90 backdrop-blur border border-gray-800 rounded-lg p-2 px-4 shadow-2xl w-max">
-                        <Filter size={14} className="text-gray-400" />
-                        <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Acreage:</span>
-                        <input type="number" value={minAcres} onChange={e => setMinAcres(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-16 text-center outline-none"/>
-                        <span className="text-gray-500">-</span>
-                        <input type="number" value={maxAcres} onChange={e => setMaxAcres(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-16 text-center outline-none"/>
+
+                {dataRanges && (
+                    <div className="bg-blue-900/40 border border-blue-500/30 text-blue-200 text-[10px] px-4 py-1.5 rounded-lg flex items-center gap-4 font-mono shadow-xl backdrop-blur-md">
+                        <Info size={12} className="text-blue-400" />
+                        <span><strong>Available in this region:</strong></span>
+                        <span>Acres: {dataRanges.minA} - {dataRanges.maxA}</span>
+                        <span>Carbon: {dataRanges.minC} - {dataRanges.maxC} Tons</span>
+                        <span>Years: {dataRanges.minY} - {dataRanges.maxY}</span>
                     </div>
+                )}
+                
+                <div className="flex items-center flex-wrap gap-3 bg-black/90 backdrop-blur border border-gray-800 rounded-lg p-2 px-4 shadow-2xl">
+                    <Filter size={14} className="text-emerald-500" />
+                    
+                    <div className="flex items-center gap-2 border-r border-gray-700 pr-3">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase">Status:</span>
+                        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded outline-none font-bold cursor-pointer">
+                            <option value="ALL">All Assets</option>
+                            <option value="ON_MARKET">Zillow (Listed)</option>
+                            <option value="OFF_MARKET">Off-Market</option>
+                        </select>
+                    </div>
+
+                    <div className="flex items-center gap-1 border-r border-gray-700 pr-3">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase">Acres:</span>
+                        <input type="number" value={minAcres} onChange={e => setMinAcres(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none"/>
+                        <span className="text-gray-500">-</span>
+                        <input type="number" value={maxAcres} onChange={e => setMaxAcres(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none"/>
+                    </div>
+
+                    <div className="flex items-center gap-1 border-r border-gray-700 pr-3">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase" title="Minimum 30-Year Carbon Yield">Min Carbon:</span>
+                        <input type="number" value={minCarbon} onChange={e => setMinCarbon(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-16 text-center outline-none"/>
+                        <span className="text-[10px] text-gray-500">Tons</span>
+                    </div>
+
+                    <div className="flex items-center gap-1 border-r border-gray-700 pr-3">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase">Last Activity:</span>
+                        <input type="number" value={minYear} onChange={e => setMinYear(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none"/>
+                        <span className="text-gray-500">-</span>
+                        <input type="number" value={maxYear} onChange={e => setMaxYear(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none"/>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase" title="Max Days on Zillow">Max DOM:</span>
+                        <input type="number" value={maxDom} onChange={e => setMaxDom(Number(e.target.value))} disabled={statusFilter === 'OFF_MARKET'} className={`bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none ${statusFilter === 'OFF_MARKET' ? 'opacity-50 cursor-not-allowed' : ''}`}/>
+                    </div>
+
                     {(hasSearchBoundary || activePolygon) && (
                         <button onClick={() => { 
                             clearSearchBoundary();
                             if (drawnItemsRef.current) drawnItemsRef.current.clearLayers(); 
                             setActivePolygon(null); 
-                        }} className="flex items-center gap-2 bg-red-900/40 text-red-400 border border-red-500/50 p-2 px-4 rounded-lg text-xs font-bold hover:bg-red-900/60 transition">
-                            <Trash2 size={14}/> Clear Zone
+                        }} className="ml-auto flex items-center gap-2 bg-red-900/40 text-red-400 border border-red-500/50 p-1.5 px-3 rounded text-[10px] font-bold hover:bg-red-900/60 transition">
+                            <Trash2 size={12}/> Clear Area
                         </button>
                     )}
                 </div>
             </div>
 
-            {/* App Grid Switcher & Map Layers (Right side) */}
             <div className="flex flex-col gap-2 items-end pointer-events-auto">
                 <Link to="/dashboard" className="bg-white/10 hover:bg-white/20 backdrop-blur border border-white/10 p-3 rounded-xl transition shadow-xl text-white">
                     <Grid size={20} />
@@ -348,12 +526,42 @@ export default function LandAcquisitionEngine() {
             </div>
         </div>
 
-        {/* REGIONAL SUMMARY PANEL (Contained AI Text) */}
-        {areaMetrics && !showDataView && !selectedProperty && (
+        {/* MAP LEGEND */}
+        {!isScanning && (
+            <div className="absolute bottom-[30px] right-[50px] bg-black/80 backdrop-blur border border-gray-800 p-3 rounded-xl pointer-events-none z-[400] shadow-lg flex flex-col gap-2">
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800 pb-1 mb-1">Map Legend</span>
+                <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></div>
+                    <span className="text-xs font-mono text-gray-300">Off-Market / Natural</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></div>
+                    <span className="text-xs font-mono text-gray-300">On-Market / Listed</span>
+                </div>
+            </div>
+        )}
+
+        {isScanning && (
+            <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 bg-black/95 backdrop-blur-xl border border-emerald-500/30 p-5 rounded-xl shadow-[0_0_50px_rgba(16,185,129,0.1)] z-[1000] w-[500px] font-mono">
+               <div className="flex items-center text-emerald-500 mb-3 font-bold uppercase tracking-widest border-b border-gray-800 pb-3 text-xs">
+                  <Terminal className="mr-3" size={16} /> Data Collection in Progress
+               </div>
+               <div className="space-y-2 mt-2">
+                 {SCAN_STEPS.slice(0, scanStep + 1).map((step, idx) => (
+                    <div key={idx} className={`flex items-start text-xs ${idx === scanStep ? 'text-white' : 'text-gray-600'}`}>
+                      <span className={`mr-3 ${idx === scanStep ? 'text-emerald-500' : 'text-emerald-900'}`}>{idx === scanStep ? '>' : '✓'}</span>
+                      <span className={idx === scanStep ? 'blinking-cursor' : ''}>{step}</span>
+                    </div>
+                 ))}
+               </div>
+            </div>
+        )}
+
+        {areaMetrics && !showDataView && !selectedProperty && !isScanning && (
             <div className="absolute bottom-8 left-4 z-[400] w-[500px] bg-black/95 backdrop-blur-xl border border-gray-800 p-6 rounded-xl shadow-2xl">
                 <div className="flex justify-between items-start mb-4">
-                    <h3 className="font-black uppercase tracking-widest flex items-center text-emerald-400"><Cpu size={18} className="mr-2"/> Intelligence Summary</h3>
-                    <button onClick={() => setShowDataView(true)} className="flex items-center text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded font-bold transition"><List size={14} className="mr-1"/> View Ledger</button>
+                    <h3 className="font-black uppercase tracking-widest flex items-center text-emerald-400"><Cpu size={18} className="mr-2"/> Data Summary</h3>
+                    <button onClick={() => setShowDataView(true)} className="flex items-center text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded font-bold transition"><List size={14} className="mr-1"/> View Table</button>
                 </div>
                 <div className="grid grid-cols-3 gap-3 mb-4">
                     <div className="bg-gray-900/50 border border-gray-800 p-3 rounded text-center">
@@ -365,7 +573,7 @@ export default function LandAcquisitionEngine() {
                         <span className="text-xl font-black text-emerald-400">{areaMetrics.acres}</span>
                     </div>
                     <div className="bg-blue-900/20 border border-blue-900 p-3 rounded text-center">
-                        <span className="block text-[10px] text-blue-400 uppercase font-bold">High Target</span>
+                        <span className="block text-[10px] text-blue-400 uppercase font-bold">Priority Target</span>
                         <span className="text-xl font-black text-blue-400">{areaMetrics.highLikelihood}</span>
                     </div>
                 </div>
@@ -375,21 +583,33 @@ export default function LandAcquisitionEngine() {
             </div>
         )}
 
-        {/* ---------------- BEAUTIFUL FLOATING MODAL POP-UP ---------------- */}
-        {selectedProperty && !showDataView && (
-            <div className="absolute top-1/2 left-1/2 z-[2000] w-[500px] bg-[#0a0a0a]/95 backdrop-blur-2xl border border-gray-700 rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col animate-modal">
-                {/* Header */}
-                <div className="p-5 border-b border-gray-800 relative bg-black/50 rounded-t-2xl">
-                    <button onClick={() => setSelectedProperty(null)} className="absolute top-4 right-4 text-gray-500 hover:text-white transition bg-gray-900 p-1 rounded-full"><X size={18}/></button>
-                    <div className="flex items-center gap-2 mb-2">
-                        <div className={`w-2.5 h-2.5 rounded-full ${selectedProperty.status === 'ON MARKET' ? 'bg-red-500 shadow-[0_0_8px_red]' : 'bg-emerald-500 shadow-[0_0_8px_#10b981]'}`}></div>
-                        <span className={`text-[10px] font-black uppercase tracking-widest ${selectedProperty.status === 'ON MARKET' ? 'text-red-400' : 'text-emerald-400'}`}>{selectedProperty.status}</span>
+        {/* 🔥 VISUAL MODAL WITH SATELLITE/LISTING IMAGE */}
+        {selectedProperty && !showDataView && !isScanning && (
+            <div className="absolute top-1/2 left-1/2 z-[2000] w-[500px] bg-[#0a0a0a]/95 backdrop-blur-2xl border border-gray-700 rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col animate-modal overflow-hidden">
+                
+                <div className="h-40 w-full relative bg-gray-900 border-b border-gray-800 flex items-center justify-center overflow-hidden">
+                    {selectedProperty.image_url && !selectedProperty.image_url.includes("Unavailable") ? (
+                        <img src={selectedProperty.image_url} alt="Property" className="w-full h-full object-cover opacity-60 mix-blend-luminosity" />
+                    ) : (
+                        <ImageIcon size={40} className="text-gray-700" />
+                    )}
+                    <button onClick={() => setSelectedProperty(null)} className="absolute top-4 right-4 z-10 text-gray-400 hover:text-white transition bg-black/50 backdrop-blur p-1.5 rounded-full border border-gray-600"><X size={16}/></button>
+                    
+                    {/* 🔥 LAT/LNG DISPLAY ADDED HERE */}
+                    <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2">
+                        <div className="flex items-center gap-2 bg-black/60 backdrop-blur px-3 py-1.5 rounded-lg border border-gray-700">
+                            <div className={`w-2.5 h-2.5 rounded-full ${selectedProperty.status.toUpperCase().includes('OFF') ? 'bg-emerald-500 shadow-[0_0_8px_#10b981]' : 'bg-red-500 shadow-[0_0_8px_red]'}`}></div>
+                            <span className={`text-[10px] font-black uppercase tracking-widest ${selectedProperty.status.toUpperCase().includes('OFF') ? 'text-emerald-400' : 'text-red-400'}`}>{selectedProperty.status}</span>
+                        </div>
+                        <div className="bg-black/60 backdrop-blur px-3 py-1.5 rounded-lg border border-gray-700 flex items-center gap-1.5">
+                            <Target size={10} className="text-gray-400"/>
+                            <span className="text-[10px] font-mono text-gray-300">{(selectedProperty.lat || 0).toFixed(5)}, {(selectedProperty.lng || 0).toFixed(5)}</span>
+                        </div>
                     </div>
-                    <h2 className="text-xl font-black text-white truncate font-mono">{selectedProperty.id}</h2>
                 </div>
 
                 <div className="p-5 space-y-5">
-                    {/* Primary Highlight Row: Carbon & Acreage */}
+                    <h2 className="text-lg font-black text-white truncate font-mono -mt-2">{selectedProperty.id}</h2>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="bg-gray-900/80 border border-gray-800 p-4 rounded-xl flex flex-col justify-center">
                             <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest block mb-1">Acreage</span>
@@ -404,7 +624,6 @@ export default function LandAcquisitionEngine() {
                         </div>
                     </div>
 
-                    {/* Visual Data Bars (Simulated Charts) */}
                     <div className="bg-black/50 border border-gray-800 p-4 rounded-xl space-y-4">
                         <div>
                             <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">
@@ -424,9 +643,12 @@ export default function LandAcquisitionEngine() {
                                 <div className="bg-orange-500 h-1.5 rounded-full" style={{ width: `${Math.min(((selectedProperty.infrastructure?.terrain_slope_degrees || 0) / 45) * 100, 100)}%` }}></div>
                             </div>
                         </div>
+                        <div className="border-t border-gray-800 pt-3 flex justify-between items-center mt-2">
+                            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Last Sale / Listed:</span>
+                            <span className="text-xs font-mono text-gray-300 bg-gray-900 px-2 py-1 rounded border border-gray-700">{selectedProperty.last_sale_year}</span>
+                        </div>
                     </div>
 
-                    {/* Actionable Badges Grid */}
                     <div className="grid grid-cols-2 gap-3">
                         <div className="bg-gray-900 border border-gray-800 p-3 rounded-lg flex items-center justify-between">
                             <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Buildability</span>
@@ -447,7 +669,7 @@ export default function LandAcquisitionEngine() {
                             </span>
                         </div>
                         <div className="bg-gray-900 border border-gray-800 p-3 rounded-lg flex items-center justify-between">
-                            <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">AI Priority</span>
+                            <span className="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Priority</span>
                             <span className="text-[9px] font-black text-blue-400 truncate ml-2 text-right">
                                 {selectedProperty.predictive_layer?.acquisition_priority || 'STANDARD'}
                             </span>
@@ -463,7 +685,7 @@ export default function LandAcquisitionEngine() {
           <div className="fixed inset-0 ml-64 z-[1000] bg-black/95 backdrop-blur-xl flex flex-col p-8 animate-in slide-in-from-bottom duration-500">
               <div className="flex justify-between items-center border-b border-gray-800 pb-4 mb-6">
                   <div>
-                      <h2 className="text-3xl font-black uppercase tracking-widest flex items-center"><BarChart3 className="mr-3 text-emerald-500"/> Global Intelligence Ledger</h2>
+                      <h2 className="text-3xl font-black uppercase tracking-widest flex items-center"><BarChart3 className="mr-3 text-emerald-500"/> Property Data Table</h2>
                       <p className="text-gray-500 font-mono text-sm mt-1">{filteredProperties.length} Parcels Extracted</p>
                   </div>
                   <button onClick={() => setShowDataView(false)} className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded font-bold text-sm flex items-center transition">
@@ -521,7 +743,7 @@ export default function LandAcquisitionEngine() {
                               <tr key={idx} className="table-row transition hover:bg-gray-900/50 cursor-pointer" onClick={() => { setSelectedProperty(prop); setShowDataView(false); mapInstance.current.flyTo([prop.lat, prop.lng], 16, {duration: 1.0}); }}>
                                   <td className="p-4 font-mono text-xs text-gray-300">{prop.id}</td>
                                   <td className="p-4">
-                                      <span className={`text-[10px] font-black px-2 py-1 rounded ${prop.status.includes('MARKET') && !prop.status.includes('OFF') ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'}`}>{prop.status}</span>
+                                      <span className={`text-[10px] font-black px-2 py-1 rounded ${prop.status.toUpperCase().includes('OFF') ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>{prop.status}</span>
                                   </td>
                                   <td className="p-4 font-bold">{prop.acreage}</td>
                                   <td className="p-4 text-yellow-400 font-mono">{prop.financials?.est_acquisition_cost || prop.price}</td>

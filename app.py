@@ -1,42 +1,64 @@
 import os
-from flask import Flask
+import logging
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
 
+# Set up logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("XELTIS_MASTER")
+
 load_dotenv()
 
-# 1. Create the ONE Master App for Gunicorn
+# 1. Create the ONE Master App
 app = Flask(__name__)
-CORS(app)
 
-# 2. Import all your independent engines
-from gold import app as gold_app
-from jorc_reporter import app as jorc_app
-from carbon_reporter import app as carbon_app
-from green_reporter import app as green_app
-from operations_reporter import app as operations_app
-from infrastructure_reporter import app as infrastructure_app
-from defense_reporter import app as defense_app
-from strategic_reporter import app as strategic_app
-from disaster import app as disaster_app
+# 2. ROBUST CORS CONFIGURATION
+# This explicitly allows your React Frontend (5173) to talk to this backend (5003)
+CORS(app, resources={
+    r"/api/*": {
+        "origins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+        "methods": ["GET", "POST", "OPTIONS"],
+        "allow_headers": ["Content-Type", "Authorization"]
+    }
+})
 
-# 3. Magic function to merge all your independent apps into ONE master app
+# 3. Import all independent engines
+try:
+    from gold import app as gold_app
+    from jorc_reporter import app as jorc_app
+    from carbon_reporter import app as carbon_app
+    from green_reporter import app as green_app
+    from operations_reporter import app as operations_app
+    from infrastructure_reporter import app as infrastructure_app
+    from defense_reporter import app as defense_app
+    from strategic_reporter import app as strategic_app
+    from disaster import app as disaster_app
+except ImportError as e:
+    logger.error(f"❌ Failed to import an engine: {e}")
+
+# 4. Improved Magic function to merge apps
 def merge_apps(master, sub, name_prefix):
-    # If it's a Blueprint, register it normally
+    logger.info(f"🔗 Merging engine: {name_prefix}")
+    
     if hasattr(sub, 'register'):
         master.register_blueprint(sub)
     else:
-        # If it's a full Flask app, extract its routes and move them to the master app
         for rule in sub.url_map.iter_rules():
             if rule.endpoint != 'static':
+                # Ensure methods is a list and includes OPTIONS for CORS
+                methods = list(rule.methods) if rule.methods else ["GET"]
+                if "OPTIONS" not in methods:
+                    methods.append("OPTIONS")
+                
                 master.add_url_rule(
                     rule.rule, 
                     endpoint=f"{name_prefix}_{rule.endpoint}", 
                     view_func=sub.view_functions[rule.endpoint], 
-                    methods=rule.methods
+                    methods=methods
                 )
 
-# 4. Combine them all into 'app'
+# 5. Define and Combine Engines
 engines = [
     (gold_app, "gold"), 
     (jorc_app, "jorc"), 
@@ -49,14 +71,35 @@ engines = [
     (disaster_app, "disaster")
 ]
 
-for engine, prefix in engines:
-    merge_apps(app, engine, prefix)
+for engine_app, prefix in engines:
+    try:
+        merge_apps(app, engine_app, prefix)
+    except Exception as e:
+        logger.error(f"⚠️ Could not merge {prefix}: {e}")
+
+# Global Preflight Handler (Double-Layer Security for CORS)
+@app.route('/api/<path:path>', methods=['OPTIONS'])
+def handle_options(path):
+    return jsonify({"status": "ok"}), 200
 
 @app.route('/')
 def health_check():
-    return {"status": "Xeltis Master Engine Online", "engines_active": len(engines)}
+    return {
+        "status": "Xeltis Master Engine Online", 
+        "engines_active": len(engines),
+        "port_assigned": 5003
+    }
 
+# -------------------------------------------------------------
+# 6. EXECUTION BLOCK
+# -------------------------------------------------------------
 if __name__ == '__main__':
-    port = int(os.environ.get("PORT", 8080))
-    print(f"🚀 INITIALIZING XELTIS MASTER SERVER ON PORT {port}...")
-    app.run(host='0.0.0.0', port=port)
+    target_port = 5003
+    
+    print("\n" + "="*50)
+    print(f"🚀 XELTIS MASTER SERVER STARTING")
+    print(f"📡 TARGET PORT: {target_port}")
+    print(f"🛠️  MAP COMPONENT EXPECTS: http://localhost:{target_port}/api/property_intelligence")
+    print("="*50 + "\n")
+    
+    app.run(host='0.0.0.0', port=target_port, debug=True, use_reloader=False)
