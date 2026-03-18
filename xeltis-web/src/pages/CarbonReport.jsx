@@ -325,8 +325,7 @@ export default function LandAcquisitionEngine() {
     }, 1800); 
 
     try {
-        const BACKEND_URL = 'http://localhost:5003';
-        const response = await fetch(`${BACKEND_URL}/api/property_intelligence`, {
+        const response = await fetch('/api/property_intelligence', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
