@@ -225,35 +225,61 @@ export default function LandAcquisitionEngine() {
       });
   }, [properties, minAcres, maxAcres, statusFilter, minCarbon, maxDom, minYear, maxYear]);
 
+  // -------------------------------------------------------------
+  // UPDATED MARKER LOGIC: GHOST MARKERS FOR UNFILTERED DATA
+  // -------------------------------------------------------------
   useEffect(() => {
       if (!mapInstance.current || !propertyMarkersGroupRef.current) return;
       propertyMarkersGroupRef.current.clearLayers();
 
-      if (filteredProperties.length === 0) {
+      if (properties.length === 0) {
           setAreaMetrics(null);
           return;
       }
 
       let totalAcres = 0; let onMarket = 0; let highLikelihood = 0;
       
-      filteredProperties.forEach((prop, index) => {
+      // 1. Calculate metrics ONLY for the filtered/active targets
+      filteredProperties.forEach((prop) => {
           totalAcres += (typeof prop.acreage === 'number' ? prop.acreage : 0);
           const isOffMarket = prop.status.toUpperCase().includes('OFF');
           if (!isOffMarket) onMarket++;
           if (prop.likelihood_score === "HIGH" || prop.predictive_layer?.acquisition_priority?.includes("TIER 1")) highLikelihood++;
+      });
+
+      // Create a quick lookup set for performance
+      const filteredIds = new Set(filteredProperties.map(p => p.id));
+      
+      // 2. Draw ALL properties on the map (Dark points vs Glowing targets)
+      properties.forEach((prop, index) => {
+          const isFiltered = filteredIds.has(prop.id);
+          let htmlContent = '';
           
-          const color = isOffMarket ? '#10b981' : '#ef4444';
-          const staggeredDelay = (index * 0.08).toFixed(2);
-          
-          const dotIcon = L.divIcon({
-              className: 'custom-radar-marker',
-              html: `
-                <div class="radar-wrapper" style="animation-delay: ${staggeredDelay}s;">
+          if (isFiltered) {
+              // GLOWING RADAR: It matches the filters
+              const isOffMarket = prop.status.toUpperCase().includes('OFF');
+              const color = isOffMarket ? '#10b981' : '#ef4444';
+              const staggeredDelay = (index * 0.08).toFixed(2);
+              htmlContent = `
+                <div class="radar-wrapper" style="animation-delay: ${staggeredDelay}s; z-index: 1000;">
                   <div class="radar-pulse" style="background-color:${color};"></div>
                   <div class="radar-core" style="background-color:${color}; box-shadow: 0 0 15px ${color};"></div>
                 </div>
-              `,
-              iconSize: [24, 24],
+              `;
+          } else {
+              // GHOST POINT: Filtered out, but remains as a dark, clickable node
+              htmlContent = `
+                <div style="width: 10px; height: 10px; background-color: #1f2937; border: 1px solid #4b5563; border-radius: 50%; opacity: 0.6; cursor: pointer; transition: all 0.2s;" 
+                     onmouseover="this.style.opacity='1'; this.style.backgroundColor='#374151';" 
+                     onmouseout="this.style.opacity='0.6'; this.style.backgroundColor='#1f2937';">
+                </div>
+              `;
+          }
+          
+          const dotIcon = L.divIcon({
+              className: isFiltered ? 'custom-radar-marker' : 'custom-ghost-marker',
+              html: htmlContent,
+              iconSize: isFiltered ? [24, 24] : [10, 10],
           });
           
           const marker = L.marker([prop.lat, prop.lng], { icon: dotIcon });
@@ -264,6 +290,7 @@ export default function LandAcquisitionEngine() {
           propertyMarkersGroupRef.current.addLayer(marker);
       });
 
+      // Update the side panel metrics (only showing filtered totals)
       setAreaMetrics({ 
           total: filteredProperties.length, 
           acres: totalAcres.toFixed(1), 
@@ -272,7 +299,7 @@ export default function LandAcquisitionEngine() {
           highLikelihood 
       });
 
-  }, [filteredProperties]);
+  }, [properties, filteredProperties]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
