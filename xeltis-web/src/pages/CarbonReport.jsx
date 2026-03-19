@@ -3,12 +3,22 @@ import { useNavigate, Link } from 'react-router-dom';
 import { 
   Search, Layers, Target, Activity, Crosshair, List, BarChart3, X, Cpu, 
   Filter, Trash2, Shield, HardHat, TreePine, LineChart, LayoutDashboard, 
-  Map as MapIcon, Store, Settings, UserCircle, LogOut, Grid, Globe, DollarSign, Info, Terminal, Image as ImageIcon
+  Map as MapIcon, Store, Settings, UserCircle, LogOut, Grid, Globe, DollarSign, Info, Terminal, Image as ImageIcon, LayoutGrid
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw';
 import 'leaflet-draw/dist/leaflet.draw.css';
+
+// Universal Xeltis App Directory
+const XELTIS_ENGINES = [
+  { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
+  { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
+  { id: 'INFRASTRUCTURE', path: '/infrastructure', icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', color: 'text-indigo-500', bg: 'bg-indigo-500/20' },
+  { id: 'DEFENSE', path: '/defense', icon: '🛡️', title: 'Sovereign Defense', sub: 'Tactical Recon', color: 'text-red-500', bg: 'bg-red-500/20' },
+  { id: 'OPERATIONS', path: '/operations', icon: '⚙️', title: 'Operations Hub', sub: 'Asset & Fleet Telemetry', color: 'text-blue-500', bg: 'bg-blue-500/20' },
+  { id: 'DISASTER', path: '/disaster', icon: '🚨', title: 'Disaster Assessment', sub: 'Humanitarian SITREP', color: 'text-rose-500', bg: 'bg-rose-500/20' }
+];
 
 // Honest, clear descriptions of the backend processes
 const SCAN_STEPS = [
@@ -40,6 +50,9 @@ export default function LandAcquisitionEngine() {
   const [activePolygon, setActivePolygon] = useState(null);
   const [hasSearchBoundary, setHasSearchBoundary] = useState(false);
   
+  // App Launcher State
+  const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
+
   // DYNAMIC ADVANCED FILTERS
   const [minAcres, setMinAcres] = useState(10);
   const [maxAcres, setMaxAcres] = useState(5000);
@@ -404,7 +417,7 @@ export default function LandAcquisitionEngine() {
         </div>
         <nav className="flex-1 p-4 space-y-2">
           <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portfolio</Link>
-          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl bg-emerald-600 text-white font-bold shadow-lg shadow-emerald-900/20"><MapIcon size={20} /> Map View</Link>
+          <Link to="/carbon" className="flex items-center gap-3 p-3 rounded-xl bg-emerald-600 text-white font-bold shadow-lg shadow-emerald-900/20"><Globe size={20} /> Sustainability & ESG</Link>
           <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
           <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Community</Link>
           <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Settings</Link>
@@ -514,10 +527,41 @@ export default function LandAcquisitionEngine() {
                 </div>
             </div>
 
-            <div className="flex flex-col gap-2 items-end pointer-events-auto">
-                <Link to="/dashboard" className="bg-white/10 hover:bg-white/20 backdrop-blur border border-white/10 p-3 rounded-xl transition shadow-xl text-white">
-                    <Grid size={20} />
-                </Link>
+            <div className="flex flex-col gap-2 items-end pointer-events-auto relative">
+                {/* UNIVERSAL APP LAUNCHER */}
+                <div className="relative">
+                    <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="bg-black/90 hover:bg-black backdrop-blur border border-gray-800 p-3 rounded-xl transition shadow-xl text-white flex items-center justify-center" title="Switch Xeltis App">
+                        <LayoutGrid size={20} />
+                    </button>
+                    
+                    {featuresMenuOpen && (
+                        <div className="absolute top-full right-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
+                            <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10 text-left">
+                                <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+                            </div>
+                            
+                            {XELTIS_ENGINES.map((engine, idx) => (
+                                <button 
+                                    key={engine.id}
+                                    onClick={() => { 
+                                        if (engine.path) navigate(engine.path);
+                                        setFeaturesMenuOpen(false); 
+                                    }} 
+                                    className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${engine.id === 'CARBON' ? 'bg-gray-800' : ''}`}
+                                >
+                                    <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
+                                        {engine.icon}
+                                    </div>
+                                    <div>
+                                        <div className="font-bold text-white text-sm">{engine.title}</div>
+                                        <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
                 <div className="flex bg-black/90 backdrop-blur border border-gray-800 p-1 rounded-lg shadow-xl mt-2">
                     <button onClick={() => setMapLayerType('dark')} className={`px-4 py-2 text-xs font-bold rounded ${mapLayerType === 'dark' ? 'bg-gray-800 text-white' : 'text-gray-500'}`}>Dark Grid</button>
                     <button onClick={() => setMapLayerType('satellite')} className={`px-4 py-2 text-xs font-bold rounded flex items-center ${mapLayerType === 'satellite' ? 'bg-emerald-900/50 text-emerald-400' : 'text-gray-500'}`}><Layers size={14} className="mr-2"/> Satellite</button>
