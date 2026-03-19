@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { 
   Search, Layers, Target, Activity, Crosshair, List, BarChart3, X, Cpu, 
   Filter, Trash2, Shield, HardHat, TreePine, LineChart, LayoutDashboard, 
-  Map as MapIcon, Store, Settings, UserCircle, LogOut, Grid, Globe, DollarSign, Info, Terminal, Image as ImageIcon, LayoutGrid
+  Map as MapIcon, Store, Settings, UserCircle, LogOut, Grid, Globe, DollarSign, Info, Terminal, Image as ImageIcon, LayoutGrid, Sliders
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -20,7 +20,6 @@ const XELTIS_ENGINES = [
   { id: 'DISASTER', path: '/disaster', icon: '🚨', title: 'Disaster Assessment', sub: 'Humanitarian SITREP', color: 'text-rose-500', bg: 'bg-rose-500/20' }
 ];
 
-// Honest, clear descriptions of the backend processes
 const SCAN_STEPS = [
   "Connecting to Google Earth Engine...",
   "Loading ESA WorldCover 10m land classification data...",
@@ -50,7 +49,7 @@ export default function LandAcquisitionEngine() {
   const [activePolygon, setActivePolygon] = useState(null);
   const [hasSearchBoundary, setHasSearchBoundary] = useState(false);
   
-  // App Launcher State
+  // App Launcher & Modal State
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
   const [showMethodologyModal, setShowMethodologyModal] = useState(false);
 
@@ -59,14 +58,15 @@ export default function LandAcquisitionEngine() {
   const [showOnMarket, setShowOnMarket] = useState(true);
   const [showExcluded, setShowExcluded] = useState(true);
 
+  // INTERACTIVE AI WEIGHTS
+  const [aiWeights, setAiWeights] = useState({ carbon: 8, ndvi: 5, slope: 3 });
+  const [colorMode, setColorMode] = useState('status'); // 'status' or 'score'
+
   // DYNAMIC ADVANCED FILTERS
   const [minAcres, setMinAcres] = useState(10);
   const [maxAcres, setMaxAcres] = useState(5000);
   const [statusFilter, setStatusFilter] = useState('ALL'); 
   const [minCarbon, setMinCarbon] = useState(0);
-  const [maxDom, setMaxDom] = useState(365); 
-  const [minYear, setMinYear] = useState(1970); 
-  const [maxYear, setMaxYear] = useState(new Date().getFullYear());
   
   const [areaMetrics, setAreaMetrics] = useState(null);
   const [aiSummary, setAiSummary] = useState("");
@@ -211,31 +211,14 @@ export default function LandAcquisitionEngine() {
           const carbon = parseFloat(p.esg?.carbon_yield_30yr_tons) || 0;
           if (carbon < minCarbon) return false;
           
-          if (isOnMarket) {
-              const domMatch = String(p.last_sale_year).match(/(\d+)\sDOM/);
-              if (domMatch && parseInt(domMatch[1]) > maxDom) return false;
-          }
-          
-          let year = null;
-          if (typeof p.last_sale_year === 'string') {
-              if (p.last_sale_year.includes('ACTIVE')) year = new Date().getFullYear();
-              else {
-                  const match = p.last_sale_year.match(/\d{4}/);
-                  if (match) year = parseInt(match[0], 10);
-                  else if (p.last_sale_year.includes('PRE-2010')) year = 2009;
-              }
-          }
-          if (year !== null && (year < minYear || year > maxYear)) return false;
-          
           return true;
       });
-  }, [properties, minAcres, maxAcres, statusFilter, minCarbon, maxDom, minYear, maxYear]);
+  }, [properties, minAcres, maxAcres, statusFilter, minCarbon]);
 
-  // Set for fast lookup in rendering
   const filteredIds = useMemo(() => new Set(filteredProperties.map(p => p.id)), [filteredProperties]);
 
   // -------------------------------------------------------------
-  // UPDATED MARKER LOGIC: GHOST MARKERS WITH VISIBILITY TOGGLES
+  // MARKER LOGIC: CUSTOM AI CALCULATION & TOGGLES
   // -------------------------------------------------------------
   useEffect(() => {
       if (!mapInstance.current || !propertyMarkersGroupRef.current) return;
@@ -248,15 +231,14 @@ export default function LandAcquisitionEngine() {
 
       let totalAcres = 0; let onMarket = 0; let highLikelihood = 0;
       
-      // 1. Calculate metrics for ALL properties to match the summary request
+      const maxCarbon = dataRanges ? dataRanges.maxC : 1;
+
       properties.forEach((prop) => {
           totalAcres += (typeof prop.acreage === 'number' ? prop.acreage : 0);
           const isOffMarket = prop.status.toUpperCase().includes('OFF');
           if (!isOffMarket) onMarket++;
-          if (prop.likelihood_score === "HIGH" || prop.predictive_layer?.acquisition_priority?.includes("TIER 1")) highLikelihood++;
       });
       
-      // 2. Draw properties on the map respecting visibility toggles
       properties.forEach((prop, index) => {
           const isFiltered = filteredIds.has(prop.id);
           const isOffMarket = prop.status.toUpperCase().includes('OFF');
@@ -266,11 +248,30 @@ export default function LandAcquisitionEngine() {
           if (isFiltered && !isOffMarket && !showOnMarket) return;
           if (!isFiltered && !showExcluded) return;
 
+          // --- CUSTOM AI SCORE CALCULATION ---
+          const normCarbon = ((prop.esg?.carbon_yield_30yr_tons || 0) / (maxCarbon || 1)) * 100;
+          const normNDVI = (prop.esg?.ndvi_score || prop.ndvi || 0) * 100;
+          const slopeDeg = prop.infrastructure?.terrain_slope_degrees || 0;
+          const normSlope = Math.max(0, 100 - (slopeDeg / 45) * 100); 
+
+          const totalWeight = (aiWeights.carbon + aiWeights.ndvi + aiWeights.slope) || 1;
+          const aiScore = ((normCarbon * aiWeights.carbon) + (normNDVI * aiWeights.ndvi) + (normSlope * aiWeights.slope)) / totalWeight;
+          
+          prop.custom_ai_score = Math.round(aiScore);
+          if (prop.custom_ai_score > 75) highLikelihood++;
+
           let htmlContent = '';
           
           if (isFiltered) {
-              // GLOWING RADAR: It matches the filters
-              const color = isOffMarket ? '#10b981' : '#ef4444';
+              let color = '';
+              if (colorMode === 'status') {
+                  color = isOffMarket ? '#10b981' : '#ef4444'; 
+              } else {
+                  if (aiScore >= 75) color = '#a855f7'; 
+                  else if (aiScore >= 50) color = '#3b82f6'; 
+                  else color = '#f59e0b'; 
+              }
+
               const staggeredDelay = (index * 0.08).toFixed(2);
               htmlContent = `
                 <div class="radar-wrapper" style="animation-delay: ${staggeredDelay}s; z-index: 1000;">
@@ -279,7 +280,6 @@ export default function LandAcquisitionEngine() {
                 </div>
               `;
           } else {
-              // GHOST POINT: Filtered out, highly visible grey dot with outline
               htmlContent = `
                 <div style="width: 12px; height: 12px; background-color: #6b7280; border: 2px solid #d1d5db; border-radius: 50%; opacity: 0.9; cursor: pointer; transition: all 0.2s; box-shadow: 0 0 8px rgba(0,0,0,0.8);" 
                      onmouseover="this.style.opacity='1'; this.style.backgroundColor='#9ca3af'; this.style.transform='scale(1.2)';" 
@@ -302,7 +302,6 @@ export default function LandAcquisitionEngine() {
           propertyMarkersGroupRef.current.addLayer(marker);
       });
 
-      // Update the side panel metrics (showing total across everything)
       setAreaMetrics({ 
           total: properties.length, 
           filtered: filteredProperties.length,
@@ -312,7 +311,8 @@ export default function LandAcquisitionEngine() {
           highLikelihood 
       });
 
-  }, [properties, filteredProperties, filteredIds, showOffMarket, showOnMarket, showExcluded]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [properties, filteredProperties, filteredIds, showOffMarket, showOnMarket, showExcluded, aiWeights, colorMode]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -478,7 +478,6 @@ export default function LandAcquisitionEngine() {
             </>
         )}
 
-        {/* Floating Coordinate Toast */}
         {clickedCoord && (
             <div className="absolute bottom-[20%] left-1/2 transform -translate-x-1/2 bg-black/80 backdrop-blur border border-emerald-500/50 text-emerald-400 font-mono text-[10px] px-4 py-2 rounded-full z-[1000] shadow-lg flex items-center gap-2 animate-pulse">
                 <Target size={12}/> LAT: {clickedCoord.lat} | LNG: {clickedCoord.lng}
@@ -508,16 +507,6 @@ export default function LandAcquisitionEngine() {
                     </button>
                 </div>
 
-                {dataRanges && (
-                    <div className="bg-blue-900/40 border border-blue-500/30 text-blue-200 text-[10px] px-4 py-1.5 rounded-lg flex items-center gap-4 font-mono shadow-xl backdrop-blur-md">
-                        <Info size={12} className="text-blue-400" />
-                        <span><strong>Available in this region:</strong></span>
-                        <span>Acres: {dataRanges.minA} - {dataRanges.maxA}</span>
-                        <span>Carbon: {dataRanges.minC} - {dataRanges.maxC} Tons</span>
-                        <span>Years: {dataRanges.minY} - {dataRanges.maxY}</span>
-                    </div>
-                )}
-                
                 <div className="flex items-center flex-wrap gap-3 bg-black/90 backdrop-blur border border-gray-800 rounded-lg p-2 px-4 shadow-2xl">
                     <Filter size={14} className="text-emerald-500" />
                     
@@ -543,18 +532,6 @@ export default function LandAcquisitionEngine() {
                         <span className="text-[10px] text-gray-500">Tons</span>
                     </div>
 
-                    <div className="flex items-center gap-1 border-r border-gray-700 pr-3">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase">Last Activity:</span>
-                        <input type="number" value={minYear} onChange={e => setMinYear(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none"/>
-                        <span className="text-gray-500">-</span>
-                        <input type="number" value={maxYear} onChange={e => setMaxYear(Number(e.target.value))} className="bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none"/>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase" title="Max Days on Zillow">Max DOM:</span>
-                        <input type="number" value={maxDom} onChange={e => setMaxDom(Number(e.target.value))} disabled={statusFilter === 'OFF_MARKET'} className={`bg-gray-900 border border-gray-700 text-white text-xs p-1 rounded w-14 text-center outline-none ${statusFilter === 'OFF_MARKET' ? 'opacity-50 cursor-not-allowed' : ''}`}/>
-                    </div>
-
                     {(hasSearchBoundary || activePolygon) && (
                         <button onClick={() => { 
                             clearSearchBoundary();
@@ -565,17 +542,44 @@ export default function LandAcquisitionEngine() {
                         </button>
                     )}
                 </div>
+
+                {/* AI INTERACTIVE PARAMETER CONTROLS */}
+                {properties.length > 0 && (
+                    <div className="flex items-center gap-4 bg-gray-900/90 p-3 rounded-xl border border-gray-700 mt-2 backdrop-blur-md w-full shadow-2xl pointer-events-auto">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center">
+                            <Sliders size={14} className="mr-1 text-purple-400"/> AI Metric Weights
+                        </span>
+                        
+                        <div className="flex items-center gap-2 flex-1">
+                            <span className="text-[10px] text-emerald-400 font-bold w-20">Carbon Yield</span>
+                            <input type="range" min="0" max="10" value={aiWeights.carbon} onChange={e => setAiWeights({...aiWeights, carbon: parseInt(e.target.value)})} className="w-full accent-emerald-500" />
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-1 border-l border-gray-800 pl-4">
+                            <span className="text-[10px] text-blue-400 font-bold w-16">Vegetation</span>
+                            <input type="range" min="0" max="10" value={aiWeights.ndvi} onChange={e => setAiWeights({...aiWeights, ndvi: parseInt(e.target.value)})} className="w-full accent-blue-500" />
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-1 border-l border-gray-800 pl-4">
+                            <span className="text-[10px] text-orange-400 font-bold w-16">Flat Terrain</span>
+                            <input type="range" min="0" max="10" value={aiWeights.slope} onChange={e => setAiWeights({...aiWeights, slope: parseInt(e.target.value)})} className="w-full accent-orange-500" />
+                        </div>
+
+                        <div className="flex items-center gap-2 border-l border-gray-700 pl-4 ml-2">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase mr-1">Display:</span>
+                            <button onClick={() => setColorMode('status')} className={`text-[10px] font-bold px-2 py-1 rounded transition ${colorMode === 'status' ? 'bg-gray-700 text-white' : 'text-gray-500 hover:text-white'}`}>Market Status</button>
+                            <button onClick={() => setColorMode('score')} className={`text-[10px] font-bold px-2 py-1 rounded transition ${colorMode === 'score' ? 'bg-purple-600 text-white' : 'text-gray-500 hover:text-white'}`}>AI Custom Score</button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <div className="flex flex-col gap-2 items-end pointer-events-auto relative">
-                
                 <div className="flex gap-2">
-                    {/* NEW: METHODOLOGY INFO BUTTON */}
                     <button onClick={() => setShowMethodologyModal(true)} className="bg-emerald-900/30 hover:bg-emerald-900/60 backdrop-blur border border-emerald-500/50 p-3 rounded-xl transition shadow-xl text-emerald-400 flex items-center justify-center" title="Scientific Methodology">
                         <Info size={20} />
                     </button>
 
-                    {/* UNIVERSAL APP LAUNCHER */}
                     <div className="relative">
                         <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="bg-black/90 hover:bg-black backdrop-blur border border-gray-800 p-3 rounded-xl transition shadow-xl text-white flex items-center justify-center" title="Switch Xeltis App">
                             <LayoutGrid size={20} />
@@ -586,7 +590,6 @@ export default function LandAcquisitionEngine() {
                                 <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10 text-left">
                                     <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
                                 </div>
-                                
                                 {XELTIS_ENGINES.map((engine, idx) => (
                                     <button 
                                         key={engine.id}
@@ -596,9 +599,7 @@ export default function LandAcquisitionEngine() {
                                         }} 
                                         className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${engine.id === 'CARBON' ? 'bg-gray-800' : ''}`}
                                     >
-                                        <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
-                                            {engine.icon}
-                                        </div>
+                                        <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>{engine.icon}</div>
                                         <div>
                                             <div className="font-bold text-white text-sm">{engine.title}</div>
                                             <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
@@ -651,20 +652,38 @@ export default function LandAcquisitionEngine() {
             </div>
         )}
 
-        {/* 🟢 FULLY INTERACTIVE MAP LEGEND */}
+        {/* DYNAMIC LEGEND BASED ON COLOR MODE */}
         {!isScanning && (
             <div className="absolute bottom-[30px] right-[50px] bg-black/80 backdrop-blur border border-gray-800 p-4 rounded-xl pointer-events-auto z-[400] shadow-lg flex flex-col gap-3">
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800 pb-2">Map Legend (Click to Toggle)</span>
                 
-                <div className={`flex items-center gap-2 cursor-pointer transition ${!showOffMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOffMarket(!showOffMarket)}>
-                    <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></div>
-                    <span className="text-xs font-mono text-gray-300 select-none">Off-Market / Natural (Matches)</span>
-                </div>
-                
-                <div className={`flex items-center gap-2 cursor-pointer transition ${!showOnMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOnMarket(!showOnMarket)}>
-                    <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></div>
-                    <span className="text-xs font-mono text-gray-300 select-none">On-Market / Listed (Matches)</span>
-                </div>
+                {colorMode === 'status' ? (
+                    <>
+                        <div className={`flex items-center gap-2 cursor-pointer transition ${!showOffMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOffMarket(!showOffMarket)}>
+                            <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></div>
+                            <span className="text-xs font-mono text-gray-300 select-none">Off-Market / Natural (Matches)</span>
+                        </div>
+                        <div className={`flex items-center gap-2 cursor-pointer transition ${!showOnMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOnMarket(!showOnMarket)}>
+                            <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></div>
+                            <span className="text-xs font-mono text-gray-300 select-none">On-Market / Listed (Matches)</span>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <div className={`flex items-center gap-2 cursor-pointer transition ${!showOffMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOffMarket(!showOffMarket)}>
+                            <div className="w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7]"></div>
+                            <span className="text-xs font-mono text-gray-300 select-none">High AI Score (&gt;75%)</span>
+                        </div>
+                        <div className={`flex items-center gap-2 cursor-pointer transition ${!showOnMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOnMarket(!showOnMarket)}>
+                            <div className="w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_8px_#3b82f6]"></div>
+                            <span className="text-xs font-mono text-gray-300 select-none">Mid AI Score (50-75%)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 rounded-full bg-orange-500 shadow-[0_0_8px_#f59e0b]"></div>
+                            <span className="text-xs font-mono text-gray-300 select-none">Low AI Score (&lt;50%)</span>
+                        </div>
+                    </>
+                )}
                 
                 <div className={`flex items-center gap-2 pt-1 cursor-pointer transition ${!showExcluded ? 'opacity-40' : ''}`} onClick={() => setShowExcluded(!showExcluded)}>
                     <div className="w-3 h-3 rounded-full bg-gray-500 border border-gray-300 shadow-[0_0_5px_rgba(0,0,0,0.8)]"></div>
@@ -710,7 +729,7 @@ export default function LandAcquisitionEngine() {
                     </div>
                 </div>
                 <div className="border-t border-gray-800 pt-4 max-h-32 overflow-y-auto custom-scrollbar">
-                    {/* 🟢 WIKIPEDIA-STYLE CITATION */}
+                    {/* WIKIPEDIA-STYLE CITATION */}
                     <p className={`text-xs text-emerald-400/90 font-mono leading-relaxed ${displayedSummary !== aiSummary ? 'blinking-cursor' : ''}`}>
                         {displayedSummary}
                         {displayedSummary === aiSummary && aiSummary.length > 0 && (
@@ -727,7 +746,7 @@ export default function LandAcquisitionEngine() {
             </div>
         )}
 
-        {/* 🔥 VISUAL MODAL WITH SATELLITE/LISTING IMAGE */}
+        {/* VISUAL MODAL WITH SATELLITE/LISTING IMAGE */}
         {selectedProperty && !showDataView && !isScanning && (
             <div className="absolute top-1/2 left-1/2 z-[2000] w-[500px] bg-[#0a0a0a]/95 backdrop-blur-2xl border border-gray-700 rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col animate-modal overflow-hidden">
                 
@@ -739,7 +758,6 @@ export default function LandAcquisitionEngine() {
                     )}
                     <button onClick={() => setSelectedProperty(null)} className="absolute top-4 right-4 z-10 text-gray-400 hover:text-white transition bg-black/50 backdrop-blur p-1.5 rounded-full border border-gray-600"><X size={16}/></button>
                     
-                    {/* 🔥 LAT/LNG DISPLAY ADDED HERE */}
                     <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2">
                         <div className="flex items-center gap-2 bg-black/60 backdrop-blur px-3 py-1.5 rounded-lg border border-gray-700">
                             <div className={`w-2.5 h-2.5 rounded-full ${selectedProperty.status.toUpperCase().includes('OFF') ? 'bg-emerald-500 shadow-[0_0_8px_#10b981]' : 'bg-red-500 shadow-[0_0_8px_red]'}`}></div>
@@ -753,7 +771,15 @@ export default function LandAcquisitionEngine() {
                 </div>
 
                 <div className="p-5 space-y-5">
-                    <h2 className="text-lg font-black text-white truncate font-mono -mt-2">{selectedProperty.id}</h2>
+                    <div className="flex justify-between items-start -mt-2">
+                        <h2 className="text-lg font-black text-white truncate font-mono">{selectedProperty.id}</h2>
+                        {selectedProperty.custom_ai_score !== undefined && (
+                            <div className="bg-purple-900/30 border border-purple-500/50 px-2 py-1 rounded text-[10px] font-black text-purple-400 uppercase tracking-widest">
+                                AI Score: {selectedProperty.custom_ai_score}%
+                            </div>
+                        )}
+                    </div>
+                    
                     <div className="grid grid-cols-2 gap-4">
                         <div className="bg-gray-900/80 border border-gray-800 p-4 rounded-xl flex flex-col justify-center">
                             <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest block mb-1">Acreage</span>
@@ -762,7 +788,7 @@ export default function LandAcquisitionEngine() {
                         </div>
                         <div className="bg-emerald-900/20 border border-emerald-500/30 p-4 rounded-xl flex flex-col justify-center relative overflow-hidden">
                             <div className="absolute top-0 right-0 w-16 h-16 bg-emerald-500/10 blur-xl rounded-full"></div>
-                            <span className="text-[10px] text-emerald-500 font-bold uppercase tracking-widest block mb-1 flex items-center"><DollarSign size={12} className="mr-1"/> Est. Carbon Value</span>
+                            <span className="text-[10px] text-emerald-500 font-bold uppercase tracking-widest flex items-center mb-1"><DollarSign size={12} className="mr-1"/> Est. Carbon Value</span>
                             <span className="text-2xl font-black text-emerald-400 font-mono shadow-sm">{selectedProperty.esg?.est_carbon_value || 'N/A'}</span>
                             <span className="text-[10px] font-bold text-emerald-500/70 mt-2 block">{selectedProperty.esg?.carbon_yield_30yr_tons || '0'} Tons (30-Yr Yield)</span>
                         </div>
@@ -868,19 +894,18 @@ export default function LandAcquisitionEngine() {
                 </div>
               )}
               
-              {/* UPDATED TABLE TO SHOW ALL PROPERTIES */}
               <div className="flex-1 overflow-auto border border-gray-800 rounded-xl custom-scrollbar">
                   <table className="w-full text-left text-sm whitespace-nowrap">
                       <thead className="bg-gray-900 text-gray-400 sticky top-0 uppercase tracking-wider text-[10px] z-10">
                           <tr>
                               <th className="p-4 font-bold">Asset ID</th>
+                              <th className="p-4 font-bold">AI Score</th>
                               <th className="p-4 font-bold">Status</th>
                               <th className="p-4 font-bold">Acreage</th>
                               <th className="p-4 font-bold">Est. Acq Cost</th>
                               <th className="p-4 font-bold">Est. Carbon Value</th>
                               <th className="p-4 font-bold">30Yr Carbon Yield</th>
                               <th className="p-4 font-bold">Buildability</th>
-                              <th className="p-4 font-bold">Priority</th>
                           </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800 bg-[#050505]">
@@ -889,6 +914,7 @@ export default function LandAcquisitionEngine() {
                               return (
                                   <tr key={idx} className={`table-row transition hover:bg-gray-900/50 cursor-pointer ${isMatch ? '' : 'opacity-40 grayscale'}`} onClick={() => { setSelectedProperty(prop); setShowDataView(false); mapInstance.current.flyTo([prop.lat, prop.lng], 16, {duration: 1.0}); }}>
                                       <td className="p-4 font-mono text-xs text-gray-300">{prop.id} {isMatch ? '' : <span className="ml-2 text-[9px] bg-gray-800 px-1 rounded">FILTERED</span>}</td>
+                                      <td className="p-4 text-purple-400 font-black text-xs">{prop.custom_ai_score !== undefined ? `${prop.custom_ai_score}%` : 'N/A'}</td>
                                       <td className="p-4">
                                           <span className={`text-[10px] font-black px-2 py-1 rounded ${prop.status.toUpperCase().includes('OFF') ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>{prop.status}</span>
                                       </td>
@@ -897,7 +923,6 @@ export default function LandAcquisitionEngine() {
                                       <td className="p-4 text-emerald-400 font-mono font-bold">{prop.esg?.est_carbon_value || 'N/A'}</td>
                                       <td className="p-4 text-emerald-500/70 font-mono">{prop.esg?.carbon_yield_30yr_tons || 'N/A'} T</td>
                                       <td className="p-4 text-xs font-bold text-gray-300">{prop.infrastructure?.buildability_score || 'N/A'}</td>
-                                      <td className="p-4 text-xs text-blue-400 font-black">{prop.predictive_layer?.acquisition_priority || prop.likelihood_score}</td>
                                   </tr>
                               );
                           })}
