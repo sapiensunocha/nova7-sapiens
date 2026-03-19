@@ -52,6 +52,12 @@ export default function LandAcquisitionEngine() {
   
   // App Launcher State
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
+  const [showMethodologyModal, setShowMethodologyModal] = useState(false);
+
+  // Map Legend Visibility Toggles
+  const [showOffMarket, setShowOffMarket] = useState(true);
+  const [showOnMarket, setShowOnMarket] = useState(true);
+  const [showExcluded, setShowExcluded] = useState(true);
 
   // DYNAMIC ADVANCED FILTERS
   const [minAcres, setMinAcres] = useState(10);
@@ -229,7 +235,7 @@ export default function LandAcquisitionEngine() {
   const filteredIds = useMemo(() => new Set(filteredProperties.map(p => p.id)), [filteredProperties]);
 
   // -------------------------------------------------------------
-  // UPDATED MARKER LOGIC: GHOST MARKERS FOR UNFILTERED DATA
+  // UPDATED MARKER LOGIC: GHOST MARKERS WITH VISIBILITY TOGGLES
   // -------------------------------------------------------------
   useEffect(() => {
       if (!mapInstance.current || !propertyMarkersGroupRef.current) return;
@@ -250,14 +256,20 @@ export default function LandAcquisitionEngine() {
           if (prop.likelihood_score === "HIGH" || prop.predictive_layer?.acquisition_priority?.includes("TIER 1")) highLikelihood++;
       });
       
-      // 2. Draw ALL properties on the map (Highly Visible Ghost points vs Glowing targets)
+      // 2. Draw properties on the map respecting visibility toggles
       properties.forEach((prop, index) => {
           const isFiltered = filteredIds.has(prop.id);
+          const isOffMarket = prop.status.toUpperCase().includes('OFF');
+          
+          // --- VISIBILITY CHECKS ---
+          if (isFiltered && isOffMarket && !showOffMarket) return;
+          if (isFiltered && !isOffMarket && !showOnMarket) return;
+          if (!isFiltered && !showExcluded) return;
+
           let htmlContent = '';
           
           if (isFiltered) {
               // GLOWING RADAR: It matches the filters
-              const isOffMarket = prop.status.toUpperCase().includes('OFF');
               const color = isOffMarket ? '#10b981' : '#ef4444';
               const staggeredDelay = (index * 0.08).toFixed(2);
               htmlContent = `
@@ -300,7 +312,7 @@ export default function LandAcquisitionEngine() {
           highLikelihood 
       });
 
-  }, [properties, filteredProperties, filteredIds]);
+  }, [properties, filteredProperties, filteredIds, showOffMarket, showOnMarket, showExcluded]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -556,38 +568,46 @@ export default function LandAcquisitionEngine() {
             </div>
 
             <div className="flex flex-col gap-2 items-end pointer-events-auto relative">
-                {/* UNIVERSAL APP LAUNCHER */}
-                <div className="relative">
-                    <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="bg-black/90 hover:bg-black backdrop-blur border border-gray-800 p-3 rounded-xl transition shadow-xl text-white flex items-center justify-center" title="Switch Xeltis App">
-                        <LayoutGrid size={20} />
+                
+                <div className="flex gap-2">
+                    {/* NEW: METHODOLOGY INFO BUTTON */}
+                    <button onClick={() => setShowMethodologyModal(true)} className="bg-emerald-900/30 hover:bg-emerald-900/60 backdrop-blur border border-emerald-500/50 p-3 rounded-xl transition shadow-xl text-emerald-400 flex items-center justify-center" title="Scientific Methodology">
+                        <Info size={20} />
                     </button>
-                    
-                    {featuresMenuOpen && (
-                        <div className="absolute top-full right-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
-                            <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10 text-left">
-                                <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+
+                    {/* UNIVERSAL APP LAUNCHER */}
+                    <div className="relative">
+                        <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="bg-black/90 hover:bg-black backdrop-blur border border-gray-800 p-3 rounded-xl transition shadow-xl text-white flex items-center justify-center" title="Switch Xeltis App">
+                            <LayoutGrid size={20} />
+                        </button>
+                        
+                        {featuresMenuOpen && (
+                            <div className="absolute top-full right-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
+                                <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10 text-left">
+                                    <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+                                </div>
+                                
+                                {XELTIS_ENGINES.map((engine, idx) => (
+                                    <button 
+                                        key={engine.id}
+                                        onClick={() => { 
+                                            if (engine.path) navigate(engine.path);
+                                            setFeaturesMenuOpen(false); 
+                                        }} 
+                                        className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${engine.id === 'CARBON' ? 'bg-gray-800' : ''}`}
+                                    >
+                                        <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
+                                            {engine.icon}
+                                        </div>
+                                        <div>
+                                            <div className="font-bold text-white text-sm">{engine.title}</div>
+                                            <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
+                                        </div>
+                                    </button>
+                                ))}
                             </div>
-                            
-                            {XELTIS_ENGINES.map((engine, idx) => (
-                                <button 
-                                    key={engine.id}
-                                    onClick={() => { 
-                                        if (engine.path) navigate(engine.path);
-                                        setFeaturesMenuOpen(false); 
-                                    }} 
-                                    className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${engine.id === 'CARBON' ? 'bg-gray-800' : ''}`}
-                                >
-                                    <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
-                                        {engine.icon}
-                                    </div>
-                                    <div>
-                                        <div className="font-bold text-white text-sm">{engine.title}</div>
-                                        <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
-                                    </div>
-                                </button>
-                            ))}
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
 
                 <div className="flex bg-black/90 backdrop-blur border border-gray-800 p-1 rounded-lg shadow-xl mt-2">
@@ -597,21 +617,58 @@ export default function LandAcquisitionEngine() {
             </div>
         </div>
 
-        {/* UPDATED MAP LEGEND */}
+        {/* METHODOLOGY MODAL */}
+        {showMethodologyModal && (
+            <div className="fixed inset-0 z-[3000] bg-black/90 backdrop-blur-sm flex items-center justify-center animate-in fade-in duration-200">
+                <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+                    <button onClick={() => setShowMethodologyModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white transition"><X size={24}/></button>
+                    <h2 className="text-2xl font-black text-white mb-2 flex items-center"><TreePine className="mr-3 text-emerald-500"/> ESG & Carbon Methodology</h2>
+                    <p className="text-gray-400 text-sm mb-6 pb-4 border-b border-gray-800">Pre-feasibility predictive modeling aligned with IPCC 2006 Guidelines and Verra/VCS standards.</p>
+                    
+                    <div className="space-y-6 text-sm text-gray-300">
+                        <div>
+                            <h3 className="font-bold text-emerald-400 mb-1">Tier 1: Land Classification (Baseline)</h3>
+                            <p>We process <strong>ESA WorldCover 10m topological arrays</strong> to identify macro land-use (Forests, Shrublands, Grasslands, Farmland). Global Default Emission Factors are applied based on these categories to establish baseline biomass potential.</p>
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-emerald-400 mb-1">Tier 2: Vegetation Health (NDVI)</h3>
+                            <p>Using <strong>Sentinel-2 multispectral imagery</strong>, we calculate the Normalized Difference Vegetation Index (NDVI). Photosynthetic activity directly correlates to biomass accumulation, allowing us to adjust global averages to site-specific yields via allometric regression.</p>
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-emerald-400 mb-1">Tier 3: Environmental Risk & Stability</h3>
+                            <p>To ensure <em>permanence</em> (a strict requirement for carbon credits), we overlay <strong>EPA Superfund/Brownfield data</strong> and <strong>USGS Terrain Slope</strong>. High slopes or contaminated soils increase the risk of reversal (carbon release), which discounts the theoretical yield.</p>
+                        </div>
+                        <div className="bg-emerald-900/20 border border-emerald-500/30 p-5 rounded-xl mt-6">
+                            <h3 className="font-bold text-emerald-500 mb-2 flex items-center"><Shield size={18} className="mr-2"/> Xeltis Certification & Bankability</h3>
+                            <p className="text-emerald-100/90 leading-relaxed">
+                                These figures serve as <strong>Institutional Pre-Feasibility Projections</strong>. They are designed for market arbitrage—identifying undervalued carbon sinks before capital deployment. 
+                                <br/><br/>
+                                <strong>Is it official?</strong> To issue bankable Verra VM0042 credits, a physical site visit by a Verification and Validation Body (VVB) is legally required. Xeltis performs 90% of the heavy lifting, filtering out high-risk parcels so ground-truthing capital is strictly allocated to top-tier targets.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        )}
+
+        {/* 🟢 FULLY INTERACTIVE MAP LEGEND */}
         {!isScanning && (
-            <div className="absolute bottom-[30px] right-[50px] bg-black/80 backdrop-blur border border-gray-800 p-4 rounded-xl pointer-events-none z-[400] shadow-lg flex flex-col gap-3">
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800 pb-2">Map Legend</span>
-                <div className="flex items-center gap-2">
+            <div className="absolute bottom-[30px] right-[50px] bg-black/80 backdrop-blur border border-gray-800 p-4 rounded-xl pointer-events-auto z-[400] shadow-lg flex flex-col gap-3">
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800 pb-2">Map Legend (Click to Toggle)</span>
+                
+                <div className={`flex items-center gap-2 cursor-pointer transition ${!showOffMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOffMarket(!showOffMarket)}>
                     <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></div>
-                    <span className="text-xs font-mono text-gray-300">Off-Market / Natural (Matches)</span>
+                    <span className="text-xs font-mono text-gray-300 select-none">Off-Market / Natural (Matches)</span>
                 </div>
-                <div className="flex items-center gap-2">
+                
+                <div className={`flex items-center gap-2 cursor-pointer transition ${!showOnMarket ? 'opacity-40 grayscale' : ''}`} onClick={() => setShowOnMarket(!showOnMarket)}>
                     <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></div>
-                    <span className="text-xs font-mono text-gray-300">On-Market / Listed (Matches)</span>
+                    <span className="text-xs font-mono text-gray-300 select-none">On-Market / Listed (Matches)</span>
                 </div>
-                <div className="flex items-center gap-2 pt-1">
+                
+                <div className={`flex items-center gap-2 pt-1 cursor-pointer transition ${!showExcluded ? 'opacity-40' : ''}`} onClick={() => setShowExcluded(!showExcluded)}>
                     <div className="w-3 h-3 rounded-full bg-gray-500 border border-gray-300 shadow-[0_0_5px_rgba(0,0,0,0.8)]"></div>
-                    <span className="text-xs font-mono text-gray-500">Filtered Out / Excluded</span>
+                    <span className="text-xs font-mono text-gray-500 select-none">Filtered Out / Excluded</span>
                 </div>
             </div>
         )}
@@ -633,7 +690,7 @@ export default function LandAcquisitionEngine() {
         )}
 
         {areaMetrics && !showDataView && !selectedProperty && !isScanning && (
-            <div className="absolute bottom-8 left-4 z-[400] w-[500px] bg-black/95 backdrop-blur-xl border border-gray-800 p-6 rounded-xl shadow-2xl">
+            <div className="absolute bottom-8 left-4 z-[400] w-[500px] bg-black/95 backdrop-blur-xl border border-gray-800 p-6 rounded-xl shadow-2xl pointer-events-auto">
                 <div className="flex justify-between items-start mb-4">
                     <h3 className="font-black uppercase tracking-widest flex items-center text-emerald-400"><Cpu size={18} className="mr-2"/> Data Summary</h3>
                     <button onClick={() => setShowDataView(true)} className="flex items-center text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded font-bold transition"><List size={14} className="mr-1"/> View Table</button>
@@ -653,7 +710,19 @@ export default function LandAcquisitionEngine() {
                     </div>
                 </div>
                 <div className="border-t border-gray-800 pt-4 max-h-32 overflow-y-auto custom-scrollbar">
-                    <p className="text-xs text-emerald-400/90 font-mono leading-relaxed blinking-cursor">{displayedSummary}</p>
+                    {/* 🟢 WIKIPEDIA-STYLE CITATION */}
+                    <p className={`text-xs text-emerald-400/90 font-mono leading-relaxed ${displayedSummary !== aiSummary ? 'blinking-cursor' : ''}`}>
+                        {displayedSummary}
+                        {displayedSummary === aiSummary && aiSummary.length > 0 && (
+                            <sup 
+                                onClick={() => setShowMethodologyModal(true)} 
+                                className="ml-1 text-blue-400 font-bold cursor-pointer hover:underline hover:text-blue-300 pointer-events-auto select-none"
+                                title="View Methodology & Data Sources"
+                            >
+                                [1]
+                            </sup>
+                        )}
+                    </p>
                 </div>
             </div>
         )}
