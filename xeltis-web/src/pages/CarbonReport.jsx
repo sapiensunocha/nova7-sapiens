@@ -225,6 +225,9 @@ export default function LandAcquisitionEngine() {
       });
   }, [properties, minAcres, maxAcres, statusFilter, minCarbon, maxDom, minYear, maxYear]);
 
+  // Set for fast lookup in rendering
+  const filteredIds = useMemo(() => new Set(filteredProperties.map(p => p.id)), [filteredProperties]);
+
   // -------------------------------------------------------------
   // UPDATED MARKER LOGIC: GHOST MARKERS FOR UNFILTERED DATA
   // -------------------------------------------------------------
@@ -239,18 +242,15 @@ export default function LandAcquisitionEngine() {
 
       let totalAcres = 0; let onMarket = 0; let highLikelihood = 0;
       
-      // 1. Calculate metrics ONLY for the filtered/active targets
-      filteredProperties.forEach((prop) => {
+      // 1. Calculate metrics for ALL properties to match the summary request
+      properties.forEach((prop) => {
           totalAcres += (typeof prop.acreage === 'number' ? prop.acreage : 0);
           const isOffMarket = prop.status.toUpperCase().includes('OFF');
           if (!isOffMarket) onMarket++;
           if (prop.likelihood_score === "HIGH" || prop.predictive_layer?.acquisition_priority?.includes("TIER 1")) highLikelihood++;
       });
-
-      // Create a quick lookup set for performance
-      const filteredIds = new Set(filteredProperties.map(p => p.id));
       
-      // 2. Draw ALL properties on the map (Dark points vs Glowing targets)
+      // 2. Draw ALL properties on the map (Highly Visible Ghost points vs Glowing targets)
       properties.forEach((prop, index) => {
           const isFiltered = filteredIds.has(prop.id);
           let htmlContent = '';
@@ -267,11 +267,11 @@ export default function LandAcquisitionEngine() {
                 </div>
               `;
           } else {
-              // GHOST POINT: Filtered out, but remains as a dark, clickable node
+              // GHOST POINT: Filtered out, highly visible grey dot with outline
               htmlContent = `
-                <div style="width: 10px; height: 10px; background-color: #1f2937; border: 1px solid #4b5563; border-radius: 50%; opacity: 0.6; cursor: pointer; transition: all 0.2s;" 
-                     onmouseover="this.style.opacity='1'; this.style.backgroundColor='#374151';" 
-                     onmouseout="this.style.opacity='0.6'; this.style.backgroundColor='#1f2937';">
+                <div style="width: 12px; height: 12px; background-color: #6b7280; border: 2px solid #d1d5db; border-radius: 50%; opacity: 0.9; cursor: pointer; transition: all 0.2s; box-shadow: 0 0 8px rgba(0,0,0,0.8);" 
+                     onmouseover="this.style.opacity='1'; this.style.backgroundColor='#9ca3af'; this.style.transform='scale(1.2)';" 
+                     onmouseout="this.style.opacity='0.9'; this.style.backgroundColor='#6b7280'; this.style.transform='scale(1)';">
                 </div>
               `;
           }
@@ -279,7 +279,7 @@ export default function LandAcquisitionEngine() {
           const dotIcon = L.divIcon({
               className: isFiltered ? 'custom-radar-marker' : 'custom-ghost-marker',
               html: htmlContent,
-              iconSize: isFiltered ? [24, 24] : [10, 10],
+              iconSize: isFiltered ? [24, 24] : [12, 12],
           });
           
           const marker = L.marker([prop.lat, prop.lng], { icon: dotIcon });
@@ -290,16 +290,17 @@ export default function LandAcquisitionEngine() {
           propertyMarkersGroupRef.current.addLayer(marker);
       });
 
-      // Update the side panel metrics (only showing filtered totals)
+      // Update the side panel metrics (showing total across everything)
       setAreaMetrics({ 
-          total: filteredProperties.length, 
+          total: properties.length, 
+          filtered: filteredProperties.length,
           acres: totalAcres.toFixed(1), 
           onMarket, 
-          offMarket: filteredProperties.length - onMarket, 
+          offMarket: properties.length - onMarket, 
           highLikelihood 
       });
 
-  }, [properties, filteredProperties]);
+  }, [properties, filteredProperties, filteredIds]);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -596,17 +597,21 @@ export default function LandAcquisitionEngine() {
             </div>
         </div>
 
-        {/* MAP LEGEND */}
+        {/* UPDATED MAP LEGEND */}
         {!isScanning && (
-            <div className="absolute bottom-[30px] right-[50px] bg-black/80 backdrop-blur border border-gray-800 p-3 rounded-xl pointer-events-none z-[400] shadow-lg flex flex-col gap-2">
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800 pb-1 mb-1">Map Legend</span>
+            <div className="absolute bottom-[30px] right-[50px] bg-black/80 backdrop-blur border border-gray-800 p-4 rounded-xl pointer-events-none z-[400] shadow-lg flex flex-col gap-3">
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest border-b border-gray-800 pb-2">Map Legend</span>
                 <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"></div>
-                    <span className="text-xs font-mono text-gray-300">Off-Market / Natural</span>
+                    <span className="text-xs font-mono text-gray-300">Off-Market / Natural (Matches)</span>
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></div>
-                    <span className="text-xs font-mono text-gray-300">On-Market / Listed</span>
+                    <span className="text-xs font-mono text-gray-300">On-Market / Listed (Matches)</span>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                    <div className="w-3 h-3 rounded-full bg-gray-500 border border-gray-300 shadow-[0_0_5px_rgba(0,0,0,0.8)]"></div>
+                    <span className="text-xs font-mono text-gray-500">Filtered Out / Excluded</span>
                 </div>
             </div>
         )}
@@ -636,15 +641,15 @@ export default function LandAcquisitionEngine() {
                 <div className="grid grid-cols-3 gap-3 mb-4">
                     <div className="bg-gray-900/50 border border-gray-800 p-3 rounded text-center">
                         <span className="block text-[10px] text-gray-500 uppercase font-bold">Total Parcels</span>
-                        <span className="text-xl font-black">{areaMetrics.total}</span>
+                        <span className="text-xl font-black">{areaMetrics.total} <span className="text-[10px] text-gray-500 font-normal block tracking-widest mt-1">({areaMetrics.filtered} MATCHES)</span></span>
                     </div>
                     <div className="bg-gray-900/50 border border-gray-800 p-3 rounded text-center">
                         <span className="block text-[10px] text-gray-500 uppercase font-bold">Total Acres</span>
-                        <span className="text-xl font-black text-emerald-400">{areaMetrics.acres}</span>
+                        <span className="text-xl font-black text-emerald-400">{areaMetrics.acres} <span className="text-[10px] text-gray-500 font-normal block tracking-widest mt-1">(ALL)</span></span>
                     </div>
-                    <div className="bg-blue-900/20 border border-blue-900 p-3 rounded text-center">
+                    <div className="bg-blue-900/20 border border-blue-900 p-3 rounded text-center flex flex-col justify-center">
                         <span className="block text-[10px] text-blue-400 uppercase font-bold">Priority Target</span>
-                        <span className="text-xl font-black text-blue-400">{areaMetrics.highLikelihood}</span>
+                        <span className="text-xl font-black text-blue-400 mt-1">{areaMetrics.highLikelihood}</span>
                     </div>
                 </div>
                 <div className="border-t border-gray-800 pt-4 max-h-32 overflow-y-auto custom-scrollbar">
@@ -756,7 +761,7 @@ export default function LandAcquisitionEngine() {
               <div className="flex justify-between items-center border-b border-gray-800 pb-4 mb-6">
                   <div>
                       <h2 className="text-3xl font-black uppercase tracking-widest flex items-center"><BarChart3 className="mr-3 text-emerald-500"/> Property Data Table</h2>
-                      <p className="text-gray-500 font-mono text-sm mt-1">{filteredProperties.length} Parcels Extracted</p>
+                      <p className="text-gray-500 font-mono text-sm mt-1">{properties.length} Parcels Extracted</p>
                   </div>
                   <button onClick={() => setShowDataView(false)} className="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded font-bold text-sm flex items-center transition">
                       <X size={16} className="mr-2"/> Close View
@@ -766,7 +771,7 @@ export default function LandAcquisitionEngine() {
               {areaMetrics && (
                 <div className="grid grid-cols-3 gap-6 mb-8">
                     <div className="bg-gray-900/50 border border-gray-800 p-6 rounded-xl">
-                        <h4 className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-4">Market Status</h4>
+                        <h4 className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-4">Market Status (All Data)</h4>
                         <div className="flex h-4 bg-gray-800 rounded overflow-hidden">
                             <div style={{width: `${(areaMetrics.onMarket / areaMetrics.total) * 100}%`}} className="bg-red-500 h-full"></div>
                             <div style={{width: `${(areaMetrics.offMarket / areaMetrics.total) * 100}%`}} className="bg-emerald-500 h-full"></div>
@@ -794,6 +799,7 @@ export default function LandAcquisitionEngine() {
                 </div>
               )}
               
+              {/* UPDATED TABLE TO SHOW ALL PROPERTIES */}
               <div className="flex-1 overflow-auto border border-gray-800 rounded-xl custom-scrollbar">
                   <table className="w-full text-left text-sm whitespace-nowrap">
                       <thead className="bg-gray-900 text-gray-400 sticky top-0 uppercase tracking-wider text-[10px] z-10">
@@ -809,20 +815,23 @@ export default function LandAcquisitionEngine() {
                           </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-800 bg-[#050505]">
-                          {filteredProperties.map((prop, idx) => (
-                              <tr key={idx} className="table-row transition hover:bg-gray-900/50 cursor-pointer" onClick={() => { setSelectedProperty(prop); setShowDataView(false); mapInstance.current.flyTo([prop.lat, prop.lng], 16, {duration: 1.0}); }}>
-                                  <td className="p-4 font-mono text-xs text-gray-300">{prop.id}</td>
-                                  <td className="p-4">
-                                      <span className={`text-[10px] font-black px-2 py-1 rounded ${prop.status.toUpperCase().includes('OFF') ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>{prop.status}</span>
-                                  </td>
-                                  <td className="p-4 font-bold">{prop.acreage}</td>
-                                  <td className="p-4 text-yellow-400 font-mono">{prop.financials?.est_acquisition_cost || prop.price}</td>
-                                  <td className="p-4 text-emerald-400 font-mono font-bold">{prop.esg?.est_carbon_value || 'N/A'}</td>
-                                  <td className="p-4 text-emerald-500/70 font-mono">{prop.esg?.carbon_yield_30yr_tons || 'N/A'} T</td>
-                                  <td className="p-4 text-xs font-bold text-gray-300">{prop.infrastructure?.buildability_score || 'N/A'}</td>
-                                  <td className="p-4 text-xs text-blue-400 font-black">{prop.predictive_layer?.acquisition_priority || prop.likelihood_score}</td>
-                              </tr>
-                          ))}
+                          {properties.map((prop, idx) => {
+                              const isMatch = filteredIds.has(prop.id);
+                              return (
+                                  <tr key={idx} className={`table-row transition hover:bg-gray-900/50 cursor-pointer ${isMatch ? '' : 'opacity-40 grayscale'}`} onClick={() => { setSelectedProperty(prop); setShowDataView(false); mapInstance.current.flyTo([prop.lat, prop.lng], 16, {duration: 1.0}); }}>
+                                      <td className="p-4 font-mono text-xs text-gray-300">{prop.id} {isMatch ? '' : <span className="ml-2 text-[9px] bg-gray-800 px-1 rounded">FILTERED</span>}</td>
+                                      <td className="p-4">
+                                          <span className={`text-[10px] font-black px-2 py-1 rounded ${prop.status.toUpperCase().includes('OFF') ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>{prop.status}</span>
+                                      </td>
+                                      <td className="p-4 font-bold">{prop.acreage}</td>
+                                      <td className="p-4 text-yellow-400 font-mono">{prop.financials?.est_acquisition_cost || prop.price}</td>
+                                      <td className="p-4 text-emerald-400 font-mono font-bold">{prop.esg?.est_carbon_value || 'N/A'}</td>
+                                      <td className="p-4 text-emerald-500/70 font-mono">{prop.esg?.carbon_yield_30yr_tons || 'N/A'} T</td>
+                                      <td className="p-4 text-xs font-bold text-gray-300">{prop.infrastructure?.buildability_score || 'N/A'}</td>
+                                      <td className="p-4 text-xs text-blue-400 font-black">{prop.predictive_layer?.acquisition_priority || prop.likelihood_score}</td>
+                                  </tr>
+                              );
+                          })}
                       </tbody>
                   </table>
               </div>
