@@ -133,6 +133,7 @@ export default function SmartGridMap() {
 
   // APP LAUNCHER STATE
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
+  const [showMethodologyModal, setShowMethodologyModal] = useState(false);
 
   // AI Weights & Legend Toggles
   const [aiWeights, setAiWeights] = useState({ structural: 8, spectral: 6, geochem: 7 });
