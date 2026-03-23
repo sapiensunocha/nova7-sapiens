@@ -34,7 +34,9 @@ try:
     from defense_reporter import app as defense_app
     from strategic_reporter import app as strategic_app
     from disaster import app as disaster_app
-    from mica_cadastre import app as mica_app  # 🟢 ADDED MICA IMPORT
+    from mica_cadastre import app as mica_app
+    from stockpile_api import app as stockpile_app         # 🟠 ADDED STOCKPILE IMPORT
+    from mineral_analysis import app as mineral_app        # 🟠 ADDED MINERAL SCANNER IMPORT
 except ImportError as e:
     logger.error(f"❌ Failed to import an engine: {e}")
 
@@ -70,7 +72,9 @@ engines = [
     (defense_app, "defense"), 
     (strategic_app, "strategic"), 
     (disaster_app, "disaster"),
-    (mica_app, "mica")  # 🟢 ADDED MICA TO MASTER ENGINE LIST
+    (mica_app, "mica"),
+    (stockpile_app, "stockpile"),  # 🟠 ADDED STOCKPILE TO MASTER ENGINE LIST
+    (mineral_app, "mineral")       # 🟠 ADDED MINERAL SCANNER TO MASTER ENGINE LIST
 ]
 
 for engine_app, prefix in engines:

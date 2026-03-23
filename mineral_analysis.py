@@ -1,35 +1,40 @@
-from flask import Flask, request, jsonify
+import os
+import math
+import logging
+from flask import Blueprint, request, jsonify
 from flask_cors import CORS
 import ee
-import math
 
-# --- FLASK APPLICATION SETUP ---
-app = Flask(__name__)
-CORS(app)
+# 1. INIT LOGGING
+logger = logging.getLogger("MINERAL_ANALYSIS")
+
+# 2. CREATE BLUEPRINT (Instead of a standalone Flask App)
+app = Blueprint('mineral_analysis', __name__)
 
 # --- GOOGLE EARTH ENGINE INITIALIZATION ---
 try:
-    ee.Initialize(opt_url='https://earthengine-highvolume.googleapis.com')
-    print("✅ GEE connection successful.")
-except ee.EEException:
-    print("⏳ Authenticating to Google Earth Engine. Please follow the instructions.")
-    ee.Authenticate()
-    ee.Initialize(opt_url='https://earthengine-highvolume.googleapis.com')
+    ee.Initialize()
+    logger.info("✅ GEE connection successful for Mineral Analysis.")
+except Exception as e:
+    logger.error(f"⏳ Earth Engine failed to initialize in Mineral Analysis: {e}")
 
 # --- API ENDPOINT DEFINITION ---
-@app.route('/api/analyze', methods=['GET'])
+@app.route('/api/analyze', methods=['GET', 'OPTIONS'])
 def analyze_location():
     """
     API endpoint to analyze gold prospectivity for a given lat/lng.
     e.g., /api/analyze?lat=40.758&lng=-116.864
     """
+    if request.method == 'OPTIONS':
+        return jsonify({"status": "ok"}), 200
+
     try:
         lat = float(request.args.get('lat'))
         lng = float(request.args.get('lng'))
     except (TypeError, ValueError):
         return jsonify({"status": "error", "message": "Invalid or missing 'lat' and 'lng' parameters."}), 400
 
-    print(f"🛰️  Processing request for LAT: {lat}, LNG: {lng}...")
+    logger.info(f"🛰️ Processing Gold Analysis request for LAT: {lat}, LNG: {lng}...")
 
     try:
         # --- CORE GEE ANALYSIS LOGIC ---
@@ -61,18 +66,17 @@ def analyze_location():
         dem = ee.Image('USGS/SRTMGL1_003')
         hillshade = ee.Terrain.hillshade(dem.updateMask(dem.gt(0))).clip(aoi)
 
-        # === FIX 1: USE THE OFFICIAL, GLOBAL USGS MINERAL DATABASE ===
         mrds = ee.FeatureCollection('USGS/MRDS/mrds_data')
-        
-        # === FIX 2: UPDATE THE PROPERTY NAME FOR FILTERING IN THE GLOBAL DATASET ===
         gold_deposits = mrds.filter(ee.Filter.stringContains('commodity_1', 'Gold'))
         
         def add_distance(feature):
             return feature.set('distance_from_target', target_point.distance(feature.geometry()))
+        
         nearest_deposit = gold_deposits.map(add_distance).sort('distance_from_target').first()
         
         glim = ee.Image('users/arjenhaag/glim_all_litho').select('b1').clip(aoi)
         litho_code = glim.reduceRegion(reducer=ee.Reducer.mode(), geometry=target_point, scale=1000).get('b1')
+        
         litho_dict = {
             1: 'Unconsolidated sediments', 2: 'Siliciclastic sedimentary rocks', 3: 'Carbonate sedimentary rocks',
             4: 'Evaporite sedimentary rocks', 5: 'Metamorphic - low grade', 6: 'Metamorphic - medium grade',
@@ -87,6 +91,7 @@ def analyze_location():
         geology_description = litho_dict.get(litho_code_val, "Geology data not available") if litho_code_val is not None else "Geology data not available"
 
         proximity_result = {"found": False, "message": "No known gold deposits found nearby in the MRDS database."}
+        
         if nearest_info_server:
             dist_meters = nearest_info_server['properties']['distance_from_target']
             coords = nearest_info_server['geometry']['coordinates']
@@ -127,13 +132,9 @@ def analyze_location():
                 "trueColor": {"tileUrl": true_color_map_id['tile_fetcher'].url_format}
             }
         }
-        print(f"✅ Successfully processed request for LAT: {lat}, LNG: {lng}")
+        logger.info(f"✅ Successfully processed request for LAT: {lat}, LNG: {lng}")
         return jsonify(response_data)
 
     except Exception as e:
-        print(f"❌ Error processing request for LAT: {lat}, LNG: {lng}. Error: {e}")
+        logger.error(f"❌ Error processing request for LAT: {lat}, LNG: {lng}. Error: {e}")
         return jsonify({"status": "error", "message": f"An internal server error occurred: {e}"}), 500
-
-# --- RUN THE FLASK SERVER ---
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)

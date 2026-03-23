@@ -1,17 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, Map as MapIcon, Store, Activity, Settings, 
-  FileText, Bot, Send, LayoutGrid, Search, Navigation 
+import {
+  LayoutDashboard, Map as MapIcon, Store, Activity, Settings,
+  FileText, Bot, Send, LayoutGrid, Search, Navigation,
+  Globe, Mountain, Building2, Gem, Target
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
-
 // IMPORT ONLY JORC (Carbon is now its own independent page)
-import JORCReport from './JORC'; 
-
+import JORCReport from './JORC';
 // Xeltis Configuration
 const API_URL = '/api';
-
 // BASEMAP DICTIONARY
 const baseMaps = {
   satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -20,21 +18,18 @@ const baseMaps = {
   geology: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
   dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
 };
-
 const unitMap = {
   'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
   'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE'
 };
-
 const XELTIS_ENGINES = [
   { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
   { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
-  { id: 'INFRASTRUCTURE', port: 5006, icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', workspace: 'workspace-infrastructure', color: 'text-indigo-500', bg: 'bg-indigo-500/20' },
-  { id: 'DEFENSE', path: '/defense', icon: '🛡️', title: 'Sovereign Defense', sub: 'Tactical Recon', color: 'text-red-500', bg: 'bg-red-500/20' },
-  { id: 'OPERATIONS', path: '/operations', icon: '⚙️', title: 'Operations Hub', sub: 'Asset & Fleet Telemetry', color: 'text-blue-500', bg: 'bg-blue-500/20' },
-  { id: 'DISASTER', path: '/disaster', icon: '🚨', title: 'Disaster Assessment', sub: 'Humanitarian SITREP', color: 'text-rose-500', bg: 'bg-rose-500/20' }
+  { id: 'REAL_ESTATE', path: '/real-estate', icon: '🏢', title: 'Commercial Land Hub', sub: 'Arbitrage & Zoning', color: 'text-orange-500', bg: 'bg-orange-500/20' },
+  { id: 'STOCKPILE', path: '/stockpile', icon: '⛰️', title: 'Inventory Monitor', sub: 'Volumetrics & Degradation', color: 'text-amber-500', bg: 'bg-amber-500/20' },
+  { id: 'MINERAL_SCAN', path: '/rock-scanner', icon: '💎', title: 'Mineral Scanner', sub: 'AI Spectrometry', color: 'text-purple-500', bg: 'bg-purple-500/20' },
+  { id: 'INFRASTRUCTURE', path: '/infrastructure', icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', color: 'text-indigo-500', bg: 'bg-indigo-500/20' }
 ];
-
 const TypewriterHTML = ({ html, speed = 10, className = '' }) => {
   const [displayedHtml, setDisplayedHtml] = useState('');
   useEffect(() => {
@@ -51,7 +46,7 @@ const TypewriterHTML = ({ html, speed = 10, className = '' }) => {
         setTimeout(type, 0);
       } else {
         currentHtml += char; setDisplayedHtml(currentHtml); i++;
-        setTimeout(type, speed); 
+        setTimeout(type, speed);
       }
     };
     type();
@@ -59,14 +54,13 @@ const TypewriterHTML = ({ html, speed = 10, className = '' }) => {
   }, [html, speed]);
   return <div className={`typing-cursor ${className}`} dangerouslySetInnerHTML={{ __html: displayedHtml }} />;
 };
-
 const IndicatorChart = ({ id, data }) => {
   const canvasRef = useRef(null);
   const chartInstance = useRef(null);
   useEffect(() => {
     if (canvasRef.current && window.Chart && data) {
       if (chartInstance.current) chartInstance.current.destroy();
-      window.Chart.defaults.color = '#9ca3af'; 
+      window.Chart.defaults.color = '#9ca3af';
       window.Chart.defaults.borderColor = 'rgba(255,255,255,0.1)';
       chartInstance.current = new window.Chart(canvasRef.current, {
         type: 'bar',
@@ -86,33 +80,26 @@ const IndicatorChart = ({ id, data }) => {
   }, [data]);
   return <canvas id={id} ref={canvasRef} className="mt-4 spectral-indicators-chart max-h-64"></canvas>;
 };
-
 export default function SmartGridMap() {
   const navigate = useNavigate();
-
   // STATE TRACKING FOR ENGINES
   const [activeEngine, setActiveEngine] = useState('GOLD');
-
   const [activeWorkspace, setActiveWorkspace] = useState('workspace-validation');
   const [viewMode, setViewMode] = useState('executive');
   const [highContrast] = useState(false);
   const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
-
   const [targetMineral, setTargetMineral] = useState('gold');
   const [analysisMode, setAnalysisMode] = useState('manual');
   const [reportLang, setReportLang] = useState('fr');
   const [scanMode, setScanMode] = useState('exclusive');
   const [coordsInput, setCoordsInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-
   const [mapLayerMode, setMapLayerMode] = useState('satellite');
-
   const [infraCoordsInput, setInfraCoordsInput] = useState('');
   const [infraResults, setInfraResults] = useState('');
   const [togglePower, setTogglePower] = useState(true);
   const [toggleRoads, setToggleRoads] = useState(true);
   const [toggleWater, setToggleWater] = useState(true);
-
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isCertifying, setIsCertifying] = useState(false);
   const [heatmapVisible, setHeatmapVisible] = useState(true);
@@ -121,27 +108,23 @@ export default function SmartGridMap() {
   const [tickerVisible, setTickerVisible] = useState(false);
   const [reasoning, setReasoning] = useState({ visible: false, steps: [], progress: 0 });
   const [executiveVerdict, setExecutiveVerdict] = useState('');
-
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [fbData, setFbData] = useState({ lat: 0, lng: 0, conf: 0, iron: 0, hydrox: 0, finding: '', grade: '', depth: '' });
   const [modal3DOpen, setModal3DOpen] = useState(false);
-  
+ 
   const [jorcModalOpen, setJorcModalOpen] = useState(false);
   const [jorcData, setJorcData] = useState(null);
-
   // APP LAUNCHER STATE
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
-
   // MAP AI ASSISTANT STATE
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [isChatLoading, setIsChatLoading] = useState(false);
-  const [chatMessages, setChatMessages] = useState([{ 
-    role: 'ai', 
-    text: "Bonjour ! Posez-moi des questions sur cette zone ou demandez-moi où échantillonner." 
+  const [chatMessages, setChatMessages] = useState([{
+    role: 'ai',
+    text: "Bonjour ! Posez-moi des questions sur cette zone ou demandez-moi où échantillonner."
   }]);
   const [dynamicSamplingPoints, setDynamicSamplingPoints] = useState([]);
-
   // Refs
   const mapRef = useRef(null);
   const tileLayerRef = useRef(null);
@@ -153,15 +136,12 @@ export default function SmartGridMap() {
   const infraLayerRef = useRef(null);
   const canvas3DContainerRef = useRef(null);
   const searchBoundaryRef = useRef(null);
-
-  const geeDynamicLayerRef = useRef(null); 
-  const samplingMarkersRef = useRef([]); 
-
+  const geeDynamicLayerRef = useRef(null);
+  const samplingMarkersRef = useRef([]);
   useEffect(() => {
     if (highContrast) document.body.classList.add('high-contrast');
     else document.body.classList.remove('high-contrast');
   }, [highContrast]);
-
   useEffect(() => {
     if (window.supabase && !window.supabaseClient) {
       const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
@@ -171,16 +151,13 @@ export default function SmartGridMap() {
         if (data?.session?.user) setCurrentUserEmail(data.session.user.email);
       });
     }
-
     if (!mapRef.current && window.L) {
-      const map = window.L.map('map', { zoomControl: true }).setView([-2.325, 28.8833], 6); 
-      
+      const map = window.L.map('map', { zoomControl: true }).setView([-2.325, 28.8833], 6);
+     
       tileLayerRef.current = window.L.tileLayer(baseMaps.satellite, { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(map);
       window.L.control.scale().addTo(map);
-
       jorcOverlaysRef.current = window.L.featureGroup().addTo(map);
       geeDynamicLayerRef.current = window.L.layerGroup().addTo(map);
-
       map.on('click', e => {
         const coords = `${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`;
         setCoordsInput(prev => {
@@ -190,10 +167,8 @@ export default function SmartGridMap() {
         });
         setInfraCoordsInput(coords);
       });
-
       drawnItemsRef.current = new window.L.FeatureGroup();
       map.addLayer(drawnItemsRef.current);
-
       if (window.L.Control.Draw) {
         const drawControl = new window.L.Control.Draw({
           edit: { featureGroup: drawnItemsRef.current },
@@ -209,65 +184,54 @@ export default function SmartGridMap() {
           activePolygonRef.current = coords;
         });
       }
-
       infraLayerRef.current = window.L.featureGroup().addTo(map);
       mapRef.current = map;
     }
   }, []);
-
   useEffect(() => {
     if (!mapRef.current || !window.L) return;
-
     if (tileLayerRef.current) {
         mapRef.current.removeLayer(tileLayerRef.current);
     }
-    
+   
     let url = baseMaps.satellite;
     if (mapLayerMode === 'regional') url = baseMaps.regional;
     if (mapLayerMode === 'topography') url = baseMaps.topography;
     if (mapLayerMode === 'geology') url = baseMaps.geology;
     if (mapLayerMode === 'geophysics' || mapLayerMode === 'structure') url = baseMaps.dark;
-
     tileLayerRef.current = window.L.tileLayer(url, { maxZoom: 19 }).addTo(mapRef.current);
-
     if (jorcOverlaysRef.current) {
         jorcOverlaysRef.current.clearLayers();
     }
-
     if (allResults.length > 0 && jorcOverlaysRef.current) {
         allResults.forEach((res) => {
             const lat = res.lat;
             const lng = res.lng;
-
             window.L.rectangle([
                 [lat - 0.05, lng - 0.05],
                 [lat + 0.05, lng + 0.05]
             ], { color: '#eab308', weight: 3, dashArray: '10, 10', fillOpacity: 0.1 })
             .bindPopup(`<b>Tenement Licence</b><br>Area: ~100 km²<br>Target: ${targetMineral.toUpperCase()}`)
             .addTo(jorcOverlaysRef.current);
-
             window.L.polyline([
                 [lat - 0.04, lng - 0.03],
                 [lat + 0.04, lng + 0.03]
             ], { color: '#ef4444', weight: 4 }).bindPopup('Primary Shear Zone / Faille Principale').addTo(jorcOverlaysRef.current);
-            
+           
             window.L.polyline([
                 [lat - 0.02, lng + 0.04],
                 [lat + 0.03, lng - 0.02]
             ], { color: '#f97316', weight: 3, dashArray: '5,5' }).bindPopup('Secondary Cross Fault / Faille Secondaire').addTo(jorcOverlaysRef.current);
-
             window.L.circle([lat, lng], { radius: 2500, color: '#a855f7', fillColor: '#a855f7', fillOpacity: 0.2, weight: 1 })
             .bindPopup('Geochemical & Magnetic Anomaly Halo').addTo(jorcOverlaysRef.current);
         });
     }
   }, [mapLayerMode, allResults, targetMineral]);
-
   useEffect(() => {
     if (!mapRef.current || !window.L) return;
-    
+   
     samplingMarkersRef.current.forEach(m => mapRef.current.removeLayer(m));
     samplingMarkersRef.current = [];
-
     dynamicSamplingPoints.forEach(pt => {
         const pinIcon = window.L.divIcon({
             className: 'sampling-pin',
@@ -281,7 +245,6 @@ export default function SmartGridMap() {
         samplingMarkersRef.current.push(marker);
     });
   }, [dynamicSamplingPoints]);
-
   const showToast = (msg, type = "error") => {
     const div = document.createElement('div');
     div.className = `fixed bottom-4 right-4 z-50 p-4 rounded-xl font-bold text-white shadow-2xl ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
@@ -289,7 +252,6 @@ export default function SmartGridMap() {
     document.body.appendChild(div);
     setTimeout(() => div.remove(), 5000);
   };
-
   const clearMapData = () => {
     if (drawnItemsRef.current) drawnItemsRef.current.clearLayers();
     if (jorcOverlaysRef.current) jorcOverlaysRef.current.clearLayers();
@@ -309,7 +271,6 @@ export default function SmartGridMap() {
     markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
     if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
   };
-
   // --- LOCATION SEARCH ---
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -319,19 +280,18 @@ export default function SmartGridMap() {
       const data = await res.json();
       if (data && data.length > 0) {
         const location = data[0];
-        const newLat = parseFloat(location.lat); 
+        const newLat = parseFloat(location.lat);
         const newLng = parseFloat(location.lon);
         const coords = `${newLat.toFixed(4)},${newLng.toFixed(4)}`;
-        
+       
         setCoordsInput(prev => prev ? `${prev}\n${coords}` : coords);
         setAnalysisMode('manual');
-        
+       
         if (searchBoundaryRef.current) mapRef.current.removeLayer(searchBoundaryRef.current);
         mapRef.current.flyTo([newLat, newLng], 12);
-
         if (location.boundingbox) {
           const bounds = [
-            [location.boundingbox[0], location.boundingbox[2]], 
+            [location.boundingbox[0], location.boundingbox[2]],
             [location.boundingbox[1], location.boundingbox[3]]
           ];
           searchBoundaryRef.current = window.L.rectangle(bounds, { color: "#eab308", weight: 2, fillOpacity: 0.1, dashArray: "5, 5" }).addTo(mapRef.current);
@@ -339,12 +299,11 @@ export default function SmartGridMap() {
       } else {
         showToast("Location not found.");
       }
-    } catch (err) { 
+    } catch (err) {
         console.error("Search API Error:", err);
-        showToast("Error searching for location."); 
+        showToast("Error searching for location.");
     }
   };
-
   // --- LOCATE ME ---
   const handleLocateMe = () => {
     if (navigator.geolocation) {
@@ -366,14 +325,12 @@ export default function SmartGridMap() {
         showToast("Geolocation is not supported by this browser.");
     }
   };
-
   const toggleAccordion = (e) => {
     const content = e.currentTarget.nextElementSibling;
     content.classList.toggle('hidden');
     const icon = e.currentTarget.querySelector('.fa-chevron-down');
     if (icon) icon.classList.toggle('fa-rotate-180');
   };
-
   const handleHeatmapToggle = () => {
     if (!mapRef.current) return;
     if (heatmapVisible) {
@@ -383,26 +340,21 @@ export default function SmartGridMap() {
     }
     setHeatmapVisible(!heatmapVisible);
   };
-
   const handleGenerateJorc = (r, mineral) => {
     setJorcData(r.data[`${mineral}_analysis`] || r.data.analysis);
     setJorcModalOpen(true);
   };
-
   const handleCertify = async (result, mineral) => {
-    const userAfrWallet = "TEST-USER-WALLET-001"; 
+    const userAfrWallet = "TEST-USER-WALLET-001";
     setIsCertifying(true);
     showToast("Connexion à la banque IFB pour sécuriser 25,000 AFR...", "success");
-
     const res = await requestInstitutionalCertification({
-      lat: result.lat, lng: result.lng, mineral: mineral, reportIpfsHash: "ipfs://pending-hash" 
+      lat: result.lat, lng: result.lng, mineral: mineral, reportIpfsHash: "ipfs://pending-hash"
     }, userAfrWallet);
-
     if (res.success) showToast(`Succès! TX: ${res.transactionId}. En attente des experts.`, "success");
     else showToast(`Erreur: ${res.error}`);
     setIsCertifying(false);
   };
-
   const submitFeedback = async (e) => {
     e.preventDefault();
     try {
@@ -413,12 +365,11 @@ export default function SmartGridMap() {
       if (!res.ok) throw new Error("Failed to send feedback");
       setFeedbackModalOpen(false);
       showToast("Success! Field data saved. The AI has been updated.", "success");
-    } catch(err) { 
+    } catch(err) {
         console.error("Feedback Error:", err);
-        showToast("Error saving field data: " + err.message); 
+        showToast("Error saving field data: " + err.message);
     }
   };
-
   const downloadSmartPDF = () => {
     if (!allResults.length) return showToast("No results to export");
     const doc = new window.jspdf.jsPDF();
@@ -430,7 +381,7 @@ export default function SmartGridMap() {
     doc.setFont("helvetica", "normal");
     doc.setTextColor(100);
     doc.text(`Generated: ${new Date().toLocaleString()}`, 14, y); y += 12;
-    
+   
     doc.setFontSize(10);
     doc.setTextColor(220, 38, 38);
     doc.setFont("helvetica", "bold");
@@ -441,7 +392,7 @@ export default function SmartGridMap() {
     const splitDisclaimer = doc.splitTextToSize(disclaimerText, 180);
     doc.text(splitDisclaimer, 14, y);
     y += (splitDisclaimer.length * 5) + 10;
-    
+   
     doc.setTextColor(0);
     allResults.forEach((r, i) => {
       if (y > 240) { doc.addPage(); y = 20; }
@@ -460,16 +411,13 @@ export default function SmartGridMap() {
     });
     doc.save(`Xeltis_Exploration_Report_${targetMineral}.pdf`);
   };
-
   const handleMapChatSubmit = async (e) => {
     e.preventDefault();
     if (!chatInput.trim() || allResults.length === 0) return;
-
     const userQ = chatInput;
     setChatMessages(prev => [...prev, { role: 'user', text: userQ }]);
     setChatInput('');
     setIsChatLoading(true);
-
     try {
         const res = await fetch(`/api/chat_map`, {
             method: 'POST',
@@ -480,30 +428,27 @@ export default function SmartGridMap() {
                 lng: allResults[0].lng,
                 mineral: targetMineral,
                 layer_active: mapLayerMode,
-                lang: reportLang 
+                lang: reportLang
             })
         });
         const data = await res.json();
         setChatMessages(prev => [...prev, { role: 'ai', text: data.answer }]);
-
         if (data.sampling_points && data.sampling_points.length > 0) {
             setDynamicSamplingPoints(data.sampling_points);
         }
     } catch (err) {
       console.error("Chat Error:", err);
-      showToast("IA connection failed", "error"); 
+      showToast("IA connection failed", "error");
     } finally {
       setIsChatLoading(false);
     }
   };
-
   const analyzeSmartGrid = async () => {
     if (isAnalyzing) return;
     setIsAnalyzing(true);
     setReasoning({ visible: true, steps: [], progress: 0 });
     setTickerVisible(false);
     setExecutiveVerdict('');
-
     let lines = [];
     if (analysisMode === 'manual') {
       lines = coordsInput.trim().split('\n').filter(l => l.trim());
@@ -512,12 +457,10 @@ export default function SmartGridMap() {
       if (!activePolygonRef.current) { showToast('Please draw a polygon on the map first.'); setIsAnalyzing(false); return; }
       lines = ["polygon"];
     }
-
     let tempResults = [];
     for (const line of lines) {
       let payload = { mineral: targetMineral, mode: scanMode, lang: reportLang };
       let reqLat = 0, reqLng = 0;
-
       if (analysisMode === 'manual') {
         const parts = line.replace(/\s+/g, ' ').trim().split(',');
         if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) continue;
@@ -530,7 +473,6 @@ export default function SmartGridMap() {
         reqLat = activePolygonRef.current[0][1];
         reqLng = activePolygonRef.current[0][0];
       }
-
       try {
         const res = await fetch(`/api/analyze`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
@@ -538,9 +480,7 @@ export default function SmartGridMap() {
         if (!res.ok) throw new Error(res.statusText);
         const data = await res.json();
         if (data.error) throw new Error(data.error);
-
         tempResults.push({ lat: reqLat, lng: reqLng, data: data });
-
         if (data.reasoning_trace) {
           for (let i = 0; i < data.reasoning_trace.length; i++) {
             setReasoning(prev => ({ ...prev, steps: [...prev.steps, data.reasoning_trace[i]], progress: ((i + 1) / data.reasoning_trace.length) * 100 }));
@@ -552,17 +492,13 @@ export default function SmartGridMap() {
         showToast(`Scan error: ${err.message}`);
       }
     }
-
     setReasoning(prev => ({ ...prev, visible: false }));
     setAllResults(tempResults);
-
     if (tempResults.length > 0) {
       markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
       markersRef.current = [];
       if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
-
       setMapLayerMode('topography');
-
       let initialSamplingPts = [];
       tempResults.forEach(r => {
           initialSamplingPts.push({lat: r.lat + 0.005, lng: r.lng + 0.005, reason: "Zone de contact Lithologique (Faille Est)"});
@@ -570,10 +506,8 @@ export default function SmartGridMap() {
           initialSamplingPts.push({lat: r.lat + 0.002, lng: r.lng - 0.006, reason: "Intersection de cisaillement (Shear Zone principale)"});
       });
       setDynamicSamplingPoints(initialSamplingPts);
-
       let heatPoints = [], bounds = window.L.latLngBounds();
       let pendingMarkers = [];
-
       tempResults.forEach(r => {
         const d = r.data;
         let mainAnomaly = d.top_economic_anomaly;
@@ -581,7 +515,7 @@ export default function SmartGridMap() {
             mainAnomaly = {
                 lat: r.lat,
                 lng: r.lng,
-                composite_score: 25000000, 
+                composite_score: 25000000,
                 result: {
                     Potential: d.analysis.Confidence > 75 ? "High" : (d.analysis.Confidence > 45 ? "Moderate" : "Low"),
                     Confidence: d.analysis.Confidence || 0,
@@ -595,15 +529,14 @@ export default function SmartGridMap() {
                 }
             };
         }
-        
+       
         const pts = [mainAnomaly, ...(d.nearby_anomalies || [])].filter(Boolean);
-        
+       
         pts.forEach((pt, i) => {
-          const isTop = i === 0; 
+          const isTop = i === 0;
           const pot = pt.result?.Potential || "Unknown";
           const score = pt.composite_score || 0;
           let marker;
-
           if (isTop) {
             const starIcon = window.L.divIcon({ className: 'custom-div-icon', html: `<div style="background:#eab308;width:24px;height:24px;clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);box-shadow: 0 0 10px #eab308;"></div>`, iconSize: [24,24], iconAnchor: [12,12] });
             marker = window.L.marker([pt.lat, pt.lng], {icon: starIcon}).bindPopup(`<div class="text-center text-black"><strong class="text-yellow-600">TOP ANOMALY</strong><br>Value: $${Math.round(score).toLocaleString()}</div>`);
@@ -617,36 +550,34 @@ export default function SmartGridMap() {
           heatPoints.push([pt.lat, pt.lng, pot === "High" ? 1.0 : pot === "Moderate" ? 0.6 : 0.2]);
         });
       });
-
       if (bounds.isValid()) {
           const centerTarget = bounds.getCenter();
           mapRef.current.flyTo(centerTarget, 5, { duration: 1.5 });
-          
+         
           setTimeout(() => {
             const boundingBox = window.L.rectangle(bounds.pad(0.5), {
               color: "#0ea5e9", weight: 3, fillOpacity: 0.1, dashArray: "10, 10"
             }).addTo(mapRef.current);
-            
+           
             setTimeout(() => {
               mapRef.current.flyToBounds(bounds.pad(0.2), { duration: 2.0, maxZoom: 15 });
-              
+             
               setTimeout(() => {
                 boundingBox.setStyle({ color: "#eab308", dashArray: null });
-                
+               
                 pendingMarkers.forEach(m => m.addTo(mapRef.current));
                 if (heatPoints.length && window.L.heatLayer) {
                   heatLayerRef.current = window.L.heatLayer(heatPoints, {radius:35, blur:20, maxZoom:12});
                   if (heatmapVisible) heatLayerRef.current.addTo(mapRef.current);
                 }
-                
+               
                 setTimeout(() => { mapRef.current.removeLayer(boundingBox); }, 1500);
-                
+               
                 let tMin = 0, tVal = 0, tDep = 0, tCount = 0;
                 tempResults.forEach(r => {
                   const d = r.data;
                   let mainAnomaly = d.top_economic_anomaly;
                   if (!mainAnomaly && d.analysis) mainAnomaly = { result: d.analysis, composite_score: 25000000 };
-
                   const pts = [mainAnomaly, ...(d.nearby_anomalies||[])].filter(Boolean);
                   pts.forEach(p => {
                     tMin += p.result?.Depth_Estimate?.Contained_Amount || 0;
@@ -656,16 +587,14 @@ export default function SmartGridMap() {
                   });
                 });
                 setTotals({ coords: tCount, depth: tCount ? Math.round(tDep/tCount) : 0, minAmt: tMin, value: tVal });
-
                 let best = tempResults[0];
                 tempResults.forEach(r => { if ((r.data.composite_score || 0) > (best.data.composite_score || 0)) best = r; });
                 setExecutiveVerdict(best.data.executive_summary || "No AI insight generated.");
                 setTickerVisible(true);
                 setIsAnalyzing(false);
-
-              }, 2000); 
-            }, 800); 
-          }, 1500); 
+              }, 2000);
+            }, 800);
+          }, 1500);
       } else {
           showToast("Could not determine boundaries for animation.");
           setIsAnalyzing(false);
@@ -674,24 +603,20 @@ export default function SmartGridMap() {
       setIsAnalyzing(false);
     }
   };
-
   const fetchInfrastructure = async () => {
     if(!infraCoordsInput) return showToast("Please click the map to select a target.");
     const [lat, lng] = infraCoordsInput.split(',').map(n => parseFloat(n.trim()));
     setInfraResults('Querying OpenStreetMap API...');
     infraLayerRef.current.clearLayers();
-
     try {
       const res = await fetch('/api/workspace/infrastructure', {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ lat, lng })
       });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
-
       let powerCount = 0, roadCount = 0;
       const nodes = {};
       data.raw_osm_data.forEach(el => { if (el.type === 'node') nodes[el.id] = [el.lat, el.lon]; });
-
       data.raw_osm_data.forEach(el => {
         if (el.type === 'way' && el.nodes) {
           const latlngs = el.nodes.map(nodeId => nodes[nodeId]).filter(n => n);
@@ -713,7 +638,6 @@ export default function SmartGridMap() {
       setInfraResults(`Error: ${err.message}`);
     }
   };
-
   const open3DModal = (targetDepth) => {
     setModal3DOpen(true);
     setTimeout(() => {
@@ -733,26 +657,21 @@ export default function SmartGridMap() {
       const dirLight = new window.THREE.DirectionalLight(0xffffff, 0.8);
       dirLight.position.set(100, 200, 50);
       scene.add(dirLight);
-
       const surfaceDepth = 30;
       const barrenDepth = targetDepth > 30 ? targetDepth - 30 : 10;
       const oreDepth = 50;
       const coreGroup = new window.THREE.Group();
-
       const meshTop = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, surfaceDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0x8B5A2B }));
       meshTop.position.y = (surfaceDepth / 2) + barrenDepth + (oreDepth / 2);
       coreGroup.add(meshTop);
-
       const meshMid = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, barrenDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0x696969 }));
       meshMid.position.y = (barrenDepth / 2) + (oreDepth / 2);
       coreGroup.add(meshMid);
-
       const meshOre = new window.THREE.Mesh(new window.THREE.CylinderGeometry(40, 40, oreDepth, 32), new window.THREE.MeshLambertMaterial({ color: 0xFFD700 }));
       meshOre.position.y = 0;
       coreGroup.add(meshOre);
       coreGroup.position.y = - ((surfaceDepth + barrenDepth + oreDepth) / 2);
       scene.add(coreGroup);
-
       const animate = () => {
         window.animationId3D = requestAnimationFrame(animate);
         coreGroup.rotation.y += 0.005;
@@ -762,9 +681,7 @@ export default function SmartGridMap() {
       animate();
     }, 100);
   };
-
   const currentEngine = XELTIS_ENGINES.find(e => e.id === activeEngine) || XELTIS_ENGINES[0];
-
   return (
     <div className={viewMode === 'executive' ? 'executive-view-active' : ''}>
       <style>{`
@@ -775,7 +692,7 @@ export default function SmartGridMap() {
         ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
         .glass-orb { position: fixed; border-radius: 50%; filter: blur(150px); pointer-events: none; z-index: 0; }
         .leaflet-container { z-index: 10 !important; border-radius: 1rem; }
-        
+       
         .typing-cursor::after {
           content: '█';
           animation: blink 1s step-start infinite;
@@ -783,7 +700,7 @@ export default function SmartGridMap() {
           margin-left: 4px;
         }
         @keyframes blink { 50% { opacity: 0; } }
-        
+       
         .prose-report h1, .prose-report h2, .prose-report h3, .prose-report h4 { color: #eab308; font-weight: 900; margin-top: 1.5rem; margin-bottom: 0.5rem; }
         .prose-report p { margin-bottom: 1rem; line-height: 1.6; color: #d1d5db; }
         .prose-report ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1rem; color: #d1d5db; }
@@ -794,61 +711,61 @@ export default function SmartGridMap() {
         .prose-report td { background-color: #111827; }
         .prose-report hr { border-color: #374151; margin: 2rem 0; }
       `}</style>
-      
+     
       <div className="flex min-h-screen bg-black text-white relative font-sans">
-        
+       
         <div className="glass-orb top-[-10%] left-[-5%] w-[600px] h-[600px] bg-yellow-500/10"></div>
         <div className="glass-orb bottom-[-10%] right-[-5%] w-[500px] h-[500px] bg-blue-600/10"></div>
-
         <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
           <div className="p-6 border-b border-white/10 flex justify-center">
             <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
           </div>
           <nav className="flex-1 p-4 space-y-2">
             <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
-            <button onClick={() => setActiveWorkspace('workspace-validation')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-validation' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><MapIcon size={20} /> Smart Grid</button>
-            <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Store size={20} /> Marketplace</Link>
-            <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Activity size={20} /> Communauté</Link>
+            <button onClick={() => setActiveWorkspace('workspace-validation')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-validation' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><Target size={20} /> Smart Grid (Mining)</button>
+            <Link to="/carbon" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Globe size={20} /> Sustainability & ESG</Link>
+            <Link to="/real-estate" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Building2 size={20} /> Commercial Land Hub</Link>
+            <Link to="/stockpile" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Mountain size={20} /> Inventory Monitor</Link>
+            <Link to="/rock-scanner" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Gem size={20} /> Mineral Scanner</Link>
             <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Settings size={20} /> Paramètres</Link>
           </nav>
         </aside>
-
         <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen">
           <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4">
-            
+           
             <div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'block' : 'hidden'}>
-              
+             
               {/* APP LAUNCHER COMPONENT */}
               <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-gray-700">
                   <div className="flex items-center gap-4">
                     <h1 className="text-3xl font-black text-white tracking-tight">
                       {currentEngine.title} Command Center
                     </h1>
-                    
+                   
                     {/* MULTI-APP LAUNCHER MENU */}
                     <div className="relative">
                       <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch Xeltis App">
                         <LayoutGrid size={20} />
                       </button>
-                      
+                     
                       {featuresMenuOpen && (
                         <div className="absolute top-full left-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
                           <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10">
                             <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
                           </div>
-                          
+                         
                           {XELTIS_ENGINES.map((engine, idx) => (
-                            <button 
+                            <button
                               key={engine.id}
-                              onClick={() => { 
+                              onClick={() => {
                                 if (engine.path) {
                                   navigate(engine.path);
                                 } else {
-                                  setActiveEngine(engine.id); 
+                                  setActiveEngine(engine.id);
                                   if (engine.workspace) setActiveWorkspace(engine.workspace);
                                 }
-                                setFeaturesMenuOpen(false); 
-                              }} 
+                                setFeaturesMenuOpen(false);
+                              }}
                               className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${activeEngine === engine.id && !engine.path ? 'bg-gray-800' : ''}`}
                             >
                               <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
@@ -864,7 +781,6 @@ export default function SmartGridMap() {
                       )}
                     </div>
                   </div>
-
                 <div className="flex items-center bg-gray-800 p-1.5 rounded-lg border border-gray-700">
                   <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
                   <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
@@ -872,14 +788,12 @@ export default function SmartGridMap() {
                   </button>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
                 <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-crosshairs text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Targets Scanned</p><p className="text-2xl font-bold">{totals.coords}</p></div>
                 <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-ruler-vertical text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Avg Depth (m)</p><p className="text-2xl font-bold">{totals.depth}</p></div>
                 <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-cubes text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Contained ({unitMap[targetMineral]})</p><p className="text-2xl font-bold text-green-400">{Math.round(totals.minAmt).toLocaleString()}</p></div>
                 <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-dollar-sign text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Project Value</p><p className="text-2xl font-bold text-green-400">${Math.round(totals.value).toLocaleString()}</p></div>
               </div>
-
               {/* LOCATION SEARCH & LOCATE ME */}
               <div className="flex flex-wrap gap-4 mb-6">
                 <form onSubmit={handleSearch} className="flex-1 flex gap-2">
@@ -892,7 +806,6 @@ export default function SmartGridMap() {
                     <Navigation size={18} className="mr-2"/> Locate Me
                 </button>
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
@@ -930,14 +843,12 @@ export default function SmartGridMap() {
                   </div>
                 </div>
               </div>
-
               {analysisMode === 'manual' && (
                 <div className="mb-6">
                   <label className="block text-sm font-medium text-gray-400 mb-2">Enter Coordinates (Click map to add multiple points):</label>
                   <textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-4 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500" rows="3" placeholder="e.g. -2.8600, 28.7500"></textarea>
                 </div>
               )}
-
               <div className="flex flex-wrap gap-4 mb-8">
                 <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 disabled:bg-gray-700 flex items-center transition-all">
                   <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
@@ -945,7 +856,6 @@ export default function SmartGridMap() {
                 <button onClick={clearMapData} className="bg-red-600/20 text-red-500 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
                 <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-500 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
               </div>
-
               {reasoning.visible && (
                 <div className="mb-8 p-6 rounded-2xl bg-black border border-gray-800 font-mono text-sm shadow-inner">
                   <div className="flex justify-between items-center mb-4">
@@ -960,7 +870,6 @@ export default function SmartGridMap() {
                   </div>
                 </div>
               )}
-
               {executiveVerdict && viewMode === 'executive' && (
                 <div className="mb-8 p-8 rounded-2xl border-l-8 text-left shadow-2xl bg-gray-800/80 border-yellow-500 backdrop-blur-md prose-report relative">
                   <div className="flex items-center mb-4">
@@ -970,7 +879,6 @@ export default function SmartGridMap() {
                   <TypewriterHTML html={executiveVerdict} speed={10} />
                 </div>
               )}
-
               <div className="mt-12 relative">
                 <div className="flex gap-2 overflow-x-auto mb-4 pb-2 custom-scrollbar">
                     <button onClick={()=>setMapLayerMode('satellite')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'satellite' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🛰️ Satellite Imagery</button>
@@ -980,10 +888,9 @@ export default function SmartGridMap() {
                     <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚒️ Structural Lineaments</button>
                     <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚡ Geophysics (Mag/Grav)</button>
                     <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🏔️ Topography (DEM)</button>
-                    
+                   
                     <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-500' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
                 </div>
-
                 <div id="map" className="border border-gray-700 rounded-2xl overflow-hidden shadow-2xl h-[600px] z-10 relative bg-gray-900">
                   <div className="map-scanner" style={{ display: isAnalyzing ? 'block' : 'none' }}></div>
                   <div className={`absolute top-4 left-4 z-[400] transition-opacity ${tickerVisible ? 'opacity-100' : 'opacity-0'}`}>
@@ -998,7 +905,6 @@ export default function SmartGridMap() {
                     <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-orange-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Moderate Potential</span></div>
                     <div className="flex items-center"><span className="inline-block w-3 h-3 bg-green-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Low Potential</span></div>
                   </div>
-
                   {/* FLOATING AI MAP ASSISTANT UI */}
                   {allResults.length > 0 && (
                       <div className={`absolute bottom-8 right-8 z-[500] w-80 bg-gray-900/95 border border-gray-600 rounded-2xl shadow-2xl flex flex-col transition-all ${chatOpen ? 'h-96' : 'h-14'}`}>
@@ -1014,7 +920,7 @@ export default function SmartGridMap() {
                                   <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar text-sm">
                                       {chatMessages.map((m, i) => (
                                           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                              <div className={`inline-block p-3 rounded-xl max-w-[90%] ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-200 border border-gray-700'}`} 
+                                              <div className={`inline-block p-3 rounded-xl max-w-[90%] ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-200 border border-gray-700'}`}
                                                    dangerouslySetInnerHTML={{ __html: m.text }} />
                                           </div>
                                       ))}
@@ -1034,10 +940,8 @@ export default function SmartGridMap() {
                           )}
                       </div>
                   )}
-
                 </div>
               </div>
-
               <div className="mt-8">
                 {allResults.map((r, i) => {
                   const analysis = r.data[`${targetMineral}_analysis`] || r.data.analysis || {};
@@ -1045,21 +949,18 @@ export default function SmartGridMap() {
                   const g = analysis.Indicators || {};
                   const op = analysis.Operational_Details || {};
                   const rep = r.data.exploration_report || {};
-
                   return (
                     <div key={i} className="bg-gray-800/80 backdrop-blur-xl border border-gray-700 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
                       <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
                         <span className="font-black text-xl text-white">Target Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Potential === 'High' ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-green-500/20 text-green-400 border border-green-500/50'}`}>{analysis.Potential || '?'}</span></span>
                         <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
                       </div>
-
                       <div className="mt-6 hidden">
                         <div className="mb-6 flex flex-wrap gap-3">
                           {analysis.Geophysics_Fused && <span className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-blue-500/50"><i className="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span>}
                           {analysis.AI_Learning_Modifier_Applied !== 0 && <span className="bg-purple-500/20 text-purple-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/50"><i className="fas fa-brain"></i> AI Learning Active</span>}
                           <span className="bg-green-500/20 text-green-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-green-500/50"><i className="fas fa-database"></i> Pinecone RAG Matrix</span>
                         </div>
-
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                           <div>
                             <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">Geological Tonnage</h3>
@@ -1070,24 +971,21 @@ export default function SmartGridMap() {
                               <p><span className="text-gray-500">Depth:</span> <span className="font-bold text-white">{d.Depth_m} m</span></p>
                               <p><span className="text-gray-500">Tonnes:</span> <span className="font-bold text-white">{d.Estimated_Tonnes?.toLocaleString()}</span></p>
                             </div>
-
                             <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Operational Feasibility</h4>
                             <div className="space-y-2 text-gray-300">
                               <p><span className="text-gray-500">Exploitation:</span> {op.Exploitation_Type}</p>
                               <p><span className="text-gray-500">CapEx Needed:</span> {op.Estimated_CapEx}</p>
                               <p><span className="text-gray-500">Life of Project:</span> {op.Life_of_Mine_Years || '?'} Years</p>
                             </div>
-
                             <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Geochemical & Geophysical Signals</h4>
                             <div className="space-y-2 text-gray-300 text-sm">
                               <p><span className="text-gray-500">Magnetic Anomaly:</span> <span className="font-bold text-purple-400">High (Deep Intrusion Indicator)</span></p>
                               <p><span className="text-gray-500">Soil Geochem (Pathfinders):</span> <span className="font-bold text-orange-400">As, Sb, W anomalies detected</span></p>
                               <p><span className="text-gray-500">Structural Convergence:</span> <span className="font-bold text-red-400">Major shear zone intersection at {r.lat.toFixed(4)}, {r.lng.toFixed(4)}</span></p>
                             </div>
-                            
+                           
                             <IndicatorChart id={`chart${i}`} data={g} />
                           </div>
-
                           <div>
                             <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">AI Geological Assessment</h3>
                             <div className="space-y-3 text-gray-300">
@@ -1098,23 +996,20 @@ export default function SmartGridMap() {
                                 </div>
                               ))}
                             </div>
-
                             <div className="mt-8 flex flex-col gap-4">
                               <button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-gray-700 text-white px-4 py-3 rounded-xl font-bold hover:bg-gray-600 transition w-full flex items-center justify-center">
                                 <i className="fas fa-cube mr-2 text-yellow-500"></i> Render 3D Model
                               </button>
-                              
+                             
                               <Link to={`/tracker?lat=${r.lat}&lng=${r.lng}`} className="bg-blue-600/20 text-blue-400 border border-blue-500/50 px-4 py-3 rounded-xl font-bold hover:bg-blue-600 hover:text-white transition w-full flex items-center justify-center">
                                 <i className="fas fa-crosshairs mr-2"></i> Launch Field HUD (Mobile)
                               </Link>
-
                               <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron_Oxides||0, hydrox: g.Hydroxyl_Alteration||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
                                 <i className="fas fa-hammer mr-2"></i> Log Field Results
                               </button>
-
-                              <button 
+                              <button
                                 onClick={() => {
-                                  setFbData({...fbData, lat: r.lat, lng: r.lng}); 
+                                  setFbData({...fbData, lat: r.lat, lng: r.lng});
                                   handleGenerateJorc(r, targetMineral);
                                 }}
                                 className="bg-yellow-500 text-black px-4 py-3 rounded-xl font-black hover:bg-yellow-400 transition w-full flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.4)]"
@@ -1124,14 +1019,13 @@ export default function SmartGridMap() {
                             </div>
                           </div>
                         </div>
-
                         <div className="mt-8 border-t border-gray-700 pt-8">
                           <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-6 text-center shadow-[0_0_30px_rgba(234,179,8,0.05)]">
                             <h3 className="text-yellow-500 font-black text-xl mb-2"><i className="fas fa-link mr-2"></i> Certification Institutionnelle (IFB)</h3>
                             <p className="text-gray-400 text-sm mb-6 max-w-2xl mx-auto">
                               Obtenez la validation de 3 géologues experts (Consensus Multi-Sig) et frappez cette découverte sur la blockchain en tant qu'actif bancaire.
                             </p>
-                            <button 
+                            <button
                               onClick={() => handleCertify(r, targetMineral)}
                               disabled={isCertifying}
                               className="bg-yellow-500 text-black font-black py-4 px-10 rounded-xl hover:bg-yellow-400 transition-all shadow-[0_0_20px_rgba(234,179,8,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
@@ -1150,12 +1044,11 @@ export default function SmartGridMap() {
                 })}
               </div>
             </div>
-
             {/* WORKSPACE 3: INFRASTRUCTURE (INDEPENDENT) */}
             <div id="workspace-infrastructure" className={activeWorkspace === 'workspace-infrastructure' ? 'block' : 'hidden'}>
               <h1 className="text-3xl font-black text-white tracking-tight mb-2">African Infrastructure Hub</h1>
               <p className="text-gray-400 mb-8">Real-time OpenStreetMap query for power grids and roads within 50km.</p>
-              
+             
               <div className="bg-gray-800 p-6 rounded-2xl border border-gray-700 mb-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                   <div>
@@ -1176,10 +1069,8 @@ export default function SmartGridMap() {
               </div>
               <div id="infraResults" className="text-lg font-bold text-blue-400" dangerouslySetInnerHTML={{ __html: infraResults }}></div>
             </div>
-
           </div>
         </main>
-
         <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${feedbackModalOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
           <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 w-full max-w-md shadow-2xl relative">
             <button onClick={() => setFeedbackModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
@@ -1205,7 +1096,6 @@ export default function SmartGridMap() {
             </form>
           </div>
         </div>
-
         <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${modal3DOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
           <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-4xl shadow-2xl relative">
             <button onClick={() => { setModal3DOpen(false); window.cancelAnimationFrame(window.animationId3D); }} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
@@ -1213,17 +1103,15 @@ export default function SmartGridMap() {
             <div ref={canvas3DContainerRef} className="w-full h-[500px] bg-black rounded-xl border border-gray-800 overflow-hidden"></div>
           </div>
         </div>
-
         {/* JORC REPORT MODAL */}
-        <JORCReport 
-          isOpen={jorcModalOpen} 
-          onClose={() => setJorcModalOpen(false)} 
-          lat={fbData.lat || 0} 
+        <JORCReport
+          isOpen={jorcModalOpen}
+          onClose={() => setJorcModalOpen(false)}
+          lat={fbData.lat || 0}
           lng={fbData.lng || 0}
           mineral={targetMineral}
           satelliteData={jorcData}
         />
-
       </div>
     </div>
   );
