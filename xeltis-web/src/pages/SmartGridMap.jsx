@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map as MapIcon, Store, Activity, Settings,
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
-  Globe, Mountain, Building2, Gem, Target, Lock, Key
+  Globe, Mountain, Building2, Gem, Target, Lock, Key,
+  UserCircle, LogOut
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
 
@@ -176,6 +177,11 @@ export default function SmartGridMap() {
     } else {
       setAccessError("Code invalide. Veuillez contacter sapiens@xeltis.org pour payer l'accès.");
     }
+  };
+
+  const handleLogout = async () => {
+    if (window.supabaseClient) await window.supabaseClient.auth.signOut();
+    navigate('/login');
   };
 
   useEffect(() => {
@@ -782,34 +788,38 @@ export default function SmartGridMap() {
       
       <div className="flex min-h-screen bg-black text-white relative font-sans">
         
-        <div className="glass-orb top-[-10%] left-[-5%] w-[600px] h-[600px] bg-yellow-500/10"></div>
-        <div className="glass-orb bottom-[-10%] right-[-5%] w-[500px] h-[500px] bg-blue-600/10"></div>
+        {/* Ambient Background Orbs */}
+        <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
+        <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/10 rounded-full blur-[150px] pointer-events-none"></div>
 
-        <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
+        {/* Sidebar */}
+        <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-[1000]">
           <div className="p-6 border-b border-white/10 flex justify-center">
             <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
           </div>
           <nav className="flex-1 p-4 space-y-2">
-            <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
-            <button onClick={() => setActiveWorkspace('workspace-validation')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-validation' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><Target size={20} /> Smart Grid (Mining)</button>
-            <Link to="/carbon" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Globe size={20} /> Sustainability & ESG</Link>
-            <Link to="/real-estate" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Building2 size={20} /> Commercial Land Hub</Link>
-            <Link to="/stockpile" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Mountain size={20} /> Inventory Monitor</Link>
-            <Link to="/rock-scanner" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Gem size={20} /> Mineral Scanner</Link>
-            <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Settings size={20} /> Paramètres</Link>
+            <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
+            <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl bg-blue-600 text-white font-bold shadow-lg shadow-blue-900/20"><MapIcon size={20} /> Smart Grid</Link>
+            <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
+            <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Communauté</Link>
+            <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Paramètres</Link>
           </nav>
+          <div className="p-4 border-t border-white/10 space-y-2">
+            <Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 transition-all"><UserCircle size={20} /> Profil</Link>
+            <button onClick={handleLogout} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Déconnexion</button>
+          </div>
         </aside>
 
-        <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col">
+        <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
           {!hasAccess ? (
             <div className="flex-1 flex items-center justify-center h-full">
-              <div className="bg-gray-900/80 backdrop-blur-2xl border border-gray-700 rounded-[40px] p-10 shadow-2xl text-center max-w-lg w-full">
-                <Lock size={64} className="text-yellow-500 mx-auto mb-6" />
+              <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-10 shadow-2xl text-center max-w-lg w-full">
+                <Lock size={64} className="text-blue-500 mx-auto mb-6" />
                 <h2 className="text-3xl font-black text-white mb-4">Accès Restreint</h2>
                 <p className="text-gray-400 mb-8 text-sm leading-relaxed">
                   Le système Xeltis Smart Grid est actuellement verrouillé. <br /><br />
                   Pour obtenir un code d'accès ou procéder au paiement, veuillez contacter :<br />
-                  <a href="mailto:sapiens@xeltis.org" className="text-yellow-500 font-bold text-lg hover:underline mt-2 inline-block">sapiens@xeltis.org</a>
+                  <a href="mailto:sapiens@xeltis.org" className="text-blue-500 font-bold text-lg hover:underline mt-2 inline-block">sapiens@xeltis.org</a>
                 </p>
                 <form onSubmit={handleAccessSubmit}>
                   <div className="relative mb-4">
@@ -819,23 +829,23 @@ export default function SmartGridMap() {
                       value={accessCode}
                       onChange={(e) => setAccessCode(e.target.value)}
                       placeholder="Entrez votre code..."
-                      className="w-full bg-black border border-gray-700 text-white pl-12 pr-4 py-4 rounded-xl focus:border-yellow-500 outline-none transition font-mono"
+                      className="w-full bg-black/50 border border-white/10 text-white pl-12 pr-4 py-4 rounded-xl focus:border-blue-500 outline-none transition font-mono"
                     />
                   </div>
                   {accessError && <p className="text-red-500 text-sm font-bold mb-4">{accessError}</p>}
-                  <button type="submit" className="w-full bg-yellow-500 text-black font-black uppercase tracking-widest py-4 rounded-xl hover:bg-yellow-400 transition shadow-[0_0_20px_rgba(234,179,8,0.3)]">
+                  <button type="submit" className="w-full bg-blue-600 text-white font-black uppercase tracking-widest py-4 rounded-xl hover:bg-blue-500 transition shadow-lg shadow-blue-900/50">
                     Déverrouiller le Système
                   </button>
                 </form>
               </div>
             </div>
           ) : (
-            <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4 w-full">
+            <div className="max-w-6xl mx-auto bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4 w-full">
               
               <div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'block' : 'hidden'}>
                 
                 {/* APP LAUNCHER COMPONENT */}
-                <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-gray-700">
+                <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-white/10">
                     <div className="flex items-center gap-4">
                       <h1 className="text-3xl font-black text-white tracking-tight">
                         {currentEngine.title} Command Center
@@ -843,7 +853,7 @@ export default function SmartGridMap() {
                       
                       {/* MULTI-APP LAUNCHER MENU */}
                       <div className="relative">
-                        <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch Xeltis App">
+                        <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-white/5 border border-white/10 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition" title="Switch Xeltis App">
                           <LayoutGrid size={20} />
                         </button>
                         
@@ -881,7 +891,7 @@ export default function SmartGridMap() {
                       </div>
                     </div>
 
-                  <div className="flex items-center bg-gray-800 p-1.5 rounded-lg border border-gray-700">
+                  <div className="flex items-center bg-white/5 p-1.5 rounded-lg border border-white/10">
                     <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
                     <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
                       <i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE' : 'GEOPHYSICIST'}
@@ -890,21 +900,21 @@ export default function SmartGridMap() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-crosshairs text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Targets Scanned</p><p className="text-2xl font-bold">{totals.coords}</p></div>
-                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-ruler-vertical text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Avg Depth (m)</p><p className="text-2xl font-bold">{totals.depth}</p></div>
-                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-cubes text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Contained ({unitMap[targetMineral]})</p><p className="text-2xl font-bold text-green-400">{Math.round(totals.minAmt).toLocaleString()}</p></div>
-                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-dollar-sign text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Project Value</p><p className="text-2xl font-bold text-green-400">${Math.round(totals.value).toLocaleString()}</p></div>
+                  <div className="bg-black/50 border border-white/10 p-4 rounded-2xl text-center"><i className="fas fa-crosshairs text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Targets Scanned</p><p className="text-2xl font-bold">{totals.coords}</p></div>
+                  <div className="bg-black/50 border border-white/10 p-4 rounded-2xl text-center"><i className="fas fa-ruler-vertical text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Avg Depth (m)</p><p className="text-2xl font-bold">{totals.depth}</p></div>
+                  <div className="bg-black/50 border border-white/10 p-4 rounded-2xl text-center"><i className="fas fa-cubes text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Contained ({unitMap[targetMineral]})</p><p className="text-2xl font-bold text-green-400">{Math.round(totals.minAmt).toLocaleString()}</p></div>
+                  <div className="bg-black/50 border border-white/10 p-4 rounded-2xl text-center"><i className="fas fa-dollar-sign text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Project Value</p><p className="text-2xl font-bold text-green-400">${Math.round(totals.value).toLocaleString()}</p></div>
                 </div>
 
                 {/* LOCATION SEARCH & LOCATE ME */}
                 <div className="flex flex-wrap gap-4 mb-6">
                   <form onSubmit={handleSearch} className="flex-1 flex gap-2">
-                    <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search location, region, or known deposit..." className="flex-1 bg-gray-800 text-white p-3 rounded-xl border border-gray-700 focus:border-yellow-500 outline-none transition" />
-                    <button type="submit" className="bg-gray-700 hover:bg-gray-600 border border-gray-600 text-white px-6 rounded-xl flex items-center transition font-bold">
+                    <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search location, region, or known deposit..." className="flex-1 bg-black/50 text-white p-3 rounded-xl border border-white/10 focus:border-blue-500 outline-none transition" />
+                    <button type="submit" className="bg-white/10 hover:bg-white/20 border border-white/10 text-white px-6 rounded-xl flex items-center transition font-bold">
                       <Search size={18} className="mr-2"/> Search
                     </button>
                   </form>
-                  <button onClick={handleLocateMe} className="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-500 px-4 py-2 rounded-xl flex items-center transition font-bold">
+                  <button onClick={handleLocateMe} className="bg-blue-600/20 hover:bg-blue-600/40 border border-blue-500/50 text-blue-400 px-4 py-2 rounded-xl flex items-center transition font-bold">
                       <Navigation size={18} className="mr-2"/> Locate Me
                   </button>
                 </div>
@@ -912,7 +922,7 @@ export default function SmartGridMap() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
-                    <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                    <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
                       <option value="gold">Or (Gold)</option>
                       <option value="uranium">Uranium</option>
                       <option value="cobalt">Cobalt (Battery)</option>
@@ -926,14 +936,14 @@ export default function SmartGridMap() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-2">Analysis Mode:</label>
-                    <select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                    <select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
                       <option value="manual">Manual Coordinates</option>
                       <option value="draw">Draw Polygon on Map</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-2">Report Language:</label>
-                    <select value={reportLang} onChange={e => setReportLang(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                    <select value={reportLang} onChange={e => setReportLang(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
                       <option value="fr">French</option>
                       <option value="en">English</option>
                     </select>
@@ -941,8 +951,8 @@ export default function SmartGridMap() {
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-2">Scan Strategy:</label>
                     <div className="flex gap-2">
-                      <button onClick={() => setScanMode('exclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'exclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Exclusive</button>
-                      <button onClick={() => setScanMode('inclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'inclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Inclusive</button>
+                      <button onClick={() => setScanMode('exclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'exclusive' ? 'bg-blue-600 text-white font-bold' : 'bg-black/50 text-gray-400 border border-white/10'}`}>Exclusive</button>
+                      <button onClick={() => setScanMode('inclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'inclusive' ? 'bg-blue-600 text-white font-bold' : 'bg-black/50 text-gray-400 border border-white/10'}`}>Inclusive</button>
                     </div>
                   </div>
                 </div>
@@ -950,37 +960,37 @@ export default function SmartGridMap() {
                 {analysisMode === 'manual' && (
                   <div className="mb-6">
                     <label className="block text-sm font-medium text-gray-400 mb-2">Enter Coordinates (Click map to add multiple points):</label>
-                    <textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-4 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500" rows="3" placeholder="e.g. -2.8600, 28.7500"></textarea>
+                    <textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-4 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500" rows="3" placeholder="e.g. -2.8600, 28.7500"></textarea>
                   </div>
                 )}
 
                 <div className="flex flex-wrap gap-4 mb-8">
-                  <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 disabled:bg-gray-700 flex items-center transition-all">
+                  <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-500 disabled:bg-gray-700 flex items-center transition-all shadow-lg shadow-blue-900/50">
                     <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
                   </button>
-                  <button onClick={clearMapData} className="bg-red-600/20 text-red-500 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
-                  <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-500 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
+                  <button onClick={clearMapData} className="bg-red-600/20 text-red-400 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
+                  <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-400 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
                 </div>
 
                 {reasoning.visible && (
-                  <div className="mb-8 p-6 rounded-2xl bg-black border border-gray-800 font-mono text-sm shadow-inner">
+                  <div className="mb-8 p-6 rounded-2xl bg-black/50 border border-white/10 font-mono text-sm shadow-inner">
                     <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-yellow-500 font-bold uppercase tracking-widest"><i className="fas fa-brain mr-2"></i> Xeltis Consensus Engine</h3>
+                      <h3 className="text-blue-400 font-bold uppercase tracking-widest"><i className="fas fa-brain mr-2"></i> Xeltis Consensus Engine</h3>
                       <span className="text-gray-500 animate-pulse">Running analysis...</span>
                     </div>
                     <div className="space-y-3 text-gray-300">
                       {reasoning.steps.map((step, idx) => (<div key={idx}><i className="fas fa-check-circle text-green-500 mr-2"></i> {step}</div>))}
                     </div>
                     <div className="w-full bg-gray-900 h-1.5 mt-6 rounded-full overflow-hidden">
-                      <div className="bg-yellow-500 h-full transition-all duration-500" style={{ width: `${reasoning.progress}%` }}></div>
+                      <div className="bg-blue-500 h-full transition-all duration-500" style={{ width: `${reasoning.progress}%` }}></div>
                     </div>
                   </div>
                 )}
 
                 {executiveVerdict && viewMode === 'executive' && (
-                  <div className="mb-8 p-8 rounded-2xl border-l-8 text-left shadow-2xl bg-gray-800/80 border-yellow-500 backdrop-blur-md prose-report relative">
+                  <div className="mb-8 p-8 rounded-2xl border-l-8 text-left shadow-2xl bg-white/5 border-blue-500 backdrop-blur-md prose-report relative">
                     <div className="flex items-center mb-4">
-                      <i className="fas fa-chart-line text-3xl mr-4 text-yellow-500 animate-pulse"></i>
+                      <i className="fas fa-chart-line text-3xl mr-4 text-blue-500 animate-pulse"></i>
                       <h2 className="text-2xl font-black text-white m-0">Consensus Engine Stream...</h2>
                     </div>
                     <TypewriterHTML html={executiveVerdict} speed={10} />
@@ -989,18 +999,18 @@ export default function SmartGridMap() {
 
                 <div className="mt-12 relative">
                   <div className="flex gap-2 overflow-x-auto mb-4 pb-2 custom-scrollbar">
-                      <button onClick={()=>setMapLayerMode('satellite')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'satellite' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🛰️ Satellite Imagery</button>
-                      <button onClick={()=>setMapLayerMode('regional')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'regional' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🗺️ Regional Location</button>
-                      <button onClick={()=>setMapLayerMode('tenement')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'tenement' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>📜 Tenement Boundaries</button>
-                      <button onClick={()=>setMapLayerMode('geology')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geology' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🪨 Regional Geology</button>
-                      <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚒️ Structural Lineaments</button>
-                      <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚡ Geophysics (Mag/Grav)</button>
-                      <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🏔️ Topography (DEM)</button>
+                      <button onClick={()=>setMapLayerMode('satellite')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'satellite' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🛰️ Satellite Imagery</button>
+                      <button onClick={()=>setMapLayerMode('regional')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'regional' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🗺️ Regional Location</button>
+                      <button onClick={()=>setMapLayerMode('tenement')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'tenement' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>📜 Tenement Boundaries</button>
+                      <button onClick={()=>setMapLayerMode('geology')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geology' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🪨 Regional Geology</button>
+                      <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>⚒️ Structural Lineaments</button>
+                      <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>⚡ Geophysics (Mag/Grav)</button>
+                      <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🏔️ Topography (DEM)</button>
                       
-                      <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-500' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
+                      <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-400' : 'bg-white/5 border-white/10 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
                   </div>
 
-                  <div id="map" className="border border-gray-700 rounded-2xl overflow-hidden shadow-2xl h-[600px] z-10 relative bg-gray-900">
+                  <div id="map" className="border border-white/10 rounded-2xl overflow-hidden shadow-2xl h-[600px] z-10 relative bg-gray-900">
                     <div className="map-scanner" style={{ display: isAnalyzing ? 'block' : 'none' }}></div>
                     <div className={`absolute top-4 left-4 z-[400] transition-opacity ${tickerVisible ? 'opacity-100' : 'opacity-0'}`}>
                       <div className="bg-green-500/20 border border-green-500 text-green-400 px-4 py-2 rounded-lg font-bold shadow-lg backdrop-blur-md">
@@ -1063,7 +1073,7 @@ export default function SmartGridMap() {
                     const rep = r.data.exploration_report || {};
 
                     return (
-                      <div key={i} className="bg-gray-800/80 backdrop-blur-xl border border-gray-700 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
+                      <div key={i} className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
                         <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
                           <span className="font-black text-xl text-white">Target Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Potential === 'High' ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-green-500/20 text-green-400 border border-green-500/50'}`}>{analysis.Potential || '?'}</span></span>
                           <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
@@ -1078,7 +1088,7 @@ export default function SmartGridMap() {
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div>
-                              <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">Geological Tonnage</h3>
+                              <h3 className="font-bold text-lg mb-4 text-white border-b border-white/10 pb-2">Geological Tonnage</h3>
                               <div className="space-y-2 text-gray-300">
                                 <p><span className="text-gray-500">Contained:</span> <span className="font-bold text-white">{d.Contained_Amount?.toLocaleString()} {unitMap[targetMineral]}</span></p>
                                 <p><span className="text-gray-500">Recovery Value:</span> <span className="font-bold text-green-400">${r.data.Recovery_Adjusted_Value_USD?.toLocaleString()}</span></p>
@@ -1087,14 +1097,14 @@ export default function SmartGridMap() {
                                 <p><span className="text-gray-500">Tonnes:</span> <span className="font-bold text-white">{d.Estimated_Tonnes?.toLocaleString()}</span></p>
                               </div>
 
-                              <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Operational Feasibility</h4>
+                              <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-white/10 pb-2">Operational Feasibility</h4>
                               <div className="space-y-2 text-gray-300">
                                 <p><span className="text-gray-500">Exploitation:</span> {op.Exploitation_Type}</p>
                                 <p><span className="text-gray-500">CapEx Needed:</span> {op.Estimated_CapEx}</p>
                                 <p><span className="text-gray-500">Life of Project:</span> {op.Life_of_Mine_Years || '?'} Years</p>
                               </div>
 
-                              <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Geochemical & Geophysical Signals</h4>
+                              <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-white/10 pb-2">Geochemical & Geophysical Signals</h4>
                               <div className="space-y-2 text-gray-300 text-sm">
                                 <p><span className="text-gray-500">Magnetic Anomaly:</span> <span className="font-bold text-purple-400">High (Deep Intrusion Indicator)</span></p>
                                 <p><span className="text-gray-500">Soil Geochem (Pathfinders):</span> <span className="font-bold text-orange-400">As, Sb, W anomalies detected</span></p>
@@ -1105,19 +1115,19 @@ export default function SmartGridMap() {
                             </div>
 
                             <div>
-                              <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">AI Geological Assessment</h3>
+                              <h3 className="font-bold text-lg mb-4 text-white border-b border-white/10 pb-2">AI Geological Assessment</h3>
                               <div className="space-y-3 text-gray-300">
                                 {Object.entries(rep).map(([k,v]) => (
                                   <div key={k}>
-                                    <strong className="text-yellow-500 block mb-1">{k.replace(/_/g,' ')}:</strong>
+                                    <strong className="text-blue-400 block mb-1">{k.replace(/_/g,' ')}:</strong>
                                     <p className="bg-black/30 p-3 rounded-lg text-sm">{v}</p>
                                   </div>
                                 ))}
                               </div>
 
                               <div className="mt-8 flex flex-col gap-4">
-                                <button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-gray-700 text-white px-4 py-3 rounded-xl font-bold hover:bg-gray-600 transition w-full flex items-center justify-center">
-                                  <i className="fas fa-cube mr-2 text-yellow-500"></i> Render 3D Model
+                                <button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-white/10 text-white px-4 py-3 rounded-xl font-bold hover:bg-white/20 transition w-full flex items-center justify-center">
+                                  <i className="fas fa-cube mr-2 text-blue-400"></i> Render 3D Model
                                 </button>
                                 
                                 <Link to={`/tracker?lat=${r.lat}&lng=${r.lng}`} className="bg-blue-600/20 text-blue-400 border border-blue-500/50 px-4 py-3 rounded-xl font-bold hover:bg-blue-600 hover:text-white transition w-full flex items-center justify-center">
@@ -1133,7 +1143,7 @@ export default function SmartGridMap() {
                                     setFbData({...fbData, lat: r.lat, lng: r.lng}); 
                                     handleGenerateJorc(r, targetMineral);
                                   }}
-                                  className="bg-yellow-500 text-black px-4 py-3 rounded-xl font-black hover:bg-yellow-400 transition w-full flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.4)]"
+                                  className="bg-blue-600 text-white px-4 py-3 rounded-xl font-black hover:bg-blue-500 transition w-full flex items-center justify-center shadow-lg shadow-blue-900/50"
                                 >
                                   <FileText className="mr-2" size={20} /> Generate JORC & GRI Report
                                 </button>
@@ -1141,16 +1151,16 @@ export default function SmartGridMap() {
                             </div>
                           </div>
 
-                          <div className="mt-8 border-t border-gray-700 pt-8">
-                            <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-6 text-center shadow-[0_0_30px_rgba(234,179,8,0.05)]">
-                              <h3 className="text-yellow-500 font-black text-xl mb-2"><i className="fas fa-link mr-2"></i> Certification Institutionnelle (IFB)</h3>
+                          <div className="mt-8 border-t border-white/10 pt-8">
+                            <div className="bg-blue-500/5 border border-blue-500/20 rounded-2xl p-6 text-center shadow-[0_0_30px_rgba(59,130,246,0.05)]">
+                              <h3 className="text-blue-400 font-black text-xl mb-2"><i className="fas fa-link mr-2"></i> Certification Institutionnelle (IFB)</h3>
                               <p className="text-gray-400 text-sm mb-6 max-w-2xl mx-auto">
                                 Obtenez la validation de 3 géologues experts (Consensus Multi-Sig) et frappez cette découverte sur la blockchain en tant qu'actif bancaire.
                               </p>
                               <button 
                                 onClick={() => handleCertify(r, targetMineral)}
                                 disabled={isCertifying}
-                                className="bg-yellow-500 text-black font-black py-4 px-10 rounded-xl hover:bg-yellow-400 transition-all shadow-[0_0_20px_rgba(234,179,8,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="bg-blue-600 text-white font-black py-4 px-10 rounded-xl hover:bg-blue-500 transition-all shadow-lg shadow-blue-900/50 disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 {isCertifying ? (
                                   <><i className="fas fa-spinner fa-spin mr-2"></i> Sécurisation en cours...</>
@@ -1172,14 +1182,14 @@ export default function SmartGridMap() {
                 <h1 className="text-3xl font-black text-white tracking-tight mb-2">African Infrastructure Hub</h1>
                 <p className="text-gray-400 mb-8">Real-time OpenStreetMap query for power grids and roads within 50km.</p>
                 
-                <div className="bg-gray-800 p-6 rounded-2xl border border-gray-700 mb-8">
+                <div className="bg-white/5 p-6 rounded-2xl border border-white/10 mb-8">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-400 mb-2">Target Coordinates:</label>
-                      <input type="text" value={infraCoordsInput} onChange={e=>setInfraCoordsInput(e.target.value)} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500" placeholder="Click map or paste..."/>
+                      <input type="text" value={infraCoordsInput} onChange={e=>setInfraCoordsInput(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500" placeholder="Click map or paste..."/>
                     </div>
                     <div className="flex items-end">
-                      <button onClick={fetchInfrastructure} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-500 transition">
+                      <button onClick={fetchInfrastructure} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-500 transition shadow-lg shadow-blue-900/50">
                         <i className="fas fa-search-location mr-2"></i> Scan Regional Infrastructure
                       </button>
                     </div>
@@ -1204,7 +1214,7 @@ export default function SmartGridMap() {
             <p className="text-sm text-gray-400 mb-6">Train the Xeltis AI. Your real-world findings will permanently improve the platform's heuristics.</p>
             <form onSubmit={submitFeedback}>
               <label className="block mb-2 font-semibold text-gray-300">Actual Findings</label>
-              <select value={fbData.finding} onChange={e=>setFbData({...fbData, finding: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-4 focus:ring-yellow-500 focus:border-yellow-500" required>
+              <select value={fbData.finding} onChange={e=>setFbData({...fbData, finding: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-4 focus:ring-blue-500 focus:border-blue-500" required>
                 <option value="" disabled>Select what you found...</option>
                 <option value="Massive Success">Massive Success (Exceeded Expectations)</option>
                 <option value="Success">Success (Matches Estimates)</option>
@@ -1216,7 +1226,7 @@ export default function SmartGridMap() {
               <input type="number" step="0.01" value={fbData.grade} onChange={e=>setFbData({...fbData, grade: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-4" placeholder="e.g. 2.5" />
               <label className="block mb-2 font-semibold text-gray-300">Depth Drilled (m) (Optional)</label>
               <input type="number" value={fbData.depth} onChange={e=>setFbData({...fbData, depth: e.target.value})} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl mb-8" placeholder="e.g. 120" />
-              <button type="submit" className="w-full bg-purple-600 text-white font-bold py-4 rounded-xl hover:bg-purple-500 transition shadow-[0_0_20px_rgba(147,51,234,0.3)]">
+              <button type="submit" className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl hover:bg-blue-500 transition shadow-lg shadow-blue-900/50">
                 <i className="fas fa-brain mr-2"></i> Submit Data to AI Core
               </button>
             </form>
@@ -1226,7 +1236,7 @@ export default function SmartGridMap() {
         <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${modal3DOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
           <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-full max-w-4xl shadow-2xl relative">
             <button onClick={() => { setModal3DOpen(false); window.cancelAnimationFrame(window.animationId3D); }} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
-            <h2 className="text-2xl font-black text-white mb-4"><i className="fas fa-cube text-yellow-500 mr-3"></i> 3D Core Projection</h2>
+            <h2 className="text-2xl font-black text-white mb-4"><i className="fas fa-cube text-blue-500 mr-3"></i> 3D Core Projection</h2>
             <div ref={canvas3DContainerRef} className="w-full h-[500px] bg-black rounded-xl border border-gray-800 overflow-hidden"></div>
           </div>
         </div>
