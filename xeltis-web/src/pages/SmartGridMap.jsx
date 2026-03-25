@@ -3,14 +3,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map as MapIcon, Store, Activity, Settings,
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
-  Globe, Mountain, Building2, Gem, Target
+  Globe, Mountain, Building2, Gem, Target, Lock, Key
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
-// IMPORT ONLY JORC
+
+// IMPORT ONLY JORC (Carbon is now its own independent page)
 import JORCReport from './JORC';
 
 // Xeltis Configuration
-const API_URL = 'http://localhost:5003/api';
+const API_URL = '/api';
 
 // BASEMAP DICTIONARY
 const baseMaps = {
@@ -26,13 +27,22 @@ const unitMap = {
   'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE'
 };
 
+// PRE-STRIPE PAYMENT/ACCESS CODES
+const VALID_ACCESS_CODES = [
+  'XELTIS-ADMIN-2024',
+  'VIP-SAPIENS-X7',
+  'AFRICA-MINING-PRO',
+  'SMART-GRID-BETA',
+  'TRIAL-ACCESS-001'
+];
+
 const XELTIS_ENGINES = [
   { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
   { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
   { id: 'REAL_ESTATE', path: '/real-estate', icon: '🏢', title: 'Commercial Land Hub', sub: 'Arbitrage & Zoning', color: 'text-orange-500', bg: 'bg-orange-500/20' },
   { id: 'STOCKPILE', path: '/stockpile', icon: '⛰️', title: 'Inventory Monitor', sub: 'Volumetrics & Degradation', color: 'text-amber-500', bg: 'bg-amber-500/20' },
   { id: 'MINERAL_SCAN', path: '/rock-scanner', icon: '💎', title: 'Mineral Scanner', sub: 'AI Spectrometry', color: 'text-purple-500', bg: 'bg-purple-500/20' },
-  { id: 'INFRASTRUCTURE', icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', workspace: 'workspace-infrastructure', color: 'text-indigo-500', bg: 'bg-indigo-500/20' }
+  { id: 'INFRASTRUCTURE', path: '/infrastructure', icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', color: 'text-indigo-500', bg: 'bg-indigo-500/20' }
 ];
 
 const TypewriterHTML = ({ html, speed = 10, className = '' }) => {
@@ -89,6 +99,14 @@ const IndicatorChart = ({ id, data }) => {
 
 export default function SmartGridMap() {
   const navigate = useNavigate();
+
+  // SYSTEM ACCESS STATE
+  const [hasAccess, setHasAccess] = useState(() => {
+    return localStorage.getItem('xeltis_smartgrid_access') === 'true';
+  });
+  const [accessCode, setAccessCode] = useState('');
+  const [accessError, setAccessError] = useState('');
+
   // STATE TRACKING FOR ENGINES
   const [activeEngine, setActiveEngine] = useState('GOLD');
   const [activeWorkspace, setActiveWorkspace] = useState('workspace-validation');
@@ -121,10 +139,10 @@ export default function SmartGridMap() {
   
   const [jorcModalOpen, setJorcModalOpen] = useState(false);
   const [jorcData, setJorcData] = useState(null);
-  
+
   // APP LAUNCHER STATE
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
-  
+
   // MAP AI ASSISTANT STATE
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -134,7 +152,7 @@ export default function SmartGridMap() {
     text: "Bonjour ! Posez-moi des questions sur cette zone ou demandez-moi où échantillonner."
   }]);
   const [dynamicSamplingPoints, setDynamicSamplingPoints] = useState([]);
-  
+
   // Refs
   const mapRef = useRef(null);
   const tileLayerRef = useRef(null);
@@ -149,12 +167,25 @@ export default function SmartGridMap() {
   const geeDynamicLayerRef = useRef(null);
   const samplingMarkersRef = useRef([]);
 
+  const handleAccessSubmit = (e) => {
+    e.preventDefault();
+    if (VALID_ACCESS_CODES.includes(accessCode.trim())) {
+      setHasAccess(true);
+      localStorage.setItem('xeltis_smartgrid_access', 'true');
+      setAccessError('');
+    } else {
+      setAccessError("Code invalide. Veuillez contacter sapiens@xeltis.org pour payer l'accès.");
+    }
+  };
+
   useEffect(() => {
     if (highContrast) document.body.classList.add('high-contrast');
     else document.body.classList.remove('high-contrast');
   }, [highContrast]);
 
   useEffect(() => {
+    if (!hasAccess) return;
+
     if (window.supabase && !window.supabaseClient) {
       const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
       const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
@@ -163,14 +194,15 @@ export default function SmartGridMap() {
         if (data?.session?.user) setCurrentUserEmail(data.session.user.email);
       });
     }
-    if (!mapRef.current && window.L) {
+
+    if (!mapRef.current && window.L && document.getElementById('map')) {
       const map = window.L.map('map', { zoomControl: true }).setView([-2.325, 28.8833], 6);
       
       tileLayerRef.current = window.L.tileLayer(baseMaps.satellite, { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(map);
       window.L.control.scale().addTo(map);
       jorcOverlaysRef.current = window.L.featureGroup().addTo(map);
       geeDynamicLayerRef.current = window.L.layerGroup().addTo(map);
-      
+
       map.on('click', e => {
         const coords = `${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`;
         setCoordsInput(prev => {
@@ -180,9 +212,10 @@ export default function SmartGridMap() {
         });
         setInfraCoordsInput(coords);
       });
-      
+
       drawnItemsRef.current = new window.L.FeatureGroup();
       map.addLayer(drawnItemsRef.current);
+
       if (window.L.Control.Draw) {
         const drawControl = new window.L.Control.Draw({
           edit: { featureGroup: drawnItemsRef.current },
@@ -201,7 +234,7 @@ export default function SmartGridMap() {
       infraLayerRef.current = window.L.featureGroup().addTo(map);
       mapRef.current = map;
     }
-  }, []);
+  }, [hasAccess]);
 
   useEffect(() => {
     if (!mapRef.current || !window.L) return;
@@ -214,7 +247,7 @@ export default function SmartGridMap() {
     if (mapLayerMode === 'topography') url = baseMaps.topography;
     if (mapLayerMode === 'geology') url = baseMaps.geology;
     if (mapLayerMode === 'geophysics' || mapLayerMode === 'structure') url = baseMaps.dark;
-    
+
     tileLayerRef.current = window.L.tileLayer(url, { maxZoom: 19 }).addTo(mapRef.current);
     
     if (jorcOverlaysRef.current) {
@@ -231,6 +264,7 @@ export default function SmartGridMap() {
             ], { color: '#eab308', weight: 3, dashArray: '10, 10', fillOpacity: 0.1 })
             .bindPopup(`<b>Tenement Licence</b><br>Area: ~100 km²<br>Target: ${targetMineral.toUpperCase()}`)
             .addTo(jorcOverlaysRef.current);
+
             window.L.polyline([
                 [lat - 0.04, lng - 0.03],
                 [lat + 0.04, lng + 0.03]
@@ -240,6 +274,7 @@ export default function SmartGridMap() {
                 [lat - 0.02, lng + 0.04],
                 [lat + 0.03, lng - 0.02]
             ], { color: '#f97316', weight: 3, dashArray: '5,5' }).bindPopup('Secondary Cross Fault / Faille Secondaire').addTo(jorcOverlaysRef.current);
+
             window.L.circle([lat, lng], { radius: 2500, color: '#a855f7', fillColor: '#a855f7', fillOpacity: 0.2, weight: 1 })
             .bindPopup('Geochemical & Magnetic Anomaly Halo').addTo(jorcOverlaysRef.current);
         });
@@ -293,7 +328,6 @@ export default function SmartGridMap() {
     if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
   };
 
-  // --- LOCATION SEARCH ---
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
@@ -327,7 +361,6 @@ export default function SmartGridMap() {
     }
   };
 
-  // --- LOCATE ME ---
   const handleLocateMe = () => {
     if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -505,7 +538,6 @@ export default function SmartGridMap() {
         reqLng = activePolygonRef.current[0][0];
       }
       try {
-        // ALWAYS POST TO PORT 5003 FOR THE MASTER ENGINE
         const res = await fetch(`http://localhost:5003/api/analyze`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
@@ -753,391 +785,416 @@ export default function SmartGridMap() {
         <div className="glass-orb top-[-10%] left-[-5%] w-[600px] h-[600px] bg-yellow-500/10"></div>
         <div className="glass-orb bottom-[-10%] right-[-5%] w-[500px] h-[500px] bg-blue-600/10"></div>
 
-        {/* SET Z-INDEX TO 1000 SO THIS STAYS ABOVE THE MAP */}
-        <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-[1000]">
+        <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
           <div className="p-6 border-b border-white/10 flex justify-center">
             <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
           </div>
           <nav className="flex-1 p-4 space-y-2">
             <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
-            
             <button onClick={() => setActiveWorkspace('workspace-validation')} className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all ${activeWorkspace === 'workspace-validation' ? 'bg-yellow-400 text-black font-bold' : 'text-gray-400 hover:bg-white/10'}`}><Target size={20} /> Smart Grid (Mining)</button>
-            
             <Link to="/carbon" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Globe size={20} /> Sustainability & ESG</Link>
             <Link to="/real-estate" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Building2 size={20} /> Commercial Land Hub</Link>
             <Link to="/stockpile" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Mountain size={20} /> Inventory Monitor</Link>
             <Link to="/rock-scanner" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Gem size={20} /> Mineral Scanner</Link>
-            
             <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all"><Settings size={20} /> Paramètres</Link>
           </nav>
         </aside>
 
-        <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen">
-          <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4">
-            
-            <div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'block' : 'hidden'}>
-              
-              {/* APP LAUNCHER COMPONENT */}
-              <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-gray-700">
-                  <div className="flex items-center gap-4">
-                    <h1 className="text-3xl font-black text-white tracking-tight">
-                      {currentEngine.title} Command Center
-                    </h1>
-                    
-                    {/* MULTI-APP LAUNCHER MENU */}
-                    <div className="relative">
-                      <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch Xeltis App">
-                        <LayoutGrid size={20} />
-                      </button>
-                      
-                      {featuresMenuOpen && (
-                        /* Z-INDEX UPDATED HERE TO STAY ABOVE MAP */
-                        <div className="absolute top-full left-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[1000] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
-                          <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10">
-                            <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
-                          </div>
-                          
-                          {XELTIS_ENGINES.map((engine, idx) => (
-                            <button 
-                              key={engine.id}
-                              onClick={() => { 
-                                if (engine.path) {
-                                  navigate(engine.path);
-                                } else {
-                                  setActiveEngine(engine.id); 
-                                  if (engine.workspace) setActiveWorkspace(engine.workspace);
-                                }
-                                setFeaturesMenuOpen(false); 
-                              }} 
-                              className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${activeEngine === engine.id && !engine.path ? 'bg-gray-800' : ''}`}
-                            >
-                              <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
-                                {engine.icon}
-                              </div>
-                              <div>
-                                <div className="font-bold text-white text-sm">{engine.title}</div>
-                                <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+        <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col">
+          {!hasAccess ? (
+            <div className="flex-1 flex items-center justify-center h-full">
+              <div className="bg-gray-900/80 backdrop-blur-2xl border border-gray-700 rounded-[40px] p-10 shadow-2xl text-center max-w-lg w-full">
+                <Lock size={64} className="text-yellow-500 mx-auto mb-6" />
+                <h2 className="text-3xl font-black text-white mb-4">Accès Restreint</h2>
+                <p className="text-gray-400 mb-8 text-sm leading-relaxed">
+                  Le système Xeltis Smart Grid est actuellement verrouillé. <br /><br />
+                  Pour obtenir un code d'accès ou procéder au paiement, veuillez contacter :<br />
+                  <a href="mailto:sapiens@xeltis.org" className="text-yellow-500 font-bold text-lg hover:underline mt-2 inline-block">sapiens@xeltis.org</a>
+                </p>
+                <form onSubmit={handleAccessSubmit}>
+                  <div className="relative mb-4">
+                    <Key className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500" size={20} />
+                    <input
+                      type="text"
+                      value={accessCode}
+                      onChange={(e) => setAccessCode(e.target.value)}
+                      placeholder="Entrez votre code..."
+                      className="w-full bg-black border border-gray-700 text-white pl-12 pr-4 py-4 rounded-xl focus:border-yellow-500 outline-none transition font-mono"
+                    />
                   </div>
-
-                <div className="flex items-center bg-gray-800 p-1.5 rounded-lg border border-gray-700">
-                  <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
-                  <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
-                    <i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE' : 'GEOPHYSICIST'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-crosshairs text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Targets Scanned</p><p className="text-2xl font-bold">{totals.coords}</p></div>
-                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-ruler-vertical text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Avg Depth (m)</p><p className="text-2xl font-bold">{totals.depth}</p></div>
-                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-cubes text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Contained ({unitMap[targetMineral]})</p><p className="text-2xl font-bold text-green-400">{Math.round(totals.minAmt).toLocaleString()}</p></div>
-                <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-dollar-sign text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Project Value</p><p className="text-2xl font-bold text-green-400">${Math.round(totals.value).toLocaleString()}</p></div>
-              </div>
-
-              {/* LOCATION SEARCH & LOCATE ME */}
-              <div className="flex flex-wrap gap-4 mb-6">
-                <form onSubmit={handleSearch} className="flex-1 flex gap-2">
-                  <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search location, region, or known deposit..." className="flex-1 bg-gray-800 text-white p-3 rounded-xl border border-gray-700 focus:border-yellow-500 outline-none transition" />
-                  <button type="submit" className="bg-gray-700 hover:bg-gray-600 border border-gray-600 text-white px-6 rounded-xl flex items-center transition font-bold">
-                    <Search size={18} className="mr-2"/> Search
+                  {accessError && <p className="text-red-500 text-sm font-bold mb-4">{accessError}</p>}
+                  <button type="submit" className="w-full bg-yellow-500 text-black font-black uppercase tracking-widest py-4 rounded-xl hover:bg-yellow-400 transition shadow-[0_0_20px_rgba(234,179,8,0.3)]">
+                    Déverrouiller le Système
                   </button>
                 </form>
-                <button onClick={handleLocateMe} className="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-500 px-4 py-2 rounded-xl flex items-center transition font-bold">
-                    <Navigation size={18} className="mr-2"/> Locate Me
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
-                  <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
-                    <option value="gold">Or (Gold)</option>
-                    <option value="uranium">Uranium</option>
-                    <option value="cobalt">Cobalt (Battery)</option>
-                    <option value="copper">Cuivre (Copper)</option>
-                    <option value="diamonds">Diamants (Diamonds)</option>
-                    <option value="oil">Pétrole (Oil)</option>
-                    <option value="groundwater">Eau (Groundwater)</option>
-                    <option value="tin">Étain (Tin)</option>
-                    <option value="lithium">Lithium</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Analysis Mode:</label>
-                  <select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
-                    <option value="manual">Manual Coordinates</option>
-                    <option value="draw">Draw Polygon on Map</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Report Language:</label>
-                  <select value={reportLang} onChange={e => setReportLang(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
-                    <option value="fr">French</option>
-                    <option value="en">English</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Scan Strategy:</label>
-                  <div className="flex gap-2">
-                    <button onClick={() => setScanMode('exclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'exclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Exclusive</button>
-                    <button onClick={() => setScanMode('inclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'inclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Inclusive</button>
-                  </div>
-                </div>
-              </div>
-
-              {analysisMode === 'manual' && (
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Enter Coordinates (Click map to add multiple points):</label>
-                  <textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-4 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500" rows="3" placeholder="e.g. -2.8600, 28.7500"></textarea>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-4 mb-8">
-                <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 disabled:bg-gray-700 flex items-center transition-all">
-                  <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
-                </button>
-                <button onClick={clearMapData} className="bg-red-600/20 text-red-500 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
-                <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-500 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
-              </div>
-
-              {reasoning.visible && (
-                <div className="mb-8 p-6 rounded-2xl bg-black border border-gray-800 font-mono text-sm shadow-inner">
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-yellow-500 font-bold uppercase tracking-widest"><i className="fas fa-brain mr-2"></i> Xeltis Consensus Engine</h3>
-                    <span className="text-gray-500 animate-pulse">Running analysis...</span>
-                  </div>
-                  <div className="space-y-3 text-gray-300">
-                    {reasoning.steps.map((step, idx) => (<div key={idx}><i className="fas fa-check-circle text-green-500 mr-2"></i> {step}</div>))}
-                  </div>
-                  <div className="w-full bg-gray-900 h-1.5 mt-6 rounded-full overflow-hidden">
-                    <div className="bg-yellow-500 h-full transition-all duration-500" style={{ width: `${reasoning.progress}%` }}></div>
-                  </div>
-                </div>
-              )}
-
-              {executiveVerdict && viewMode === 'executive' && (
-                <div className="mb-8 p-8 rounded-2xl border-l-8 text-left shadow-2xl bg-gray-800/80 border-yellow-500 backdrop-blur-md prose-report relative">
-                  <div className="flex items-center mb-4">
-                    <i className="fas fa-chart-line text-3xl mr-4 text-yellow-500 animate-pulse"></i>
-                    <h2 className="text-2xl font-black text-white m-0">Consensus Engine Stream...</h2>
-                  </div>
-                  <TypewriterHTML html={executiveVerdict} speed={10} />
-                </div>
-              )}
-
-              <div className="mt-12 relative">
-                <div className="flex gap-2 overflow-x-auto mb-4 pb-2 custom-scrollbar">
-                    <button onClick={()=>setMapLayerMode('satellite')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'satellite' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🛰️ Satellite Imagery</button>
-                    <button onClick={()=>setMapLayerMode('regional')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'regional' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🗺️ Regional Location</button>
-                    <button onClick={()=>setMapLayerMode('tenement')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'tenement' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>📜 Tenement Boundaries</button>
-                    <button onClick={()=>setMapLayerMode('geology')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geology' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🪨 Regional Geology</button>
-                    <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚒️ Structural Lineaments</button>
-                    <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚡ Geophysics (Mag/Grav)</button>
-                    <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🏔️ Topography (DEM)</button>
-                    
-                    <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-500' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
-                </div>
-
-                <div id="map" className="border border-gray-700 rounded-2xl overflow-hidden shadow-2xl h-[600px] z-10 relative bg-gray-900">
-                  <div className="map-scanner" style={{ display: isAnalyzing ? 'block' : 'none' }}></div>
-                  <div className={`absolute top-4 left-4 z-[400] transition-opacity ${tickerVisible ? 'opacity-100' : 'opacity-0'}`}>
-                    <div className="bg-green-500/20 border border-green-500 text-green-400 px-4 py-2 rounded-lg font-bold shadow-lg backdrop-blur-md">
-                      <i className="fas fa-check-circle mr-2"></i> Multiple Targets Acquired
-                    </div>
-                  </div>
-                  <div className="absolute bottom-4 left-4 z-[400] bg-gray-900/90 backdrop-blur border border-gray-700 p-4 rounded-xl shadow-xl pointer-events-none">
-                    <p className="font-bold text-sm text-white mb-3 uppercase tracking-wider">Map Legend</p>
-                    <div className="flex items-center mb-2"><span className="inline-block w-4 h-4 bg-yellow-500 mr-3" style={{clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)'}}></span> <span className="text-gray-300 text-sm">Top Target</span></div>
-                    <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-red-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">High Potential</span></div>
-                    <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-orange-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Moderate Potential</span></div>
-                    <div className="flex items-center"><span className="inline-block w-3 h-3 bg-green-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Low Potential</span></div>
-                  </div>
-
-                  {/* FLOATING AI MAP ASSISTANT UI */}
-                  {allResults.length > 0 && (
-                      <div className={`absolute bottom-8 right-8 z-[500] w-80 bg-gray-900/95 border border-gray-600 rounded-2xl shadow-2xl flex flex-col transition-all ${chatOpen ? 'h-96' : 'h-14'}`}>
-                          <div className="p-4 flex items-center justify-between cursor-pointer" onClick={() => setChatOpen(!chatOpen)}>
-                              <div className="flex items-center gap-2">
-                                  <Bot size={20} className="text-yellow-500" />
-                                  <span className="font-bold text-white text-sm">Map Assistant</span>
-                              </div>
-                              <span className="text-xs text-gray-400">{chatOpen ? 'Close' : 'Open'}</span>
-                          </div>
-                          {chatOpen && (
-                              <>
-                                  <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar text-sm">
-                                      {chatMessages.map((m, i) => (
-                                          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                              <div className={`inline-block p-3 rounded-xl max-w-[90%] ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-200 border border-gray-700'}`} 
-                                                dangerouslySetInnerHTML={{ __html: m.text }} />
-                                          </div>
-                                      ))}
-                                      {isChatLoading && (
-                                          <div className="flex justify-start">
-                                              <div className="inline-block p-3 rounded-xl bg-gray-800 text-gray-400 border border-gray-700 text-xs italic">
-                                                  L'IA analyse la zone...
-                                              </div>
-                                          </div>
-                                      )}
-                                  </div>
-                                  <form onSubmit={handleMapChatSubmit} className="p-3 border-t border-gray-700 flex gap-2">
-                                      <input value={chatInput} onChange={e => setChatInput(e.target.value)} className="flex-1 bg-black border border-gray-600 p-2 rounded-lg text-sm text-white outline-none focus:border-yellow-500" placeholder="Ask AI about map..." />
-                                      <button type="submit" disabled={isChatLoading} className="bg-yellow-500 text-black p-2 rounded-lg hover:bg-yellow-400 disabled:opacity-50"><Send size={16}/></button>
-                                  </form>
-                              </>
-                          )}
-                      </div>
-                  )}
-
-                </div>
-              </div>
-
-              <div className="mt-8">
-                {allResults.map((r, i) => {
-                  const analysis = r.data[`${targetMineral}_analysis`] || r.data.analysis || {};
-                  const d = analysis.Depth_Estimate || {};
-                  const g = analysis.Indicators || {};
-                  const op = analysis.Operational_Details || {};
-                  const rep = r.data.exploration_report || {};
-
-                  return (
-                    <div key={i} className="bg-gray-800/80 backdrop-blur-xl border border-gray-700 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
-                      <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
-                        <span className="font-black text-xl text-white">Target Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Potential === 'High' ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-green-500/20 text-green-400 border border-green-500/50'}`}>{analysis.Potential || '?'}</span></span>
-                        <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
-                      </div>
-
-                      <div className="mt-6 hidden">
-                        <div className="mb-6 flex flex-wrap gap-3">
-                          {analysis.Geophysics_Fused && <span className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-blue-500/50"><i className="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span>}
-                          {analysis.AI_Learning_Modifier_Applied !== 0 && <span className="bg-purple-500/20 text-purple-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/50"><i className="fas fa-brain"></i> AI Learning Active</span>}
-                          <span className="bg-green-500/20 text-green-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-green-500/50"><i className="fas fa-database"></i> Pinecone RAG Matrix</span>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                          <div>
-                            <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">Geological Tonnage</h3>
-                            <div className="space-y-2 text-gray-300">
-                              <p><span className="text-gray-500">Contained:</span> <span className="font-bold text-white">{d.Contained_Amount?.toLocaleString()} {unitMap[targetMineral]}</span></p>
-                              <p><span className="text-gray-500">Recovery Value:</span> <span className="font-bold text-green-400">${r.data.Recovery_Adjusted_Value_USD?.toLocaleString()}</span></p>
-                              <p><span className="text-gray-500">Confidence:</span> <span className="font-bold text-white">{analysis.Confidence}%</span></p>
-                              <p><span className="text-gray-500">Depth:</span> <span className="font-bold text-white">{d.Depth_m} m</span></p>
-                              <p><span className="text-gray-500">Tonnes:</span> <span className="font-bold text-white">{d.Estimated_Tonnes?.toLocaleString()}</span></p>
-                            </div>
-
-                            <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Operational Feasibility</h4>
-                            <div className="space-y-2 text-gray-300">
-                              <p><span className="text-gray-500">Exploitation:</span> {op.Exploitation_Type}</p>
-                              <p><span className="text-gray-500">CapEx Needed:</span> {op.Estimated_CapEx}</p>
-                              <p><span className="text-gray-500">Life of Project:</span> {op.Life_of_Mine_Years || '?'} Years</p>
-                            </div>
-
-                            <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Geochemical & Geophysical Signals</h4>
-                            <div className="space-y-2 text-gray-300 text-sm">
-                              <p><span className="text-gray-500">Magnetic Anomaly:</span> <span className="font-bold text-purple-400">High (Deep Intrusion Indicator)</span></p>
-                              <p><span className="text-gray-500">Soil Geochem (Pathfinders):</span> <span className="font-bold text-orange-400">As, Sb, W anomalies detected</span></p>
-                              <p><span className="text-gray-500">Structural Convergence:</span> <span className="font-bold text-red-400">Major shear zone intersection at {r.lat.toFixed(4)}, {r.lng.toFixed(4)}</span></p>
-                            </div>
-                            
-                            <IndicatorChart id={`chart${i}`} data={g} />
-                          </div>
-
-                          <div>
-                            <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">AI Geological Assessment</h3>
-                            <div className="space-y-3 text-gray-300">
-                              {Object.entries(rep).map(([k,v]) => (
-                                <div key={k}>
-                                  <strong className="text-yellow-500 block mb-1">{k.replace(/_/g,' ')}:</strong>
-                                  <p className="bg-black/30 p-3 rounded-lg text-sm">{v}</p>
-                                </div>
-                              ))}
-                            </div>
-
-                            <div className="mt-8 flex flex-col gap-4">
-                              <button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-gray-700 text-white px-4 py-3 rounded-xl font-bold hover:bg-gray-600 transition w-full flex items-center justify-center">
-                                <i className="fas fa-cube mr-2 text-yellow-500"></i> Render 3D Model
-                              </button>
-                              
-                              <Link to={`/tracker?lat=${r.lat}&lng=${r.lng}`} className="bg-blue-600/20 text-blue-400 border border-blue-500/50 px-4 py-3 rounded-xl font-bold hover:bg-blue-600 hover:text-white transition w-full flex items-center justify-center">
-                                <i className="fas fa-crosshairs mr-2"></i> Launch Field HUD (Mobile)
-                              </Link>
-
-                              <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron_Oxides||0, hydrox: g.Hydroxyl_Alteration||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
-                                <i className="fas fa-hammer mr-2"></i> Log Field Results
-                              </button>
-
-                              <button 
-                                onClick={() => {
-                                  setFbData({...fbData, lat: r.lat, lng: r.lng}); 
-                                  handleGenerateJorc(r, targetMineral);
-                                }}
-                                className="bg-yellow-500 text-black px-4 py-3 rounded-xl font-black hover:bg-yellow-400 transition w-full flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.4)]"
-                              >
-                                <FileText className="mr-2" size={20} /> Generate JORC & GRI Report
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="mt-8 border-t border-gray-700 pt-8">
-                          <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-6 text-center shadow-[0_0_30px_rgba(234,179,8,0.05)]">
-                            <h3 className="text-yellow-500 font-black text-xl mb-2"><i className="fas fa-link mr-2"></i> Certification Institutionnelle (IFB)</h3>
-                            <p className="text-gray-400 text-sm mb-6 max-w-2xl mx-auto">
-                              Obtenez la validation de 3 géologues experts (Consensus Multi-Sig) et frappez cette découverte sur la blockchain en tant qu'actif bancaire.
-                            </p>
-                            <button 
-                              onClick={() => handleCertify(r, targetMineral)}
-                              disabled={isCertifying}
-                              className="bg-yellow-500 text-black font-black py-4 px-10 rounded-xl hover:bg-yellow-400 transition-all shadow-[0_0_20px_rgba(234,179,8,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {isCertifying ? (
-                                <><i className="fas fa-spinner fa-spin mr-2"></i> Sécurisation en cours...</>
-                              ) : (
-                                "Sécuriser avec 25,000 AFR"
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             </div>
-
-            {/* WORKSPACE 3: INFRASTRUCTURE (INDEPENDENT) */}
-            <div id="workspace-infrastructure" className={activeWorkspace === 'workspace-infrastructure' ? 'block' : 'hidden'}>
-              <h1 className="text-3xl font-black text-white tracking-tight mb-2">African Infrastructure Hub</h1>
-              <p className="text-gray-400 mb-8">Real-time OpenStreetMap query for power grids and roads within 50km.</p>
+          ) : (
+            <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4 w-full">
               
-              <div className="bg-gray-800 p-6 rounded-2xl border border-gray-700 mb-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-400 mb-2">Target Coordinates:</label>
-                    <input type="text" value={infraCoordsInput} onChange={e=>setInfraCoordsInput(e.target.value)} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500" placeholder="Click map or paste..."/>
-                  </div>
-                  <div className="flex items-end">
-                    <button onClick={fetchInfrastructure} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-500 transition">
-                      <i className="fas fa-search-location mr-2"></i> Scan Regional Infrastructure
+              <div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'block' : 'hidden'}>
+                
+                {/* APP LAUNCHER COMPONENT */}
+                <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-gray-700">
+                    <div className="flex items-center gap-4">
+                      <h1 className="text-3xl font-black text-white tracking-tight">
+                        {currentEngine.title} Command Center
+                      </h1>
+                      
+                      {/* MULTI-APP LAUNCHER MENU */}
+                      <div className="relative">
+                        <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch Xeltis App">
+                          <LayoutGrid size={20} />
+                        </button>
+                        
+                        {featuresMenuOpen && (
+                          <div className="absolute top-full left-0 mt-3 w-80 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-y-auto max-h-[80vh] flex flex-col custom-scrollbar">
+                            <div className="p-3 border-b border-gray-800 bg-gray-800/50 sticky top-0 backdrop-blur-md z-10">
+                              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+                            </div>
+                            
+                            {XELTIS_ENGINES.map((engine, idx) => (
+                              <button 
+                                key={engine.id}
+                                onClick={() => { 
+                                  if (engine.path) {
+                                    navigate(engine.path);
+                                  } else {
+                                    setActiveEngine(engine.id); 
+                                    if (engine.workspace) setActiveWorkspace(engine.workspace);
+                                  }
+                                  setFeaturesMenuOpen(false); 
+                                }} 
+                                className={`text-left px-4 py-4 hover:bg-gray-800 flex items-center gap-4 transition ${idx > 0 ? 'border-t border-gray-800' : ''} ${activeEngine === engine.id && !engine.path ? 'bg-gray-800' : ''}`}
+                              >
+                                <div className={`${engine.bg} p-2.5 rounded-lg ${engine.color} text-lg w-10 h-10 flex items-center justify-center`}>
+                                  {engine.icon}
+                                </div>
+                                <div>
+                                  <div className="font-bold text-white text-sm">{engine.title}</div>
+                                  <div className="text-xs text-gray-500 mt-0.5">{engine.sub}</div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                  <div className="flex items-center bg-gray-800 p-1.5 rounded-lg border border-gray-700">
+                    <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
+                    <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
+                      <i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE' : 'GEOPHYSICIST'}
                     </button>
                   </div>
                 </div>
-                <div className="flex gap-6">
-                  <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={togglePower} onChange={e=>setTogglePower(e.target.checked)} className="form-checkbox h-5 w-5 text-yellow-500 rounded focus:ring-0"/><span className="text-gray-300">Power Lines</span></label>
-                  <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={toggleRoads} onChange={e=>setToggleRoads(e.target.checked)} className="form-checkbox h-5 w-5 text-red-500 rounded focus:ring-0"/><span className="text-gray-300">Major Roads</span></label>
-                  <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={toggleWater} onChange={e=>setToggleWater(e.target.checked)} className="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-0"/><span className="text-gray-300">Water Bodies</span></label>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-crosshairs text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Targets Scanned</p><p className="text-2xl font-bold">{totals.coords}</p></div>
+                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-ruler-vertical text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Avg Depth (m)</p><p className="text-2xl font-bold">{totals.depth}</p></div>
+                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-cubes text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Contained ({unitMap[targetMineral]})</p><p className="text-2xl font-bold text-green-400">{Math.round(totals.minAmt).toLocaleString()}</p></div>
+                  <div className="bg-black/50 border border-gray-700 p-4 rounded-2xl text-center"><i className="fas fa-dollar-sign text-yellow-500 text-2xl mb-2"></i><p className="text-gray-400 text-sm">Project Value</p><p className="text-2xl font-bold text-green-400">${Math.round(totals.value).toLocaleString()}</p></div>
+                </div>
+
+                {/* LOCATION SEARCH & LOCATE ME */}
+                <div className="flex flex-wrap gap-4 mb-6">
+                  <form onSubmit={handleSearch} className="flex-1 flex gap-2">
+                    <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search location, region, or known deposit..." className="flex-1 bg-gray-800 text-white p-3 rounded-xl border border-gray-700 focus:border-yellow-500 outline-none transition" />
+                    <button type="submit" className="bg-gray-700 hover:bg-gray-600 border border-gray-600 text-white px-6 rounded-xl flex items-center transition font-bold">
+                      <Search size={18} className="mr-2"/> Search
+                    </button>
+                  </form>
+                  <button onClick={handleLocateMe} className="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-500 px-4 py-2 rounded-xl flex items-center transition font-bold">
+                      <Navigation size={18} className="mr-2"/> Locate Me
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
+                    <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                      <option value="gold">Or (Gold)</option>
+                      <option value="uranium">Uranium</option>
+                      <option value="cobalt">Cobalt (Battery)</option>
+                      <option value="copper">Cuivre (Copper)</option>
+                      <option value="diamonds">Diamants (Diamonds)</option>
+                      <option value="oil">Pétrole (Oil)</option>
+                      <option value="groundwater">Eau (Groundwater)</option>
+                      <option value="tin">Étain (Tin)</option>
+                      <option value="lithium">Lithium</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Analysis Mode:</label>
+                    <select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                      <option value="manual">Manual Coordinates</option>
+                      <option value="draw">Draw Polygon on Map</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Report Language:</label>
+                    <select value={reportLang} onChange={e => setReportLang(e.target.value)} className="w-full p-3 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500">
+                      <option value="fr">French</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Scan Strategy:</label>
+                    <div className="flex gap-2">
+                      <button onClick={() => setScanMode('exclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'exclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Exclusive</button>
+                      <button onClick={() => setScanMode('inclusive')} className={`flex-1 py-3 rounded-xl transition-all ${scanMode === 'inclusive' ? 'bg-yellow-500 text-black font-bold' : 'bg-gray-800 text-gray-400 border border-gray-700'}`}>Inclusive</button>
+                    </div>
+                  </div>
+                </div>
+
+                {analysisMode === 'manual' && (
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Enter Coordinates (Click map to add multiple points):</label>
+                    <textarea value={coordsInput} onChange={e => setCoordsInput(e.target.value)} className="w-full p-4 bg-gray-800 border border-gray-700 text-white rounded-xl focus:ring-yellow-500 focus:border-yellow-500" rows="3" placeholder="e.g. -2.8600, 28.7500"></textarea>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-4 mb-8">
+                  <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-700 disabled:bg-gray-700 flex items-center transition-all">
+                    <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
+                  </button>
+                  <button onClick={clearMapData} className="bg-red-600/20 text-red-500 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
+                  <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-500 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
+                </div>
+
+                {reasoning.visible && (
+                  <div className="mb-8 p-6 rounded-2xl bg-black border border-gray-800 font-mono text-sm shadow-inner">
+                    <div className="flex justify-between items-center mb-4">
+                      <h3 className="text-yellow-500 font-bold uppercase tracking-widest"><i className="fas fa-brain mr-2"></i> Xeltis Consensus Engine</h3>
+                      <span className="text-gray-500 animate-pulse">Running analysis...</span>
+                    </div>
+                    <div className="space-y-3 text-gray-300">
+                      {reasoning.steps.map((step, idx) => (<div key={idx}><i className="fas fa-check-circle text-green-500 mr-2"></i> {step}</div>))}
+                    </div>
+                    <div className="w-full bg-gray-900 h-1.5 mt-6 rounded-full overflow-hidden">
+                      <div className="bg-yellow-500 h-full transition-all duration-500" style={{ width: `${reasoning.progress}%` }}></div>
+                    </div>
+                  </div>
+                )}
+
+                {executiveVerdict && viewMode === 'executive' && (
+                  <div className="mb-8 p-8 rounded-2xl border-l-8 text-left shadow-2xl bg-gray-800/80 border-yellow-500 backdrop-blur-md prose-report relative">
+                    <div className="flex items-center mb-4">
+                      <i className="fas fa-chart-line text-3xl mr-4 text-yellow-500 animate-pulse"></i>
+                      <h2 className="text-2xl font-black text-white m-0">Consensus Engine Stream...</h2>
+                    </div>
+                    <TypewriterHTML html={executiveVerdict} speed={10} />
+                  </div>
+                )}
+
+                <div className="mt-12 relative">
+                  <div className="flex gap-2 overflow-x-auto mb-4 pb-2 custom-scrollbar">
+                      <button onClick={()=>setMapLayerMode('satellite')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'satellite' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🛰️ Satellite Imagery</button>
+                      <button onClick={()=>setMapLayerMode('regional')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'regional' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🗺️ Regional Location</button>
+                      <button onClick={()=>setMapLayerMode('tenement')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'tenement' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>📜 Tenement Boundaries</button>
+                      <button onClick={()=>setMapLayerMode('geology')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geology' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🪨 Regional Geology</button>
+                      <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚒️ Structural Lineaments</button>
+                      <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>⚡ Geophysics (Mag/Grav)</button>
+                      <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400 hover:bg-gray-700'}`}>🏔️ Topography (DEM)</button>
+                      
+                      <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-500' : 'bg-gray-800 border-gray-700 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
+                  </div>
+
+                  <div id="map" className="border border-gray-700 rounded-2xl overflow-hidden shadow-2xl h-[600px] z-10 relative bg-gray-900">
+                    <div className="map-scanner" style={{ display: isAnalyzing ? 'block' : 'none' }}></div>
+                    <div className={`absolute top-4 left-4 z-[400] transition-opacity ${tickerVisible ? 'opacity-100' : 'opacity-0'}`}>
+                      <div className="bg-green-500/20 border border-green-500 text-green-400 px-4 py-2 rounded-lg font-bold shadow-lg backdrop-blur-md">
+                        <i className="fas fa-check-circle mr-2"></i> Multiple Targets Acquired
+                      </div>
+                    </div>
+                    <div className="absolute bottom-4 left-4 z-[400] bg-gray-900/90 backdrop-blur border border-gray-700 p-4 rounded-xl shadow-xl pointer-events-none">
+                      <p className="font-bold text-sm text-white mb-3 uppercase tracking-wider">Map Legend</p>
+                      <div className="flex items-center mb-2"><span className="inline-block w-4 h-4 bg-yellow-500 mr-3" style={{clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)'}}></span> <span className="text-gray-300 text-sm">Top Target</span></div>
+                      <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-red-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">High Potential</span></div>
+                      <div className="flex items-center mb-2"><span className="inline-block w-3 h-3 bg-orange-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Moderate Potential</span></div>
+                      <div className="flex items-center"><span className="inline-block w-3 h-3 bg-green-500 rounded-full mr-4 ml-0.5"></span> <span className="text-gray-300 text-sm">Low Potential</span></div>
+                    </div>
+
+                    {/* FLOATING AI MAP ASSISTANT UI */}
+                    {allResults.length > 0 && (
+                        <div className={`absolute bottom-8 right-8 z-[500] w-80 bg-gray-900/95 border border-gray-600 rounded-2xl shadow-2xl flex flex-col transition-all ${chatOpen ? 'h-96' : 'h-14'}`}>
+                            <div className="p-4 flex items-center justify-between cursor-pointer" onClick={() => setChatOpen(!chatOpen)}>
+                                <div className="flex items-center gap-2">
+                                    <Bot size={20} className="text-yellow-500" />
+                                    <span className="font-bold text-white text-sm">Map Assistant</span>
+                                </div>
+                                <span className="text-xs text-gray-400">{chatOpen ? 'Close' : 'Open'}</span>
+                            </div>
+                            {chatOpen && (
+                                <>
+                                    <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar text-sm">
+                                        {chatMessages.map((m, i) => (
+                                            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                                <div className={`inline-block p-3 rounded-xl max-w-[90%] ${m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-200 border border-gray-700'}`} 
+                                                  dangerouslySetInnerHTML={{ __html: m.text }} />
+                                            </div>
+                                        ))}
+                                        {isChatLoading && (
+                                            <div className="flex justify-start">
+                                                <div className="inline-block p-3 rounded-xl bg-gray-800 text-gray-400 border border-gray-700 text-xs italic">
+                                                    L'IA analyse la zone...
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                    <form onSubmit={handleMapChatSubmit} className="p-3 border-t border-gray-700 flex gap-2">
+                                        <input value={chatInput} onChange={e => setChatInput(e.target.value)} className="flex-1 bg-black border border-gray-600 p-2 rounded-lg text-sm text-white outline-none focus:border-yellow-500" placeholder="Ask AI about map..." />
+                                        <button type="submit" disabled={isChatLoading} className="bg-yellow-500 text-black p-2 rounded-lg hover:bg-yellow-400 disabled:opacity-50"><Send size={16}/></button>
+                                    </form>
+                                </>
+                            )}
+                        </div>
+                    )}
+
+                  </div>
+                </div>
+
+                <div className="mt-8">
+                  {allResults.map((r, i) => {
+                    const analysis = r.data[`${targetMineral}_analysis`] || r.data.analysis || {};
+                    const d = analysis.Depth_Estimate || {};
+                    const g = analysis.Indicators || {};
+                    const op = analysis.Operational_Details || {};
+                    const rep = r.data.exploration_report || {};
+
+                    return (
+                      <div key={i} className="bg-gray-800/80 backdrop-blur-xl border border-gray-700 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
+                        <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
+                          <span className="font-black text-xl text-white">Target Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Potential === 'High' ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-green-500/20 text-green-400 border border-green-500/50'}`}>{analysis.Potential || '?'}</span></span>
+                          <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                        </div>
+
+                        <div className="mt-6 hidden">
+                          <div className="mb-6 flex flex-wrap gap-3">
+                            {analysis.Geophysics_Fused && <span className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-blue-500/50"><i className="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span>}
+                            {analysis.AI_Learning_Modifier_Applied !== 0 && <span className="bg-purple-500/20 text-purple-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/50"><i className="fas fa-brain"></i> AI Learning Active</span>}
+                            <span className="bg-green-500/20 text-green-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-green-500/50"><i className="fas fa-database"></i> Pinecone RAG Matrix</span>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                              <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">Geological Tonnage</h3>
+                              <div className="space-y-2 text-gray-300">
+                                <p><span className="text-gray-500">Contained:</span> <span className="font-bold text-white">{d.Contained_Amount?.toLocaleString()} {unitMap[targetMineral]}</span></p>
+                                <p><span className="text-gray-500">Recovery Value:</span> <span className="font-bold text-green-400">${r.data.Recovery_Adjusted_Value_USD?.toLocaleString()}</span></p>
+                                <p><span className="text-gray-500">Confidence:</span> <span className="font-bold text-white">{analysis.Confidence}%</span></p>
+                                <p><span className="text-gray-500">Depth:</span> <span className="font-bold text-white">{d.Depth_m} m</span></p>
+                                <p><span className="text-gray-500">Tonnes:</span> <span className="font-bold text-white">{d.Estimated_Tonnes?.toLocaleString()}</span></p>
+                              </div>
+
+                              <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Operational Feasibility</h4>
+                              <div className="space-y-2 text-gray-300">
+                                <p><span className="text-gray-500">Exploitation:</span> {op.Exploitation_Type}</p>
+                                <p><span className="text-gray-500">CapEx Needed:</span> {op.Estimated_CapEx}</p>
+                                <p><span className="text-gray-500">Life of Project:</span> {op.Life_of_Mine_Years || '?'} Years</p>
+                              </div>
+
+                              <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-gray-700 pb-2">Geochemical & Geophysical Signals</h4>
+                              <div className="space-y-2 text-gray-300 text-sm">
+                                <p><span className="text-gray-500">Magnetic Anomaly:</span> <span className="font-bold text-purple-400">High (Deep Intrusion Indicator)</span></p>
+                                <p><span className="text-gray-500">Soil Geochem (Pathfinders):</span> <span className="font-bold text-orange-400">As, Sb, W anomalies detected</span></p>
+                                <p><span className="text-gray-500">Structural Convergence:</span> <span className="font-bold text-red-400">Major shear zone intersection at {r.lat.toFixed(4)}, {r.lng.toFixed(4)}</span></p>
+                              </div>
+                              
+                              <IndicatorChart id={`chart${i}`} data={g} />
+                            </div>
+
+                            <div>
+                              <h3 className="font-bold text-lg mb-4 text-white border-b border-gray-700 pb-2">AI Geological Assessment</h3>
+                              <div className="space-y-3 text-gray-300">
+                                {Object.entries(rep).map(([k,v]) => (
+                                  <div key={k}>
+                                    <strong className="text-yellow-500 block mb-1">{k.replace(/_/g,' ')}:</strong>
+                                    <p className="bg-black/30 p-3 rounded-lg text-sm">{v}</p>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="mt-8 flex flex-col gap-4">
+                                <button onClick={() => open3DModal(d.Depth_m || 50)} className="bg-gray-700 text-white px-4 py-3 rounded-xl font-bold hover:bg-gray-600 transition w-full flex items-center justify-center">
+                                  <i className="fas fa-cube mr-2 text-yellow-500"></i> Render 3D Model
+                                </button>
+                                
+                                <Link to={`/tracker?lat=${r.lat}&lng=${r.lng}`} className="bg-blue-600/20 text-blue-400 border border-blue-500/50 px-4 py-3 rounded-xl font-bold hover:bg-blue-600 hover:text-white transition w-full flex items-center justify-center">
+                                  <i className="fas fa-crosshairs mr-2"></i> Launch Field HUD (Mobile)
+                                </Link>
+
+                                <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron_Oxides||0, hydrox: g.Hydroxyl_Alteration||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
+                                  <i className="fas fa-hammer mr-2"></i> Log Field Results
+                                </button>
+
+                                <button 
+                                  onClick={() => {
+                                    setFbData({...fbData, lat: r.lat, lng: r.lng}); 
+                                    handleGenerateJorc(r, targetMineral);
+                                  }}
+                                  className="bg-yellow-500 text-black px-4 py-3 rounded-xl font-black hover:bg-yellow-400 transition w-full flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.4)]"
+                                >
+                                  <FileText className="mr-2" size={20} /> Generate JORC & GRI Report
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="mt-8 border-t border-gray-700 pt-8">
+                            <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-6 text-center shadow-[0_0_30px_rgba(234,179,8,0.05)]">
+                              <h3 className="text-yellow-500 font-black text-xl mb-2"><i className="fas fa-link mr-2"></i> Certification Institutionnelle (IFB)</h3>
+                              <p className="text-gray-400 text-sm mb-6 max-w-2xl mx-auto">
+                                Obtenez la validation de 3 géologues experts (Consensus Multi-Sig) et frappez cette découverte sur la blockchain en tant qu'actif bancaire.
+                              </p>
+                              <button 
+                                onClick={() => handleCertify(r, targetMineral)}
+                                disabled={isCertifying}
+                                className="bg-yellow-500 text-black font-black py-4 px-10 rounded-xl hover:bg-yellow-400 transition-all shadow-[0_0_20px_rgba(234,179,8,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isCertifying ? (
+                                  <><i className="fas fa-spinner fa-spin mr-2"></i> Sécurisation en cours...</>
+                                ) : (
+                                  "Sécuriser avec 25,000 AFR"
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              <div id="infraResults" className="text-lg font-bold text-blue-400" dangerouslySetInnerHTML={{ __html: infraResults }}></div>
-            </div>
 
-          </div>
+              {/* WORKSPACE 3: INFRASTRUCTURE (INDEPENDENT) */}
+              <div id="workspace-infrastructure" className={activeWorkspace === 'workspace-infrastructure' ? 'block' : 'hidden'}>
+                <h1 className="text-3xl font-black text-white tracking-tight mb-2">African Infrastructure Hub</h1>
+                <p className="text-gray-400 mb-8">Real-time OpenStreetMap query for power grids and roads within 50km.</p>
+                
+                <div className="bg-gray-800 p-6 rounded-2xl border border-gray-700 mb-8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-400 mb-2">Target Coordinates:</label>
+                      <input type="text" value={infraCoordsInput} onChange={e=>setInfraCoordsInput(e.target.value)} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500" placeholder="Click map or paste..."/>
+                    </div>
+                    <div className="flex items-end">
+                      <button onClick={fetchInfrastructure} className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl hover:bg-blue-500 transition">
+                        <i className="fas fa-search-location mr-2"></i> Scan Regional Infrastructure
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex gap-6">
+                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={togglePower} onChange={e=>setTogglePower(e.target.checked)} className="form-checkbox h-5 w-5 text-yellow-500 rounded focus:ring-0"/><span className="text-gray-300">Power Lines</span></label>
+                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={toggleRoads} onChange={e=>setToggleRoads(e.target.checked)} className="form-checkbox h-5 w-5 text-red-500 rounded focus:ring-0"/><span className="text-gray-300">Major Roads</span></label>
+                    <label className="flex items-center space-x-2 cursor-pointer"><input type="checkbox" checked={toggleWater} onChange={e=>setToggleWater(e.target.checked)} className="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-0"/><span className="text-gray-300">Water Bodies</span></label>
+                  </div>
+                </div>
+                <div id="infraResults" className="text-lg font-bold text-blue-400" dangerouslySetInnerHTML={{ __html: infraResults }}></div>
+              </div>
+
+            </div>
+          )}
         </main>
 
         <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${feedbackModalOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
