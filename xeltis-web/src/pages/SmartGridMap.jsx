@@ -544,7 +544,7 @@ export default function SmartGridMap() {
         reqLng = activePolygonRef.current[0][0];
       }
       try {
-        const res = await fetch(`http://localhost:5003/api/analyze`, {
+        const res = await fetch(`/api/analyze`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(res.statusText);
