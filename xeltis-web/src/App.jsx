@@ -22,7 +22,14 @@ import Settings from './pages/Settings';
 import Defense from './pages/Defense';
 import Operations from './pages/Operations';
 import Disaster from './pages/Disaster'; 
-import CarbonReport from './pages/CarbonReport'; // <-- CORRECTED EXACT FILE NAME
+import CarbonReport from './pages/CarbonReport';
+import SuperEarth from './pages/super_earth';
+
+// MISSING ENGINES WE JUST ADDED
+import RealEstateEngine from './pages/RealEstateEngine';
+import StockpileMonitoringEngine from './pages/StockpileMonitoringEngine';
+import RockScannerEngine from './pages/RockScannerEngine';
+import LandIntel from './pages/LandIntel'; 
 
 // Legal Pages
 import PrivacyPolicy from './pages/PrivacyPolicy';
@@ -107,6 +114,16 @@ export default function App() {
         <Route path="/defense" element={<ProtectedRoute session={session}><Defense /></ProtectedRoute>} />
         <Route path="/operations" element={<ProtectedRoute session={session}><Operations /></ProtectedRoute>} />
         <Route path="/disaster" element={<ProtectedRoute session={session}><Disaster /></ProtectedRoute>} /> 
+        
+        {/* SUPER EARTH & INFRASTRUCTURE ROUTES */}
+        <Route path="/earth-intel" element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />
+        <Route path="/infrastructure" element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />
+        
+        {/* MISSING ENGINE ROUTES ADDED */}
+        <Route path="/real-estate" element={<ProtectedRoute session={session}><RealEstateEngine /></ProtectedRoute>} />
+        <Route path="/stockpile" element={<ProtectedRoute session={session}><StockpileMonitoringEngine /></ProtectedRoute>} />
+        <Route path="/rock-scanner" element={<ProtectedRoute session={session}><RockScannerEngine /></ProtectedRoute>} />
+        <Route path="/land-intel" element={<ProtectedRoute session={session}><LandIntel /></ProtectedRoute>} />
         
         {/* CARBON ROUTE */}
         <Route 

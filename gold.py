@@ -10,7 +10,6 @@ import requests
 import re
 from supabase import create_client, Client
 from groq import Groq
-from googlesearch import search
 from dotenv import load_dotenv 
 
 from consensus_engine import ConsensusEngine
@@ -86,7 +85,6 @@ def get_spatial_db_context(lat, lng, mineral):
             
         location_string = f"{region}, {country}" if region else country
 
-        # First Attempt: Strict Province Match
         query = supabase.table('geo_document_matrix').select('title, deposit_model_type, average_grade, estimated_ore_tonnage, raw_text_content, geological_formation_name, rock_types_lithology')
         query = query.or_(f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%")
         
@@ -98,7 +96,6 @@ def get_spatial_db_context(lat, lng, mineral):
         response = query.order('publication_date', desc=True).limit(5).execute()
         records = response.data
         
-        # THE FALLBACK: If Province fails, search the entire Country for this mineral
         if not records and country:
             logging.warning(f"⚠️ No DB records for {region}. FALLBACK: Searching entire {country}...")
             fallback_query = supabase.table('geo_document_matrix').select('title, deposit_model_type, average_grade, estimated_ore_tonnage, raw_text_content, geological_formation_name, rock_types_lithology')
@@ -241,7 +238,43 @@ def chat_map():
 
 
 # -------------------------------
-# 4. MAIN ANALYSIS PIPELINE
+# 4. INFRASTRUCTURE & SOCIAL IMPACT API
+# -------------------------------
+@app.route('/api/workspace/infrastructure', methods=['POST'])
+def fetch_infrastructure():
+    try:
+        data = request.json
+        lat = data.get("lat")
+        lng = data.get("lng")
+        
+        # 50km radius query targeting power, highways, and social amenities
+        overpass_url = "[http://overpass-api.de/api/interpreter](http://overpass-api.de/api/interpreter)"
+        overpass_query = f"""
+        [out:json][timeout:25];
+        (
+          way["power"="line"](around:50000,{lat},{lng});
+          way["highway"~"primary|trunk|secondary"](around:50000,{lat},{lng});
+          node["amenity"~"school|clinic|hospital|doctors"](around:50000,{lat},{lng});
+        );
+        out body;
+        >;
+        out skel qt;
+        """
+        
+        res = requests.post(overpass_url, data={'data': overpass_query}, timeout=30)
+        if res.status_code == 200:
+            elements = res.json().get('elements', [])
+            return jsonify({"raw_osm_data": elements})
+        else:
+            raise Exception("Overpass API returned an error")
+            
+    except Exception as e:
+        logging.error(f"Infrastructure API Error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+# -------------------------------
+# 5. MAIN ANALYSIS PIPELINE (MCDA TUNED)
 # -------------------------------
 def get_aoi(lat, lng, size_km=2.5):
     return ee.Geometry.Point([lng, lat]).buffer(size_km * 500).bounds()
@@ -277,30 +310,61 @@ def assess_mineral_potential(stats, target_mineral="gold"):
     structure = abs(stats.get("Structural_Complexity", 0) or 0)
     slope = stats.get("Slope", 0) or 0
 
-    score = (iron * 40) + (structure * 0.5) 
-    confidence = min(94, max(12, int(score)))
+    # =================================================================
+    # 🌟 COMMODITY-SPECIFIC DYNAMIC WEIGHTING (MCDA)
+    # =================================================================
+    mineral_weights = {
+        "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 40},       # Needs faults & hydrothermal alteration
+        "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 30},     # Porphyry/hydrothermal
+        "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 0},         # Massive iron oxide reliance
+        "lithium": {"iron": 0, "hydrox": 30, "silica": 60, "structure": 10},     # Pegmatites / high silica
+        "scandium": {"iron": 50, "hydrox": 20, "silica": 0, "structure": 0},     # Lateritic profiles
+        "rare_earths": {"iron": 30, "hydrox": 20, "silica": 30, "structure": 10},# Carbonatites/alkaline complexes
+        "default": {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25}
+    }
+    
+    weights = mineral_weights.get(target_mineral.lower(), mineral_weights["default"])
+    
+    # Calculate algorithm-specific score based on weights
+    raw_score = (iron * weights["iron"]) + (hydrox * weights["hydrox"]) + (silica * weights["silica"]) + (structure * weights["structure"])
+    
+    # Normalize to a 0-95% confidence scale to feed the Consensus Engine
+    confidence = min(94, max(12, int(raw_score * 0.8)))
     depth = max(10, 150 - int(slope * 2 + hydrox * 10))
     
-    # 🛑 ANTI-HALLUCINATION MATH: Base rock volume * realistic grade
-    ore_tonnes = depth * 2500 * 2.7 * iron  # Area * depth * avg rock density (2.7)
+    # Base rock volume calculation
+    ore_tonnes = depth * 2500 * 2.7 * iron 
     
-    # Realistic Grades: Gold (oz/t), Diamonds (carats/t), Base Metals (% to tonnes)
     grades = {
-        "gold": 0.064,         # ~2 g/t converted to oz
-        "diamonds": 1.0,       # ~1 carat/t
-        "copper": 0.015,       # 1.5% Cu
-        "cobalt": 0.005,       # 0.5% Co
-        "uranium": 2.2,        # 2.2 lbs/t
-        "lithium": 0.012,      # 1.2% Li
-        "tin": 0.01            # 1% Sn
+        "gold": 0.064, "diamonds": 1.0, "gemstones": 1.5, "copper": 0.015,
+        "iron": 0.55, "scandium": 0.0003, "rare_earths": 0.015, "cobalt": 0.005,
+        "uranium": 2.2, "lithium": 0.012, "tin": 0.01, "coal": 0.85
     }
+    prices_usd = {
+        "gold": 2000, "diamonds": 200, "gemstones": 150, "copper": 8000,
+        "iron": 120, "scandium": 1000000, "rare_earths": 50000, "cobalt": 30000,
+        "uranium": 50, "lithium": 15000, "tin": 25000, "coal": 100
+    }
+    
     grade_multiplier = grades.get(target_mineral.lower(), 0.01)
     contained_product = int(ore_tonnes * grade_multiplier)
     
+    market_price = prices_usd.get(target_mineral.lower(), 1000)
+    adjusted_value = int(contained_product * market_price * 0.70)
+    
     return {
         "Confidence": confidence,
-        "Indicators": {"Iron": iron, "Silica": silica, "Structure": structure, "Slope": slope},
-        "Depth_Estimate": {"Depth_m": depth, "Estimated_Tonnes": contained_product}
+        "Indicators": {
+            "Iron": iron, "Silica": silica, "Structure": structure, "Slope": slope,
+            "Calculated_Confidence": confidence,  # 🎯 Passes direct to Consensus Engine
+            "Active_Tuning_Profile": target_mineral.upper()
+        },
+        "Depth_Estimate": {
+            "Depth_m": depth, 
+            "Estimated_Tonnes": int(ore_tonnes),
+            "Contained_Amount": contained_product
+        },
+        "Value_USD": adjusted_value
     }
 
 @app.route('/api/analyze', methods=['POST'])
@@ -316,14 +380,17 @@ def analyze_target():
         aoi = get_aoi(lat, lng, size_km=1.0)
         stats = compute_multimineral_proxies(aoi)
         satellite_analysis = assess_mineral_potential(stats, target_mineral)
+        
+        project_value = satellite_analysis.get("Value_USD", 0)
 
         if engine:
             exec_summary = engine.generate_final_verdict(
                 lat=lat, lng=lng, location_name=location_name, 
-                target_mineral=target_mineral, stats=satellite_analysis["Indicators"], 
+                target_mineral=target_mineral, 
+                stats=satellite_analysis["Indicators"], # Now contains the exact MCDA confidence
                 depth=satellite_analysis["Depth_Estimate"].get("Depth_m", 0),
                 tonnes=satellite_analysis["Depth_Estimate"].get("Estimated_Tonnes", 0),
-                value=25000000, 
+                value=project_value, 
                 infra_data="Regional Infrastructure Pending",
                 history=db_context, 
                 papers=[], lang=lang
@@ -331,12 +398,20 @@ def analyze_target():
         else:
             exec_summary = "<p>Consensus Engine Offline.</p>"
 
+        # Shape payload exactly to what JSX component expects
         return jsonify({
             "location": {"lat": lat, "lng": lng, "name": location_name},
             "primary_mineral": target_mineral,
             "analysis": satellite_analysis,
+            "Recovery_Adjusted_Value_USD": project_value,
             "executive_summary": exec_summary,
-            "reasoning_trace": [f"Reverse geocoding region: {location_name}...", f"Targeting Database for {location_name}...", f"Fusing Satellite Data..."],
+            "reasoning_trace": [
+                f"Reverse geocoding region: {location_name}...", 
+                f"Targeting Database for {target_mineral.upper()} indicators...", 
+                f"Tuning Sentinel Sensors specifically for {target_mineral.upper()}...",
+                "Running Multi-Criteria Decision Analysis (MCDA)...",
+                "Calculating Volumetrics & Institutional Project Value..."
+            ],
             "database_context_used": True if "HISTORICAL DATA" in db_context else False
         })
         
