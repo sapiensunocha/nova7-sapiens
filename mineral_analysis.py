@@ -1,4 +1,5 @@
 import os
+import json
 import math
 import logging
 from flask import Blueprint, request, jsonify
@@ -8,15 +9,33 @@ import ee
 # 1. INIT LOGGING
 logger = logging.getLogger("MINERAL_ANALYSIS")
 
-# 2. CREATE BLUEPRINT (Instead of a standalone Flask App)
+# 2. CREATE BLUEPRINT
 app = Blueprint('mineral_analysis', __name__)
 
-# --- GOOGLE EARTH ENGINE INITIALIZATION ---
+# --- GOOGLE EARTH ENGINE INITIALIZATION (FIXED) ---
 try:
-    ee.Initialize()
-    logger.info("✅ GEE connection successful for Mineral Analysis.")
+    ee_creds_raw = os.getenv('EE_CREDENTIALS')
+    if ee_creds_raw:
+        # Clean the string and parse JSON
+        ee_data = json.loads(ee_creds_raw.strip().strip("'").strip('"'))
+        
+        # Format the private key to handle newlines correctly
+        pk = ee_data['private_key'].replace('\\n', '\n')
+        
+        creds = ee.ServiceAccountCredentials(
+            email=ee_data['client_email'],
+            key_data=pk
+        )
+        
+        # Initialize with the specific project ID from your credentials
+        ee.Initialize(creds, project=ee_data.get('project_id'))
+        logger.info("✅ GEE Service Account authenticated for Mineral Analysis.")
+    else:
+        # Fallback to default (likely to fail on server without gcloud login)
+        ee.Initialize()
+        logger.info("✅ GEE default initialized.")
 except Exception as e:
-    logger.error(f"⏳ Earth Engine failed to initialize in Mineral Analysis: {e}")
+    logger.error(f"❌ Earth Engine failed to initialize in Mineral Analysis: {e}")
 
 # --- API ENDPOINT DEFINITION ---
 @app.route('/api/analyze', methods=['GET', 'OPTIONS'])
@@ -47,16 +66,19 @@ def analyze_location():
             mask = qa.bitwiseAnd(cloud_bit_mask).eq(0).And(qa.bitwiseAnd(cirrus_bit_mask).eq(0))
             return image.updateMask(mask).divide(10000).copyProperties(image, ["system:time_start"])
 
+        # Data collection through 2025
         s2_image = (ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
-                     .filterDate('2022-01-01', '2025-08-29')
+                     .filterDate('2022-01-01', '2025-12-31')
                      .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 25))
                      .filterBounds(aoi)
                      .map(mask_s2_clouds)
                      .median()
                      .clip(aoi))
 
+        # Band Math for Mineral Indicators
         iron_oxide_ratio = s2_image.select('B11').divide(s2_image.select('B8A'))
         clay_hydroxyl_ratio = s2_image.select('B11').divide(s2_image.select('B12'))
+        
         alteration_composite = ee.Image.cat([
             clay_hydroxyl_ratio.rename('ClayHydroxyl'),
             iron_oxide_ratio.rename('IronOxide'),
@@ -66,6 +88,7 @@ def analyze_location():
         dem = ee.Image('USGS/SRTMGL1_003')
         hillshade = ee.Terrain.hillshade(dem.updateMask(dem.gt(0))).clip(aoi)
 
+        # Proximity Analysis using USGS MRDS
         mrds = ee.FeatureCollection('USGS/MRDS/mrds_data')
         gold_deposits = mrds.filter(ee.Filter.stringContains('commodity_1', 'Gold'))
         
@@ -74,6 +97,7 @@ def analyze_location():
         
         nearest_deposit = gold_deposits.map(add_distance).sort('distance_from_target').first()
         
+        # Lithology Analysis
         glim = ee.Image('users/arjenhaag/glim_all_litho').select('b1').clip(aoi)
         litho_code = glim.reduceRegion(reducer=ee.Reducer.mode(), geometry=target_point, scale=1000).get('b1')
         
@@ -95,6 +119,8 @@ def analyze_location():
         if nearest_info_server:
             dist_meters = nearest_info_server['properties']['distance_from_target']
             coords = nearest_info_server['geometry']['coordinates']
+            
+            # Distance and Bearing math
             lat2, lon2, lat1, lon1 = map(math.radians, [coords[1], coords[0], lat, lng])
             dLon = lon2 - lon1
             y = math.sin(dLon) * math.cos(lat2)
@@ -102,6 +128,7 @@ def analyze_location():
             bearing_deg = (math.degrees(math.atan2(y, x)) + 360) % 360
             dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
             direction = dirs[round(bearing_deg / 22.5) % 16]
+            
             proximity_result = {
                 "found": True,
                 "name": nearest_info_server['properties']['site_name'],
@@ -109,6 +136,7 @@ def analyze_location():
                 "direction": direction
             }
 
+        # Generate Map Tile URLs
         alteration_map_id = alteration_composite.getMapId({'min': 0.8, 'max': 2.5})
         hillshade_map_id = hillshade.getMapId({'min': 100, 'max': 250})
         true_color_map_id = s2_image.getMapId({'bands': ['B4', 'B3', 'B2'], 'min': 0.0, 'max': 0.3})
