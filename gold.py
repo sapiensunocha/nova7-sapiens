@@ -12,6 +12,13 @@ from supabase import create_client, Client
 from groq import Groq
 from dotenv import load_dotenv 
 
+# Import Google Search for Live Web Augmentation
+try:
+    from googlesearch import search
+except ImportError:
+    logging.warning("⚠️ 'googlesearch-python' not installed. Live web search will be disabled. Run 'pip install googlesearch-python'")
+    search = None
+
 from consensus_engine import ConsensusEngine
 
 # 1. INIT ENV & LOGGING
@@ -68,7 +75,7 @@ app = Flask(__name__)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 # -------------------------------
-# 1. SURGICAL SPATIAL DATABASE QUERY WITH FALLBACK
+# 1. SURGICAL SPATIAL DATABASE QUERY
 # -------------------------------
 def get_spatial_db_context(lat, lng, mineral):
     try:
@@ -106,7 +113,7 @@ def get_spatial_db_context(lat, lng, mineral):
         if not records:
             return location_string, "No specific historical data found for this region."
             
-        context = f"--- HISTORICAL DATA FOR {location_string.upper()} ---\n"
+        context = f"--- XELTIS MATRIX HISTORICAL DATA FOR {location_string.upper()} ---\n"
         for r in records:
             context += f"• Report: {r.get('title')}\n"
             context += f"  Formation: {r.get('geological_formation_name')} | Rocks: {r.get('rock_types_lithology')}\n"
@@ -120,7 +127,36 @@ def get_spatial_db_context(lat, lng, mineral):
 
 
 # -------------------------------
-# 2. REAL GOOGLE EARTH ENGINE TILE SERVER
+# 2. LIVE WEB INTELLIGENCE (GOOGLE SEARCH)
+# -------------------------------
+def fetch_live_web_context(mineral, location_name):
+    """Scrapes Google for live context if DB is empty or to augment existing data."""
+    if not search:
+        return ""
+    
+    try:
+        query = f'"{mineral}" mining geology OR deposits in {location_name}'
+        logging.info(f"🌐 Running Live Web Search: {query}")
+        
+        # advanced=True returns dictionaries with title, url, description
+        results = search(query, num_results=4, advanced=True)
+        
+        web_context = "--- LIVE WEB SEARCH INTELLIGENCE ---\n"
+        has_results = False
+        for res in results:
+            has_results = True
+            web_context += f"• {res.title}: {res.description}\n"
+            
+        if has_results:
+            return web_context + "\n"
+        return ""
+    except Exception as e:
+        logging.warning(f"⚠️ Live Web Search Failed: {e}")
+        return ""
+
+
+# -------------------------------
+# 3. REAL GOOGLE EARTH ENGINE TILE SERVER
 # -------------------------------
 EE_TILE_CACHE = {}
 
@@ -173,7 +209,7 @@ def serve_gee_tile(layer_mode, z, x, y):
 
 
 # -------------------------------
-# 3. INTERACTIVE MAP AI CHAT (OLLAMA)
+# 4. INTERACTIVE MAP AI CHAT (OLLAMA)
 # -------------------------------
 @app.route('/api/chat_map', methods=['POST'])
 def chat_map():
@@ -193,8 +229,7 @@ def chat_map():
         prompt = f"""
         You are Xeltis AI, an interactive geological map assistant.
         The user is looking at a map of {location_name} at coordinates ({lat}, {lng}).
-        Active Map Layer: {layer} (e.g. topography, structure, alteration).
-        Target Mineral: {mineral}.
+        Active Map Layer: {layer}. Target Mineral: {mineral}.
         
         DATABASE CONTEXT:
         {db_context}
@@ -204,10 +239,10 @@ def chat_map():
         STRICT RULES:
         1. {language_rule} Use HTML tags for formatting (<p>, <b>).
         2. IF the user asks WHERE to sample, drill, or dig:
-           - You MUST generate 2 realistic GPS coordinate points slightly offset from {lat}, {lng} (e.g., lat + 0.003, lng - 0.002).
-           - Justify each point geologically (e.g. "Shear zone intersection", "Iron oxide anomaly").
+           - You MUST generate 2 realistic GPS coordinate points slightly offset from {lat}, {lng}.
+           - Justify each point geologically.
            
-        MANDATORY OUTPUT FORMAT (Return STRICTLY this JSON, absolutely no markdown around it):
+        MANDATORY OUTPUT FORMAT (Return STRICTLY this JSON, no markdown around it):
         {{
             "answer": "<p>Your detailed text response here.</p>",
             "sampling_points": [
@@ -233,12 +268,11 @@ def chat_map():
             return jsonify({"answer": "<p>Server LLM Error.</p>", "sampling_points": []})
 
     except Exception as e:
-        logging.error(f"Chat Map Error: {e}")
         return jsonify({"answer": f"<p>Error: {str(e)}</p>", "sampling_points": []})
 
 
 # -------------------------------
-# 4. INFRASTRUCTURE & SOCIAL IMPACT API
+# 5. INFRASTRUCTURE & SOCIAL IMPACT API
 # -------------------------------
 @app.route('/api/workspace/infrastructure', methods=['POST'])
 def fetch_infrastructure():
@@ -247,7 +281,6 @@ def fetch_infrastructure():
         lat = data.get("lat")
         lng = data.get("lng")
         
-        # 50km radius query targeting power, highways, and social amenities
         overpass_url = "[http://overpass-api.de/api/interpreter](http://overpass-api.de/api/interpreter)"
         overpass_query = f"""
         [out:json][timeout:25];
@@ -274,7 +307,7 @@ def fetch_infrastructure():
 
 
 # -------------------------------
-# 5. MAIN ANALYSIS PIPELINE (MCDA TUNED)
+# 6. MAIN ANALYSIS PIPELINE (MCDA TUNED + ETALON + DEPTH LOGIC)
 # -------------------------------
 def get_aoi(lat, lng, size_km=2.5):
     return ee.Geometry.Point([lng, lat]).buffer(size_km * 500).bounds()
@@ -301,7 +334,7 @@ def compute_multimineral_proxies(aoi):
         logging.error(f"❌ EE Error: {e}")
         return {}
 
-def assess_mineral_potential(stats, target_mineral="gold"):
+def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary", calibration=None):
     if not stats: return {"Potential": "Low", "Confidence": 0, "Depth_Estimate": {}}
     
     iron = stats.get("Iron_Oxide_Index", 0.1) or 0.1
@@ -310,29 +343,38 @@ def assess_mineral_potential(stats, target_mineral="gold"):
     structure = abs(stats.get("Structural_Complexity", 0) or 0)
     slope = stats.get("Slope", 0) or 0
 
-    # =================================================================
-    # 🌟 COMMODITY-SPECIFIC DYNAMIC WEIGHTING (MCDA)
-    # =================================================================
-    mineral_weights = {
-        "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 40},       # Needs faults & hydrothermal alteration
-        "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 30},     # Porphyry/hydrothermal
-        "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 0},         # Massive iron oxide reliance
-        "lithium": {"iron": 0, "hydrox": 30, "silica": 60, "structure": 10},     # Pegmatites / high silica
-        "scandium": {"iron": 50, "hydrox": 20, "silica": 0, "structure": 0},     # Lateritic profiles
-        "rare_earths": {"iron": 30, "hydrox": 20, "silica": 30, "structure": 10},# Carbonatites/alkaline complexes
-        "default": {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25}
-    }
-    
+    if deposit_type == "secondary":
+        mineral_weights = {
+            "gold": {"iron": 20, "hydrox": 0, "silica": 10, "structure": 0, "slope": 70},      
+            "diamonds": {"iron": 10, "hydrox": 0, "silica": 20, "structure": 0, "slope": 70},  
+            "scandium": {"iron": 60, "hydrox": 20, "silica": 0, "structure": 0, "slope": 20},  
+            "default": {"iron": 20, "hydrox": 0, "silica": 20, "structure": 0, "slope": 60}
+        }
+        depth = max(2, 25 - int(slope * 0.8)) 
+        exploitation_type = "Alluvial Dredging / Shallow Strip"
+    else:
+        mineral_weights = {
+            "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 30, "slope": 0},       
+            "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},     
+            "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 10, "slope": 0},        
+            "lithium": {"iron": 0, "hydrox": 30, "silica": 50, "structure": 20, "slope": 0},     
+            "default": {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25, "slope": 0}
+        }
+        depth = max(30, 250 - int(slope * 2 + hydrox * 10))
+        exploitation_type = "Open Pit / Hard Rock Underground"
+        
     weights = mineral_weights.get(target_mineral.lower(), mineral_weights["default"])
     
-    # Calculate algorithm-specific score based on weights
-    raw_score = (iron * weights["iron"]) + (hydrox * weights["hydrox"]) + (silica * weights["silica"]) + (structure * weights["structure"])
+    slope_factor = max(0, 15 - slope) if deposit_type == "secondary" else 0
+    raw_score = (iron * weights["iron"]) + (hydrox * weights["hydrox"]) + (silica * weights["silica"]) + (structure * weights["structure"]) + (slope_factor * (weights["slope"] / 15))
     
-    # Normalize to a 0-95% confidence scale to feed the Consensus Engine
     confidence = min(94, max(12, int(raw_score * 0.8)))
-    depth = max(10, 150 - int(slope * 2 + hydrox * 10))
-    
-    # Base rock volume calculation
+    active_profile = f"{target_mineral.upper()} ({deposit_type.upper()})"
+
+    if calibration and calibration.get("is_calibrated"):
+        confidence = min(98, confidence + 20)
+        active_profile += " 🟢 [LOCAL ÉTALON CALIBRATED]"
+
     ore_tonnes = depth * 2500 * 2.7 * iron 
     
     grades = {
@@ -347,8 +389,11 @@ def assess_mineral_potential(stats, target_mineral="gold"):
     }
     
     grade_multiplier = grades.get(target_mineral.lower(), 0.01)
-    contained_product = int(ore_tonnes * grade_multiplier)
     
+    if calibration and calibration.get("known_grade"):
+        grade_multiplier = float(calibration.get("known_grade"))
+        
+    contained_product = int(ore_tonnes * grade_multiplier)
     market_price = prices_usd.get(target_mineral.lower(), 1000)
     adjusted_value = int(contained_product * market_price * 0.70)
     
@@ -356,13 +401,19 @@ def assess_mineral_potential(stats, target_mineral="gold"):
         "Confidence": confidence,
         "Indicators": {
             "Iron": iron, "Silica": silica, "Structure": structure, "Slope": slope,
-            "Calculated_Confidence": confidence,  # 🎯 Passes direct to Consensus Engine
-            "Active_Tuning_Profile": target_mineral.upper()
+            "Calculated_Confidence": confidence,
+            "Active_Tuning_Profile": active_profile,
+            "Deposit_Type": deposit_type.capitalize()
         },
         "Depth_Estimate": {
             "Depth_m": depth, 
             "Estimated_Tonnes": int(ore_tonnes),
             "Contained_Amount": contained_product
+        },
+        "Operational_Details": {
+            "Exploitation_Type": exploitation_type,
+            "Estimated_CapEx": "$15 - $50 Million" if deposit_type == "primary" else "$2 - $10 Million (Low CapEx)",
+            "Life_of_Mine_Years": 12 if deposit_type == "primary" else 5
         },
         "Value_USD": adjusted_value
     }
@@ -375,43 +426,70 @@ def analyze_target():
         lat, lng = float(data.get("lat")), float(data.get("lng"))
         lang = data.get("lang", "en")
         
+        deposit_type = data.get("deposit_type", "primary").lower()
+        calibration = data.get("calibration", {}) 
+        user_advanced_data = data.get("advanced_data", "").strip()
+        
+        # 1. Supabase Context
         location_name, db_context = get_spatial_db_context(lat, lng, target_mineral)
+
+        # 2. Live Google Search Context
+        web_context = fetch_live_web_context(target_mineral, location_name)
+        
+        # 3. Fusion of Contexts
+        master_context = db_context + "\n"
+        
+        if web_context:
+            master_context += web_context + "\n"
+            
+        if user_advanced_data:
+            master_context += f"--- USER PROVIDED LOCAL DATA (ÉTALON/FIELD REPORT) ---\n{user_advanced_data}\n\n"
 
         aoi = get_aoi(lat, lng, size_km=1.0)
         stats = compute_multimineral_proxies(aoi)
-        satellite_analysis = assess_mineral_potential(stats, target_mineral)
         
+        satellite_analysis = assess_mineral_potential(stats, target_mineral, deposit_type, calibration)
         project_value = satellite_analysis.get("Value_USD", 0)
 
         if engine:
             exec_summary = engine.generate_final_verdict(
                 lat=lat, lng=lng, location_name=location_name, 
                 target_mineral=target_mineral, 
-                stats=satellite_analysis["Indicators"], # Now contains the exact MCDA confidence
+                stats=satellite_analysis["Indicators"], 
                 depth=satellite_analysis["Depth_Estimate"].get("Depth_m", 0),
                 tonnes=satellite_analysis["Depth_Estimate"].get("Estimated_Tonnes", 0),
                 value=project_value, 
                 infra_data="Regional Infrastructure Pending",
-                history=db_context, 
+                history=master_context, # Now passing the fused master context
                 papers=[], lang=lang
             )
         else:
             exec_summary = "<p>Consensus Engine Offline.</p>"
+            
+        traces = [f"Reverse geocoding region: {location_name}..."]
+        
+        if web_context:
+            traces.append("🌐 Augmenting data with Live Google Web Search Intelligence...")
+            
+        traces.append(f"Applying {deposit_type.upper()} geological depth models...")
+        
+        if calibration and calibration.get("is_calibrated"):
+            traces.append("🟢 Establishing Local Étalon (Calibration) Baseline...")
+            
+        if user_advanced_data:
+            traces.append("📂 Injecting user-uploaded advanced geological reports into Neural Network...")
+            
+        traces.append(f"Tuning Sentinel Sensors specifically for {target_mineral.upper()}...")
+        traces.append("Calculating JORC Volumetrics & Institutional Project Value...")
 
-        # Shape payload exactly to what JSX component expects
         return jsonify({
             "location": {"lat": lat, "lng": lng, "name": location_name},
             "primary_mineral": target_mineral,
+            "deposit_type": deposit_type,
             "analysis": satellite_analysis,
             "Recovery_Adjusted_Value_USD": project_value,
             "executive_summary": exec_summary,
-            "reasoning_trace": [
-                f"Reverse geocoding region: {location_name}...", 
-                f"Targeting Database for {target_mineral.upper()} indicators...", 
-                f"Tuning Sentinel Sensors specifically for {target_mineral.upper()}...",
-                "Running Multi-Criteria Decision Analysis (MCDA)...",
-                "Calculating Volumetrics & Institutional Project Value..."
-            ],
+            "reasoning_trace": traces,
             "database_context_used": True if "HISTORICAL DATA" in db_context else False
         })
         

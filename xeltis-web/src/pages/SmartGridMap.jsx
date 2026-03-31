@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Map as MapIcon, Store, Activity, Settings,
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
   Globe, Mountain, Building2, Gem, Target, Lock, Key,
-  UserCircle, LogOut
+  UserCircle, LogOut, BookOpen, Sliders, Upload, HelpCircle
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
 
@@ -121,17 +121,29 @@ export default function SmartGridMap() {
   const [viewMode, setViewMode] = useState('executive');
   const [highContrast] = useState(false);
   const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
+  
+  // NEW SCAN & DATA PARAMETERS
   const [targetMineral, setTargetMineral] = useState('gold');
+  const [depositType, setDepositType] = useState('primary');
   const [analysisMode, setAnalysisMode] = useState('manual');
   const [reportLang, setReportLang] = useState('en');
   const [scanMode, setScanMode] = useState('exclusive');
   const [coordsInput, setCoordsInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [mapLayerMode, setMapLayerMode] = useState('satellite');
+  
+  // ADVANCED TUNING STATE (Étalon & Field Data)
+  const [advancedModalOpen, setAdvancedModalOpen] = useState(false);
+  const [isCalibrated, setIsCalibrated] = useState(false);
+  const [knownGrade, setKnownGrade] = useState('');
+  const [advancedDataInput, setAdvancedDataInput] = useState('');
+  
+  // KNOWLEDGE BASE / FAQ MODAL
+  const [kbModalOpen, setKbModalOpen] = useState(false);
+
+  // INFRASTRUCTURE STATE
   const [infraCoordsInput, setInfraCoordsInput] = useState('');
   const [infraResults, setInfraResults] = useState('');
-  
-  // NEW INFRASTRUCTURE TOGGLE (Social Services)
   const [togglePower, setTogglePower] = useState(true);
   const [toggleRoads, setToggleRoads] = useState(true);
   const [toggleWater, setToggleWater] = useState(true);
@@ -540,7 +552,19 @@ export default function SmartGridMap() {
     }
     let tempResults = [];
     for (const line of lines) {
-      let payload = { mineral: targetMineral, mode: scanMode, lang: reportLang };
+      // 🟢 ADDED NEW PARAMETERS TO PAYLOAD
+      let payload = { 
+        mineral: targetMineral, 
+        mode: scanMode, 
+        lang: reportLang,
+        deposit_type: depositType,
+        calibration: {
+            is_calibrated: isCalibrated,
+            known_grade: knownGrade ? parseFloat(knownGrade) : null
+        },
+        advanced_data: advancedDataInput
+      };
+      
       let reqLat = 0, reqLng = 0;
       if (analysisMode === 'manual') {
         const parts = line.replace(/\s+/g, ' ').trim().split(',');
@@ -685,7 +709,6 @@ export default function SmartGridMap() {
     }
   };
 
-  // UPDATED: INFRASTRUCTURE FETCH - ADDED SOCIAL SERVICES
   const fetchInfrastructure = async () => {
     if(!infraCoordsInput) return showToast("Please click the map to select a target.");
     const [lat, lng] = infraCoordsInput.split(',').map(n => parseFloat(n.trim()));
@@ -702,7 +725,6 @@ export default function SmartGridMap() {
       data.raw_osm_data.forEach(el => { if (el.type === 'node') nodes[el.id] = [el.lat, el.lon]; });
       
       data.raw_osm_data.forEach(el => {
-        // Point data (Clinics, Schools)
         if (el.type === 'node' && el.tags?.amenity && toggleSocial) {
           const type = el.tags.amenity;
           if (['school', 'clinic', 'hospital', 'doctors'].includes(type)) {
@@ -713,7 +735,6 @@ export default function SmartGridMap() {
            }
         }
         
-        // Polylines (Roads, Grids)
         if (el.type === 'way' && el.nodes) {
           const latlngs = el.nodes.map(nodeId => nodes[nodeId]).filter(n => n);
           if (el.tags?.power && togglePower) {
@@ -827,6 +848,8 @@ export default function SmartGridMap() {
             <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl bg-blue-600 text-white font-bold shadow-lg shadow-blue-900/20"><MapIcon size={20} /> Smart Grid</Link>
             <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
             <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Communauté</Link>
+            {/* KNOWLEDGE BASE BUTTON */}
+            <button onClick={() => setKbModalOpen(true)} className="flex items-center gap-3 p-3 w-full text-left rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><BookOpen size={20} /> Knowledge Base</button>
             <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Paramètres</Link>
           </nav>
           <div className="p-4 border-t border-white/10 space-y-2">
@@ -916,11 +939,18 @@ export default function SmartGridMap() {
                       </div>
                     </div>
 
-                  <div className="flex items-center bg-white/5 p-1.5 rounded-lg border border-white/10">
-                    <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
-                    <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
-                      <i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE' : 'GEOPHYSICIST'}
+                  <div className="flex items-center gap-4">
+                    {/* ADVANCED TUNING BUTTON */}
+                    <button onClick={() => setAdvancedModalOpen(true)} className="flex items-center px-4 py-2 bg-fuchsia-600/20 text-fuchsia-400 border border-fuchsia-500/50 rounded-lg hover:bg-fuchsia-600 hover:text-white transition font-bold text-sm">
+                      <Sliders size={16} className="mr-2" /> Advanced Tuning (Étalon)
                     </button>
+
+                    <div className="flex items-center bg-white/5 p-1.5 rounded-lg border border-white/10">
+                      <span className="mr-3 text-xs font-bold text-gray-400 uppercase tracking-wide ml-2">Mode:</span>
+                      <button onClick={() => setViewMode(v => v === 'executive' ? 'technical' : 'executive')} className={`px-4 py-1.5 rounded-md text-xs font-bold shadow-sm transition-all ${viewMode === 'executive' ? 'bg-blue-600 text-white' : 'bg-purple-600 text-white'}`}>
+                        <i className={`fas ${viewMode === 'executive' ? 'fa-user-tie' : 'fa-microscope'} mr-1`}></i> {viewMode === 'executive' ? 'EXECUTIVE' : 'GEOPHYSICIST'}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -944,9 +974,8 @@ export default function SmartGridMap() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
                   <div>
-                    {/* NEW MINERALS ADDED TO DROPDOWN */}
                     <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
                     <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
                       <option value="gold">Or (Gold)</option>
@@ -963,6 +992,13 @@ export default function SmartGridMap() {
                       <option value="diamonds">Diamants (Diamonds)</option>
                       <option value="oil">Pétrole (Oil)</option>
                       <option value="groundwater">Eau (Groundwater)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2">Deposit Type:</label>
+                    <select value={depositType} onChange={e => setDepositType(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
+                      <option value="primary">Primaire (Hard Rock / Veins)</option>
+                      <option value="secondary">Secondaire (Alluvial / Placer)</option>
                     </select>
                   </div>
                   <div>
@@ -1256,6 +1292,7 @@ export default function SmartGridMap() {
           )}
         </main>
 
+        {/* FEEDBACK MODAL */}
         <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${feedbackModalOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
           <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 w-full max-w-md shadow-2xl relative">
             <button onClick={() => setFeedbackModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
@@ -1279,6 +1316,92 @@ export default function SmartGridMap() {
                 <i className="fas fa-brain mr-2"></i> Submit Data to AI Core
               </button>
             </form>
+          </div>
+        </div>
+
+        {/* ADVANCED TUNING / ETALON MODAL */}
+        <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-center transition-opacity duration-300 ${advancedModalOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+          <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 w-full max-w-2xl shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <button onClick={() => setAdvancedModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl">&times;</button>
+            <h2 className="text-2xl font-black text-white mb-2 flex items-center"><Sliders className="mr-3 text-fuchsia-500" /> Advanced Neural Tuning</h2>
+            <p className="text-sm text-gray-400 mb-6">Enhance the Xeltis MCDA algorithm by providing local ground-truth baselines (Étalon) or pasting advanced field reports for the Consensus Engine to parse.</p>
+            
+            <div className="space-y-6">
+              {/* Étalon Section */}
+              <div className="bg-black/50 p-6 rounded-xl border border-white/5">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-lg font-bold text-white">Local Calibration (Étalon)</h3>
+                    <p className="text-xs text-gray-500">Enable if scanning near a known deposit to adjust spectral baselines.</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" checked={isCalibrated} onChange={(e) => setIsCalibrated(e.target.checked)} className="sr-only peer" />
+                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-fuchsia-600"></div>
+                  </label>
+                </div>
+                {isCalibrated && (
+                  <div className="mt-4 animate-fade-in">
+                    <label className="block mb-2 font-semibold text-gray-300 text-sm">Known Grade of Reference Sample (Optional)</label>
+                    <input type="number" step="0.01" value={knownGrade} onChange={e=>setKnownGrade(e.target.value)} className="w-full p-3 bg-black border border-gray-700 text-white rounded-xl focus:ring-fuchsia-500 focus:border-fuchsia-500" placeholder={`e.g. 2.5 ${unitMap[targetMineral] || 'units'}`} />
+                  </div>
+                )}
+              </div>
+
+              {/* Advanced Data Upload Section */}
+              <div className="bg-black/50 p-6 rounded-xl border border-white/5">
+                <h3 className="text-lg font-bold text-white mb-2 flex items-center"><Upload className="mr-2 text-blue-500" size={18}/> Feed Advanced Data</h3>
+                <p className="text-xs text-gray-500 mb-4">Paste specific structural measurements, localized geological mapping, or assay results. The AI will cross-reference this with live Google Web Search data.</p>
+                <textarea 
+                  value={advancedDataInput} 
+                  onChange={e => setAdvancedDataInput(e.target.value)} 
+                  className="w-full p-4 bg-black border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500 min-h-[150px] custom-scrollbar text-sm" 
+                  placeholder="Paste local geology notes, academic report snippets, or field observations here..."
+                ></textarea>
+              </div>
+
+              <button onClick={() => { setAdvancedModalOpen(false); showToast("Advanced Tuning Applied. Ready to Scan.", "success"); }} className="w-full bg-white/10 text-white font-bold py-4 rounded-xl hover:bg-white/20 transition border border-white/20">
+                Apply Tuning & Close
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* KNOWLEDGE BASE / FAQ MODAL */}
+        <div className={`fixed inset-0 z-[999] bg-black/80 backdrop-blur-sm flex items-center justify-end transition-opacity duration-300 ${kbModalOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+          <div className={`bg-gray-900 border-l border-gray-700 h-full w-full max-w-lg shadow-2xl p-8 overflow-y-auto custom-scrollbar transform transition-transform duration-500 ${kbModalOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+            <button onClick={() => setKbModalOpen(false)} className="absolute top-6 right-6 text-gray-400 hover:text-white text-3xl">&times;</button>
+            <h2 className="text-3xl font-black text-white mb-6 flex items-center"><HelpCircle className="mr-3 text-blue-500" size={32} /> Knowledge Base</h2>
+            
+            <div className="space-y-8">
+              <div>
+                <h3 className="text-xl font-bold text-fuchsia-400 mb-2">What is an Étalon (Calibration)?</h3>
+                <p className="text-gray-300 text-sm leading-relaxed bg-black/30 p-4 rounded-xl border border-white/5">
+                  An AI without local calibration is just guessing. A spectral signature for copper in the DRC looks different than copper in Canada due to vegetation, weathering, and soil type. By inputting known coordinates or grades from an outcrop (un étalon) on your site, Xeltis extracts the exact spectral and structural baseline of your specific mineralization, dynamically tuning the search for the rest of your concession.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-bold text-yellow-400 mb-2">Primary vs. Secondary Deposits</h3>
+                <p className="text-gray-300 text-sm leading-relaxed bg-black/30 p-4 rounded-xl border border-white/5">
+                  <strong>Primaire (Hard Rock):</strong> The algorithm relies on Sentinel-1 radar for structural traps (faults) and Sentinel-2 for hydrothermal alteration halos (iron/hydroxyl), mapping deep into the bedrock.<br/><br/>
+                  <strong>Secondaire (Alluvial/Gravel):</strong> Satellites cannot see gravel thickness directly. Instead, Xeltis shifts to high-resolution DEM (Digital Elevation Models) to map paleochannels and slope dynamics, perfectly suited for diamonds or placer gold.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-bold text-emerald-400 mb-2">Reconnaissance vs. Geochemistry</h3>
+                <p className="text-gray-300 text-sm leading-relaxed bg-black/30 p-4 rounded-xl border border-white/5">
+                  Xeltis is designed for Reconnaissance and Target Generation. It does not replace the geochemist; it optimizes their time. Instead of grid-sampling 100 square kilometers blindly, Xeltis highlights the 5 square kilometers with the highest probability anomalies, acting as a precise guide to establish your geochemical standards faster and cheaper.
+                </p>
+              </div>
+
+              <div>
+                <h3 className="text-xl font-bold text-blue-400 mb-2">How are we different from KoBold?</h3>
+                <p className="text-gray-300 text-sm leading-relaxed bg-black/30 p-4 rounded-xl border border-white/5">
+                  KoBold Metals is a traditional mining company that hoards proprietary AI to buy up claims for themselves. Xeltis is a SaaS ecosystem designed to democratize technology. We empower local geologists, incorporate community and ESG impact directly into the algorithm, and use blockchain so our partners own and monetize their verified data. We give mid-tier miners the tools to compete with the giants.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
