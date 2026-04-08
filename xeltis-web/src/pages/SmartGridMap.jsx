@@ -5,7 +5,7 @@ import {
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
   Globe, Mountain, Building2, Gem, Target, Lock, Key,
   UserCircle, LogOut, BookOpen, Sliders, Upload, HelpCircle,
-  ChevronRight, ChevronLeft, Star, CheckCircle
+  ChevronRight, ChevronLeft, Star, CheckCircle, Play, Clock, Check, X
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
 
@@ -126,6 +126,13 @@ export default function SmartGridMap() {
   const [coordsInput, setCoordsInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [mapLayerMode, setMapLayerMode] = useState('satellite');
+  
+  // BATCH TASK QUEUE STATE
+  const [taskQueue, setTaskQueue] = useState([]);
+  const [isBatchRunning, setIsBatchRunning] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(0);
+  const [batchTimeElapsed, setBatchTimeElapsed] = useState(0);
+  const batchTimerRef = useRef(null);
   
   const [advancedModalOpen, setAdvancedModalOpen] = useState(false);
   const [isCalibrated, setIsCalibrated] = useState(false);
@@ -812,6 +819,144 @@ export default function SmartGridMap() {
     }, 100);
   };
 
+  // --- NEW: OMNI-PARSER FILE UPLOAD ---
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.name.endsWith('.csv') || file.name.endsWith('.txt')) {
+        const text = await file.text();
+        const coordRegex = /(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/g;
+        let match;
+        let newTasks = [];
+        let idCounter = Date.now();
+        
+        while ((match = coordRegex.exec(text)) !== null) {
+            newTasks.push({
+                id: idCounter++,
+                lat: parseFloat(match[1]),
+                lng: parseFloat(match[2]),
+                status: 'pending',
+                result: null
+            });
+        }
+        
+        if (newTasks.length > 0) {
+            setTaskQueue(prev => [...prev, ...newTasks]);
+            setAnalysisMode('batch');
+            showToast(`Extracted ${newTasks.length} coordinates from text file.`, "success");
+        } else {
+            showToast("No valid coordinates found in text file.");
+        }
+    } else {
+        // Send PDFs, Images, Word, Excel to the Omni-Parser Backend
+        showToast("Document uploaded. AI Omni-Parser is extracting coordinates...", "success");
+        const formData = new FormData();
+        formData.append("file", file);
+        try {
+            const res = await fetch('/api/extract_file_coords', { method: 'POST', body: formData });
+            const data = await res.json();
+            
+            if (data.error) throw new Error(data.error);
+
+            if (data.coordinates && data.coordinates.length > 0) {
+                const newTasks = data.coordinates.map((c, i) => ({
+                    id: Date.now() + i, lat: c.lat, lng: c.lng, status: 'pending', result: null
+                }));
+                setTaskQueue(prev => [...prev, ...newTasks]);
+                setAnalysisMode('batch');
+                showToast(`AI extracted ${newTasks.length} coordinates from ${file.name}.`, "success");
+            } else {
+                showToast("AI could not find any coordinates in this file.");
+            }
+        } catch (err) {
+            console.error(err);
+            showToast(`Extraction failed: ${err.message}`);
+        }
+    }
+  };
+
+  const removeTask = (id) => {
+      setTaskQueue(prev => prev.filter(t => t.id !== id));
+  };
+
+  // --- NEW: AUTOMATED BATCH RUNNER ---
+  const runBatchProcessing = async () => {
+      if (isBatchRunning) return;
+      
+      const uncompletedTasks = taskQueue.filter(t => t.status !== 'completed');
+      if (uncompletedTasks.length === 0) return showToast("No pending tasks to run.");
+
+      setIsBatchRunning(true);
+      setBatchTimeElapsed(0);
+      setBatchProgress(0);
+
+      // Start global timer
+      batchTimerRef.current = setInterval(() => {
+          setBatchTimeElapsed(prev => prev + 1);
+      }, 1000);
+
+      let processedCount = 0;
+      let batchResults = [];
+
+      for (let i = 0; i < taskQueue.length; i++) {
+          if (taskQueue[i].status === 'completed') continue;
+
+          // Update UI to show running
+          setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'running' } : t));
+
+          const payload = { 
+              mineral: targetMineral, mode: scanMode, lang: reportLang, deposit_type: depositType,
+              lat: taskQueue[i].lat, lng: taskQueue[i].lng 
+          };
+
+          try {
+              const res = await fetch(`${API_URL}/analyze`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+              });
+              if (!res.ok) throw new Error("API Failure");
+              const data = await res.json();
+              
+              batchResults.push({ lat: taskQueue[i].lat, lng: taskQueue[i].lng, data: data });
+              
+              // Mark complete
+              setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'completed', result: data } : t));
+          } catch (err) {
+              // Mark failed
+              setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'failed' } : t));
+          }
+
+          processedCount++;
+          setBatchProgress(Math.round((processedCount / uncompletedTasks.length) * 100));
+      }
+
+      clearInterval(batchTimerRef.current);
+      setIsBatchRunning(false);
+      setAllResults(prev => [...prev, ...batchResults]);
+      showToast(`Batch completed in ${batchTimeElapsed} seconds.`, "success");
+      
+      // Auto export if requested
+      downloadBatchCSV(batchResults);
+  };
+
+  const downloadBatchCSV = (resultsToExport) => {
+      if (resultsToExport.length === 0) return;
+      let csvContent = "data:text/csv;charset=utf-8,Lat,Lng,Mineral,Confidence,Depth,Value_USD\n";
+      resultsToExport.forEach(r => {
+          const conf = r.data.analysis?.Confidence || 0;
+          const dep = r.data.analysis?.Depth_Estimate?.Depth_m || 0;
+          const val = Math.round(r.data.Recovery_Adjusted_Value_USD || 0);
+          csvContent += `${r.lat},${r.lng},${targetMineral},${conf}%,${dep},${val}\n`;
+      });
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Xeltis_Batch_Results_${Date.now()}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+  };
+
   const currentEngine = XELTIS_ENGINES.find(e => e.id === activeEngine) || XELTIS_ENGINES[0];
 
   return (
@@ -1029,6 +1174,7 @@ export default function SmartGridMap() {
                     <select value={analysisMode} onChange={e => setAnalysisMode(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
                       <option value="manual">Manual Coordinates</option>
                       <option value="draw">Draw Polygon on Map</option>
+                      <option value="batch">Batch Upload (CSV/PDF/Images/Docs)</option>
                     </select>
                   </div>
                   <div>
@@ -1047,6 +1193,64 @@ export default function SmartGridMap() {
                   </div>
                 </div>
 
+                {/* BATCH UPLOAD UI */}
+                {analysisMode === 'batch' && (
+                    <div className="mb-8 p-6 bg-gray-900 border border-blue-500/30 rounded-2xl">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-xl font-bold text-white flex items-center"><Upload className="mr-2 text-blue-500"/> Automated Task Queue</h3>
+                            <label className="bg-white/10 hover:bg-white/20 border border-white/20 px-4 py-2 rounded-lg cursor-pointer transition font-bold text-sm">
+                                Upload Document (CSV/PDF/Images/Docs)
+                                <input type="file" accept=".csv,.txt,.pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg" className="hidden" onChange={handleFileUpload} />
+                            </label>
+                        </div>
+                        
+                        {taskQueue.length > 0 ? (
+                            <>
+                                <div className="max-h-60 overflow-y-auto mb-4 border border-gray-700 rounded-lg bg-black/50">
+                                    <table className="w-full text-left text-sm text-gray-300">
+                                        <thead className="bg-gray-800 sticky top-0">
+                                            <tr>
+                                                <th className="p-3">Lat</th><th className="p-3">Lng</th><th className="p-3">Status</th><th className="p-3">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {taskQueue.map(task => (
+                                                <tr key={task.id} className="border-b border-gray-800">
+                                                    <td className="p-3">{task.lat}</td><td className="p-3">{task.lng}</td>
+                                                    <td className="p-3">
+                                                        {task.status === 'pending' && <span className="text-yellow-500">Pending <Clock size={12} className="inline"/></span>}
+                                                        {task.status === 'running' && <span className="text-blue-500">Running <Activity size={12} className="inline animate-spin"/></span>}
+                                                        {task.status === 'completed' && <span className="text-green-500">Done <Check size={12} className="inline"/></span>}
+                                                    </td>
+                                                    <td className="p-3">
+                                                        <button onClick={()=>removeTask(task.id)} className="text-red-400 hover:text-red-300"><X size={16}/></button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div className="flex items-center justify-between">
+                                    <div className="text-gray-400 text-sm">
+                                        Pending: {taskQueue.filter(t=>t.status==='pending').length} | Time: {batchTimeElapsed}s
+                                    </div>
+                                    <button onClick={runBatchProcessing} disabled={isBatchRunning || taskQueue.filter(t=>t.status==='pending').length === 0} className="bg-blue-600 text-white px-6 py-2 rounded-xl font-bold hover:bg-blue-500 disabled:opacity-50 flex items-center">
+                                        <Play size={16} className="mr-2"/> {isBatchRunning ? `Running (${batchProgress}%)` : 'Run All Automated Tasks'}
+                                    </button>
+                                </div>
+                                {isBatchRunning && (
+                                    <div className="w-full bg-gray-800 h-2 mt-4 rounded-full overflow-hidden">
+                                        <div className="bg-blue-500 h-full transition-all" style={{ width: `${batchProgress}%` }}></div>
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <div className="text-center py-8 text-gray-500">No tasks registered. Upload a file or image to begin.</div>
+                        )}
+                    </div>
+                )}
+
                 {analysisMode === 'manual' && (
                   <div className="mb-6">
                     <label className="block text-sm font-medium text-gray-400 mb-2">Enter Coordinates (Click map to add multiple points):</label>
@@ -1055,9 +1259,11 @@ export default function SmartGridMap() {
                 )}
 
                 <div className="flex flex-wrap gap-4 mb-8">
-                  <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-500 disabled:bg-gray-700 flex items-center transition-all shadow-lg shadow-blue-900/50">
-                    <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
-                  </button>
+                  {analysisMode !== 'batch' && (
+                      <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-500 disabled:bg-gray-700 flex items-center transition-all shadow-lg shadow-blue-900/50">
+                        <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run ${currentEngine.title} Scan`}
+                      </button>
+                  )}
                   <button onClick={clearMapData} className="bg-red-600/20 text-red-400 border border-red-500/50 px-6 py-3 rounded-xl hover:bg-red-600 hover:text-white font-bold transition-all"><i className="fas fa-trash-alt mr-2"></i> Clear Map</button>
                   <button onClick={downloadSmartPDF} disabled={allResults.length === 0} className="bg-green-600/20 text-green-400 border border-green-500/50 px-6 py-3 rounded-xl hover:bg-green-600 hover:text-white disabled:opacity-50 transition-all"><i className="fas fa-file-pdf mr-2"></i> Export Report</button>
                 </div>

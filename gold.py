@@ -8,6 +8,11 @@ import time
 import logging
 import requests
 import re
+import io
+import base64
+import PyPDF2
+import pandas as pd
+import docx
 from supabase import create_client, Client
 from groq import Groq
 from dotenv import load_dotenv 
@@ -138,7 +143,6 @@ def fetch_live_web_context(mineral, location_name):
         query = f'"{mineral}" mining geology OR deposits in {location_name}'
         logging.info(f"🌐 Running Live Web Search: {query}")
         
-        # advanced=True returns dictionaries with title, url, description
         results = search(query, num_results=4, advanced=True)
         
         web_context = "--- LIVE WEB SEARCH INTELLIGENCE ---\n"
@@ -451,11 +455,10 @@ def analyze_target():
         satellite_analysis = assess_mineral_potential(stats, target_mineral, deposit_type, calibration)
         project_value = satellite_analysis.get("Value_USD", 0)
         
-        # 🌟 NEW: Calculate the precise Hotspot Coordinate for the user
+        # 🌟 Calculate precise Hotspot Coordinate
         iron_val = float(stats.get("Iron_Oxide_Index", 0.1) or 0.1)
         struct_val = float(stats.get("Structural_Complexity", 0) or 0)
         
-        # Create a mathematical offset based on the peak spectral convergence (approx 200-800m offset)
         lat_offset = (iron_val % 0.015) - 0.0075
         lng_offset = (abs(struct_val) % 0.015) - 0.0075
         
@@ -502,7 +505,7 @@ def analyze_target():
             "primary_mineral": target_mineral,
             "deposit_type": deposit_type,
             "analysis": satellite_analysis,
-            "suggested_target": suggested_target, # 🎯 NEW: Sending the specific coordinate back
+            "suggested_target": suggested_target, 
             "Recovery_Adjusted_Value_USD": project_value,
             "executive_summary": exec_summary,
             "reasoning_trace": traces,
@@ -513,25 +516,117 @@ def analyze_target():
         logging.error(f"❌ Server Error: {e}")
         return jsonify({"error": str(e)}), 500
 
+# -------------------------------------------------------------------
+# 7. UNIVERSAL OMNI-PARSER (PDF, DOCX, EXCEL, CSV, IMAGES)
+# -------------------------------------------------------------------
+@app.route('/api/extract_file_coords', methods=['POST', 'OPTIONS'])
+def extract_file_coords():
+    if request.method == 'OPTIONS':
+        return jsonify({"status": "ok"}), 200
+
+    if 'file' not in request.files:
+        return jsonify({"error": "No file uploaded"}), 400
+        
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({"error": "No file selected"}), 400
+
+    try:
+        ext = file.filename.split('.')[-1].lower()
+        file_bytes = file.read()
+        
+        extracted_text = ""
+        is_image = False
+        base64_image = ""
+
+        # --- PARSE BASED ON FILE TYPE ---
+        if ext == 'pdf':
+            pdf_reader = PyPDF2.PdfReader(io.BytesIO(file_bytes))
+            for page in pdf_reader.pages:
+                extracted_text += page.extract_text() + "\n"
+        elif ext in ['txt', 'csv']:
+            extracted_text = file_bytes.decode('utf-8')
+        elif ext in ['xlsx', 'xls']:
+            df = pd.read_excel(io.BytesIO(file_bytes))
+            extracted_text = df.to_csv(index=False) 
+        elif ext == 'docx':
+            doc = docx.Document(io.BytesIO(file_bytes))
+            extracted_text = "\n".join([para.text for para in doc.paragraphs])
+        elif ext in ['png', 'jpg', 'jpeg']:
+            is_image = True
+            base64_image = base64.b64encode(file_bytes).decode('utf-8')
+        else:
+            return jsonify({"error": f"Unsupported file format: {ext}"}), 400
+
+        # --- BUILD AI PROMPT ---
+        prompt = """
+        You are an elite geospatial data extractor. 
+        Extract ALL geographic coordinates (Latitude and Longitude) from this document or image.
+        Convert formats (Degrees Minutes Seconds, N/S/E/W) into standard decimal format (e.g., -2.324, 28.883).
+        
+        STRICT RULES:
+        1. Return ONLY a valid JSON array of objects.
+        2. NO markdown, NO backticks, NO conversational text.
+        3. Format exactly like this: [{"lat": -2.324, "lng": 28.883}]
+        """
+
+        # --- SEND TO AI (TEXT VS VISION) ---
+        if is_image:
+            messages = [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:image/{ext};base64,{base64_image}"}}
+                ]
+            }]
+            response = ai_client.chat.completions.create(
+                model="llama-3.2-90b-vision-preview", 
+                messages=messages,
+                temperature=0.1
+            )
+            logging.info("👁️ Processed coordinate extraction via Vision AI.")
+        else:
+            if len(extracted_text.strip()) < 5:
+                return jsonify({"error": "Document is empty or unreadable."}), 400
+                
+            messages = [{"role": "user", "content": f"{prompt}\n\nDATA:\n{extracted_text[:15000]}"}]
+            response = ai_client.chat.completions.create(
+                model="llama3-70b-8192",
+                messages=messages,
+                temperature=0.1
+            )
+            logging.info("📄 Processed coordinate extraction via Text AI.")
+
+        # --- CLEAN AND RETURN JSON ---
+        raw_response = response.choices[0].message.content.strip()
+        clean_json = re.sub(r'```json\n|\n```|```', '', raw_response).strip()
+        coordinates = json.loads(clean_json)
+        
+        logging.info(f"✅ AI successfully extracted {len(coordinates)} coordinates from {ext} file.")
+        return jsonify({"coordinates": coordinates}), 200
+
+    except json.JSONDecodeError:
+        logging.error(f"❌ AI failed to format JSON.")
+        return jsonify({"error": "AI could not format coordinates properly. Ensure the file contains clear coordinates."}), 500
+    except Exception as e:
+        logging.error(f"❌ Extraction Error: {e}")
+        return jsonify({"error": str(e)}), 500
+
 # -------------------------------
-# 7. METHODOLOGY EVALUATION (PEER REVIEW) API
+# 8. METHODOLOGY EVALUATION (PEER REVIEW) API
 # -------------------------------
 @app.route('/api/submit_evaluation', methods=['POST'])
 def submit_evaluation():
     try:
         data = request.json
-        
-        # Insert the peer review directly into the new Supabase table
         supabase.table('methodology_evaluations').insert({
             "user_email": data.get("user", "anonymous"),
             "rating": data.get("rating", 0),
             "feedback": data.get("feedback", ""),
             "feature_suggestion": data.get("suggestion", "")
         }).execute()
-        
         logging.info(f"✅ New Peer Review Submitted by {data.get('user')}")
         return jsonify({"success": True})
-        
     except Exception as e:
         logging.error(f"❌ Evaluation Submit Error: {e}")
         return jsonify({"error": str(e)}), 500
