@@ -1,7 +1,6 @@
-# app.py / gold.py
+# gold.py
 import ee
-from flask import Flask, request, jsonify, redirect
-from flask_cors import CORS
+from flask import Blueprint, request, jsonify, redirect
 import os
 import json
 import time
@@ -29,6 +28,9 @@ from consensus_engine import ConsensusEngine
 # 1. INIT ENV & LOGGING
 load_dotenv() 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+# --- THIS IS THE FIX: IT IS NOW A BLUEPRINT ---
+app = Blueprint('gold', __name__)
 
 GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
 SUPABASE_URL = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
@@ -75,9 +77,6 @@ try:
 except Exception as e:
     logging.error(f"❌ Consensus Engine init failed: {e}")
     engine = None
-
-app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 # -------------------------------
 # 1. SURGICAL SPATIAL DATABASE QUERY
@@ -630,7 +629,3 @@ def submit_evaluation():
     except Exception as e:
         logging.error(f"❌ Evaluation Submit Error: {e}")
         return jsonify({"error": str(e)}), 500
-
-if __name__ == '__main__':
-    port = int(os.environ.get("PORT", 5001))
-    app.run(host='0.0.0.0', port=port)
