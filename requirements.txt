@@ -15,12 +15,6 @@ alabaster
 alembic==1.16.4
 altair
 amqp==5.1.1
-anaconda-anon-usage
-anaconda-catalogs
-anaconda-client
-anaconda-cloud-auth
-anaconda-navigator
-anaconda-project
 annotated-types==0.7.0
 anthropic==0.60.0
 anyio==4.12.1
@@ -87,16 +81,6 @@ cmdstanpy==1.2.5
 colorama
 colorcet
 comm
-conda
-conda-build
-conda-content-trust
-conda-libmamba-solver
-conda-pack
-conda-package-handling
-conda-repo-cli
-conda-token
-conda_index
-conda_package_streaming
 confection==0.1.5
 constantly
 contourpy
@@ -136,7 +120,7 @@ earthengine-api==0.1.341
 ecmwf-datastores-client==0.2.0
 eerepr==0.1.2
 email_validator==2.2.0
-en_core_web_sm==3.8.0
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85
 entrypoints
 et-xmlfile
 eth-account==0.13.7
@@ -320,7 +304,6 @@ matplotlib-inline
 mccabe
 mdit-py-plugins
 mdurl==0.1.2
-menuinst
 mistralai==1.9.11
 mistune
 mmh3==5.2.0
@@ -334,7 +317,6 @@ multiurl==0.3.5
 murmurhash==1.0.13
 mypy
 mypy-extensions
-navigator-updater
 nbclient
 nbconvert
 nbformat
@@ -660,7 +642,6 @@ rope
 rpds-py
 rsa==4.9
 Rtree
-ruamel-yaml-conda
 ruamel.yaml
 s3fs
 s3transfer==0.10.4
