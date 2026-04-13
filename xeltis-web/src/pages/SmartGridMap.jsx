@@ -5,7 +5,8 @@ import {
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
   Globe, Mountain, Building2, Gem, Target, Lock, Key,
   UserCircle, LogOut, BookOpen, Sliders, Upload, HelpCircle,
-  ChevronRight, ChevronLeft, Star, CheckCircle, Play, Clock, Check, X
+  ChevronRight, ChevronLeft, Star, CheckCircle, Play, Clock, Check, X,
+  ShieldCheck, Zap, CreditCard // <-- Added new payment icons
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
 
@@ -101,6 +102,14 @@ export default function SmartGridMap() {
   const [accessCode, setAccessCode] = useState('');
   const [accessError, setAccessError] = useState('');
 
+  // --- NEW SUBSCRIPTION / PAYMENT STATES ---
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [ifbPan, setIfbPan] = useState('');
+  const [ifbExpiry, setIfbExpiry] = useState('');
+  const [ifbCvv, setIfbCvv] = useState('');
+  const [isProcessingPay, setIsProcessingPay] = useState(false);
+  const [payMessage, setPayMessage] = useState('');
+
   const [activeEngine, setActiveEngine] = useState('GOLD');
   const [activeWorkspace, setActiveWorkspace] = useState('workspace-validation');
   const [viewMode, setViewMode] = useState('executive');
@@ -177,14 +186,66 @@ export default function SmartGridMap() {
   const geeDynamicLayerRef = useRef(null);
   const samplingMarkersRef = useRef([]);
 
+  const showToast = (msg, type = "error") => {
+    const div = document.createElement('div');
+    div.className = `fixed bottom-4 right-4 z-[9999] p-4 rounded-xl font-bold text-white shadow-2xl ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
+    div.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-2"></i> ${msg}`;
+    document.body.appendChild(div);
+    setTimeout(() => div.remove(), 5000);
+  };
+
+  // --- ACCESS CONTROL HANDLERS ---
   const handleAccessSubmit = (e) => {
     e.preventDefault();
     if (VALID_ACCESS_CODES.includes(accessCode.trim())) {
       setHasAccess(true);
       localStorage.setItem('xeltis_smartgrid_access', 'true');
       setAccessError('');
+      showToast("Access Granted.", "success");
     } else {
-      setAccessError("Code invalide. Veuillez contacter sapiens@xeltis.org pour payer l'accès.");
+      setAccessError("Invalid access code.");
+    }
+  };
+
+  const handleIfbPayment = async (e) => {
+    e.preventDefault();
+    setIsProcessingPay(true);
+    setPayMessage('');
+    try {
+      const formattedPan = ifbPan.replace(/\s/g, '');
+      if (formattedPan.length !== 16) throw new Error("Invalid IFB Virtual Card PAN");
+
+      // Connect to your existing IFB Ledger Edge Function
+      const paymentRes = await fetch('https://nfztdpyygfrpbjbhidxe.supabase.co/functions/v1/ifb-charge-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          merchantId: "XELTIS-SMARTGRID", // Simulating the Merchant ID
+          pan: formattedPan,
+          expiry: ifbExpiry,
+          cvv: ifbCvv,
+          amount: 199.00,
+          description: 'Xeltis Smart Grid Pro License'
+        })
+      });
+
+      const paymentData = await paymentRes.json();
+      
+      if (!paymentRes.ok || !paymentData.success) {
+         throw new Error(paymentData.error || 'Transaction Declined by IFB Ledger');
+      }
+
+      setPayMessage(`✅ Payment Verified. Provisioning License...`);
+      setTimeout(() => {
+          setHasAccess(true);
+          localStorage.setItem('xeltis_smartgrid_access', 'true');
+          setIsProcessingPay(false);
+          showToast("Xeltis Pro License Activated!", "success");
+      }, 2000);
+
+    } catch (err) {
+      setPayMessage(`❌ DECLINED: ${err.message}`);
+      setIsProcessingPay(false);
     }
   };
 
@@ -315,14 +376,6 @@ export default function SmartGridMap() {
     });
   }, [dynamicSamplingPoints]);
 
-  const showToast = (msg, type = "error") => {
-    const div = document.createElement('div');
-    div.className = `fixed bottom-4 right-4 z-50 p-4 rounded-xl font-bold text-white shadow-2xl ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
-    div.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-2"></i> ${msg}`;
-    document.body.appendChild(div);
-    setTimeout(() => div.remove(), 5000);
-  };
-
   const clearMapData = () => {
     if (drawnItemsRef.current) drawnItemsRef.current.clearLayers();
     if (jorcOverlaysRef.current) jorcOverlaysRef.current.clearLayers();
@@ -334,7 +387,7 @@ export default function SmartGridMap() {
     if (searchBoundaryRef.current && mapRef.current) mapRef.current.removeLayer(searchBoundaryRef.current);
     activePolygonRef.current = null;
     setCoordsInput('');
-    setTaskQueue([]); // <--- Flushes the Task Queue visually when Map is cleared
+    setTaskQueue([]); 
     setAllResults([]);
     setDynamicSamplingPoints([]);
     setExecutiveVerdict('');
@@ -451,7 +504,6 @@ export default function SmartGridMap() {
   const submitMethodologyEval = async () => {
     setIsSubmittingEval(true);
     try {
-      // Send evaluation to backend
       await fetch('/api/submit_evaluation', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...evalData, user: currentUserEmail })
@@ -464,7 +516,7 @@ export default function SmartGridMap() {
         showToast("Peer Review Submitted. Thank you for strengthening Xeltis!", "success");
       }, 800);
     } catch(err) {
-      console.error("Evaluation Submit Error:", err); // Added this line to use the 'err' variable
+      console.error("Evaluation Submit Error:", err);
       setIsSubmittingEval(false);
       showToast("Submission failed. Try again.");
     }
@@ -545,7 +597,6 @@ export default function SmartGridMap() {
     }
   };
 
-  // --- NEW: OMNI-PARSER FILE UPLOAD ---
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -574,7 +625,6 @@ export default function SmartGridMap() {
             showToast("No valid coordinates found in text file.");
         }
     } else {
-        // Send PDFs, Images, Word, Excel to the Omni-Parser Backend
         showToast("Document uploaded. AI Omni-Parser is extracting coordinates...", "success");
         const formData = new FormData();
         formData.append("file", file);
@@ -604,7 +654,6 @@ export default function SmartGridMap() {
       setTaskQueue(prev => prev.filter(t => t.id !== id));
   };
 
-  // --- NEW: AUTOMATED BATCH RUNNER ---
   const runBatchProcessing = async () => {
       if (isBatchRunning) return;
       
@@ -625,7 +674,6 @@ export default function SmartGridMap() {
       for (let i = 0; i < taskQueue.length; i++) {
           if (taskQueue[i].status === 'completed') continue;
 
-          // Update UI to show running
           setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'running' } : t));
 
           const payload = { 
@@ -643,11 +691,8 @@ export default function SmartGridMap() {
               const data = await res.json();
               
               batchResults.push({ lat: taskQueue[i].lat, lng: taskQueue[i].lng, data: data });
-              
-              // Mark complete
               setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'completed', result: data } : t));
           } catch (err) {
-              // Mark failed
               setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'failed' } : t));
           }
 
@@ -1017,35 +1062,88 @@ export default function SmartGridMap() {
         </aside>
 
         <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
+          
+          {/* RESTRICTED ACCESS / PAYWALL VIEW */}
           {!hasAccess ? (
-            <div className="flex-1 flex items-center justify-center h-full">
-              <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-10 shadow-2xl text-center max-w-lg w-full">
-                <Lock size={64} className="text-blue-500 mx-auto mb-6" />
-                <h2 className="text-3xl font-black text-white mb-4">Accès Restreint</h2>
-                <p className="text-gray-400 mb-8 text-sm leading-relaxed">
-                  Le système Xeltis Smart Grid est actuellement verrouillé. <br /><br />
-                  Pour obtenir un code d'accès ou procéder au paiement, veuillez contacter :<br />
-                  <a href="mailto:sapiens@xeltis.org" className="text-blue-500 font-bold text-lg hover:underline mt-2 inline-block">sapiens@xeltis.org</a>
-                </p>
-                <form onSubmit={handleAccessSubmit}>
-                  <div className="relative mb-4">
-                    <Key className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500" size={20} />
-                    <input
-                      type="text"
-                      value={accessCode}
-                      onChange={(e) => setAccessCode(e.target.value)}
-                      placeholder="Entrez votre code..."
-                      className="w-full bg-black/50 border border-white/10 text-white pl-12 pr-4 py-4 rounded-xl focus:border-blue-500 outline-none transition font-mono"
-                    />
-                  </div>
-                  {accessError && <p className="text-red-500 text-sm font-bold mb-4">{accessError}</p>}
-                  <button type="submit" className="w-full bg-blue-600 text-white font-black uppercase tracking-widest py-4 rounded-xl hover:bg-blue-500 transition shadow-lg shadow-blue-900/50">
-                    Déverrouiller le Système
-                  </button>
-                </form>
+            <div className="flex-1 flex flex-col items-center justify-center h-full p-4 animate-in fade-in duration-500">
+              <div className="text-center mb-10">
+                <Lock size={48} className="text-blue-500 mx-auto mb-4" />
+                <h2 className="text-4xl font-black text-white tracking-tight">Accès Restreint</h2>
+                <p className="text-gray-400 mt-2 text-lg">Le système Xeltis Smart Grid nécessite une licence active.</p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl w-full items-stretch">
+                
+                {/* CARD 1: Access Code */}
+                <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-8 shadow-2xl flex flex-col transition-transform hover:scale-[1.02]">
+                   <h3 className="text-2xl font-bold text-white mb-2 flex items-center"><Key className="mr-3 text-yellow-500"/> J'ai un Code d'Accès</h3>
+                   <p className="text-gray-400 mb-8">Utilisez un code fourni par l'administrateur ou une clé API d'entreprise pour débloquer votre session.</p>
+                   
+                   <form onSubmit={handleAccessSubmit} className="mt-auto">
+                     <input
+                        type="text"
+                        value={accessCode}
+                        onChange={(e) => setAccessCode(e.target.value)}
+                        placeholder="Entrez votre code..."
+                        className="w-full bg-black/50 border border-white/10 text-white p-4 rounded-xl focus:border-yellow-500 outline-none transition font-mono mb-4"
+                      />
+                      {accessError && <p className="text-red-500 text-sm font-bold mb-4">{accessError}</p>}
+                      <button type="submit" className="w-full bg-white/10 text-white font-black uppercase tracking-widest py-4 rounded-xl hover:bg-white/20 transition border border-white/10">
+                        Déverrouiller le Système
+                      </button>
+                   </form>
+                </div>
+
+                {/* CARD 2: Purchase License */}
+                <div className="bg-gradient-to-br from-blue-900/40 to-black/80 backdrop-blur-2xl border border-blue-500/30 rounded-[2rem] p-8 shadow-2xl flex flex-col relative overflow-hidden transition-transform hover:scale-[1.02]">
+                   <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none"><Globe size={150}/></div>
+                   
+                   <h3 className="text-2xl font-bold text-white mb-2 flex items-center"><ShieldCheck className="mr-3 text-blue-400"/> Obtenir une Licence</h3>
+                   <p className="text-gray-300 mb-6">Débloquez l'intelligence géologique par IA, le ciblage minéral global et les rapports JORC automatiques.</p>
+                   
+                   <div className="flex items-end gap-2 mb-8">
+                      <span className="text-5xl font-black text-white tracking-tighter">$199</span>
+                      <span className="text-gray-400 mb-2 font-bold uppercase tracking-widest">/ mois</span>
+                   </div>
+
+                   {/* DYNAMIC CHECKOUT UI */}
+                   {showCheckout === 'ifb' ? (
+                      <form onSubmit={handleIfbPayment} className="space-y-4 mt-auto relative z-10 animate-in fade-in slide-in-from-bottom-4">
+                         <div className="bg-black/40 p-4 rounded-xl border border-blue-500/20">
+                            <input type="text" placeholder="IFB Virtual Card (PAN)" required value={ifbPan} onChange={e => setIfbPan(e.target.value)} className="w-full bg-transparent text-white font-mono text-sm outline-none transition-all mb-4 placeholder-gray-600"/>
+                            <div className="flex gap-4 border-t border-white/5 pt-4">
+                               <input type="text" placeholder="MM/YY" required value={ifbExpiry} onChange={e => setIfbExpiry(e.target.value)} className="w-1/2 bg-transparent text-white font-mono text-sm outline-none transition-all placeholder-gray-600"/>
+                               <input type="text" placeholder="CVV" required value={ifbCvv} onChange={e => setIfbCvv(e.target.value)} className="w-1/2 bg-transparent text-white font-mono text-sm outline-none transition-all placeholder-gray-600"/>
+                            </div>
+                         </div>
+                         
+                         {payMessage && <div className={`text-xs font-bold p-3 rounded-xl border ${payMessage.includes('❌') ? 'bg-red-900/30 text-red-400 border-red-500/30' : 'bg-emerald-900/30 text-emerald-400 border-emerald-500/30'}`}>{payMessage}</div>}
+                         
+                         <div className="flex gap-3 mt-4">
+                           <button type="button" onClick={() => setShowCheckout(false)} className="px-6 py-4 bg-white/5 border border-white/10 text-white rounded-xl font-bold text-sm hover:bg-white/10 transition-colors">Retour</button>
+                           <button type="submit" disabled={isProcessingPay} className="flex-1 py-4 bg-blue-600 text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-blue-500 disabled:opacity-50 transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]">
+                              {isProcessingPay ? <Activity className="animate-spin mx-auto" size={20}/> : 'Confirmer Paiement'}
+                           </button>
+                         </div>
+                      </form>
+                   ) : (
+                      <div className="space-y-4 mt-auto relative z-10">
+                         <button onClick={() => setShowCheckout('ifb')} className="w-full py-4 bg-blue-600/20 border border-blue-500/50 text-blue-400 rounded-xl font-black text-sm uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all flex items-center justify-center gap-3 shadow-[0_0_15px_rgba(37,99,235,0.2)]">
+                            <Zap size={20}/> Payer via IFB Network
+                         </button>
+                         <button onClick={() => showToast("Redirection vers la passerelle Stripe sécurisée...", "success")} className="w-full py-4 bg-white text-black rounded-xl font-black text-sm uppercase tracking-widest hover:bg-gray-200 transition-all flex items-center justify-center gap-3 shadow-xl">
+                            <CreditCard size={20}/> Payer par Carte (Stripe)
+                         </button>
+                      </div>
+                   )}
+                </div>
+
               </div>
             </div>
           ) : (
+            // ==========================================
+            // MAIN SMART GRID MAP APPLICATION (UNLOCKED)
+            // ==========================================
             <div className="max-w-6xl mx-auto bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4 w-full">
               
               <div id="workspace-validation" className={activeWorkspace === 'workspace-validation' ? 'block' : 'hidden'}>
