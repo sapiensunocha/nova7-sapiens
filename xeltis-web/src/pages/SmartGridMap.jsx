@@ -6,7 +6,7 @@ import {
   Globe, Mountain, Building2, Gem, Target, Lock, Key,
   UserCircle, LogOut, BookOpen, Sliders, Upload, HelpCircle,
   ChevronRight, ChevronLeft, Star, CheckCircle, Play, Clock, Check, X,
-  ShieldCheck, Zap, CreditCard // <-- Added new payment icons
+  ShieldCheck, Zap, CreditCard 
 } from 'lucide-react';
 import { requestInstitutionalCertification } from '../services/afrManager';
 
@@ -809,12 +809,13 @@ export default function SmartGridMap() {
       
       tempResults.forEach(r => {
         const d = r.data;
+        
         let mainAnomaly = d.top_economic_anomaly;
         if (!mainAnomaly && d.analysis) {
             mainAnomaly = {
-                lat: r.lat,
-                lng: r.lng,
-                composite_score: 25000000,
+                lat: d.suggested_target ? d.suggested_target.lat : r.lat,
+                lng: d.suggested_target ? d.suggested_target.lng : r.lng,
+                composite_score: d.Recovery_Adjusted_Value_USD || 25000000,
                 result: {
                     Potential: d.analysis.Confidence > 75 ? "High" : (d.analysis.Confidence > 45 ? "Moderate" : "Low"),
                     Confidence: d.analysis.Confidence || 0,
@@ -824,7 +825,7 @@ export default function SmartGridMap() {
                         Estimated_Tonnes: d.analysis.Depth_Estimate?.Estimated_Tonnes || 0,
                         Contained_Amount: (d.analysis.Depth_Estimate?.Estimated_Tonnes || 0) * 1.5 / 31.1
                     },
-                    Operational_Details: { Exploitation_Type: "Open Pit", Estimated_CapEx: "$25 Million", Life_of_Mine_Years: 10 }
+                    Operational_Details: d.analysis.Operational_Details || { Exploitation_Type: "Open Pit", Estimated_CapEx: "$25 Million", Life_of_Mine_Years: 10 }
                 }
             };
         }
@@ -1560,7 +1561,7 @@ export default function SmartGridMap() {
                                   <i className="fas fa-crosshairs mr-2"></i> Launch Field HUD (Mobile)
                                 </Link>
 
-                                <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron_Oxides||0, hydrox: g.Hydroxyl_Alteration||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
+                                <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron||0, hydrox: g.Hydroxyl||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
                                   <i className="fas fa-hammer mr-2"></i> Log Field Results
                                 </button>
 

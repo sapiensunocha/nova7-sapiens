@@ -4,7 +4,9 @@ import time
 import logging
 import requests
 import re
-from supabase import create_client, Client
+import argparse
+import psycopg2
+import psycopg2.extras
 from groq import Groq
 from google import genai
 from google.genai import types
@@ -15,42 +17,59 @@ from ddgs import DDGS
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
 
-SUPABASE_URL = os.getenv('SUPABASE_URL')
-SUPABASE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY') 
+# --- GOOGLE CLOUD SQL CREDENTIALS ---
+DB_HOST = os.getenv('DB_HOST')
+DB_PORT = os.getenv('DB_PORT', '5432')
+DB_NAME = os.getenv('DB_NAME')
+DB_USER = os.getenv('DB_USER')
+DB_PASS = os.getenv('DB_PASS')
+
 GROQ_API_KEY = os.getenv('GROQ_API_KEY')
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 GOOGLE_API_KEY = os.getenv('Google_Custom_Search_API_Key')
 GOOGLE_CX = os.getenv('GOOGLE_CX')
 
-if not SUPABASE_KEY or not SUPABASE_URL:
-    raise ValueError("❌ SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing!")
+if not DB_HOST or not DB_PASS:
+    raise ValueError("❌ Google Cloud DB credentials missing from .env!")
 
-# Setup Clients
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-
+# Setup AI Clients
 groq_client = None
 if GROQ_API_KEY:
     groq_client = Groq(api_key=GROQ_API_KEY)
 
-# Modern Google GenAI Client
 gemini_client = None
 if GEMINI_API_KEY:
     gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 
 # ---------------------------------------------------------
+# DATABASE CONNECTION MANAGER
+# ---------------------------------------------------------
+def get_db_connection():
+    try:
+        conn = psycopg2.connect(
+            host=DB_HOST,
+            port=DB_PORT,
+            database=DB_NAME,
+            user=DB_USER,
+            password=DB_PASS
+        )
+        conn.autocommit = True
+        return conn
+    except Exception as e:
+        logging.error(f"❌ Failed to connect to Google Cloud SQL: {e}")
+        return None
+
+# ---------------------------------------------------------
 # CRAWLER SETTINGS
 # ---------------------------------------------------------
-START_YEAR = 1998 # <--- Resuming exactly where it crashed!
+START_YEAR = 1998 
 END_YEAR = 2026
 MINERALS = "gold copper cobalt diamonds uranium lithium tin tantalum tungsten oil"
 
 GOOGLE_SEARCH_USAGE = 0 
 GOOGLE_SEARCH_LIMIT = 90
 
-# Focused ONLY on DRC for your immediate customers!
-TARGET_COUNTRIES = [
-    "Democratic Republic of Congo"
-]
+TARGET_COUNTRIES = ["Democratic Republic of Congo"]
 
 COUNTRY_LANGS = {
     "Democratic Republic of Congo": "French", "Mali": "French",
@@ -60,12 +79,13 @@ COUNTRY_LANGS = {
     "China": "Chinese"
 }
 
-def get_local_geo_terms(country):
-    lang = COUNTRY_LANGS.get(country, "English")
-    if lang == "French": return "géologie minier"
-    if lang == "Spanish": return "geología minería"
-    if lang == "Portuguese": return "geologia mineração"
-    if lang == "Russian": return "геология месторождение"
+def get_local_geo_terms(location_string):
+    # Check if the location contains known francophone/hispanophone countries
+    loc_lower = location_string.lower()
+    if "congo" in loc_lower or "mali" in loc_lower: return "géologie minier"
+    if "chile" in loc_lower or "peru" in loc_lower or "mexico" in loc_lower: return "geología minería"
+    if "angola" in loc_lower or "brazil" in loc_lower: return "geologia mineração"
+    if "russia" in loc_lower or "kazakhstan" in loc_lower: return "геология месторождение"
     return "geology mining"
 
 # ---------------------------------------------------------
@@ -121,7 +141,6 @@ VALID_COLUMNS = [
 # TIER 4: CUSTOM PYTHON HEURISTIC FALLBACK
 # ---------------------------------------------------------
 def custom_heuristic_extractor(document):
-    # Added string conversion to prevent NoneType crashes
     text = str(document.get('raw_text') or '').lower()
     found_minerals = [m for m in ["gold", "copper", "cobalt", "diamonds", "tin", "zinc", "lithium", "uranium"] if m in text]
     found_rocks = [r for r in ["granite", "basalt", "schist", "quartz", "pegmatite", "kimberlite", "gneiss"] if r in text]
@@ -148,7 +167,6 @@ def custom_heuristic_extractor(document):
 # THE WATERFALL AI EXTRACTION ENGINE
 # ---------------------------------------------------------
 def extract_schema_via_waterfall(document):
-    # FIXED: Safely handling missing titles to prevent crashes
     safe_title = str(document.get('title') or 'Untitled Document')
     logging.info(f"🧠 Extracting data for: {safe_title[:40]}...")
     
@@ -258,8 +276,8 @@ def extract_schema_via_waterfall(document):
 # ---------------------------------------------------------
 # FETCH AND INGEST LOGIC 
 # ---------------------------------------------------------
-def fetch_openalex_reports(country, year, limit=5):
-    query = f"geology {country}"
+def fetch_openalex_reports(location, year, limit=5):
+    query = f"geology {location}"
     url = "https://api.openalex.org/works"
     params = {"search": query, "filter": f"publication_year:{year}", "per-page": limit}
     headers = {"User-Agent": "mailto:mining_ai_platform@xeltis.com"}
@@ -294,22 +312,21 @@ def fetch_openalex_reports(country, year, limit=5):
             break
     return []
 
-def fetch_fallback_web(country, search_type, year=None):
+def fetch_fallback_web(location, search_type, year=None):
     global GOOGLE_SEARCH_USAGE
     
-    local_terms = get_local_geo_terms(country)
+    local_terms = get_local_geo_terms(location)
     minerals = "gold copper cobalt diamonds lithium uranium tin"
     
     if search_type == "ancient":
-        query = f"{country} ancient historical mining {minerals}"
+        query = f"{location} ancient historical mining {minerals}"
         year_to_log = "Ancient Era"
     else:
-        query = f"{country} {local_terms} {minerals} report {year}"
+        query = f"{location} {local_terms} {minerals} report {year}"
         year_to_log = year
         
     documents = []
     
-    # WEB TIER 1: DuckDuckGo 
     try:
         time.sleep(2)
         with DDGS() as ddgs:
@@ -317,7 +334,7 @@ def fetch_fallback_web(country, search_type, year=None):
             for result in results:
                 if len(result.get('body', '')) > 15:
                     documents.append({
-                        "title": result.get('title', f'Report {country} {year_to_log}'),
+                        "title": result.get('title', f'Report {location} {year_to_log}'),
                         "source_url": result.get('href', ''),
                         "publication_year": year if isinstance(year, int) else None, 
                         "authors": ["DDG Web Extraction"], 
@@ -328,7 +345,6 @@ def fetch_fallback_web(country, search_type, year=None):
     except Exception as e:
         logging.warning(f"⚠️ DuckDuckGo failed. Shifting to Google Custom API...")
 
-    # WEB TIER 2: Google Custom Search API
     if GOOGLE_API_KEY and GOOGLE_CX and GOOGLE_SEARCH_USAGE < GOOGLE_SEARCH_LIMIT:
         logging.info(f"🌐 Using Google Custom Search ({GOOGLE_SEARCH_USAGE}/{GOOGLE_SEARCH_LIMIT} used today)")
         url = "https://www.googleapis.com/customsearch/v1"
@@ -347,7 +363,7 @@ def fetch_fallback_web(country, search_type, year=None):
                     snippet = item.get("snippet", "")
                     if len(snippet) > 15:
                         documents.append({
-                            "title": item.get('title', f'Report {country} {year_to_log}'),
+                            "title": item.get('title', f'Report {location} {year_to_log}'),
                             "source_url": item.get('link', ''),
                             "publication_year": year if isinstance(year, int) else None, 
                             "authors": ["Google API Extraction"], 
@@ -358,65 +374,156 @@ def fetch_fallback_web(country, search_type, year=None):
 
     return documents
 
+# ---------------------------------------------------------
+# POSTGRES: INSERTION AND REPORTING LOGIC
+# ---------------------------------------------------------
 def ingest_to_database(structured_data):
     if not structured_data: return
     
     # SANITIZE: Strip hallucinated keys to prevent DB crashes
     sanitized_data = {k: v for k, v in structured_data.items() if k in VALID_COLUMNS}
+    if not sanitized_data: return
+
+    conn = get_db_connection()
+    if not conn: return
     
     try:
-        supabase.table('geo_document_matrix').insert(sanitized_data).execute()
-        logging.info("✅ Inserted row into Database.")
+        keys = []
+        values = []
+        
+        # Serialize arrays to JSON strings so Postgres doesn't panic
+        for k, v in sanitized_data.items():
+            keys.append(k)
+            if isinstance(v, (list, dict)):
+                values.append(json.dumps(v))
+            else:
+                values.append(v)
+                
+        columns_str = ", ".join(keys)
+        placeholders_str = ", ".join(["%s"] * len(keys))
+        
+        insert_query = f"""
+            INSERT INTO geo_document_matrix ({columns_str}) 
+            VALUES ({placeholders_str})
+        """
+        
+        with conn.cursor() as cur:
+            cur.execute(insert_query, values)
+            
+        logging.info("✅ Inserted row into Google Cloud SQL.")
     except Exception as e:
         logging.error(f"❌ DB Insert Failed: {e}")
+    finally:
+        conn.close()
 
 def print_database_completeness_report(country, year):
     logging.info(f"\n========== CHECKPOINT: {country} ({year}) ==========")
+    conn = get_db_connection()
+    if not conn: return
+    
     try:
-        total_res = supabase.table('geo_document_matrix').select("doc_id", count="exact").limit(1).execute()
-        total_rows = total_res.count
-        logging.info(f"TOTAL ROWS IN DATABASE SO FAR: {total_rows}")
-        
-        report = supabase.rpc('get_column_completeness').execute()
-        for row in report.data:
-            col_name = row['column_name']
-            count = row['non_null_count']
-            if count > 0: 
-                percentage = (count / total_rows) * 100
-                logging.info(f"   - {col_name.ljust(35)}: {count} rows ({percentage:.1f}%)")
+        with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cur:
+            # 1. Get Total Rows
+            cur.execute("SELECT count(*) FROM geo_document_matrix;")
+            total_rows = cur.fetchone()[0]
+            logging.info(f"TOTAL ROWS IN DATABASE SO FAR: {total_rows}")
+            
+            if total_rows == 0:
+                return
+                
+            # 2. Check Completeness for the most important columns
+            columns_to_check = [
+                "title", "source_url", "country", "rock_types_lithology", 
+                "major_fault_presence", "minerals_present"
+            ]
+            
+            # Construct a dynamic query to check non-nulls for these columns
+            selects = [f"count({col}) as {col}_count" for col in columns_to_check]
+            query = f"SELECT {', '.join(selects)} FROM geo_document_matrix;"
+            
+            cur.execute(query)
+            counts = cur.fetchone()
+            
+            for col in columns_to_check:
+                count = counts[f"{col}_count"]
+                if count > 0: 
+                    percentage = (count / total_rows) * 100
+                    logging.info(f"   - {col.ljust(35)}: {count} rows ({percentage:.1f}%)")
+                    
     except Exception as e:
-        pass
+        logging.warning(f"⚠️ Could not generate completeness report (Table might be empty/missing): {e}")
+    finally:
+        conn.close()
     logging.info("========================================================\n")
 
+
+# ---------------------------------------------------------
+# EXECUTION ROUTER
+# ---------------------------------------------------------
 if __name__ == "__main__":
-    logging.info(f"🚀 INITIATING DUAL-WATERFALL CRAWL FOR {TARGET_COUNTRIES[0].upper()} ({START_YEAR}-{END_YEAR})")
-    
-    for country in TARGET_COUNTRIES:
+    parser = argparse.ArgumentParser(description="Xeltis Global Ingestor")
+    parser.add_argument("--target", type=str, help="Surgical strike target (e.g., 'Katanga, DRC')")
+    args = parser.parse_args()
+
+    if args.target:
+        # ==========================================================
+        # MODE 1: SURGICAL STRIKE (Triggered by gold.py dynamically)
+        # ==========================================================
+        location = args.target
+        logging.info(f"\n🎯 SURGICAL STRIKE INITIATED FOR: {location}")
         
-        # Only run the Ancient script if we are starting fresh at 1980
-        if START_YEAR == 1980:
-            logging.info(f"\n📜 Scanning 2000-Year Ancient Archeomining History for: {country}")
-            ancient_docs = fetch_fallback_web(country, search_type="ancient")
-            for index, doc in enumerate(ancient_docs):
+        # 1. Fast sweep of ancient history
+        logging.info(f"📜 Scanning Ancient Archeomining History for: {location}")
+        ancient_docs = fetch_fallback_web(location, search_type="ancient")
+        for doc in ancient_docs:
+            json_data = extract_schema_via_waterfall(doc)
+            ingest_to_database(json_data)
+            time.sleep(1)
+
+        # 2. Fast sweep of the last decade (2015-2026) to rapidly populate the DB
+        for year in range(2015, 2027):
+            logging.info(f"📍 Targeting: {location} | 📅 Year: {year}")
+            docs = fetch_openalex_reports(location, year, limit=5)
+            if not docs: 
+                docs = fetch_fallback_web(location, search_type="modern", year=year)
+            
+            for doc in docs:
                 json_data = extract_schema_via_waterfall(doc)
                 ingest_to_database(json_data)
-                time.sleep(1.5)
-            
-        for year in range(START_YEAR, END_YEAR + 1):
-            logging.info(f"\n📍 Targeting: {country} | 📅 Year: {year}")
-            
-            docs = fetch_openalex_reports(country, year, limit=10)
-            if not docs: 
-                docs = fetch_fallback_web(country, search_type="modern", year=year)
-            if not docs: 
-                logging.info(f"⏭️ No data found at all for {country} in {year}. Skipping.")
-                continue
+                time.sleep(1)
                 
-            for index, doc in enumerate(docs):
-                json_data = extract_schema_via_waterfall(doc)
-                ingest_to_database(json_data)
-                time.sleep(1.5) 
+        logging.info(f"✅ SURGICAL STRIKE COMPLETE FOR {location}. Database updated.")
+        
+    else:
+        # ==========================================================
+        # MODE 2: GLOBAL 6-DAY CYCLE (Standard operation)
+        # ==========================================================
+        logging.info(f"🚀 INITIATING DUAL-WATERFALL CRAWL FOR {TARGET_COUNTRIES[0].upper()} ({START_YEAR}-{END_YEAR})")
+        
+        for country in TARGET_COUNTRIES:
+            if START_YEAR == 1980:
+                logging.info(f"\n📜 Scanning 2000-Year Ancient Archeomining History for: {country}")
+                ancient_docs = fetch_fallback_web(country, search_type="ancient")
+                for index, doc in enumerate(ancient_docs):
+                    json_data = extract_schema_via_waterfall(doc)
+                    ingest_to_database(json_data)
+                    time.sleep(1.5)
                 
-            print_database_completeness_report(country, year)
-            
-    logging.info("✅ DRC CRAWL COMPLETE.")
+            for year in range(START_YEAR, END_YEAR + 1):
+                logging.info(f"\n📍 Targeting: {country} | 📅 Year: {year}")
+                
+                docs = fetch_openalex_reports(country, year, limit=10)
+                if not docs: 
+                    docs = fetch_fallback_web(country, search_type="modern", year=year)
+                if not docs: 
+                    logging.info(f"⏭️ No data found at all for {country} in {year}. Skipping.")
+                    continue
+                    
+                for index, doc in enumerate(docs):
+                    json_data = extract_schema_via_waterfall(doc)
+                    ingest_to_database(json_data)
+                    time.sleep(1.5) 
+                    
+                print_database_completeness_report(country, year)
+                
+        logging.info("✅ GLOBAL CRAWL COMPLETE.")

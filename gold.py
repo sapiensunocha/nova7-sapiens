@@ -12,7 +12,10 @@ import base64
 import PyPDF2
 import pandas as pd
 import docx
-from supabase import create_client, Client
+import psycopg2
+import psycopg2.extras
+import subprocess
+import sys
 from groq import Groq
 from dotenv import load_dotenv 
 
@@ -33,8 +36,13 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 app = Blueprint('gold', __name__)
 
 GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
-SUPABASE_URL = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
-SUPABASE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY') 
+
+# --- GOOGLE CLOUD SQL CREDENTIALS ---
+DB_HOST = os.getenv('DB_HOST')
+DB_PORT = os.getenv('DB_PORT', '5432')
+DB_NAME = os.getenv('DB_NAME')
+DB_USER = os.getenv('DB_USER')
+DB_PASS = os.getenv('DB_PASS')
 
 if not GROQ_API_KEY:
     logging.warning("⚠️ GROQ_API_KEY not found! AI will use fallback logic.")
@@ -63,12 +71,21 @@ try:
 except Exception as e:
     logging.critical(f"❌ Failed to initialize Earth Engine: {e}")
 
-# SUPABASE INIT
-try:
-    supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-    logging.info("✅ Supabase client initialized successfully")
-except Exception as e:
-    logging.error(f"❌ Supabase init failed: {e}")
+# POSTGRES DB CONNECTION MANAGER
+def get_db_connection():
+    try:
+        conn = psycopg2.connect(
+            host=DB_HOST,
+            port=DB_PORT,
+            database=DB_NAME,
+            user=DB_USER,
+            password=DB_PASS
+        )
+        conn.autocommit = True
+        return conn
+    except Exception as e:
+        logging.error(f"❌ Failed to connect to Google Cloud SQL: {e}")
+        return None
 
 # INITIALIZE CONSENSUS ENGINE
 try:
@@ -79,10 +96,11 @@ except Exception as e:
     engine = None
 
 # -------------------------------
-# 1. SURGICAL SPATIAL DATABASE QUERY
+# 1. SURGICAL SPATIAL DATABASE QUERY (WITH AUTO-HEALING TRIGGER)
 # -------------------------------
 def get_spatial_db_context(lat, lng, mineral):
     try:
+        # 1. Reverse Geocode via OpenStreetMap
         url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}"
         headers = {'User-Agent': 'Xeltis-AI-Geologist/1.0'}
         res = requests.get(url, headers=headers, timeout=5).json()
@@ -96,27 +114,73 @@ def get_spatial_db_context(lat, lng, mineral):
             
         location_string = f"{region}, {country}" if region else country
 
-        query = supabase.table('geo_document_matrix').select('title, deposit_model_type, average_grade, estimated_ore_tonnage, raw_text_content, geological_formation_name, rock_types_lithology')
-        query = query.or_(f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%")
-        
-        if region:
-            query = query.or_(f"region_province.ilike.%{region}%,raw_text_content.ilike.%{region}%")
-        else:
-            query = query.ilike('country', f'%{country}%')
-
-        response = query.order('publication_date', desc=True).limit(5).execute()
-        records = response.data
-        
-        if not records and country:
-            logging.warning(f"⚠️ No DB records for {region}. FALLBACK: Searching entire {country}...")
-            fallback_query = supabase.table('geo_document_matrix').select('title, deposit_model_type, average_grade, estimated_ore_tonnage, raw_text_content, geological_formation_name, rock_types_lithology')
-            fallback_query = fallback_query.or_(f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%")
-            fallback_query = fallback_query.ilike('country', f'%{country}%')
-            records = fallback_query.order('publication_date', desc=True).limit(5).execute().data
-
-        if not records:
-            return location_string, "No specific historical data found for this region."
+        # 2. Query Google Cloud SQL using pure Postgres SQL
+        conn = get_db_connection()
+        if not conn:
+            return location_string, "Database connection offline."
             
+        records = []
+        try:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                mineral_term = f"%{mineral}%"
+                
+                if region:
+                    region_term = f"%{region}%"
+                    query = """
+                        SELECT title, deposit_model_type, average_grade, estimated_ore_tonnage, 
+                               raw_text_content, geological_formation_name, rock_types_lithology
+                        FROM geo_document_matrix
+                        WHERE (primary_commodity ILIKE %s OR raw_text_content ILIKE %s)
+                          AND (region_province ILIKE %s OR raw_text_content ILIKE %s)
+                        ORDER BY publication_date DESC NULLS LAST
+                        LIMIT 5
+                    """
+                    cur.execute(query, (mineral_term, mineral_term, region_term, region_term))
+                else:
+                    country_term = f"%{country}%"
+                    query = """
+                        SELECT title, deposit_model_type, average_grade, estimated_ore_tonnage, 
+                               raw_text_content, geological_formation_name, rock_types_lithology
+                        FROM geo_document_matrix
+                        WHERE (primary_commodity ILIKE %s OR raw_text_content ILIKE %s)
+                          AND country ILIKE %s
+                        ORDER BY publication_date DESC NULLS LAST
+                        LIMIT 5
+                    """
+                    cur.execute(query, (mineral_term, mineral_term, country_term))
+                
+                records = cur.fetchall()
+
+                # Fallback to entire country if region specific fails
+                if not records and country:
+                    logging.warning(f"⚠️ No DB records for {region}. FALLBACK: Searching entire {country}...")
+                    country_term = f"%{country}%"
+                    fallback_query = """
+                        SELECT title, deposit_model_type, average_grade, estimated_ore_tonnage, 
+                               raw_text_content, geological_formation_name, rock_types_lithology
+                        FROM geo_document_matrix
+                        WHERE (primary_commodity ILIKE %s OR raw_text_content ILIKE %s)
+                          AND country ILIKE %s
+                        ORDER BY publication_date DESC NULLS LAST
+                        LIMIT 5
+                    """
+                    cur.execute(fallback_query, (mineral_term, mineral_term, country_term))
+                    records = cur.fetchall()
+        finally:
+            conn.close()
+
+        # 3. THE SELF-HEALING TRIGGER
+        if not records:
+            logging.info(f"🚨 DB is empty for {location_string}. Triggering background Surgical Strike mining...")
+            try:
+                # Launch ingestor silently without freezing the user's web experience
+                subprocess.Popen([sys.executable, "global_ingestor.py", "--target", location_string])
+            except Exception as e:
+                logging.error(f"❌ Failed to trigger global_ingestor.py: {e}")
+                
+            return location_string, "No specific historical data found for this region. A background extraction has been triggered to populate this area for future queries."
+            
+        # 4. Format Context String (If records are found)
         context = f"--- XELTIS MATRIX HISTORICAL DATA FOR {location_string.upper()} ---\n"
         for r in records:
             context += f"• Report: {r.get('title')}\n"
@@ -134,7 +198,6 @@ def get_spatial_db_context(lat, lng, mineral):
 # 2. LIVE WEB INTELLIGENCE (GOOGLE SEARCH)
 # -------------------------------
 def fetch_live_web_context(mineral, location_name):
-    """Scrapes Google for live context if DB is empty or to augment existing data."""
     if not search:
         return ""
     
@@ -433,7 +496,7 @@ def analyze_target():
         calibration = data.get("calibration", {}) 
         user_advanced_data = data.get("advanced_data", "").strip()
         
-        # 1. Supabase Context
+        # 1. Supabase Context (NOW GOOGLE CLOUD SQL)
         location_name, db_context = get_spatial_db_context(lat, lng, target_mineral)
 
         # 2. Live Google Search Context
@@ -538,7 +601,6 @@ def extract_file_coords():
         is_image = False
         base64_image = ""
 
-        # --- PARSE BASED ON FILE TYPE ---
         if ext == 'pdf':
             pdf_reader = PyPDF2.PdfReader(io.BytesIO(file_bytes))
             for page in pdf_reader.pages:
@@ -557,7 +619,6 @@ def extract_file_coords():
         else:
             return jsonify({"error": f"Unsupported file format: {ext}"}), 400
 
-        # --- BUILD AI PROMPT ---
         prompt = """
         You are an elite geospatial data extractor. 
         Extract ALL geographic coordinates (Latitude and Longitude) from this document or image.
@@ -569,7 +630,6 @@ def extract_file_coords():
         3. Format exactly like this: [{"lat": -2.324, "lng": 28.883}]
         """
 
-        # --- SEND TO AI (TEXT VS VISION) ---
         if is_image:
             messages = [{
                 "role": "user",
@@ -596,7 +656,6 @@ def extract_file_coords():
             )
             logging.info("📄 Processed coordinate extraction via Text AI.")
 
-        # --- CLEAN AND RETURN JSON ---
         raw_response = response.choices[0].message.content.strip()
         clean_json = re.sub(r'```json\n|\n```|```', '', raw_response).strip()
         coordinates = json.loads(clean_json)
@@ -611,6 +670,7 @@ def extract_file_coords():
         logging.error(f"❌ Extraction Error: {e}")
         return jsonify({"error": str(e)}), 500
 
+
 # -------------------------------
 # 8. METHODOLOGY EVALUATION (PEER REVIEW) API
 # -------------------------------
@@ -618,14 +678,93 @@ def extract_file_coords():
 def submit_evaluation():
     try:
         data = request.json
-        supabase.table('methodology_evaluations').insert({
-            "user_email": data.get("user", "anonymous"),
-            "rating": data.get("rating", 0),
-            "feedback": data.get("feedback", ""),
-            "feature_suggestion": data.get("suggestion", "")
-        }).execute()
+        conn = get_db_connection()
+        
+        if conn:
+            try:
+                with conn.cursor() as cur:
+                    # Auto-create the table if it doesn't exist yet
+                    cur.execute("""
+                        CREATE TABLE IF NOT EXISTS methodology_evaluations (
+                            id SERIAL PRIMARY KEY,
+                            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                            user_email TEXT,
+                            rating INTEGER,
+                            feedback TEXT,
+                            feature_suggestion TEXT
+                        )
+                    """)
+                    
+                    cur.execute("""
+                        INSERT INTO methodology_evaluations (user_email, rating, feedback, feature_suggestion)
+                        VALUES (%s, %s, %s, %s)
+                    """, (
+                        data.get("user", "anonymous"),
+                        data.get("rating", 0),
+                        data.get("feedback", ""),
+                        data.get("suggestion", "")
+                    ))
+            finally:
+                conn.close()
+                
         logging.info(f"✅ New Peer Review Submitted by {data.get('user')}")
         return jsonify({"success": True})
     except Exception as e:
         logging.error(f"❌ Evaluation Submit Error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+# -------------------------------
+# 9. FIELD DATA LOGGING (FEEDBACK) API
+# -------------------------------
+@app.route('/api/submit_feedback', methods=['POST'])
+def submit_feedback():
+    try:
+        data = request.json
+        conn = get_db_connection()
+        
+        if conn:
+            try:
+                with conn.cursor() as cur:
+                    # Auto-create the table for field logs
+                    cur.execute("""
+                        CREATE TABLE IF NOT EXISTS field_ground_truth (
+                            id SERIAL PRIMARY KEY,
+                            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                            user_email TEXT,
+                            target_mineral TEXT,
+                            lat DOUBLE PRECISION,
+                            lng DOUBLE PRECISION,
+                            ai_confidence DOUBLE PRECISION,
+                            iron_index DOUBLE PRECISION,
+                            hydroxyl_index DOUBLE PRECISION,
+                            actual_finding TEXT,
+                            actual_grade TEXT,
+                            depth_drilled TEXT
+                        )
+                    """)
+                    
+                    cur.execute("""
+                        INSERT INTO field_ground_truth 
+                        (user_email, target_mineral, lat, lng, ai_confidence, iron_index, hydroxyl_index, actual_finding, actual_grade, depth_drilled)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """, (
+                        data.get("user_email", "anonymous"),
+                        data.get("target_mineral", ""),
+                        data.get("lat", 0),
+                        data.get("lng", 0),
+                        data.get("conf", 0),
+                        data.get("iron", 0),
+                        data.get("hydrox", 0),
+                        data.get("finding", ""),
+                        data.get("grade", ""),
+                        data.get("depth", "")
+                    ))
+            finally:
+                conn.close()
+                
+        logging.info(f"✅ Field Data Logged for {data.get('target_mineral')} at {data.get('lat')}, {data.get('lng')}")
+        return jsonify({"success": True})
+    except Exception as e:
+        logging.error(f"❌ Feedback Submit Error: {e}")
         return jsonify({"error": str(e)}), 500
