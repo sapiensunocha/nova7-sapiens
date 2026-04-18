@@ -12,7 +12,7 @@ import { requestInstitutionalCertification } from '../services/afrManager';
 
 import JORCReport from './JORC';
 
-const API_URL = '/api';
+const API_URL = 'https://nova7-backend-986524078856.us-central1.run.app/api';
 
 const baseMaps = {
   satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
