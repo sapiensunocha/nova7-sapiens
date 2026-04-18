@@ -8,8 +8,12 @@ import {
 export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
+  
+  // 🟢 FIX: Generate the random hash ONCE during state initialization to keep it pure
+  const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
+  
   const [reportData, setReportData] = useState(null);
-  const [cadastreData, setCadastreData] = useState(null); // 🟢 NEW STATE FOR MICA
+  const [cadastreData, setCadastreData] = useState(null); 
   
   const lineChartRef = useRef(null);
   const radarChartRef = useRef(null);
@@ -24,14 +28,14 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
   const handleGenerate = async () => {
     setStep('generating');
     try {
-      // 🟢 PARALLEL FETCH: Call both the JORC engine and the MICA Cadastre engine at the same time
+      // 🟢 FIX: Use Absolute URLs to point directly to Google Cloud!
       const [jorcResponse, cadastreResponse] = await Promise.all([
-        fetch('/api/generate_jorc_report', {
+        fetch('https://nova7-backend-986524078856.us-central1.run.app/api/generate_jorc_report', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lat, lng, mineral })
         }),
-        fetch('/api/cadastre', {
+        fetch('https://nova7-backend-986524078856.us-central1.run.app/api/cadastre', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lat, lng, country: "DRC" })
@@ -45,7 +49,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
       
       setReportData(jData);
       
-      // If Cadastre fails, we don't want it to crash the whole report, so we check if it exists
+      // If Cadastre fails, we don't want it to crash the whole report
       if (cData && cData.cadastre_status) {
         setCadastreData(cData.cadastre_status);
       }
@@ -53,7 +57,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
       setStep('report');
     } catch (err) {
       console.error(err);
-      alert("Error generating report. Ensure master python backend (Port 5003) is running.");
+      alert("Error generating report. Ensure master python backend is running.");
       setStep('setup');
     }
   };
@@ -429,9 +433,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
                 </div>
               </div>
 
-              {/* Legal Hash */}
+              {/* 🟢 FIX: Call the pure state variable instead of Math.random() */}
               <div className="text-left lg:text-right">
-                <p className="text-xs text-gray-500 font-mono mb-2">Algorithm Hash: 0x{Math.random().toString(16).slice(2, 12).toUpperCase()}</p>
+                <p className="text-xs text-gray-500 font-mono mb-2">Algorithm Hash: 0x{reportHash}</p>
                 <p className="text-xs text-gray-600 font-mono">Generated on {reportDate} • Confidential</p>
                 <p className="text-blue-400 font-bold text-xs mt-1">With blockchain certification + AI model training</p>
               </div>
