@@ -1,3 +1,4 @@
+# jorc_reporter.py
 import os
 import json
 import time
@@ -5,8 +6,7 @@ import logging
 import requests
 import random
 import re
-from flask import Flask, request, jsonify
-from flask_cors import CORS
+from flask import Blueprint, request, jsonify
 from supabase import create_client, Client
 import ee
 from dotenv import load_dotenv
@@ -21,8 +21,9 @@ SUPABASE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY')
 GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-app = Flask(__name__)
-CORS(app)
+
+# --- THE FIX: Converted to Blueprint, removed flask_cors ---
+app = Blueprint('jorc', __name__)
 
 # 2. EARTH ENGINE INIT
 try:
@@ -198,6 +199,3 @@ def generate_jorc_report():
             "geochem_proxies": geochem_data
         }
     })
-
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5002)

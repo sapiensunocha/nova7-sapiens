@@ -1,7 +1,6 @@
 import os
 import logging
 from flask import Flask, jsonify, request
-from flask_cors import CORS
 from dotenv import load_dotenv
 
 # Set up logging
@@ -13,15 +12,42 @@ load_dotenv()
 # 1. Create the ONE Master App
 app = Flask(__name__)
 
-# 2. ROBUST CORS CONFIGURATION
-# This explicitly allows your React Frontend (5173) to talk to this backend (5003)
-CORS(app, resources={
-    r"/api/*": {
-        "origins": ["http://localhost:5173", "http://127.0.0.1:5173"],
-        "methods": ["GET", "POST", "OPTIONS"],
-        "allow_headers": ["Content-Type", "Authorization"]
-    }
-})
+# =====================================================================
+# 🛡️ EXPLICIT DOMAIN CORS OVERRIDE 🛡️
+# =====================================================================
+ALLOWED_ORIGINS = [
+    "https://app.xeltis.org",
+    "https://web-production-86bdc.up.railway.app",
+    "http://localhost:5173",
+    "http://localhost:8080"
+]
+
+def apply_cors_headers(headers, origin):
+    # If the request comes from our whitelist, explicitly grant it access.
+    if origin in ALLOWED_ORIGINS:
+        headers['Access-Control-Allow-Origin'] = origin
+    else:
+        headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0] # Safe fallback
+        
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With, Accept'
+    headers['Access-Control-Allow-Credentials'] = 'true'
+    return headers
+
+@app.before_request
+def handle_preflight():
+    # Instantly intercept the browser's "OPTIONS" scout request
+    if request.method == "OPTIONS":
+        res = Flask.response_class()
+        apply_cors_headers(res.headers, request.headers.get('Origin'))
+        return res, 200
+
+@app.after_request
+def add_cors_headers(response):
+    # Staple the exact same headers to the final outgoing response
+    apply_cors_headers(response.headers, request.headers.get('Origin'))
+    return response
+# =====================================================================
 
 # 3. Import all independent engines
 try:
@@ -37,7 +63,7 @@ try:
     from mica_cadastre import app as mica_app
     from stockpile_api import app as stockpile_app         
     from mineral_analysis import app as mineral_app        
-    from master_engine import app as master_engine_app     # 🟠 ADDED MASTER OMNI-ENGINE IMPORT
+    from master_engine import app as master_engine_app     
 except ImportError as e:
     logger.error(f"❌ Failed to import an engine: {e}")
 
@@ -50,11 +76,7 @@ def merge_apps(master, sub, name_prefix):
     else:
         for rule in sub.url_map.iter_rules():
             if rule.endpoint != 'static':
-                # Ensure methods is a list and includes OPTIONS for CORS
                 methods = list(rule.methods) if rule.methods else ["GET"]
-                if "OPTIONS" not in methods:
-                    methods.append("OPTIONS")
-                
                 master.add_url_rule(
                     rule.rule, 
                     endpoint=f"{name_prefix}_{rule.endpoint}", 
@@ -76,7 +98,7 @@ engines = [
     (mica_app, "mica"),
     (stockpile_app, "stockpile"),  
     (mineral_app, "mineral"),       
-    (master_engine_app, "omni_master")  # 🟠 ADDED TO MASTER ENGINE COMBINE LIST
+    (master_engine_app, "omni_master")
 ]
 
 for engine_app, prefix in engines:
@@ -85,29 +107,17 @@ for engine_app, prefix in engines:
     except Exception as e:
         logger.error(f"⚠️ Could not merge {prefix}: {e}")
 
-# Global Preflight Handler (Double-Layer Security for CORS)
-@app.route('/api/<path:path>', methods=['OPTIONS'])
-def handle_options(path):
-    return jsonify({"status": "ok"}), 200
-
 @app.route('/')
 def health_check():
     return {
-        "status": "Xeltis Master Engine Online", 
+        "status": "Xeltis Master Engine Online (Google Cloud Run)", 
         "engines_active": len(engines),
-        "port_assigned": 5003
+        "cloud_ready": True
     }
 
 # -------------------------------------------------------------
 # 6. EXECUTION BLOCK
 # -------------------------------------------------------------
 if __name__ == '__main__':
-    target_port = 5003
-    
-    print("\n" + "="*50)
-    print(f"🚀 XELTIS MASTER SERVER STARTING")
-    print(f"📡 TARGET PORT: {target_port}")
-    print(f"🛠️  MAP COMPONENT EXPECTS: http://localhost:{target_port}/api/property_intelligence")
-    print("="*50 + "\n")
-    
-    app.run(host='0.0.0.0', port=target_port, debug=True, use_reloader=False)
+    target_port = int(os.environ.get("PORT", 8080))
+    app.run(host='0.0.0.0', port=target_port, debug=False, use_reloader=False)

@@ -19,7 +19,6 @@ import sys
 from groq import Groq
 from dotenv import load_dotenv 
 
-# Import Google Search for Live Web Augmentation
 try:
     from googlesearch import search
 except ImportError:
@@ -28,16 +27,13 @@ except ImportError:
 
 from consensus_engine import ConsensusEngine
 
-# 1. INIT ENV & LOGGING
 load_dotenv() 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-# --- THIS IS THE FIX: IT IS NOW A BLUEPRINT ---
 app = Blueprint('gold', __name__)
 
 GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
 
-# --- GOOGLE CLOUD SQL CREDENTIALS ---
 DB_HOST = os.getenv('DB_HOST')
 DB_PORT = os.getenv('DB_PORT', '5432')
 DB_NAME = os.getenv('DB_NAME')
@@ -55,7 +51,6 @@ else:
         logging.error(f"❌ Failed to initialize Groq: {e}")
         ai_client = None
 
-# EARTH ENGINE INIT
 try:
     ee_credentials_json_string = os.getenv('EE_CREDENTIALS')
     if not ee_credentials_json_string:
@@ -71,7 +66,6 @@ try:
 except Exception as e:
     logging.critical(f"❌ Failed to initialize Earth Engine: {e}")
 
-# POSTGRES DB CONNECTION MANAGER
 def get_db_connection():
     try:
         conn = psycopg2.connect(
@@ -87,7 +81,6 @@ def get_db_connection():
         logging.error(f"❌ Failed to connect to Google Cloud SQL: {e}")
         return None
 
-# INITIALIZE CONSENSUS ENGINE
 try:
     engine = ConsensusEngine()
     logging.info("✅ Board of AI Experts (Consensus Engine) initialized")
@@ -95,12 +88,8 @@ except Exception as e:
     logging.error(f"❌ Consensus Engine init failed: {e}")
     engine = None
 
-# -------------------------------
-# 1. SURGICAL SPATIAL DATABASE QUERY (WITH AUTO-HEALING TRIGGER)
-# -------------------------------
 def get_spatial_db_context(lat, lng, mineral):
     try:
-        # 1. Reverse Geocode via OpenStreetMap
         url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}"
         headers = {'User-Agent': 'Xeltis-AI-Geologist/1.0'}
         res = requests.get(url, headers=headers, timeout=5).json()
@@ -114,7 +103,6 @@ def get_spatial_db_context(lat, lng, mineral):
             
         location_string = f"{region}, {country}" if region else country
 
-        # 2. Query Google Cloud SQL using pure Postgres SQL
         conn = get_db_connection()
         if not conn:
             return location_string, "Database connection offline."
@@ -151,7 +139,6 @@ def get_spatial_db_context(lat, lng, mineral):
                 
                 records = cur.fetchall()
 
-                # Fallback to entire country if region specific fails
                 if not records and country:
                     logging.warning(f"⚠️ No DB records for {region}. FALLBACK: Searching entire {country}...")
                     country_term = f"%{country}%"
@@ -169,18 +156,15 @@ def get_spatial_db_context(lat, lng, mineral):
         finally:
             conn.close()
 
-        # 3. THE SELF-HEALING TRIGGER
         if not records:
             logging.info(f"🚨 DB is empty for {location_string}. Triggering background Surgical Strike mining...")
             try:
-                # Launch ingestor silently without freezing the user's web experience
                 subprocess.Popen([sys.executable, "global_ingestor.py", "--target", location_string])
             except Exception as e:
                 logging.error(f"❌ Failed to trigger global_ingestor.py: {e}")
                 
             return location_string, "No specific historical data found for this region. A background extraction has been triggered to populate this area for future queries."
             
-        # 4. Format Context String (If records are found)
         context = f"--- XELTIS MATRIX HISTORICAL DATA FOR {location_string.upper()} ---\n"
         for r in records:
             context += f"• Report: {r.get('title')}\n"
@@ -193,10 +177,6 @@ def get_spatial_db_context(lat, lng, mineral):
     except Exception as e:
         return "Unknown Region", str(e)
 
-
-# -------------------------------
-# 2. LIVE WEB INTELLIGENCE (GOOGLE SEARCH)
-# -------------------------------
 def fetch_live_web_context(mineral, location_name):
     if not search:
         return ""
@@ -220,13 +200,9 @@ def fetch_live_web_context(mineral, location_name):
         logging.warning(f"⚠️ Live Web Search Failed: {e}")
         return ""
 
-
-# -------------------------------
-# 3. REAL GOOGLE EARTH ENGINE TILE SERVER
-# -------------------------------
 EE_TILE_CACHE = {}
 
-@app.route('/api/gee_tiles/<layer_mode>/<int:z>/<int:x>/<int:y>')
+@app.route('/api/gee_tiles/<layer_mode>/<int:z>/<int:x>/<int:y>', methods=['GET'])
 def serve_gee_tile(layer_mode, z, x, y):
     try:
         lat = request.args.get('lat', type=float, default=-2.3)
@@ -273,10 +249,6 @@ def serve_gee_tile(layer_mode, z, x, y):
         logging.error(f"GEE Tile Error: {e}")
         return redirect("https://upload.wikimedia.org/wikipedia/commons/c/ce/Transparent.gif")
 
-
-# -------------------------------
-# 4. INTERACTIVE MAP AI CHAT (OLLAMA)
-# -------------------------------
 @app.route('/api/chat_map', methods=['POST'])
 def chat_map():
     try:
@@ -336,10 +308,6 @@ def chat_map():
     except Exception as e:
         return jsonify({"answer": f"<p>Error: {str(e)}</p>", "sampling_points": []})
 
-
-# -------------------------------
-# 5. INFRASTRUCTURE & SOCIAL IMPACT API
-# -------------------------------
 @app.route('/api/workspace/infrastructure', methods=['POST'])
 def fetch_infrastructure():
     try:
@@ -371,10 +339,6 @@ def fetch_infrastructure():
         logging.error(f"Infrastructure API Error: {e}")
         return jsonify({"error": str(e)}), 500
 
-
-# -------------------------------
-# 6. MAIN ANALYSIS PIPELINE (MCDA TUNED + ETALON + DEPTH LOGIC)
-# -------------------------------
 def get_aoi(lat, lng, size_km=2.5):
     return ee.Geometry.Point([lng, lat]).buffer(size_km * 500).bounds()
 
@@ -496,13 +460,9 @@ def analyze_target():
         calibration = data.get("calibration", {}) 
         user_advanced_data = data.get("advanced_data", "").strip()
         
-        # 1. Supabase Context (NOW GOOGLE CLOUD SQL)
         location_name, db_context = get_spatial_db_context(lat, lng, target_mineral)
-
-        # 2. Live Google Search Context
         web_context = fetch_live_web_context(target_mineral, location_name)
         
-        # 3. Fusion of Contexts
         master_context = db_context + "\n"
         
         if web_context:
@@ -517,7 +477,6 @@ def analyze_target():
         satellite_analysis = assess_mineral_potential(stats, target_mineral, deposit_type, calibration)
         project_value = satellite_analysis.get("Value_USD", 0)
         
-        # 🌟 Calculate precise Hotspot Coordinate
         iron_val = float(stats.get("Iron_Oxide_Index", 0.1) or 0.1)
         struct_val = float(stats.get("Structural_Complexity", 0) or 0)
         
@@ -578,14 +537,8 @@ def analyze_target():
         logging.error(f"❌ Server Error: {e}")
         return jsonify({"error": str(e)}), 500
 
-# -------------------------------------------------------------------
-# 7. UNIVERSAL OMNI-PARSER (PDF, DOCX, EXCEL, CSV, IMAGES)
-# -------------------------------------------------------------------
-@app.route('/api/extract_file_coords', methods=['POST', 'OPTIONS'])
+@app.route('/api/extract_file_coords', methods=['POST'])
 def extract_file_coords():
-    if request.method == 'OPTIONS':
-        return jsonify({"status": "ok"}), 200
-
     if 'file' not in request.files:
         return jsonify({"error": "No file uploaded"}), 400
         
@@ -665,15 +618,11 @@ def extract_file_coords():
 
     except json.JSONDecodeError:
         logging.error(f"❌ AI failed to format JSON.")
-        return jsonify({"error": "AI could not format coordinates properly. Ensure the file contains clear coordinates."}), 500
+        return jsonify({"error": "AI could not format coordinates properly."}), 500
     except Exception as e:
         logging.error(f"❌ Extraction Error: {e}")
         return jsonify({"error": str(e)}), 500
 
-
-# -------------------------------
-# 8. METHODOLOGY EVALUATION (PEER REVIEW) API
-# -------------------------------
 @app.route('/api/submit_evaluation', methods=['POST'])
 def submit_evaluation():
     try:
@@ -683,7 +632,6 @@ def submit_evaluation():
         if conn:
             try:
                 with conn.cursor() as cur:
-                    # Auto-create the table if it doesn't exist yet
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS methodology_evaluations (
                             id SERIAL PRIMARY KEY,
@@ -694,7 +642,6 @@ def submit_evaluation():
                             feature_suggestion TEXT
                         )
                     """)
-                    
                     cur.execute("""
                         INSERT INTO methodology_evaluations (user_email, rating, feedback, feature_suggestion)
                         VALUES (%s, %s, %s, %s)
@@ -713,10 +660,6 @@ def submit_evaluation():
         logging.error(f"❌ Evaluation Submit Error: {e}")
         return jsonify({"error": str(e)}), 500
 
-
-# -------------------------------
-# 9. FIELD DATA LOGGING (FEEDBACK) API
-# -------------------------------
 @app.route('/api/submit_feedback', methods=['POST'])
 def submit_feedback():
     try:
@@ -726,7 +669,6 @@ def submit_feedback():
         if conn:
             try:
                 with conn.cursor() as cur:
-                    # Auto-create the table for field logs
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS field_ground_truth (
                             id SERIAL PRIMARY KEY,
@@ -743,7 +685,6 @@ def submit_feedback():
                             depth_drilled TEXT
                         )
                     """)
-                    
                     cur.execute("""
                         INSERT INTO field_ground_truth 
                         (user_email, target_mineral, lat, lng, ai_confidence, iron_index, hydroxyl_index, actual_finding, actual_grade, depth_drilled)
