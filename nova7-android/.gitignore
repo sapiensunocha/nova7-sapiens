@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+ios/build/
+ios/Pods/
+*.apk
+*.ipa
+*.aab
+*.keystore
+!android/app/debug.keystore
+.DS_Store
+npm-debug.log
+yarn-error.log

@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Nova7 by Xeltis",
+    "slug": "nova7-mining",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0A0A"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A0A0A"
+      },
+      "package": "org.xeltis.nova7mining",
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Nova7 to use your location for geological & agricultural analysis."
+        }
+      ]
+    ],
+    "scheme": "nova7",
+    "extra": {
+      "eas": {
+        "projectId": "nova7-mining"
+      }
+    }
+  }
+}

@@ -20,6 +20,7 @@ const ENDPOINTS = {
   CADASTRE:       '/api/cadastre',
   STOCKPILE:      '/api/stockpile_intelligence',
   SENTINEL:       '/api/sentinel/activate',
+  AGRICULTURE:    '/api/agriculture_intelligence',
 };
 
 const BODIES = {
@@ -32,6 +33,7 @@ const BODIES = {
     end_date:   extra.end_date   || new Date().toISOString().slice(0, 10),
   }),
   PROPERTY: (lat, lng) => ({ lat, lng, minAcres: 0, maxAcres: 5000 }),
+  AGRICULTURE: (lat, lng, extra = {}) => ({ lat, lng, focus: extra.focus || 'general' }),
   SENTINEL: (lat, lng, extra = {}) => ({ lat, lng, target_type: extra.target_type || 'anomaly', mode: extra.mode || 'DEFENSE' }),
 };
 

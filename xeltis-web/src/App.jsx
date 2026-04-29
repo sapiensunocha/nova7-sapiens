@@ -30,7 +30,8 @@ import JORC from './pages/JORC';
 import RealEstateEngine from './pages/RealEstateEngine';
 import StockpileMonitoringEngine from './pages/StockpileMonitoringEngine';
 import RockScannerEngine from './pages/RockScannerEngine';
-import LandIntel from './pages/LandIntel'; 
+import LandIntel from './pages/LandIntel';
+import Agriculture from './pages/Agriculture';
 
 // Legal Pages
 import PrivacyPolicy from './pages/PrivacyPolicy';
@@ -126,6 +127,7 @@ export default function App() {
         <Route path="/stockpile" element={<ProtectedRoute session={session}><StockpileMonitoringEngine /></ProtectedRoute>} />
         <Route path="/rock-scanner" element={<ProtectedRoute session={session}><RockScannerEngine /></ProtectedRoute>} />
         <Route path="/land-intel" element={<ProtectedRoute session={session}><LandIntel /></ProtectedRoute>} />
+        <Route path="/agriculture" element={<ProtectedRoute session={session}><Agriculture /></ProtectedRoute>} />
         
         {/* CARBON ROUTE */}
         <Route 
