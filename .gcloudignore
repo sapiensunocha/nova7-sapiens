@@ -1,8 +1,9 @@
+.gcloudignore
 .git
 .gitignore
+nova7-android/
 xeltis-web/
-node_modules/
-venv/
 __pycache__/
+*.pyc
 .env
-env.yaml
+node_modules/
