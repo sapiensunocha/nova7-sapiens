@@ -1,6 +1,7 @@
 import os
 import logging
 from flask import Flask, jsonify, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 
 # Set up logging
@@ -11,6 +12,7 @@ load_dotenv()
 
 # 1. Create the ONE Master App
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 # =====================================================================
 # 🛡️ EXPLICIT DOMAIN CORS OVERRIDE 🛡️
@@ -63,7 +65,8 @@ try:
     from mica_cadastre import app as mica_app
     from stockpile_api import app as stockpile_app         
     from mineral_analysis import app as mineral_app        
-    from master_engine import app as master_engine_app     
+    from master_engine import app as master_engine_app
+    from xeltis_workforce import app as workforce_app      # <-- NEW: Workforce & Escrow Engine
 except ImportError as e:
     logger.error(f"❌ Failed to import an engine: {e}")
 
@@ -98,7 +101,8 @@ engines = [
     (mica_app, "mica"),
     (stockpile_app, "stockpile"),  
     (mineral_app, "mineral"),       
-    (master_engine_app, "omni_master")
+    (master_engine_app, "omni_master"),
+    (workforce_app, "workforce")   # <-- NEW: Merging the workforce endpoints
 ]
 
 for engine_app, prefix in engines:

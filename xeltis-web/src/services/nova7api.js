@@ -18,7 +18,7 @@ export const nova7 = {
   generateGreenReport:      (lat, lng)                    => http.post('/generate_green_report', { lat, lng }),
   generateOperationsReport: (lat, lng)                    => http.post('/generate_operations_report', { lat, lng }),
   generateInfraReport:      (lat, lng)                    => http.post('/generate_infrastructure_report', { lat, lng }),
-  generateDisasterReport:   (lat, lng)                    => http.post('/disaster_assessment', { lat, lng }),
+  generateDisasterReport:   (lat, lng, type = 'Flood')    => http.post('/analyze_disaster', { lat, lng, type, start_date: new Date(Date.now()-7*86400000).toISOString().slice(0,10), end_date: new Date().toISOString().slice(0,10) }),
   generateStrategicReport:  (lat, lng)                    => http.post('/generate_strategic_report', { lat, lng }),
   lookupCadastre:           (lat, lng)                    => http.post('/cadastre', { lat, lng }),
   geeTileUrl:               (layer)                       => `${API_BASE}/api/gee_tiles/${layer}/{z}/{x}/{y}`,
