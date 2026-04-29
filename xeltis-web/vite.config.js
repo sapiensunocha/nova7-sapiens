@@ -1,18 +1,17 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+const BACKEND = 'https://nova7-backend-986524078856.us-central1.run.app';
+
 export default defineConfig({
   plugins: [react()],
   server: {
-    // FIX: This allows Vite to access the node_modules in the parent folder
-    fs: {
-      allow: ['..'] 
-    },
+    fs: { allow: ['..'] },
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:5003', 
+        target: BACKEND,
         changeOrigin: true,
-        secure: false,
+        secure: true,
       }
     }
   },
@@ -20,9 +19,9 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       '/api': {
-        target: 'http://nova7x.railway.internal:8080',
+        target: BACKEND,
         changeOrigin: true,
-        secure: false,
+        secure: true,
       }
     }
   }

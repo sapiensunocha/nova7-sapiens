@@ -90,16 +90,21 @@ except Exception as e:
 
 def get_spatial_db_context(lat, lng, mineral):
     try:
-        url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}"
+        # FIX 1: Enforce French language to prevent "Upper Uele" vs "Haut-Uele" mismatches
+        url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&accept-language=fr"
         headers = {'User-Agent': 'Xeltis-AI-Geologist/1.0'}
         res = requests.get(url, headers=headers, timeout=5).json()
         address = res.get('address', {})
         
         region = address.get('state', address.get('province', address.get('region', '')))
-        country = address.get('country', 'Democratic Republic of the Congo')
+        country = address.get('country', 'République démocratique du Congo')
         
         if region:
             region = region.replace("Province", "").replace("province", "").strip()
+            
+        # Standardize country name to DRC to match the ingested database records
+        if "Congo" in country or "démocratique" in country.lower() or "Democratic" in country:
+            country = "DRC"
             
         location_string = f"{region}, {country}" if region else country
 
@@ -225,9 +230,10 @@ def serve_gee_tile(layer_mode, z, x, y):
                 vis_params = {'min': -20, 'max': 0, 'palette': ['#000000', '#ffffff']}
                 
             elif layer_mode == 'alteration':
+                # FIX 2: Widen optical window and use median reducer to scientifically clear equatorial clouds
                 s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED") \
-                        .filterBounds(aoi).filterDate('2023-01-01', '2023-12-31') \
-                        .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 20)).median().clip(aoi)
+                        .filterBounds(aoi).filterDate('2021-01-01', '2024-12-31') \
+                        .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 40)).median().clip(aoi)
                 image = s2.select('B4').divide(s2.select('B2'))
                 vis_params = {'min': 1.0, 'max': 2.5, 'palette': ['#0000ff', '#00ff00', '#ffff00', '#ff0000']}
                 
@@ -344,7 +350,8 @@ def get_aoi(lat, lng, size_km=2.5):
 
 def compute_multimineral_proxies(aoi):
     try:
-        s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2023-01-01', '2024-12-31').filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 10)).median().clip(aoi)
+        # FIX 2: Scientific cloud-clearing. 3-year stack, 40% threshold, reduced to median composite.
+        s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2021-01-01', '2024-12-31').filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 40)).median().clip(aoi)
         s1 = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi).filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')).filter(ee.Filter.eq('instrumentMode', 'IW')).select('VV').median().clip(aoi)
         
         b2, b3, b4, b8, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B11", "B12"]]
@@ -603,7 +610,7 @@ def extract_file_coords():
                 
             messages = [{"role": "user", "content": f"{prompt}\n\nDATA:\n{extracted_text[:15000]}"}]
             response = ai_client.chat.completions.create(
-                model="llama3-70b-8192",
+                model="llama-3.3-70b-versatile",
                 messages=messages,
                 temperature=0.1
             )

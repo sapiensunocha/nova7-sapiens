@@ -21,9 +21,10 @@ import Settings from './pages/Settings';
 // DEDICATED XELTIS ENGINE PAGES
 import Defense from './pages/Defense';
 import Operations from './pages/Operations';
-import Disaster from './pages/Disaster'; 
+import Disaster from './pages/Disaster';
 import CarbonReport from './pages/CarbonReport';
 import SuperEarth from './pages/super_earth';
+import JORC from './pages/JORC';
 
 // MISSING ENGINES WE JUST ADDED
 import RealEstateEngine from './pages/RealEstateEngine';
@@ -113,8 +114,9 @@ export default function App() {
         {/* DEDICATED XELTIS ROUTES */}
         <Route path="/defense" element={<ProtectedRoute session={session}><Defense /></ProtectedRoute>} />
         <Route path="/operations" element={<ProtectedRoute session={session}><Operations /></ProtectedRoute>} />
-        <Route path="/disaster" element={<ProtectedRoute session={session}><Disaster /></ProtectedRoute>} /> 
-        
+        <Route path="/disaster" element={<ProtectedRoute session={session}><Disaster /></ProtectedRoute>} />
+        <Route path="/jorc" element={<ProtectedRoute session={session}><JORC /></ProtectedRoute>} />
+
         {/* SUPER EARTH & INFRASTRUCTURE ROUTES */}
         <Route path="/earth-intel" element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />
         <Route path="/infrastructure" element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />
