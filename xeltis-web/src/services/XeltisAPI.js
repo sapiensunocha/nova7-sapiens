@@ -3,7 +3,7 @@
 
 const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost'
   ? ''  // Vite dev proxy handles /api → backend
-  : 'https://nova7-backend-986524078856.us-central1.run.app';
+  : 'https://nova7-backend-382117221028.us-central1.run.app';
 
 const ENDPOINTS = {
   GOLD:           '/api/analyze',
