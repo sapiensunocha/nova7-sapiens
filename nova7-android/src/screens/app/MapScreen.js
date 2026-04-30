@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, Modal,
   ScrollView, ActivityIndicator, Alert, SafeAreaView,
-  TextInput, FlatList, Keyboard, Platform,
+  TextInput, FlatList, Keyboard, Platform, Animated, Easing,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import * as Location from 'expo-location';
 import { colors, radius, spacing } from '../../config/theme';
 import { API_BASE, ENGINES } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import ScanningOverlay from '../../components/ScanningOverlay';
 
 // ─── Leaflet map HTML ────────────────────────────────────────────────────────
 const MAP_HTML = `<!DOCTYPE html>
@@ -117,6 +118,24 @@ export default function MapScreen() {
   const [showEngines,   setShowEngines]   = useState(false);
   const [loading,       setLoading]       = useState(false);
   const [locating,      setLocating]      = useState(false);
+  const [scanningEngine, setScanningEngine] = useState(null);
+
+  // Animate analyze button on point select
+  const analyzeBtnScale = useRef(new Animated.Value(0.9)).current;
+  const analyzeBtnOp    = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (selected) {
+      Animated.parallel([
+        Animated.spring(analyzeBtnScale, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 8 }),
+        Animated.timing(analyzeBtnOp, { toValue: 1, duration: 250, useNativeDriver: true }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.spring(analyzeBtnScale, { toValue: 0.9, useNativeDriver: true, speed: 20 }),
+        Animated.timing(analyzeBtnOp, { toValue: 0, duration: 200, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [selected]);
 
   // Search state
   const [searchText,    setSearchText]    = useState('');
@@ -218,6 +237,7 @@ export default function MapScreen() {
     setShowEngines(false);
     setPendingEngine(null);
     setLoading(true);
+    setScanningEngine(engine);
     try {
       const resp = await engine.call(selected.lat, selected.lng, params);
       if (supabase && session) {
@@ -228,9 +248,11 @@ export default function MapScreen() {
         }).then(() => {});
       }
       setLoading(false);
+      setScanningEngine(null);
       navigation.navigate('Result', { engine, lat: selected.lat, lng: selected.lng, data: resp.data });
     } catch (err) {
       setLoading(false);
+      setScanningEngine(null);
       Alert.alert('Analysis failed', err.response?.data?.error || err.message || 'Server error');
     }
   };
@@ -246,6 +268,14 @@ export default function MapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* Live scanning overlay */}
+      <ScanningOverlay
+        visible={loading}
+        engine={scanningEngine}
+        lat={selected?.lat}
+        lng={selected?.lng}
+      />
+
       <WebView
         ref={webRef}
         source={{ html: MAP_HTML }}
@@ -314,22 +344,18 @@ export default function MapScreen() {
         <Ionicons name="layers" size={20} color={activeLayer !== 'none' ? colors.accent : colors.textSub} />
       </TouchableOpacity>
 
-      {/* Analyze FAB */}
-      {loading ? (
-        <View style={styles.analyzeBtn}>
-          <ActivityIndicator color={colors.bg} size="small" />
-          <Text style={styles.analyzeBtnText}>Analyzing…</Text>
-        </View>
-      ) : (
+      {/* Animated Analyze FAB — appears when a point is selected */}
+      <Animated.View style={[styles.analyzeFabWrap, { opacity: analyzeBtnOp, transform: [{ scale: analyzeBtnScale }] }]} pointerEvents={selected ? 'auto' : 'none'}>
         <TouchableOpacity
-          style={[styles.analyzeBtn, !selected && styles.analyzeBtnDisabled]}
-          onPress={() => setShowEngines(true)} activeOpacity={0.85}>
-          <Ionicons name="scan-circle-outline" size={20} color={selected ? colors.bg : colors.textMuted} />
-          <Text style={[styles.analyzeBtnText, !selected && { color: colors.textMuted }]}>
-            {selected ? 'Analyze Location' : 'Select a point'}
-          </Text>
+          style={styles.analyzeBtn}
+          onPress={() => setShowEngines(true)}
+          activeOpacity={0.88}
+        >
+          <Ionicons name="flash" size={18} color={colors.bg} />
+          <Text style={styles.analyzeBtnText}>Analyze This Location</Text>
+          <View style={styles.analyzePulse} />
         </TouchableOpacity>
-      )}
+      </Animated.View>
 
       {/* ── Search Modal ── */}
       <Modal visible={showSearch} transparent animationType="fade" onRequestClose={() => { setShowSearch(false); setSearchResults([]); }}>
@@ -542,14 +568,23 @@ const styles = StyleSheet.create({
     borderWidth: 0.5, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center', zIndex: 10,
   },
+  analyzeFabWrap: {
+    position: 'absolute', bottom: 30, left: 0, right: 0,
+    alignItems: 'center', zIndex: 10,
+  },
   analyzeBtn: {
-    position: 'absolute', bottom: 30, alignSelf: 'center',
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: colors.accent,
-    paddingHorizontal: 28, paddingVertical: 14, borderRadius: radius.full, zIndex: 10,
+    paddingHorizontal: 28, paddingVertical: 15,
+    borderRadius: radius.full,
+    shadowColor: colors.accent, shadowOpacity: 0.5, shadowRadius: 20, shadowOffset: { width: 0, height: 4 },
+    elevation: 12,
   },
-  analyzeBtnDisabled: { backgroundColor: 'rgba(30,30,30,0.95)' },
-  analyzeBtnText: { fontSize: 15, fontWeight: '800', color: colors.bg, letterSpacing: 0.4 },
+  analyzeBtnText: { fontSize: 15, fontWeight: '900', color: colors.bg, letterSpacing: 0.5 },
+  analyzePulse: {
+    position: 'absolute', top: -4, left: -4, right: -4, bottom: -4,
+    borderRadius: 40, borderWidth: 1.5, borderColor: colors.accent + '44',
+  },
 
   // Search modal
   searchModal: {

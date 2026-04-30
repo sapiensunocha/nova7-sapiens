@@ -71,12 +71,23 @@ function AuthStack() {
 
 function AppStack() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        animation: 'fade_from_bottom',
+        animationDuration: 280,
+        contentStyle: { backgroundColor: '#0A0A0A' },
+      }}
+    >
       <Stack.Screen name="Tabs" component={AppTabs} />
       <Stack.Screen
         name="Result"
         component={ResultScreen}
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+        options={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+          animationDuration: 320,
+        }}
       />
     </Stack.Navigator>
   );

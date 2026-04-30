@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  SafeAreaView, Share, Alert,
+  SafeAreaView, Share, Alert, Animated, Easing,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -91,12 +91,20 @@ function StatGrid({ data, accent }) {
   );
 }
 
-function Section({ title, children, accent }) {
+function Section({ title, children, accent, delay = 0 }) {
+  const fade  = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(18)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fade,  { toValue: 1, duration: 400, delay, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(slide, { toValue: 0, duration: 400, delay, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    ]).start();
+  }, []);
   return (
-    <View style={[styles.section, { borderLeftColor: accent }]}>
+    <Animated.View style={[styles.section, { borderLeftColor: accent, opacity: fade, transform: [{ translateY: slide }] }]}>
       <Text style={[styles.sectionTitle, { color: accent }]}>{title}</Text>
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
