@@ -23,7 +23,11 @@ export default function Login() {
       btn: "Se connecter",
       new: "Nouveau sur Xeltis ?",
       privacy: "Politique de confidentialité",
-      terms: "Conditions d'utilisation"
+      terms: "Conditions d'utilisation",
+      appTitle: "Application Mobile",
+      appSub: "Analysez sur le terrain, même sans connexion",
+      android: "Télécharger pour Android",
+      ios: "App Store — Bientôt disponible",
     },
     en: {
       welcome: "Welcome",
@@ -34,7 +38,11 @@ export default function Login() {
       btn: "Log In",
       new: "New to Xeltis?",
       privacy: "Privacy Policy",
-      terms: "Terms of Service"
+      terms: "Terms of Service",
+      appTitle: "Mobile App",
+      appSub: "Analyse in the field, even without internet",
+      android: "Download for Android",
+      ios: "App Store — Coming Soon",
     }
   };
 
@@ -148,6 +156,45 @@ export default function Login() {
             <a href="#" className="hover:text-yellow-600">{t.privacy}</a>
             <span>|</span>
             <a href="#" className="hover:text-yellow-600">{t.terms}</a>
+          </div>
+        </div>
+
+        {/* ── Mobile App Download ── */}
+        <div className="mt-8 bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
+          <div className="text-center mb-4">
+            <p className="text-xs font-bold text-yellow-400 tracking-widest uppercase mb-1">{t.appTitle}</p>
+            <p className="text-sm text-gray-400">{t.appSub}</p>
+          </div>
+          <div className="flex flex-col gap-3">
+            {/* Android */}
+            <a
+              href="https://github.com/sapiensxeltis/NOVA7X/releases/download/v2.0.0/Nova7-Android-v2.0.0.apk"
+              download
+              className="flex items-center gap-3 bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-white/10 rounded-xl px-5 py-3 transition-all group"
+            >
+              <svg viewBox="0 0 24 24" className="w-7 h-7 flex-shrink-0" fill="none">
+                <path d="M3.18 23C2.95 23 2.73 22.91 2.56 22.74C2.39 22.57 2.3 22.35 2.3 22.12V1.88C2.3 1.38 2.63 0.95 3.11 0.84L14.97 12L3.11 23.16C3.05 23.05 3 22.97 3 22.93L3.18 23ZM16.43 13.46L5.1 20.06L14.03 12.73L16.43 13.46ZM19.73 14.5C20.04 14.68 20.25 15 20.25 15.37C20.25 15.74 20.04 16.06 19.73 16.24L17.39 17.56L14.73 15.12L17.39 12.68L19.73 14.5ZM5.1 3.94L16.43 10.54L14.03 11.27L5.1 3.94Z" fill="#3DDC84"/>
+              </svg>
+              <div className="flex-1">
+                <p className="text-[10px] text-gray-400 leading-none mb-0.5">GET IT ON</p>
+                <p className="text-sm font-bold text-white leading-tight">{t.android}</p>
+              </div>
+              <svg className="w-4 h-4 text-gray-500 group-hover:text-yellow-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            </a>
+
+            {/* iOS */}
+            <div className="flex items-center gap-3 bg-[#1a1a1a] border border-white/10 rounded-xl px-5 py-3 opacity-60 cursor-not-allowed select-none">
+              <svg viewBox="0 0 24 24" className="w-7 h-7 flex-shrink-0" fill="white">
+                <path d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.78 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.11 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"/>
+              </svg>
+              <div className="flex-1">
+                <p className="text-[10px] text-gray-500 leading-none mb-0.5">DOWNLOAD ON THE</p>
+                <p className="text-sm font-bold text-gray-400 leading-tight">{t.ios}</p>
+              </div>
+              <span className="text-[10px] font-bold text-yellow-400/70 border border-yellow-400/30 rounded px-2 py-0.5">SOON</span>
+            </div>
           </div>
         </div>
 

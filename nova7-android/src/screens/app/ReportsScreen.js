@@ -6,8 +6,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { useNetwork } from '../../context/NetworkContext';
+import { getCachedScans, cacheScans } from '../../services/offlineCache';
 import { colors, spacing, radius } from '../../config/theme';
 import { ENGINES } from '../../services/api';
+import OfflineBanner from '../../components/OfflineBanner';
 
 const ENGINE_MAP = Object.fromEntries(ENGINES.map(e => [e.id.toLowerCase(), e]));
 const FILTERS = ['All', 'Mining', 'Carbon', 'Disaster', 'Operations', 'Strategic'];
@@ -15,14 +18,26 @@ const FILTERS = ['All', 'Mining', 'Carbon', 'Disaster', 'Operations', 'Strategic
 export default function ReportsScreen() {
   const navigation = useNavigation();
   const { session, supabase } = useAuth();
-  const [scans, setScans]         = useState([]);
-  const [filter, setFilter]       = useState('All');
-  const [search, setSearch]       = useState('');
-  const [loading, setLoading]     = useState(true);
+  const { isOnline } = useNetwork();
+  const [scans, setScans]           = useState([]);
+  const [filter, setFilter]         = useState('All');
+  const [search, setSearch]         = useState('');
+  const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fromCache, setFromCache]   = useState(false);
 
   const fetchScans = useCallback(async () => {
-    if (!supabase || !session) return;
+    if (!session) return;
+
+    if (!isOnline) {
+      const cached = await getCachedScans();
+      setScans(cached);
+      setFromCache(true);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
     try {
       const { data } = await supabase
         .from('user_scans')
@@ -30,10 +45,17 @@ export default function ReportsScreen() {
         .eq('user_id', session.user.id)
         .order('created_at', { ascending: false })
         .limit(100);
-      setScans(data || []);
-    } catch (_) {}
+      const toStore = data || [];
+      setScans(toStore);
+      setFromCache(false);
+      await cacheScans(toStore);
+    } catch (_) {
+      const cached = await getCachedScans();
+      setScans(cached);
+      setFromCache(true);
+    }
     finally { setLoading(false); setRefreshing(false); }
-  }, [session, supabase]);
+  }, [session, supabase, isOnline]);
 
   useEffect(() => { fetchScans(); }, [fetchScans]);
 
@@ -52,10 +74,19 @@ export default function ReportsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <OfflineBanner />
       <SafeAreaView>
         <View style={styles.header}>
-          <Text style={styles.title}>Reports</Text>
-          <Text style={styles.subtitle}>{scans.length} total analyses</Text>
+          <Text style={styles.title}>Rapports</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={styles.subtitle}>{scans.length} analyses</Text>
+            {fromCache && (
+              <View style={styles.cacheBadge}>
+                <Ionicons name="cloud-offline-outline" size={10} color={colors.warning} />
+                <Text style={styles.cacheBadgeText}>Cache</Text>
+              </View>
+            )}
+          </View>
         </View>
 
         {/* Search */}
@@ -158,6 +189,13 @@ const styles = StyleSheet.create({
   header:   { paddingHorizontal: spacing.md, paddingTop: 20, paddingBottom: 4 },
   title:    { fontSize: 26, fontWeight: '900', color: colors.text },
   subtitle: { fontSize: 13, color: colors.textMuted, marginTop: 2, marginBottom: 12 },
+  cacheBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: colors.warning + '22', borderRadius: 6,
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 0.5, borderColor: colors.warning + '55',
+  },
+  cacheBadgeText: { fontSize: 10, fontWeight: '700', color: colors.warning },
   searchRow: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.bgCard, borderRadius: radius.md,

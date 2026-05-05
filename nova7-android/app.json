@@ -35,8 +35,9 @@
     "scheme": "nova7",
     "extra": {
       "eas": {
-        "projectId": "nova7-mining"
+        "projectId": "7567bc90-3bab-4fbe-8500-094ee97a6802"
       }
-    }
+    },
+    "owner": "sndatabaye"
   }
 }

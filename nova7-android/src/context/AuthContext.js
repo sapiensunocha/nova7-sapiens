@@ -48,15 +48,25 @@ export function AuthProvider({ children }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } },
+      options: {
+        data: { full_name: fullName },
+        emailRedirectTo: 'https://app.xeltis.org/email-verification',
+      },
     });
     return { data, error };
+  };
+
+  const resetPassword = async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://app.xeltis.org/email-verification',
+    });
+    return { error };
   };
 
   const signOut = () => supabase.auth.signOut();
 
   return (
-    <AuthContext.Provider value={{ session, loading, signIn, signUp, signOut, supabase }}>
+    <AuthContext.Provider value={{ session, loading, signIn, signUp, signOut, resetPassword, supabase }}>
       {children}
     </AuthContext.Provider>
   );

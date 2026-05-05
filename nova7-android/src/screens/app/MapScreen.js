@@ -11,7 +11,12 @@ import * as Location from 'expo-location';
 import { colors, radius, spacing } from '../../config/theme';
 import { API_BASE, ENGINES } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useNetwork } from '../../context/NetworkContext';
+import { cacheSingleScan } from '../../services/offlineCache';
+import { analyzeOffline } from '../../services/offlineAnalysis';
+import { DRC_ZONES } from '../../services/drcOfflineData';
 import ScanningOverlay from '../../components/ScanningOverlay';
+import OfflineBanner from '../../components/OfflineBanner';
 
 // ─── Leaflet map HTML ────────────────────────────────────────────────────────
 const MAP_HTML = `<!DOCTYPE html>
@@ -109,7 +114,9 @@ const BASE_MAPS = [
 export default function MapScreen() {
   const navigation = useNavigation();
   const { session, supabase } = useAuth();
+  const { isOnline } = useNetwork();
   const webRef = useRef(null);
+  const [showDrcZones, setShowDrcZones] = useState(false);
 
   const [selected,      setSelected]      = useState(null);
   const [activeLayer,   setActiveLayer]   = useState('none');
@@ -233,27 +240,76 @@ export default function MapScreen() {
 
   // ── Run engine ───────────────────────────────────────────────────────────────
   const runEngine = async (engine, params = {}) => {
-    if (!selected) return Alert.alert('No location', 'Tap the map or search for a location first.');
+    if (!selected) return Alert.alert('Aucun point', 'Tapez sur la carte ou cherchez un lieu d\'abord.');
     setShowEngines(false);
     setPendingEngine(null);
     setLoading(true);
     setScanningEngine(engine);
+
+    if (!isOnline) {
+      try {
+        const offlineResult = await analyzeOffline(selected.lat, selected.lng, engine.id, params);
+        const scanRecord = {
+          id: `local_${Date.now()}`,
+          user_id: session?.user.id,
+          engine: engine.id,
+          lat: selected.lat, lng: selected.lng,
+          scan_type: engine.id.toLowerCase(),
+          result_data: offlineResult,
+          created_at: new Date().toISOString(),
+        };
+        await cacheSingleScan(scanRecord);
+        setLoading(false);
+        setScanningEngine(null);
+        navigation.navigate('Result', { engine, lat: selected.lat, lng: selected.lng, data: offlineResult });
+      } catch (err) {
+        setLoading(false);
+        setScanningEngine(null);
+        Alert.alert('Analyse hors ligne échouée', err.message || 'Erreur lors de l\'analyse locale.');
+      }
+      return;
+    }
+
     try {
       const resp = await engine.call(selected.lat, selected.lng, params);
+      const scanRecord = {
+        user_id: session?.user.id, engine: engine.id,
+        lat: selected.lat, lng: selected.lng,
+        scan_type: engine.id.toLowerCase(), result_data: resp.data,
+        created_at: new Date().toISOString(),
+      };
       if (supabase && session) {
-        supabase.from('user_scans').insert({
-          user_id: session.user.id, engine: engine.id,
-          lat: selected.lat, lng: selected.lng,
-          scan_type: engine.id.toLowerCase(), result_data: resp.data,
-        }).then(() => {});
+        supabase.from('user_scans').insert(scanRecord).then(() => {});
       }
+      await cacheSingleScan({ id: `local_${Date.now()}`, ...scanRecord });
       setLoading(false);
       setScanningEngine(null);
       navigation.navigate('Result', { engine, lat: selected.lat, lng: selected.lng, data: resp.data });
     } catch (err) {
       setLoading(false);
       setScanningEngine(null);
-      Alert.alert('Analysis failed', err.response?.data?.error || err.message || 'Server error');
+      Alert.alert('Analyse échouée', err.response?.data?.error || err.message || 'Erreur serveur');
+    }
+  };
+
+  const openDrcZone = (zone) => {
+    setShowDrcZones(false);
+    setSelected({ lat: zone.lat, lng: zone.lng });
+    sendToMap({ type: 'flyTo', lat: zone.lat, lng: zone.lng, zoom: 11 });
+    if (!isOnline) {
+      // Show pre-bundled offline data
+      const eng = ENGINES[0]; // Mining engine as fallback
+      navigation.navigate('Result', {
+        engine: { ...eng, title: zone.name, icon: zone.icon, accentColor: zone.color },
+        lat: zone.lat, lng: zone.lng,
+        data: {
+          location: zone.name,
+          region: zone.region,
+          ...zone.preview,
+          _offline: true,
+          minerals: zone.minerals,
+        },
+      });
     }
   };
 
@@ -268,13 +324,8 @@ export default function MapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {/* Live scanning overlay */}
-      <ScanningOverlay
-        visible={loading}
-        engine={scanningEngine}
-        lat={selected?.lat}
-        lng={selected?.lng}
-      />
+      <ScanningOverlay visible={loading} engine={scanningEngine} lat={selected?.lat} lng={selected?.lng} />
+      <OfflineBanner />
 
       <WebView
         ref={webRef}
@@ -342,6 +393,14 @@ export default function MapScreen() {
       {/* Layer FAB */}
       <TouchableOpacity style={styles.layerFab} onPress={() => setShowLayers(true)}>
         <Ionicons name="layers" size={20} color={activeLayer !== 'none' ? colors.accent : colors.textSub} />
+      </TouchableOpacity>
+
+      {/* DRC Zones FAB — always available, useful offline */}
+      <TouchableOpacity
+        style={[styles.layerFab, { top: '58%', backgroundColor: isOnline ? 'rgba(10,10,10,0.92)' : 'rgba(220,38,38,0.9)' }]}
+        onPress={() => setShowDrcZones(true)}
+      >
+        <Text style={{ fontSize: 14 }}>🇨🇩</Text>
       </TouchableOpacity>
 
       {/* Animated Analyze FAB — appears when a point is selected */}
@@ -478,6 +537,35 @@ export default function MapScreen() {
                   <Text style={styles.engineSub}>{eng.sub}</Text>
                 </View>
                 <Ionicons name={eng.fields?.length ? 'options-outline' : 'chevron-forward'} size={15} color={colors.textMuted} />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
+
+      {/* ── DRC Zones Modal ── */}
+      <Modal visible={showDrcZones} transparent animationType="slide" onRequestClose={() => setShowDrcZones(false)}>
+        <TouchableOpacity style={styles.modalBg} activeOpacity={1} onPress={() => setShowDrcZones(false)} />
+        <View style={[styles.bottomSheet, { maxHeight: '75%' }]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>🇨🇩 Zones Minières DRC</Text>
+          <Text style={styles.sheetSub}>
+            {isOnline ? 'Sélectionnez une zone pour l\'analyser' : 'Données hors ligne disponibles · Appuyez pour voir'}
+          </Text>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {DRC_ZONES.map(zone => (
+              <TouchableOpacity
+                key={zone.id}
+                style={[styles.engineRow, { borderLeftColor: zone.color, backgroundColor: zone.color + '15' }]}
+                onPress={() => openDrcZone(zone)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.engineIcon}>{zone.icon}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.engineTitle, { color: zone.color }]}>{zone.name}</Text>
+                  <Text style={styles.engineSub}>{zone.region} · {zone.minerals.join(', ')}</Text>
+                </View>
+                <Ionicons name={isOnline ? 'chevron-forward' : 'cloud-offline-outline'} size={15} color={colors.textMuted} />
               </TouchableOpacity>
             ))}
           </ScrollView>

@@ -62,6 +62,7 @@ export default function Register() {
         email: formData.email,
         password: formData.password,
         options: {
+          emailRedirectTo: 'https://app.xeltis.org/email-verification',
           data: {
             full_name: formData.fullName,
             phone_number: formData.phoneNumber,

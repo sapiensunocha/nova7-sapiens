@@ -6,21 +6,42 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useNetwork } from '../../context/NetworkContext';
 import { colors, spacing, radius } from '../../config/theme';
 
 export default function LoginScreen({ navigation }) {
-  const { signIn } = useAuth();
+  const { signIn, resetPassword } = useAuth();
+  const { isOnline } = useNetwork();
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading]   = useState(false);
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) return Alert.alert('Required', 'Enter email and password.');
+    if (!email.trim() || !password) return Alert.alert('Requis', 'Entrez votre email et mot de passe.');
+    if (!isOnline) return Alert.alert('Pas de connexion', 'Connexion internet requise pour se connecter.');
     setLoading(true);
     const { error } = await signIn(email.trim().toLowerCase(), password);
     setLoading(false);
-    if (error) Alert.alert('Login failed', error.message);
+    if (error) {
+      const msg = error.message.includes('Email not confirmed')
+        ? 'Vérifiez votre email et cliquez sur le lien de confirmation avant de vous connecter.'
+        : error.message.includes('Invalid login')
+        ? 'Email ou mot de passe incorrect.'
+        : error.message;
+      Alert.alert('Connexion échouée', msg);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert('Email requis', 'Entrez votre adresse email d\'abord, puis appuyez sur "Mot de passe oublié".');
+      return;
+    }
+    if (!isOnline) { Alert.alert('Pas de connexion', 'Connexion internet requise.'); return; }
+    const { error } = await resetPassword(email.trim().toLowerCase());
+    if (error) Alert.alert('Erreur', error.message);
+    else Alert.alert('Email envoyé', 'Un lien de réinitialisation a été envoyé à ' + email.trim() + '.');
   };
 
   return (
@@ -102,12 +123,16 @@ export default function LoginScreen({ navigation }) {
             <View style={styles.dividerLine} />
           </View>
 
+          <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotBtn}>
+            <Text style={styles.forgotText}>Mot de passe oublié ?</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.ghostBtn}
             onPress={() => navigation.navigate('Register')}
             activeOpacity={0.8}
           >
-            <Text style={styles.ghostBtnText}>Create Account</Text>
+            <Text style={styles.ghostBtnText}>Créer un compte</Text>
           </TouchableOpacity>
         </View>
 
@@ -183,6 +208,8 @@ const styles = StyleSheet.create({
   },
   dividerLine: { flex: 1, height: 0.5, backgroundColor: colors.border },
   dividerText: { fontSize: 11, fontWeight: '700', color: colors.textMuted, marginHorizontal: 12, letterSpacing: 1 },
+  forgotBtn:  { alignItems: 'center', marginBottom: spacing.md },
+  forgotText: { fontSize: 13, color: colors.accent, fontWeight: '600' },
   ghostBtn: {
     borderRadius: radius.md, height: 48,
     alignItems: 'center', justifyContent: 'center',

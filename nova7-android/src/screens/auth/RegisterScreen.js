@@ -6,10 +6,12 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useNetwork } from '../../context/NetworkContext';
 import { colors, spacing, radius } from '../../config/theme';
 
 export default function RegisterScreen({ navigation }) {
   const { signUp } = useAuth();
+  const { isOnline } = useNetwork();
   const [name, setName]         = useState('');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
@@ -18,16 +20,25 @@ export default function RegisterScreen({ navigation }) {
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password)
-      return Alert.alert('Required', 'Please fill in all fields.');
+      return Alert.alert('Champs requis', 'Veuillez remplir tous les champs.');
     if (password.length < 8)
-      return Alert.alert('Password too short', 'Use at least 8 characters.');
+      return Alert.alert('Mot de passe trop court', 'Minimum 8 caractères requis.');
+    if (!isOnline)
+      return Alert.alert('Pas de connexion', 'Une connexion internet est requise pour créer un compte.');
     setLoading(true);
     const { error } = await signUp(email.trim().toLowerCase(), password, name.trim());
     setLoading(false);
-    if (error) return Alert.alert('Registration failed', error.message);
-    Alert.alert('Account created', 'Check your email to verify your account, then sign in.', [
-      { text: 'OK', onPress: () => navigation.navigate('Login') },
-    ]);
+    if (error) {
+      const msg = error.message.includes('already registered')
+        ? 'Cet email est déjà utilisé. Essayez de vous connecter.'
+        : error.message;
+      return Alert.alert('Échec de la création', msg);
+    }
+    Alert.alert(
+      'Compte créé !',
+      'Un email de vérification a été envoyé à ' + email.trim() + '.\n\nOuvrez cet email et cliquez sur le lien de confirmation, puis revenez vous connecter.',
+      [{ text: 'Compris', onPress: () => navigation.navigate('Login') }]
+    );
   };
 
   return (
@@ -110,8 +121,15 @@ export default function RegisterScreen({ navigation }) {
             }
           </TouchableOpacity>
 
+          <View style={styles.infoBox}>
+            <Ionicons name="mail-outline" size={14} color={colors.accent} style={{ marginTop: 2 }} />
+            <Text style={styles.infoText}>
+              Un email de vérification sera envoyé à votre adresse. Cliquez sur le lien pour activer votre compte, puis connectez-vous.
+            </Text>
+          </View>
+
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.link}>
-            <Text style={styles.linkText}>Already have an account? <Text style={{ color: colors.accent }}>Sign in</Text></Text>
+            <Text style={styles.linkText}>Déjà un compte ? <Text style={{ color: colors.accent }}>Se connecter</Text></Text>
           </TouchableOpacity>
         </View>
 
@@ -159,6 +177,13 @@ const styles = StyleSheet.create({
     height: 52, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm,
   },
   btnText: { fontSize: 15, fontWeight: '800', color: colors.bg, letterSpacing: 1.5 },
+  infoBox: {
+    flexDirection: 'row', gap: 8, alignItems: 'flex-start',
+    backgroundColor: colors.accent + '14',
+    borderRadius: radius.md, padding: 12, marginTop: spacing.sm,
+    borderWidth: 1, borderColor: colors.accent + '33',
+  },
+  infoText: { flex: 1, fontSize: 12, color: colors.textSub, lineHeight: 17 },
   link:    { alignItems: 'center', marginTop: spacing.lg },
   linkText: { fontSize: 14, color: colors.textSub },
   terms: { marginTop: 24, fontSize: 11, color: colors.textMuted, textAlign: 'center', width: '80%' },

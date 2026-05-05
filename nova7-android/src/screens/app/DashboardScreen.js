@@ -7,8 +7,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { useNetwork } from '../../context/NetworkContext';
+import { getCachedScans, cacheScans } from '../../services/offlineCache';
 import { colors, spacing, radius } from '../../config/theme';
 import { ENGINES } from '../../services/api';
+import OfflineBanner from '../../components/OfflineBanner';
 
 const ENGINE_MAP = Object.fromEntries(ENGINES.map(e => [e.id.toLowerCase(), e]));
 
@@ -156,6 +159,7 @@ function QuickCard({ eng, onPress, index }) {
 export default function DashboardScreen() {
   const navigation          = useNavigation();
   const { session, supabase } = useAuth();
+  const { isOnline }        = useNetwork();
   const [scans, setScans]     = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -171,23 +175,37 @@ export default function DashboardScreen() {
   }, []);
 
   const fetchData = useCallback(async () => {
-    if (!supabase || !session) { setLoading(false); return; }
+    if (!session) { setLoading(false); return; }
+    const user = session.user;
+    setProfile({
+      full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Analyst',
+      email: user.email || '',
+    });
+
+    if (!isOnline) {
+      const cached = await getCachedScans();
+      setScans(cached);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
     try {
-      const user = session.user;
-      setProfile({
-        full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Analyst',
-        email: user.email || '',
-      });
       const { data: scanData } = await supabase
         .from('user_scans')
         .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50);
-      setScans(scanData || []);
-    } catch (_) {}
+      const scansToStore = scanData || [];
+      setScans(scansToStore);
+      await cacheScans(scansToStore);
+    } catch (_) {
+      const cached = await getCachedScans();
+      setScans(cached);
+    }
     finally { setLoading(false); setRefreshing(false); }
-  }, [session, supabase]);
+  }, [session, supabase, isOnline]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -212,6 +230,7 @@ export default function DashboardScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <OfflineBanner />
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
         showsVerticalScrollIndicator={false}
