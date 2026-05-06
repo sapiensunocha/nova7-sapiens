@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
   Globe, Mountain, Building2, Gem, Target, Lock, Key,
-  BookOpen, Sliders, Upload, HelpCircle,
+  UserCircle, Activity, BookOpen, Sliders, Upload, HelpCircle,
   ChevronRight, ChevronLeft, Star, CheckCircle, Play, Clock, Check, X,
   ShieldCheck, Zap, CreditCard, Users, Briefcase
 } from 'lucide-react';
