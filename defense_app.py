@@ -261,7 +261,6 @@ def run_recon():
         "action_protocol": TACTICAL_DATA.get(target, {}).get("action", "Recon")
     })
 
-@app.route('/')
 @app.route('/defense')
 def serve_defense():
     return render_template('defense.html')
