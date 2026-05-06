@@ -1,10 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard, Map as MapIcon, Store, Settings, UserCircle,
-  LogOut, Plus, Filter, ChevronRight, Globe, Activity, Users,
-  Pickaxe, TrendingUp, FolderOpen
-} from 'lucide-react';
+import { Plus, Filter, ChevronRight, Globe, Activity, Users, Pickaxe, TrendingUp, FolderOpen } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 const STAGE_LABELS = [
@@ -212,11 +209,6 @@ export default function MiningProjects() {
   const uniqueMinerals = [...new Set(projects.map(p => p.mineral_type).filter(Boolean))];
   const uniqueStatuses = [...new Set(projects.map(p => p.status).filter(Boolean))];
 
-  const handleLogout = async () => {
-    if (supabase) await supabase.auth.signOut();
-    navigate('/login');
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center text-yellow-400 font-bold">
@@ -232,24 +224,7 @@ export default function MiningProjects() {
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-yellow-600/8 rounded-full blur-[150px] pointer-events-none" />
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/8 rounded-full blur-[150px] pointer-events-none" />
 
-      {/* Sidebar */}
-      <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
-        <div className="p-6 border-b border-white/10 flex justify-center">
-          <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
-        </div>
-        <nav className="flex-1 p-4 space-y-2">
-          <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Dashboard</Link>
-          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><MapIcon size={20} /> Smart Grid</Link>
-          <Link to="/marketplace" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
-          <Link to="/projects" className="flex items-center gap-3 p-3 rounded-xl bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 font-bold"><Pickaxe size={20} /> Mining Projects</Link>
-          <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Community</Link>
-          <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Settings</Link>
-        </nav>
-        <div className="p-4 border-t border-white/10 space-y-2">
-          <Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 transition-all"><UserCircle size={20} /> Profile</Link>
-          <button onClick={handleLogout} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Logout</button>
-        </div>
-      </aside>
+      <AppSidebar active="projects" />
 
       {/* Main */}
       <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto h-screen">

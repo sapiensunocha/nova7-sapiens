@@ -1,11 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { 
-  LayoutDashboard, Map as MapIcon, Store, Settings, UserCircle, 
-  LogOut, Crosshair, MapPin, Activity, Clock, ShieldAlert, 
-  Leaf, AlertTriangle, Layers, Globe
-} from 'lucide-react';
+import { MapPin, Activity, Clock, ShieldAlert, Leaf, AlertTriangle, Layers, Globe } from 'lucide-react';
 import Chart from 'chart.js/auto';
+import AppSidebar from '../components/AppSidebar';
 
 // 1. COMPONENT: Metric Card
 const MetricCard = ({ title, icon, value, subtitle, color }) => {
@@ -198,11 +195,6 @@ export default function Dashboard() {
     }
   }, [scanHistory, loading]);
 
-  const handleLogout = async () => {
-    if (supabase) await supabase.auth.signOut();
-    navigate('/login');
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center text-blue-500 font-bold">
@@ -221,24 +213,7 @@ export default function Dashboard() {
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/10 rounded-full blur-[150px] pointer-events-none"></div>
 
-      {/* Sidebar */}
-      <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
-        <div className="p-6 border-b border-white/10 flex justify-center">
-          <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
-        </div>
-        <nav className="flex-1 p-4 space-y-2">
-          <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl bg-blue-600 text-white font-bold shadow-lg shadow-blue-900/20"><LayoutDashboard size={20} /> Portefeuille</Link>
-          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><MapIcon size={20} /> Smart Grid</Link>
-          <Link to="/marketplace" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
-          <Link to="/projects" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Crosshair size={20} /> Mining Projects</Link>
-          <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Communauté</Link>
-          <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Paramètres</Link>
-        </nav>
-        <div className="p-4 border-t border-white/10 space-y-2">
-          <Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 transition-all"><UserCircle size={20} /> Profil</Link>
-          <button onClick={handleLogout} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Déconnexion</button>
-        </div>
-      </aside>
+      <AppSidebar active="dashboard" />
 
       {/* Main Content Area */}
       <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto h-screen custom-scrollbar">

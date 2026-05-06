@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Map as MapIcon, Settings, LogOut,
   Search, SlidersHorizontal, Star, MapPin, Package,
   ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus,
   Filter, X, Loader2, Store, TrendingUp, Shield, AlertCircle
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 
 // ─── MINERAL COLOR MAP ───────────────────────────────────────────────────────
 const MINERAL_COLORS = {
@@ -374,9 +374,8 @@ export default function Marketplace() {
     } catch (err) {
       console.error('Marketplace fetch error:', err);
       setError('Failed to load listings. Please try again.');
-      // Use demo data for graceful degradation
-      setListings(DEMO_LISTINGS);
-      setTotalCount(DEMO_LISTINGS.length);
+      setListings([]);
+      setTotalCount(0);
     } finally {
       setLoading(false);
     }
@@ -405,37 +404,7 @@ export default function Marketplace() {
       <div className="fixed top-0 left-1/3 w-96 h-96 bg-yellow-500/5 rounded-full blur-[140px] pointer-events-none" />
       <div className="fixed bottom-1/3 right-1/4 w-80 h-80 bg-indigo-500/5 rounded-full blur-[120px] pointer-events-none" />
 
-      {/* Sidebar Nav */}
-      <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
-        <div className="p-6 border-b border-white/10 flex justify-center">
-          <img src="/xeltis-logo.png" alt="Xeltis" className="h-10" style={{ filter: 'brightness(0) invert(1)' }} />
-        </div>
-        <nav className="flex-1 p-4 space-y-1">
-          <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all text-sm">
-            <LayoutDashboard size={18} /> Dashboard
-          </Link>
-          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all text-sm">
-            <MapIcon size={18} /> Smart Grid
-          </Link>
-          <Link to="/marketplace" className="flex items-center gap-3 p-3 rounded-xl bg-yellow-400 text-black font-bold text-sm shadow-lg">
-            <Store size={18} /> Marketplace
-          </Link>
-          <Link to="/investment" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all text-sm">
-            <TrendingUp size={18} /> Investment
-          </Link>
-          <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-400 hover:bg-white/10 transition-all text-sm">
-            <Settings size={18} /> Settings
-          </Link>
-        </nav>
-        <div className="p-4 border-t border-white/10">
-          <button
-            onClick={async () => { await supabase?.auth.signOut(); navigate('/login'); }}
-            className="flex items-center gap-3 p-3 rounded-xl text-gray-500 hover:text-red-400 hover:bg-red-400/10 transition-all w-full text-sm"
-          >
-            <LogOut size={18} /> Sign Out
-          </button>
-        </div>
-      </aside>
+      <AppSidebar active="marketplace" />
 
       {/* Main content */}
       <div className="ml-64 flex-1 flex flex-col min-h-screen">
@@ -617,12 +586,3 @@ export default function Marketplace() {
   );
 }
 
-// ─── DEMO DATA (shown if Supabase fails) ─────────────────────────────────────
-const DEMO_LISTINGS = [
-  { id: '1', title: 'High-Grade Gold Ore Concentrate', mineral_type: 'Gold', price_per_unit: 1850, unit: 'oz', quantity: 500, location_name: 'Kibali, DRC', images: [], status: 'active', seller: { full_name: 'Kibali Mining Co.', avg_rating: 4.8, total_reviews: 124, is_verified: true } },
-  { id: '2', title: 'Industrial Copper Cathodes 99.9%', mineral_type: 'Copper', price_per_unit: 9200, unit: 'ton', quantity: 120, location_name: 'Lubumbashi, DRC', images: [], status: 'active', seller: { full_name: 'CopperTrade Ltd', avg_rating: 4.5, total_reviews: 87, is_verified: true } },
-  { id: '3', title: 'Battery-Grade Cobalt Hydroxide', mineral_type: 'Cobalt', price_per_unit: 33000, unit: 'ton', quantity: 45, location_name: 'Kolwezi, DRC', images: [], status: 'active', seller: { full_name: 'EV Minerals Inc.', avg_rating: 4.9, total_reviews: 56, is_verified: true } },
-  { id: '4', title: 'Coltan Ore Run of Mine', mineral_type: 'Coltan', price_per_unit: 75, unit: 'kg', quantity: 2000, location_name: 'South Kivu, DRC', images: [], status: 'active', seller: { full_name: 'Eastern Minerals', avg_rating: 3.9, total_reviews: 23, is_verified: false } },
-  { id: '5', title: 'Spodumene Lithium Concentrate', mineral_type: 'Lithium', price_per_unit: 4200, unit: 'ton', quantity: 85, location_name: 'Manono, DRC', images: [], status: 'active', seller: { full_name: 'Lithium Africa', avg_rating: 4.7, total_reviews: 41, is_verified: true } },
-  { id: '6', title: 'Rough Diamond Parcel — Gem Quality', mineral_type: 'Diamond', price_per_unit: 8500, unit: 'gram', quantity: 12, location_name: 'Mbuji-Mayi, DRC', images: [], status: 'active', seller: { full_name: 'Prestige Diamonds', avg_rating: 5.0, total_reviews: 18, is_verified: true } },
-];
