@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Map as MapIcon, Store, Activity, Settings,
   FileText, Bot, Send, LayoutGrid, Search, Navigation,
   Globe, Mountain, Building2, Gem, Target, Lock, Key,
-  UserCircle, LogOut, BookOpen, Sliders, Upload, HelpCircle,
+  BookOpen, Sliders, Upload, HelpCircle,
   ChevronRight, ChevronLeft, Star, CheckCircle, Play, Clock, Check, X,
   ShieldCheck, Zap, CreditCard, Users, Briefcase
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 import { requestInstitutionalCertification } from '../services/afrManager';
 import JORCReport from './JORC';
 const API_URL = 'https://nova7-backend-986524078856.us-central1.run.app/api';
@@ -252,10 +252,6 @@ export default function SmartGridMap() {
       setPayMessage(`❌ DECLINED: ${err.message}`);
       setIsProcessingPay(false);
     }
-  };
-  const handleLogout = async () => {
-    if (window.supabaseClient) await window.supabaseClient.auth.signOut();
-    navigate('/login');
   };
   // --- NEW WORKFORCE HANDLERS ---
   const handleGeologistApply = async (e) => {
@@ -1063,23 +1059,7 @@ export default function SmartGridMap() {
        
         <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
         <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/10 rounded-full blur-[150px] pointer-events-none"></div>
-        <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-[1000]">
-          <div className="p-6 border-b border-white/10 flex justify-center">
-            <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
-          </div>
-          <nav className="flex-1 p-4 space-y-2">
-            <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
-            <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl bg-blue-600 text-white font-bold shadow-lg shadow-blue-900/20"><MapIcon size={20} /> Smart Grid</Link>
-            <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
-            <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Communauté</Link>
-            <button onClick={() => setKbModalOpen(true)} className="flex items-center gap-3 p-3 w-full text-left rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><BookOpen size={20} /> Knowledge Base</button>
-            <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Paramètres</Link>
-          </nav>
-          <div className="p-4 border-t border-white/10 space-y-2">
-            <Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 transition-all"><UserCircle size={20} /> Profil</Link>
-            <button onClick={handleLogout} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Déconnexion</button>
-          </div>
-        </aside>
+        <AppSidebar active="map" />
         <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
          
           {!hasAccess ? (

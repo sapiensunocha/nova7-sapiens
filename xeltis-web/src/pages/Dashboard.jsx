@@ -197,14 +197,14 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center text-blue-500 font-bold">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
-        Synchronisation du Centre de Commandement...
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center text-yellow-400 font-bold">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-400 mb-4"></div>
+        Loading dashboard...
       </div>
     );
   }
 
-  const timeOfDay = new Date().getHours() < 18 ? "Bonjour" : "Bonsoir";
+  const greeting = new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 18 ? "Good afternoon" : "Good evening";
 
   return (
     <div className="flex min-h-screen bg-black text-white overflow-hidden relative font-sans">
@@ -227,63 +227,61 @@ export default function Dashboard() {
         {/* Welcome Section */}
         <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-3xl p-8 mb-8 shadow-2xl flex justify-between items-center">
           <div>
-            <h1 className="text-4xl font-bold mb-2 tracking-tight">{timeOfDay}, <span className="text-blue-400">{userProfile.name}</span></h1>
-            <p className="text-gray-400 text-lg">
-              Bienvenue sur votre <strong className="text-white">Centre de Commandement Xeltis</strong>.
-            </p>
+            <h1 className="text-4xl font-bold mb-2 tracking-tight">{greeting}, <span className="text-yellow-400">{userProfile.name}</span></h1>
+            <p className="text-gray-400 text-lg">Welcome to your <strong className="text-white">Xeltis Command Center</strong>.</p>
           </div>
-          <Link to="/map" className="hidden md:flex bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-full font-bold transition-all items-center shadow-lg shadow-blue-900/50">
-            <Globe className="mr-2" size={20}/> Nouvelle Analyse
+          <Link to="/map" className="hidden md:flex bg-yellow-400 hover:bg-yellow-300 text-black px-6 py-3 rounded-full font-bold transition-all items-center shadow-lg">
+            <Globe className="mr-2" size={20}/> New Analysis
           </Link>
         </div>
 
-        {/* Real Data Metrics Grid */}
+        {/* Metrics Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <MetricCard title="Analyses Totales" icon={Activity} value={stats.totalScans} subtitle="Toutes applications confondues" color="text-blue-400" />
-          <MetricCard title="Module Principal" icon={Layers} value={stats.topModule} subtitle="Application la plus utilisée" color="text-emerald-400" />
-          <MetricCard title="Polygones Tracés" icon={MapIcon} value={stats.polygonCount} subtitle="Zones délimitées" color="text-purple-400" />
-          <MetricCard title="Dernière Activité" icon={Clock} value={stats.lastActive} subtitle="Dernière synchronisation" color="text-gray-300" />
+          <MetricCard title="Total Scans" icon={Activity} value={stats.totalScans} subtitle="Across all modules" color="text-blue-400" />
+          <MetricCard title="Top Module" icon={Layers} value={stats.topModule} subtitle="Most used engine" color="text-emerald-400" />
+          <MetricCard title="Polygons Drawn" icon={MapPin} value={stats.polygonCount} subtitle="Zones mapped" color="text-purple-400" />
+          <MetricCard title="Last Active" icon={Clock} value={stats.lastActive} subtitle="Last sync" color="text-gray-300" />
         </div>
 
         {/* Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
           {/* Timeline Chart */}
           <div className="lg:col-span-2 bg-white/5 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-xl">
-            <h3 className="text-lg font-bold mb-4 text-gray-200">Activité Multi-Domaines (Timeline)</h3>
+            <h3 className="text-lg font-bold mb-4 text-gray-200">Activity Timeline</h3>
             {scanHistory.length > 0 ? (
               <div className="h-64"><canvas ref={timelineRef}></canvas></div>
             ) : (
-              <div className="h-64 flex items-center justify-center text-gray-500 italic">Aucune donnée d'analyse. Démarrez une session sur l'une des applications.</div>
+              <div className="h-64 flex items-center justify-center text-gray-500 text-sm">No scan history yet. Start an analysis on the Smart Grid.</div>
             )}
           </div>
 
           {/* Modules Chart */}
           <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-xl">
-            <h3 className="text-lg font-bold mb-4 text-gray-200">Répartition par Moteur IA</h3>
+            <h3 className="text-lg font-bold mb-4 text-gray-200">Engine Breakdown</h3>
             {scanHistory.length > 0 ? (
               <div className="h-64"><canvas ref={modulesRef}></canvas></div>
             ) : (
-              <div className="h-64 flex items-center justify-center text-gray-500 italic">Aucune donnée.</div>
+              <div className="h-64 flex items-center justify-center text-gray-500 text-sm">No data.</div>
             )}
           </div>
         </div>
 
         {/* Real Exploration History Table */}
         <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-xl mb-12">
-          <h3 className="text-xl font-bold mb-6 text-white flex items-center"><MapPin className="mr-2 text-blue-400"/> Historique Récent des Opérations</h3>
-          
+          <h3 className="text-xl font-bold mb-6 text-white flex items-center"><MapPin className="mr-2 text-yellow-400"/> Recent Operations</h3>
+
           {scanHistory.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">Vous n'avez pas encore effectué d'analyses sur la plateforme Xeltis.</p>
+            <p className="text-gray-500 text-center py-8">No analyses yet. Go to Smart Grid to start your first scan.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-gray-400 text-sm tracking-wider uppercase">
                     <th className="pb-4 pl-4">Date</th>
-                    <th className="pb-4">Module Xeltis</th>
-                    <th className="pb-4">Sujet / Cible</th>
-                    <th className="pb-4">Coordonnées</th>
-                    <th className="pb-4">Zone</th>
+                    <th className="pb-4">Module</th>
+                    <th className="pb-4">Target</th>
+                    <th className="pb-4">Coordinates</th>
+                    <th className="pb-4">Type</th>
                   </tr>
                 </thead>
                 <tbody className="text-gray-200">
@@ -293,7 +291,7 @@ export default function Dashboard() {
                     
                     return (
                       <tr key={idx} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                        <td className="py-4 pl-4 text-sm">{new Date(scan.created_at).toLocaleString('fr-FR')}</td>
+                        <td className="py-4 pl-4 text-sm">{new Date(scan.created_at).toLocaleString()}</td>
                         <td className="py-4">
                             <span className="px-2.5 py-1 rounded text-[10px] font-black tracking-widest border" style={{ backgroundColor: `${modColor}20`, color: modColor, borderColor: `${modColor}50` }}>
                                 {moduleName}
@@ -302,8 +300,8 @@ export default function Dashboard() {
                         <td className="py-4 font-bold capitalize text-sm">{getScanDetail(scan)}</td>
                         <td className="py-4 font-mono text-xs text-gray-400">{scan.lat?.toFixed(4)}, {scan.lng?.toFixed(4)}</td>
                         <td className="py-4">
-                          {scan.is_polygon 
-                            ? <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold border border-blue-500/30">Polygone</span>
+                          {scan.is_polygon
+                            ? <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold border border-blue-500/30">Polygon</span>
                             : <span className="px-3 py-1 rounded-full bg-gray-700 text-gray-300 text-xs font-bold border border-gray-600">Point</span>
                           }
                         </td>
@@ -312,7 +310,7 @@ export default function Dashboard() {
                   })}
                 </tbody>
               </table>
-              {scanHistory.length > 15 && <p className="text-center text-gray-500 mt-4 text-sm">Affichage des 15 dernières opérations.</p>}
+              {scanHistory.length > 15 && <p className="text-center text-gray-500 mt-4 text-sm">Showing 15 most recent operations.</p>}
             </div>
           )}
         </div>
