@@ -6,6 +6,8 @@ import {
   CheckCircle, Loader2, Store, ChevronLeft, ExternalLink, Plus, Minus
 } from 'lucide-react';
 
+const API = 'https://nova7-backend-382117221028.us-central1.run.app';
+
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 const MINERAL_COLORS = {
   Gold:'#F59E0B', Copper:'#B45309', Cobalt:'#6366F1', Coltan:'#8B5CF6',
@@ -245,26 +247,20 @@ export default function MarketplaceListing() {
 
     setBuying(true);
     try {
-      const { data: order, error: orderErr } = await supabase
-        .from('marketplace_orders')
-        .insert({
-          listing_id: id,
-          buyer_id: session.user.id,
-          seller_id: listing.seller_id,
-          quantity,
-          price_per_unit: listing.price_per_unit,
-          total_price: listing.price_per_unit * quantity,
-          currency: listing.currency || 'USD',
-          status: 'pending_payment',
-        })
-        .select()
-        .single();
-
-      if (orderErr) throw orderErr;
-      navigate(`/marketplace/order/${order.id}`);
+      const res = await fetch(`${API}/api/marketplace/payment-intent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ listing_id: id, quantity, buyer_id: session.user.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Failed to create order');
+      navigate(`/marketplace/order/${json.order_id}`);
     } catch (err) {
       console.error(err);
-      alert('Failed to create order. Please try again.');
+      alert(err.message || 'Failed to create order. Please try again.');
     } finally {
       setBuying(false);
     }

@@ -37,10 +37,10 @@ export default function OrderTrackingScreen() {
     setLoading(true);
     try {
       const [orderRes, blocksRes] = await Promise.all([
-        supabase.from('marketplace_orders').select('*, marketplace_listings(title, mineral_type, unit), smart_contracts(*)').eq('id', orderId).single(),
+        supabase.from('marketplace_orders').select('*, marketplace_listings(title, mineral_type, unit), marketplace_contracts(*)').eq('id', orderId).single(),
         fetchBlockchain(orderId),
       ]);
-      if (orderRes.data) { setOrder(orderRes.data); setContract(orderRes.data.smart_contracts); }
+      if (orderRes.data) { setOrder(orderRes.data); setContract(orderRes.data.marketplace_contracts); }
       setBlocks(blocksRes.blocks || []);
     } catch (e) { console.warn(e); }
     finally { setLoading(false); }

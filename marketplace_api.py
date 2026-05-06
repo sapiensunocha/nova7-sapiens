@@ -162,7 +162,7 @@ def create_payment_intent():
         }
         terms_hash = sha256_hex(json.dumps(terms, sort_keys=True))
 
-        supabase.table("smart_contracts").insert({
+        supabase.table("marketplace_contracts").insert({
             "order_id":           order_id,
             "buyer_id":           buyer_id,
             "seller_id":          seller_id,
@@ -223,7 +223,7 @@ def confirm_payment():
             "status":        "escrowed",
         }).eq("id", order_id).execute()
 
-        supabase.table("smart_contracts").update({"status": "active"}).eq("order_id", order_id).execute()
+        supabase.table("marketplace_contracts").update({"status": "active"}).eq("order_id", order_id).execute()
 
         create_blockchain_block(
             supabase, "PAYMENT_ESCROWED", order_id, "order",
@@ -348,7 +348,7 @@ def release_funds():
             "completed_at": datetime.now(timezone.utc).isoformat(),
         }).eq("id", order_id).execute()
 
-        supabase.table("smart_contracts").update({"status": "completed"}).eq("order_id", order_id).execute()
+        supabase.table("marketplace_contracts").update({"status": "completed"}).eq("order_id", order_id).execute()
 
         # Update seller stats
         supabase.table("user_profiles_extended").update(
@@ -377,7 +377,7 @@ def raise_dispute():
 
     try:
         supabase.table("marketplace_orders").update({"status": "disputed"}).eq("id", order_id).execute()
-        supabase.table("smart_contracts").update({
+        supabase.table("marketplace_contracts").update({
             "status":            "disputed",
             "dispute_reason":    reason,
             "dispute_raised_at": datetime.now(timezone.utc).isoformat(),

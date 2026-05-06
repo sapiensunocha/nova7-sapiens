@@ -40,10 +40,10 @@ export default function OrderTracking() {
     setLoading(true);
     try {
       const [orderRes, blocksRes] = await Promise.all([
-        supabase.from('marketplace_orders').select('*, marketplace_listings(title, mineral_type, unit), smart_contracts(*)').eq('id', id).single(),
+        supabase.from('marketplace_orders').select('*, marketplace_listings(title, mineral_type, unit), marketplace_contracts(*)').eq('id', id).single(),
         fetch(`${API}/api/marketplace/blockchain/${id}`).then(r => r.json()),
       ]);
-      if (orderRes.data) { setOrder(orderRes.data); setContract(orderRes.data.smart_contracts); }
+      if (orderRes.data) { setOrder(orderRes.data); setContract(orderRes.data.marketplace_contracts); }
       setBlocks(blocksRes.blocks || []);
     } finally { setLoading(false); }
   };

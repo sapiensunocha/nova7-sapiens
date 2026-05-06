@@ -87,7 +87,7 @@ CREATE TRIGGER set_updated_at_user_profiles_extended
 -- user_verification
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS user_verification (
-  id                  uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id                  uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id             uuid        NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
   stage               text        NOT NULL DEFAULT 'none'
                                   CHECK (stage IN ('none', 'email', 'identity', 'professional', 'location', 'verified_plus')),
@@ -109,7 +109,7 @@ CREATE TABLE IF NOT EXISTS user_verification (
 -- marketplace_listings
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS marketplace_listings (
-  id              uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id              uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   seller_id       uuid        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   title           text        NOT NULL,
   description     text,
@@ -141,7 +141,7 @@ CREATE TRIGGER set_updated_at_marketplace_listings
 -- marketplace_orders
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS marketplace_orders (
-  id                        uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id                        uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   listing_id                uuid        NOT NULL REFERENCES marketplace_listings(id),
   buyer_id                  uuid        NOT NULL REFERENCES auth.users(id),
   seller_id                 uuid        NOT NULL REFERENCES auth.users(id),
@@ -170,7 +170,7 @@ CREATE INDEX IF NOT EXISTS idx_marketplace_orders_status   ON marketplace_orders
 -- marketplace_reviews
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS marketplace_reviews (
-  id           uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id     uuid        NOT NULL REFERENCES marketplace_orders(id),
   reviewer_id  uuid        NOT NULL REFERENCES auth.users(id),
   reviewed_id  uuid        NOT NULL REFERENCES auth.users(id),
@@ -188,7 +188,7 @@ CREATE INDEX IF NOT EXISTS idx_marketplace_reviews_reviewed   ON marketplace_rev
 -- delivery_bids
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS delivery_bids (
-  id                  uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id                  uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id            uuid        NOT NULL REFERENCES marketplace_orders(id),
   bidder_id           uuid        NOT NULL REFERENCES auth.users(id),
   proposed_price      numeric     NOT NULL CHECK (proposed_price >= 0),
@@ -210,7 +210,7 @@ CREATE INDEX IF NOT EXISTS idx_delivery_bids_bidder  ON delivery_bids(bidder_id)
 -- blockchain_blocks
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS blockchain_blocks (
-  id            uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   block_number  bigint      NOT NULL UNIQUE DEFAULT get_next_block_number(),
   block_hash    text        NOT NULL UNIQUE,
   prev_hash     text        NOT NULL,
@@ -240,10 +240,10 @@ CREATE INDEX IF NOT EXISTS idx_blockchain_blocks_block_type  ON blockchain_block
 CREATE INDEX IF NOT EXISTS idx_blockchain_blocks_block_num   ON blockchain_blocks(block_number);
 
 -- ---------------------------------------------------------------------------
--- smart_contracts
+-- marketplace_contracts
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS smart_contracts (
-  id                    uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+CREATE TABLE IF NOT EXISTS marketplace_contracts (
+  id                    uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id              uuid        NOT NULL UNIQUE REFERENCES marketplace_orders(id),
   buyer_id              uuid        NOT NULL REFERENCES auth.users(id),
   seller_id             uuid        NOT NULL REFERENCES auth.users(id),
@@ -264,10 +264,10 @@ CREATE TABLE IF NOT EXISTS smart_contracts (
   created_at            timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS idx_smart_contracts_order   ON smart_contracts(order_id);
-CREATE INDEX IF NOT EXISTS idx_smart_contracts_buyer   ON smart_contracts(buyer_id);
-CREATE INDEX IF NOT EXISTS idx_smart_contracts_seller  ON smart_contracts(seller_id);
-CREATE INDEX IF NOT EXISTS idx_smart_contracts_status  ON smart_contracts(status);
+CREATE INDEX IF NOT EXISTS idx_marketplace_contracts_order   ON marketplace_contracts(order_id);
+CREATE INDEX IF NOT EXISTS idx_marketplace_contracts_buyer   ON marketplace_contracts(buyer_id);
+CREATE INDEX IF NOT EXISTS idx_marketplace_contracts_seller  ON marketplace_contracts(seller_id);
+CREATE INDEX IF NOT EXISTS idx_marketplace_contracts_status  ON marketplace_contracts(status);
 
 -- =============================================================================
 -- MINING PROJECTS (JORC 2012 — 14-stage cycle)
@@ -277,7 +277,7 @@ CREATE INDEX IF NOT EXISTS idx_smart_contracts_status  ON smart_contracts(status
 -- mining_projects
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS mining_projects (
-  id                uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id                uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   proposer_id       uuid        NOT NULL REFERENCES auth.users(id),
   title             text        NOT NULL,
   description       text,
@@ -311,7 +311,7 @@ CREATE TRIGGER set_updated_at_mining_projects
 -- project_members
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS project_members (
-  id          uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id  uuid        NOT NULL REFERENCES mining_projects(id) ON DELETE CASCADE,
   user_id     uuid        NOT NULL REFERENCES auth.users(id),
   role        text        NOT NULL
@@ -329,7 +329,7 @@ CREATE INDEX IF NOT EXISTS idx_project_members_user    ON project_members(user_i
 -- Stage types in JORC 2012 order (1-14)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS project_stages (
-  id                  uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id                  uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id          uuid        NOT NULL REFERENCES mining_projects(id) ON DELETE CASCADE,
   stage_number        int         NOT NULL CHECK (stage_number BETWEEN 1 AND 14),
   stage_type          text        NOT NULL
@@ -378,7 +378,7 @@ CREATE TRIGGER set_updated_at_project_stages
 -- project_documents
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS project_documents (
-  id           uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id   uuid        NOT NULL REFERENCES mining_projects(id) ON DELETE CASCADE,
   stage_id     uuid        REFERENCES project_stages(id),
   doc_type     text        NOT NULL,
@@ -405,7 +405,7 @@ ALTER TABLE marketplace_orders        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marketplace_reviews       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE delivery_bids             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE blockchain_blocks         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE smart_contracts           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE marketplace_contracts           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mining_projects           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_members           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_stages            ENABLE ROW LEVEL SECURITY;
@@ -545,12 +545,12 @@ CREATE POLICY "blockchain_read_authenticated"
 -- No INSERT policy for authenticated role — service role only
 
 -- ---------------------------------------------------------------------------
--- smart_contracts
+-- marketplace_contracts
 -- Parties to the order can read; service role manages writes
 -- ---------------------------------------------------------------------------
-DROP POLICY IF EXISTS "contracts_read_parties" ON smart_contracts;
+DROP POLICY IF EXISTS "contracts_read_parties" ON marketplace_contracts;
 CREATE POLICY "contracts_read_parties"
-  ON smart_contracts FOR SELECT
+  ON marketplace_contracts FOR SELECT
   TO authenticated
   USING (buyer_id = auth.uid() OR seller_id = auth.uid() OR delivery_provider_id = auth.uid());
 

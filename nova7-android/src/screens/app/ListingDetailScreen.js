@@ -8,6 +8,8 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing, radius } from '../../config/theme';
 
+const API_BASE = 'https://nova7-backend-382117221028.us-central1.run.app';
+
 const MINERAL_COLOR = {
   Gold: '#F59E0B', Copper: '#B45309', Cobalt: '#6366F1', Coltan: '#8B5CF6',
   Lithium: '#10B981', Diamond: '#60A5FA', Tin: '#6B7280', Iron: '#DC2626',
@@ -102,45 +104,15 @@ export default function ListingDetailScreen() {
     }
     setSubmitting(true);
     try {
-      const releaseDate = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString();
-      const total = (listing.price_per_unit || 0) * quantity;
-      const transport = total * 0.12;
-
-      const { data: order, error: orderErr } = await supabase
-        .from('marketplace_orders')
-        .insert({
-          listing_id:    listing.id,
-          buyer_id:      session.user.id,
-          seller_id:     listing.seller_id,
-          quantity,
-          unit:          listing.unit,
-          total_price:   total,
-          transport_fee: transport,
-          status:        'pending',
-          mineral_type:  listing.mineral_type,
-        })
-        .select()
-        .single();
-
-      if (orderErr) throw orderErr;
-
-      // Smart contract record
-      await supabase.from('smart_contracts').insert({
-        order_id:            order.id,
-        escrow_amount:       total - transport,
-        transport_allocation: transport,
-        auto_release_date:   releaseDate,
-        status:              'active',
-      }).select().single().catch(() => null);
-
-      // Blockchain genesis block
-      await supabase.from('blockchain_blocks').insert({
-        order_id: order.id,
-        type:     'ORDER_CREATED',
-        data:     { quantity, total, mineral: listing.mineral_type, listing_id: listing.id },
-      }).catch(() => null);
-
-      navigation.replace('OrderTracking', { orderId: order.id });
+      const { data: { session: s } } = await supabase.auth.getSession();
+      const res = await fetch(`${API_BASE}/api/marketplace/payment-intent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${s?.access_token}` },
+        body: JSON.stringify({ listing_id: listing.id, quantity, buyer_id: session.user.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Order failed');
+      navigation.replace('OrderTracking', { orderId: json.order_id });
     } catch (err) {
       Alert.alert('Order failed', err.message || 'Could not place order. Please try again.');
     } finally {

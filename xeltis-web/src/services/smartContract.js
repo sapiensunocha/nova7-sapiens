@@ -8,7 +8,7 @@
  * blockchain via the blockchain service.
  *
  * Requires a Supabase SERVICE-ROLE client for all write operations
- * (blockchain_blocks and smart_contracts bypass RLS for writes).
+ * (blockchain_blocks and marketplace_contracts bypass RLS for writes).
  */
 
 import { createBlock } from './blockchain.js';
@@ -146,7 +146,7 @@ export async function createContract(supabase, orderData) {
   };
 
   const { data: contract, error: contractError } = await supabase
-    .from('smart_contracts')
+    .from('marketplace_contracts')
     .insert(contractPayload)
     .select()
     .single();
@@ -187,7 +187,7 @@ export async function createContract(supabase, orderData) {
  *
  * Updates:
  *   - marketplace_orders.stripe_payment_intent_id, stripe_status, status
- *   - smart_contracts.status (kept as 'active'; escrow is now funded)
+ *   - marketplace_contracts.status (kept as 'active'; escrow is now funded)
  *
  * Writes a PAYMENT_ESCROWED block.
  *
@@ -266,7 +266,7 @@ export async function assignDelivery(supabase, orderId, deliveryProviderId, deli
 
   // Update smart contract with delivery provider
   await supabase
-    .from('smart_contracts')
+    .from('marketplace_contracts')
     .update({ delivery_provider_id: deliveryProviderId })
     .eq('order_id', orderId);
 
@@ -376,7 +376,7 @@ export async function confirmDelivery(supabase, orderId, confirmedBy) {
   const autoReleaseAt = daysFromNow(15);
 
   await supabase
-    .from('smart_contracts')
+    .from('marketplace_contracts')
     .update({ auto_release_at: autoReleaseAt })
     .eq('order_id', orderId);
 
@@ -441,7 +441,7 @@ export async function releaseFunds(supabase, orderId) {
   }
 
   const { data: contract, error: contractError } = await supabase
-    .from('smart_contracts')
+    .from('marketplace_contracts')
     .update({ status: 'completed' })
     .eq('order_id', orderId)
     .select()
@@ -488,7 +488,7 @@ export async function raiseDispute(supabase, orderId, reason, raisedBy) {
   const raisedAt = new Date().toISOString();
 
   const { data: contract, error: contractError } = await supabase
-    .from('smart_contracts')
+    .from('marketplace_contracts')
     .update({
       status: 'disputed',
       dispute_reason: reason,

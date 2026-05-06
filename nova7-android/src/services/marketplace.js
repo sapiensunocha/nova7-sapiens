@@ -88,7 +88,7 @@ export async function fetchMyOrders(supabase, userId) {
 export async function fetchOrderById(supabase, orderId) {
   const { data, error } = await supabase
     .from('marketplace_orders')
-    .select(`*, marketplace_listings(*), smart_contracts(*)`)
+    .select(`*, marketplace_listings(*), marketplace_contracts(*)`)
     .eq('id', orderId)
     .single();
   if (error) throw error;
