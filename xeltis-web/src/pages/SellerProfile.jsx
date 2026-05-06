@@ -1,6 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { MINERAL_COLORS, MINERAL_EMOJIS } from '../services/marketplace';
+import { LayoutDashboard, Map as MapIcon, Store, Settings, UserCircle, LogOut, Crosshair, Activity } from 'lucide-react';
+
+function Sidebar() {
+  const navigate = useNavigate();
+  const handleLogout = async () => {
+    if (window.supabaseClient) await window.supabaseClient.auth.signOut();
+    navigate('/login');
+  };
+  return (
+    <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
+      <div className="p-6 border-b border-white/10 flex justify-center">
+        <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
+      </div>
+      <nav className="flex-1 p-4 space-y-2">
+        <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
+        <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><MapIcon size={20} /> Smart Grid</Link>
+        <Link to="/marketplace" className="flex items-center gap-3 p-3 rounded-xl bg-yellow-400/10 border border-yellow-400/30 text-yellow-400 font-bold transition-all"><Store size={20} /> Marketplace</Link>
+        <Link to="/projects" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Crosshair size={20} /> Mining Projects</Link>
+        <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Communauté</Link>
+        <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Paramètres</Link>
+      </nav>
+      <div className="p-4 border-t border-white/10 space-y-2">
+        <Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 transition-all"><UserCircle size={20} /> Profil</Link>
+        <button onClick={handleLogout} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Déconnexion</button>
+      </div>
+    </aside>
+  );
+}
 
 export default function SellerProfile() {
   const { userId } = useParams();
@@ -28,11 +56,23 @@ export default function SellerProfile() {
 
   const stars = (n) => '★'.repeat(Math.round(n || 0)) + '☆'.repeat(5 - Math.round(n || 0));
 
-  if (loading) return <div className="min-h-screen bg-black flex items-center justify-center text-yellow-400 font-bold">Loading profile...</div>;
-  if (!profile) return <div className="min-h-screen bg-black flex items-center justify-center text-red-400">Seller not found.</div>;
+  if (loading) return (
+    <div className="flex min-h-screen bg-black">
+      <Sidebar />
+      <div className="ml-64 flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading profile...</div>
+    </div>
+  );
+  if (!profile) return (
+    <div className="flex min-h-screen bg-black">
+      <Sidebar />
+      <div className="ml-64 flex-1 flex items-center justify-center text-red-400">Seller not found.</div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="flex min-h-screen bg-black text-white">
+      <Sidebar />
+      <div className="ml-64 flex-1 overflow-y-auto">
       {/* Hero */}
       <div className="bg-gradient-to-b from-yellow-400/10 to-transparent border-b border-white/10">
         <div className="max-w-5xl mx-auto px-4 py-10">
@@ -135,6 +175,7 @@ export default function SellerProfile() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
