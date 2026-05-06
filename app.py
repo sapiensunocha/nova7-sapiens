@@ -69,6 +69,7 @@ mineral_app        = _try_import('mineral_analysis',     'mineral_app')
 master_engine_app  = _try_import('master_engine',        'master_engine_app')
 workforce_app      = _try_import('xeltis_workforce',     'workforce_app')
 agriculture_app    = _try_import('agriculture_engine',   'agriculture_app')
+marketplace_app    = _try_import('marketplace_api',       'marketplace_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -104,6 +105,7 @@ engines = [
     (master_engine_app,  "omni_master"),
     (workforce_app,      "workforce"),
     (agriculture_app,    "agriculture"),
+    (marketplace_app,    "marketplace"),
 ]
 
 active_count = 0

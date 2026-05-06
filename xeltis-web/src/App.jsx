@@ -33,6 +33,17 @@ import RockScannerEngine from './pages/RockScannerEngine';
 import LandIntel from './pages/LandIntel';
 import Agriculture from './pages/Agriculture';
 
+// Marketplace & Projects
+import Marketplace from './pages/Marketplace';
+import MarketplaceListing from './pages/MarketplaceListing';
+import MarketplaceCreate from './pages/MarketplaceCreate';
+import OrderTracking from './pages/OrderTracking';
+import SellerProfile from './pages/SellerProfile';
+import ProfileVerification from './pages/ProfileVerification';
+import MiningProjects from './pages/MiningProjects';
+import ProposeProject from './pages/ProposeProject';
+import ProjectDetail from './pages/ProjectDetail';
+
 // Legal Pages
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
@@ -138,6 +149,19 @@ export default function App() {
             </ProtectedRoute>
           } 
         /> 
+
+        {/* MARKETPLACE ROUTES */}
+        <Route path="/marketplace" element={<ProtectedRoute session={session}><Marketplace /></ProtectedRoute>} />
+        <Route path="/marketplace/create" element={<ProtectedRoute session={session}><MarketplaceCreate /></ProtectedRoute>} />
+        <Route path="/marketplace/order/:id" element={<ProtectedRoute session={session}><OrderTracking /></ProtectedRoute>} />
+        <Route path="/marketplace/:id" element={<ProtectedRoute session={session}><MarketplaceListing /></ProtectedRoute>} />
+        <Route path="/seller/:userId" element={<ProtectedRoute session={session}><SellerProfile /></ProtectedRoute>} />
+        <Route path="/verify" element={<ProtectedRoute session={session}><ProfileVerification /></ProtectedRoute>} />
+
+        {/* MINING PROJECTS ROUTES */}
+        <Route path="/projects" element={<ProtectedRoute session={session}><MiningProjects /></ProtectedRoute>} />
+        <Route path="/projects/new" element={<ProtectedRoute session={session}><ProposeProject /></ProtectedRoute>} />
+        <Route path="/projects/:id" element={<ProtectedRoute session={session}><ProjectDetail /></ProtectedRoute>} />
 
         {/* FALLBACK ROUTE */}
         <Route path="*" element={<Navigate to={session ? "/map" : "/login"} replace />} />
