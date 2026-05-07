@@ -93,7 +93,7 @@ const ListingCard = ({ listing }) => {
   const color = MINERAL_COLORS[listing.mineral_type] || '#6B7280';
   const image = listing.images?.[0] || null;
   const seller = listing.seller || {};
-  const rating = seller.avg_rating ?? 0;
+  const rating = seller.rating_avg ?? 0;
 
   return (
     <div className="group bg-white/5 backdrop-blur border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/30 hover:bg-white/8 transition-all duration-300 flex flex-col shadow-xl">
@@ -124,10 +124,10 @@ const ListingCard = ({ listing }) => {
             className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border"
             style={{ backgroundColor: color + '22', color, borderColor: color + '55' }}
           >
-            {(seller.full_name || seller.username || 'S')[0].toUpperCase()}
+            {(seller.display_name || 'S')[0].toUpperCase()}
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-gray-300 font-medium truncate">{seller.full_name || seller.username || 'Seller'}</p>
+            <p className="text-xs text-gray-300 font-medium truncate">{seller.display_name || 'Seller'}</p>
             <div className="flex items-center gap-1">
               <StarRating rating={rating} size={10} />
               <span className="text-xs text-gray-500">({seller.total_reviews ?? 0})</span>
@@ -340,8 +340,8 @@ export default function Marketplace() {
         .from('marketplace_listings')
         .select(`
           *,
-          seller:user_profiles_extended!marketplace_listings_seller_id_fkey(
-            id, full_name, username, avatar_url, avg_rating, total_reviews, is_verified
+          seller:user_profiles_extended!marketplace_listings_seller_profile_fkey(
+            id, display_name, avatar_url, rating_avg, total_reviews, is_verified, role
           )
         `, { count: 'exact' })
         .eq('status', 'active');
@@ -356,7 +356,7 @@ export default function Marketplace() {
       if (filters.priceMax) query = query.lte('price_per_unit', parseFloat(filters.priceMax));
       if (filters.unit)     query = query.eq('unit', filters.unit);
       if (filters.location) query = query.ilike('location_name', `%${filters.location}%`);
-      if (filters.verifiedOnly) query = query.eq('seller.is_verified', true);
+      // verifiedOnly filter applied client-side after fetch
 
       if (sort === 'newest')     query = query.order('created_at', { ascending: false });
       if (sort === 'price_asc')  query = query.order('price_per_unit', { ascending: true });
@@ -369,7 +369,10 @@ export default function Marketplace() {
       const { data, error: fetchErr, count } = await query;
       if (fetchErr) throw fetchErr;
 
-      setListings(data || []);
+      const results = filters.verifiedOnly
+        ? (data || []).filter(l => l.seller?.is_verified)
+        : (data || []);
+      setListings(results);
       setTotalCount(count || 0);
     } catch (err) {
       console.error('Marketplace fetch error:', err);
@@ -407,7 +410,7 @@ export default function Marketplace() {
       <AppSidebar active="marketplace" />
 
       {/* Main content */}
-      <div className="ml-64 flex-1 flex flex-col min-h-screen">
+      <div className="lg:ml-64 page-main flex-1 flex flex-col min-h-screen">
         {/* Top bar */}
         <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-2xl border-b border-white/10 px-8 py-4">
           <div className="flex items-center gap-4">

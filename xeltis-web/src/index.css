@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Mobile: push content below the fixed top bar */
+@media (max-width: 1023px) {
+  .page-main {
+    padding-top: 3.5rem !important; /* 56px = h-14 top bar */
+  }
+}
+
 :root {
     --xeltis-gold: #FFD700;
     --xeltis-dark: #000000;

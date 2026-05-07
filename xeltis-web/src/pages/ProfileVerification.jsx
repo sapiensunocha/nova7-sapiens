@@ -92,14 +92,14 @@ export default function ProfileVerification() {
   if (loading) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="profile" />
-      <div className="ml-64 flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading...</div>
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading...</div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-black text-white">
       <AppSidebar active="profile" />
-      <div className="ml-64 flex-1 overflow-y-auto">
+      <div className="lg:ml-64 page-main flex-1 overflow-y-auto">
       <div className="max-w-2xl mx-auto px-4 py-10">
         <Link to="/profile" className="text-gray-400 hover:text-white text-sm mb-6 block">← Profile</Link>
         <h1 className="text-2xl font-black text-yellow-400 mb-2">Profile Verification</h1>

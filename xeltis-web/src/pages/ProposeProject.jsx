@@ -573,7 +573,7 @@ export default function ProposeProject() {
       </aside>
 
       {/* Main */}
-      <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto h-screen">
+      <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto h-screen">
         {/* Back */}
         <Link to="/projects" className="inline-flex items-center gap-2 text-gray-400 hover:text-white text-sm mb-6 transition-colors">
           <ChevronLeft size={16} /> Back to Projects

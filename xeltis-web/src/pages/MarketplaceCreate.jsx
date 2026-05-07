@@ -72,7 +72,7 @@ export default function MarketplaceCreate() {
   return (
     <div className="flex min-h-screen bg-black text-white">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 overflow-y-auto">
+      <div className="lg:ml-64 page-main flex-1 overflow-y-auto">
       <div className="max-w-3xl mx-auto px-4 py-10">
         {/* Header */}
         <div className="flex items-center gap-4 mb-8">

@@ -271,7 +271,7 @@ export default function RealEstateEngine() {
         </nav>
       </aside>
 
-      <main className="ml-64 flex-1 relative h-screen overflow-hidden">
+      <main className="lg:ml-64 page-main flex-1 relative h-screen overflow-hidden">
         <div ref={mapRef} className="w-full h-full z-0"></div>
         {isScanning && <div className="global-scanner-line"></div>}
 

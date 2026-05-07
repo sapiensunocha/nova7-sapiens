@@ -135,7 +135,7 @@ export default function RockScannerEngine() {
       </aside>
 
       {/* MAIN CONTENT */}
-      <main className="ml-64 flex-1 relative h-screen overflow-y-auto custom-scrollbar p-8 z-10 flex gap-8">
+      <main className="lg:ml-64 page-main flex-1 relative h-screen overflow-y-auto custom-scrollbar p-8 z-10 flex gap-8">
         
         {/* LEFT COLUMN: SCANNER UI */}
         <div className="w-[400px] flex flex-col gap-6 shrink-0">

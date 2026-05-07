@@ -275,7 +275,7 @@ export default function StockpileMonitoringEngine() {
         </nav>
       </aside>
  
-      <main className="ml-64 flex-1 relative h-screen overflow-hidden">
+      <main className="lg:ml-64 page-main flex-1 relative h-screen overflow-hidden">
         <div ref={mapRef} className="w-full h-full z-0"></div>
  
         {isScanning && (
@@ -589,7 +589,7 @@ export default function StockpileMonitoringEngine() {
  
       {/* ---------------- FULL DATA TABLE & CHARTS OVERLAY ---------------- */}
       {showDataView && (
-          <div className="fixed inset-0 ml-64 z-[1000] bg-black/95 backdrop-blur-xl flex flex-col p-8 animate-in slide-in-from-bottom duration-500">
+          <div className="fixed inset-0 lg:ml-64 page-main z-[1000] bg-black/95 backdrop-blur-xl flex flex-col p-8 animate-in slide-in-from-bottom duration-500">
               <div className="flex justify-between items-center border-b border-gray-800 pb-4 mb-6">
                   <div>
                       <h2 className="text-3xl font-black uppercase tracking-widest flex items-center"><Box className="mr-3 text-amber-500"/> Inventory Ledger</h2>

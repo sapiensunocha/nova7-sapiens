@@ -91,13 +91,13 @@ export default function OrderTracking() {
   if (loading) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading order...</div>
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading order...</div>
     </div>
   );
   if (!order) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 flex items-center justify-center text-red-400">Order not found.</div>
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center text-red-400">Order not found.</div>
     </div>
   );
 
@@ -109,7 +109,7 @@ export default function OrderTracking() {
   return (
     <div className="flex min-h-screen bg-black text-white">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 p-8 overflow-y-auto">
+      <div className="lg:ml-64 page-main flex-1 p-8 overflow-y-auto">
       <div className="max-w-4xl mx-auto py-2">
         <div className="flex items-center gap-4 mb-8">
           <Link to="/marketplace" className="text-gray-400 hover:text-white text-sm">← Marketplace</Link>

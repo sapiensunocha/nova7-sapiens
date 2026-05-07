@@ -1060,7 +1060,7 @@ export default function SmartGridMap() {
         <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
         <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/10 rounded-full blur-[150px] pointer-events-none"></div>
         <AppSidebar active="map" />
-        <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
+        <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
          
           {!hasAccess ? (
             <div className="flex-1 flex flex-col items-center justify-center h-full p-4 animate-in fade-in duration-500">

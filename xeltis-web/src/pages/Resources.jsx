@@ -26,7 +26,7 @@ export default function Resources() {
         </nav>
       </aside>
 
-      <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto">
+      <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto">
         <div className="max-w-6xl mx-auto">
           <h1 className="text-4xl font-bold tracking-tight mb-2">Marketplace <span className="text-yellow-400">Xeltis</span></h1>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-12">

@@ -55,7 +55,7 @@ export default function Operations() {
                 </nav>
             </aside>
 
-            <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen">
+            <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto min-h-screen">
                 <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-blue-500/20 rounded-[40px] p-8 shadow-2xl mt-4">
                     
                     {/* APP LAUNCHER & HEADER */}

@@ -469,7 +469,7 @@ export default function Disaster() {
       </aside>
 
       {/* --- MAIN DASHBOARD --- */}
-      <main className="ml-64 p-8 w-full z-10 relative">
+      <main className="lg:ml-64 page-main p-8 w-full z-10 relative">
         <div className="max-w-6xl mx-auto bg-gray-900/60 backdrop-blur-2xl border border-red-500/20 rounded-[40px] p-8 shadow-2xl mt-4">
           
           <div className="flex flex-wrap items-center justify-between mb-8 pb-4 border-b border-red-500/30">

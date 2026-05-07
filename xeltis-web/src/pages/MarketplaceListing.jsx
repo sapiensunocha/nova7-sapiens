@@ -270,7 +270,7 @@ export default function MarketplaceListing() {
   if (loading) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 flex items-center justify-center">
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="animate-spin text-yellow-400" size={40} />
           <p className="text-gray-400 text-sm">Loading listing…</p>
@@ -282,7 +282,7 @@ export default function MarketplaceListing() {
   if (error || !listing) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 flex items-center justify-center">
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center">
         <div className="text-center">
           <AlertCircle size={48} className="text-red-400 mx-auto mb-4" />
           <h2 className="text-xl font-bold text-white mb-2">Listing Not Found</h2>
@@ -304,7 +304,7 @@ export default function MarketplaceListing() {
   return (
     <div className="flex min-h-screen bg-black text-white font-sans">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 overflow-y-auto">
+      <div className="lg:ml-64 page-main flex-1 overflow-y-auto">
       {/* Background orbs */}
       <div className="fixed top-0 left-1/3 w-96 h-96 bg-yellow-500/5 rounded-full blur-[140px] pointer-events-none" />
 

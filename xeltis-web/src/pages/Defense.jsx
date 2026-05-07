@@ -328,7 +328,7 @@ export default function Defense() {
       </aside>
 
       {/* --- MAIN DASHBOARD --- */}
-      <main className="ml-64 p-8 w-full z-10 relative">
+      <main className="lg:ml-64 page-main p-8 w-full z-10 relative">
         <div className="max-w-7xl mx-auto bg-gray-900/40 backdrop-blur-2xl border border-gray-800 rounded-3xl p-8 shadow-2xl mt-4">
           
           {/* HEADER & APP SWITCHER */}

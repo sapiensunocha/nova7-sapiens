@@ -121,7 +121,7 @@ export default function Agriculture() {
         </div>
       </aside>
 
-      <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto min-h-screen">
+      <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto min-h-screen">
         <div className="max-w-6xl mx-auto">
 
           {/* Header */}

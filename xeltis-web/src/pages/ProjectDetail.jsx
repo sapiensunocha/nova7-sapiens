@@ -467,7 +467,7 @@ export default function ProjectDetail() {
       <AppSidebar active="projects" />
 
       {/* Main */}
-      <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto h-screen">
+      <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto h-screen">
         {/* Toast */}
         {actionMsg && (
           <div className={`fixed top-6 right-6 z-50 px-5 py-3 rounded-2xl text-sm font-bold shadow-xl border transition-all ${

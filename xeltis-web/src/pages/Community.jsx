@@ -27,7 +27,7 @@ export default function Community() {
     try {
       const { data, error: err } = await supabase
         .from('community_posts')
-        .select('*, user_profiles_extended(display_name, role)')
+        .select('*, user_profiles_extended!community_posts_user_profile_fkey(display_name, role)')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -76,7 +76,7 @@ export default function Community() {
     <div className="flex min-h-screen bg-black text-white font-sans">
       <AppSidebar active="community" />
 
-      <div className="ml-64 flex-1 overflow-y-auto">
+      <div className="lg:ml-64 page-main flex-1 overflow-y-auto">
         <div className="max-w-2xl mx-auto px-4 py-10">
 
           {/* Header */}

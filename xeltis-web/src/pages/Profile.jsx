@@ -106,7 +106,7 @@ export default function Profile() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto h-screen">
+      <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto h-screen">
         
         <div className="max-w-5xl mx-auto">
           {/* Identity Header */}

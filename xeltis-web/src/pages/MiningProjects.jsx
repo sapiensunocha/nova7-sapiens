@@ -227,7 +227,7 @@ export default function MiningProjects() {
       <AppSidebar active="projects" />
 
       {/* Main */}
-      <main className="ml-64 p-8 w-full relative z-10 overflow-y-auto h-screen">
+      <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto h-screen">
         <style>{`.custom-scrollbar::-webkit-scrollbar{width:6px}.custom-scrollbar::-webkit-scrollbar-track{background:transparent}.custom-scrollbar::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.2);border-radius:10px}`}</style>
 
         {/* Header */}

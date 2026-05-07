@@ -32,20 +32,20 @@ export default function SellerProfile() {
   if (loading) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading profile...</div>
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center text-yellow-400 font-bold">Loading profile...</div>
     </div>
   );
   if (!profile) return (
     <div className="flex min-h-screen bg-black">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 flex items-center justify-center text-red-400">Seller not found.</div>
+      <div className="lg:ml-64 page-main flex-1 flex items-center justify-center text-red-400">Seller not found.</div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-black text-white">
       <AppSidebar active="marketplace" />
-      <div className="ml-64 flex-1 overflow-y-auto">
+      <div className="lg:ml-64 page-main flex-1 overflow-y-auto">
       {/* Hero */}
       <div className="bg-gradient-to-b from-yellow-400/10 to-transparent border-b border-white/10">
         <div className="max-w-5xl mx-auto px-4 py-10">
