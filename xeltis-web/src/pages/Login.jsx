@@ -168,7 +168,7 @@ export default function Login() {
           <div className="flex flex-col gap-3">
             {/* Android */}
             <a
-              href="https://github.com/sapiensunocha/nova7-sapiens/releases/download/v2.1.0/Nova7-Android-v2.1.0.apk"
+              href="https://github.com/sapiensunocha/nova7-sapiens/releases/download/v2.2.0/Nova7-Android-v2.2.0.apk"
               download
               className="flex items-center gap-3 bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-white/10 rounded-xl px-5 py-3 transition-all group"
             >
@@ -177,7 +177,7 @@ export default function Login() {
               </svg>
               <div className="flex-1">
                 <p className="text-[10px] text-gray-400 leading-none mb-0.5">GET IT ON</p>
-                <p className="text-[10px] text-gray-300 leading-none mb-0.5">Nova7 Mining v2.1.0</p>
+                <p className="text-[10px] text-gray-300 leading-none mb-0.5">Nova7 Mining v2.2.0</p>
                 <p className="text-sm font-bold text-white leading-tight">{t.android}</p>
               </div>
               <svg className="w-4 h-4 text-gray-500 group-hover:text-yellow-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
