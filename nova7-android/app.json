@@ -2,7 +2,7 @@
   "expo": {
     "name": "Nova7 by Xeltis",
     "slug": "nova7-mining",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "icon": "./assets/icon.png",

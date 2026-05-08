@@ -6,7 +6,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { useNetwork } from '../../context/NetworkContext';
 import { colors, spacing, radius } from '../../config/theme';
+import OfflineBanner from '../../components/OfflineBanner';
 
 const MINERALS = [
   { key: 'All',     color: colors.accent,   emoji: '🌍' },
@@ -71,15 +73,18 @@ function ListingCard({ item, onPress }) {
         onPressOut={onOut}
         activeOpacity={1}
       >
-        {/* Image placeholder */}
         <View style={[styles.cardImage, { backgroundColor: mineralColor + '18' }]}>
           <Text style={{ fontSize: 32 }}>{mineralEmoji}</Text>
           <View style={[styles.mineralBadge, { backgroundColor: mineralColor }]}>
             <Text style={styles.mineralBadgeText}>{item.mineral_type || '—'}</Text>
           </View>
+          {item.seller?.is_verified && (
+            <View style={styles.verifiedBadge}>
+              <Ionicons name="shield-checkmark" size={10} color="#fff" />
+            </View>
+          )}
         </View>
 
-        {/* Info */}
         <View style={styles.cardBody}>
           <Text style={styles.cardTitle} numberOfLines={2}>{item.title || 'Untitled Listing'}</Text>
 
@@ -95,11 +100,11 @@ function ListingCard({ item, onPress }) {
             <Text style={styles.cardMeta} numberOfLines={1}>{item.location_name || '—'}</Text>
           </View>
 
-          {item.seller_name ? (
+          {item.seller?.display_name ? (
             <View style={styles.cardRow}>
               <Ionicons name="person-outline" size={10} color={colors.textMuted} />
-              <Text style={styles.cardMeta}>{item.seller_name}</Text>
-              <StarRating rating={item.seller_rating} />
+              <Text style={styles.cardMeta}>{item.seller.display_name}</Text>
+              <StarRating rating={item.seller.rating_avg} />
             </View>
           ) : null}
 
@@ -108,7 +113,7 @@ function ListingCard({ item, onPress }) {
             onPress={() => onPress(item)}
             activeOpacity={0.8}
           >
-            <Text style={[styles.viewBtnText, { color: mineralColor }]}>View</Text>
+            <Text style={[styles.viewBtnText, { color: mineralColor }]}>View Details</Text>
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -118,7 +123,8 @@ function ListingCard({ item, onPress }) {
 
 export default function MarketplaceScreen() {
   const navigation = useNavigation();
-  const { supabase, session } = useAuth();
+  const { supabase } = useAuth();
+  const { isOnline } = useNetwork();
 
   const [listings, setListings]   = useState([]);
   const [loading, setLoading]     = useState(true);
@@ -128,6 +134,12 @@ export default function MarketplaceScreen() {
   const [error, setError]         = useState(null);
 
   const fetchListings = useCallback(async () => {
+    if (!isOnline) {
+      setError('You are offline. Listings require an internet connection.');
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       setError(null);
       let query = supabase
@@ -135,56 +147,41 @@ export default function MarketplaceScreen() {
         .select(`
           id, title, mineral_type, price_per_unit, unit, quantity_available,
           location_name, status, created_at, seller_id,
-          profiles:seller_id (full_name, rating)
+          seller:user_profiles_extended!marketplace_listings_seller_profile_fkey(
+            id, display_name, avatar_url, rating_avg, total_reviews, is_verified, role
+          )
         `)
         .eq('status', 'active')
         .order('created_at', { ascending: false })
         .limit(60);
 
-      if (mineral !== 'All') {
-        query = query.eq('mineral_type', mineral);
-      }
-      if (search.trim()) {
-        query = query.ilike('title', `%${search.trim()}%`);
-      }
+      if (mineral !== 'All') query = query.eq('mineral_type', mineral);
+      if (search.trim())     query = query.ilike('title', `%${search.trim()}%`);
 
       const { data, error: dbErr } = await query;
       if (dbErr) throw dbErr;
-
-      const enriched = (data || []).map(l => ({
-        ...l,
-        seller_name:   l.profiles?.full_name || 'Anonymous',
-        seller_rating: l.profiles?.rating || 0,
-      }));
-      setListings(enriched);
+      setListings(data || []);
     } catch (err) {
       setError(err.message || 'Failed to load listings');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [supabase, mineral, search]);
+  }, [supabase, mineral, search, isOnline]);
 
   useEffect(() => {
     setLoading(true);
     fetchListings();
   }, [mineral]);
 
-  // Search debounce
   const searchTimer = useRef(null);
   const handleSearch = (text) => {
     setSearch(text);
     clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => {
-      setLoading(true);
-      fetchListings();
-    }, 500);
+    searchTimer.current = setTimeout(() => { setLoading(true); fetchListings(); }, 500);
   };
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchListings();
-  };
+  const onRefresh = () => { setRefreshing(true); fetchListings(); };
 
   const renderItem = ({ item }) => (
     <ListingCard
@@ -195,6 +192,7 @@ export default function MarketplaceScreen() {
 
   return (
     <View style={styles.container}>
+      <OfflineBanner />
       <SafeAreaView>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Marketplace</Text>
@@ -207,7 +205,6 @@ export default function MarketplaceScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Search bar */}
         <View style={styles.searchWrap}>
           <Ionicons name="search-outline" size={16} color={colors.textMuted} />
           <TextInput
@@ -226,7 +223,6 @@ export default function MarketplaceScreen() {
           )}
         </View>
 
-        {/* Mineral filter chips */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -243,17 +239,18 @@ export default function MarketplaceScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      {/* Listing grid */}
       {loading ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 60 }} />
       ) : error ? (
         <View style={styles.emptyState}>
-          <Ionicons name="warning-outline" size={40} color={colors.error} />
-          <Text style={styles.emptyTitle}>Failed to load</Text>
+          <Ionicons name={isOnline ? 'warning-outline' : 'cloud-offline-outline'} size={40} color={isOnline ? colors.error : colors.warning} />
+          <Text style={styles.emptyTitle}>{isOnline ? 'Failed to load' : 'Offline'}</Text>
           <Text style={styles.emptySub}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => { setLoading(true); fetchListings(); }}>
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </TouchableOpacity>
+          {isOnline && (
+            <TouchableOpacity style={styles.retryBtn} onPress={() => { setLoading(true); fetchListings(); }}>
+              <Text style={styles.retryBtnText}>Retry</Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : listings.length === 0 ? (
         <View style={styles.emptyState}>
@@ -275,7 +272,6 @@ export default function MarketplaceScreen() {
         />
       )}
 
-      {/* Sell FAB */}
       <TouchableOpacity
         style={styles.fab}
         onPress={() => navigation.navigate('CreateListing')}
@@ -330,6 +326,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.full,
   },
   mineralBadgeText: { fontSize: 9, fontWeight: '800', color: '#fff' },
+  verifiedBadge: {
+    position: 'absolute', top: 6, right: 6,
+    width: 20, height: 20, borderRadius: 10,
+    backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center',
+  },
   cardBody:      { padding: 10, gap: 4 },
   cardTitle:     { fontSize: 12, fontWeight: '700', color: colors.text, lineHeight: 16 },
   cardPrice:     { fontSize: 14, marginTop: 2 },

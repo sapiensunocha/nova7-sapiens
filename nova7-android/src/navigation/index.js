@@ -9,34 +9,35 @@ import { colors } from '../config/theme';
 import LoadingScreen from '../components/LoadingScreen';
 
 // Auth
-import LoginScreen from '../screens/auth/LoginScreen';
+import LoginScreen    from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 
 // App tabs
-import MapScreen from '../screens/app/MapScreen';
-import AnalyzeScreen from '../screens/app/AnalyzeScreen';
-import DashboardScreen from '../screens/app/DashboardScreen';
+import MapScreen         from '../screens/app/MapScreen';
+import AnalyzeScreen     from '../screens/app/AnalyzeScreen';
+import DashboardScreen   from '../screens/app/DashboardScreen';
 import MarketplaceScreen from '../screens/app/MarketplaceScreen';
-import ProfileScreen from '../screens/app/ProfileScreen';
+import CommunityScreen   from '../screens/app/CommunityScreen';
 
 // Stack-only screens
-import ResultScreen from '../screens/app/ResultScreen';
-import ReportsScreen from '../screens/app/ReportsScreen';
+import ProfileScreen       from '../screens/app/ProfileScreen';
+import ResultScreen        from '../screens/app/ResultScreen';
+import ReportsScreen       from '../screens/app/ReportsScreen';
 import ListingDetailScreen from '../screens/app/ListingDetailScreen';
 import CreateListingScreen from '../screens/app/CreateListingScreen';
 import OrderTrackingScreen from '../screens/app/OrderTrackingScreen';
-import ProjectsScreen from '../screens/app/ProjectsScreen';
+import ProjectsScreen      from '../screens/app/ProjectsScreen';
 import ProjectDetailScreen from '../screens/app/ProjectDetailScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab   = createBottomTabNavigator();
 
 const TAB_ICONS = {
-  Map:        { active: 'map',             inactive: 'map-outline' },
-  Analyze:    { active: 'scan-circle',     inactive: 'scan-circle-outline' },
-  Dashboard:  { active: 'grid',            inactive: 'grid-outline' },
-  Market:     { active: 'storefront',      inactive: 'storefront-outline' },
-  Profile:    { active: 'person-circle',   inactive: 'person-circle-outline' },
+  Map:       { active: 'map',             inactive: 'map-outline' },
+  Analyze:   { active: 'scan-circle',     inactive: 'scan-circle-outline' },
+  Dashboard: { active: 'grid',            inactive: 'grid-outline' },
+  Market:    { active: 'storefront',      inactive: 'storefront-outline' },
+  Community: { active: 'people',          inactive: 'people-outline' },
 };
 
 function AppTabs() {
@@ -66,7 +67,7 @@ function AppTabs() {
       <Tab.Screen name="Analyze"   component={AnalyzeScreen} />
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="Market"    component={MarketplaceScreen} />
-      <Tab.Screen name="Profile"   component={ProfileScreen} />
+      <Tab.Screen name="Community" component={CommunityScreen} />
     </Tab.Navigator>
   );
 }
@@ -92,8 +93,11 @@ function AppStack() {
     >
       <Stack.Screen name="Tabs" component={AppTabs} />
 
+      {/* Profile */}
+      <Stack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'slide_from_right' }} />
+
       {/* Analysis */}
-      <Stack.Screen name="Result" component={ResultScreen} options={{ presentation: 'modal', animation: 'slide_from_bottom', animationDuration: 320 }} />
+      <Stack.Screen name="Result"  component={ResultScreen}  options={{ presentation: 'modal', animation: 'slide_from_bottom', animationDuration: 320 }} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
 
       {/* Marketplace */}
@@ -102,8 +106,8 @@ function AppStack() {
       <Stack.Screen name="OrderTracking"  component={OrderTrackingScreen}  options={{ animation: 'slide_from_right' }} />
 
       {/* Projects */}
-      <Stack.Screen name="Projects"       component={ProjectsScreen}       options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="ProjectDetail"  component={ProjectDetailScreen}  options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="Projects"      component={ProjectsScreen}       options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen}  options={{ animation: 'slide_from_right' }} />
     </Stack.Navigator>
   );
 }

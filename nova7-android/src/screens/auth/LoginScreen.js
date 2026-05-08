@@ -18,30 +18,35 @@ export default function LoginScreen({ navigation }) {
   const [loading, setLoading]   = useState(false);
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) return Alert.alert('Requis', 'Entrez votre email et mot de passe.');
-    if (!isOnline) return Alert.alert('Pas de connexion', 'Connexion internet requise pour se connecter.');
+    if (!email.trim() || !password)
+      return Alert.alert('Required', 'Please enter your email and password.');
+    if (!isOnline)
+      return Alert.alert('No connection', 'An internet connection is required to sign in.');
     setLoading(true);
     const { error } = await signIn(email.trim().toLowerCase(), password);
     setLoading(false);
     if (error) {
       const msg = error.message.includes('Email not confirmed')
-        ? 'Vérifiez votre email et cliquez sur le lien de confirmation avant de vous connecter.'
+        ? 'Check your email and click the confirmation link before signing in.'
         : error.message.includes('Invalid login')
-        ? 'Email ou mot de passe incorrect.'
+        ? 'Incorrect email or password.'
         : error.message;
-      Alert.alert('Connexion échouée', msg);
+      Alert.alert('Sign in failed', msg);
     }
   };
 
   const handleForgotPassword = async () => {
     if (!email.trim()) {
-      Alert.alert('Email requis', 'Entrez votre adresse email d\'abord, puis appuyez sur "Mot de passe oublié".');
+      Alert.alert('Email required', 'Enter your email address first, then tap "Forgot password?".');
       return;
     }
-    if (!isOnline) { Alert.alert('Pas de connexion', 'Connexion internet requise.'); return; }
+    if (!isOnline) {
+      Alert.alert('No connection', 'An internet connection is required.');
+      return;
+    }
     const { error } = await resetPassword(email.trim().toLowerCase());
-    if (error) Alert.alert('Erreur', error.message);
-    else Alert.alert('Email envoyé', 'Un lien de réinitialisation a été envoyé à ' + email.trim() + '.');
+    if (error) Alert.alert('Error', error.message);
+    else Alert.alert('Email sent', `A reset link has been sent to ${email.trim()}.`);
   };
 
   return (
@@ -50,7 +55,6 @@ export default function LoginScreen({ navigation }) {
       style={{ flex: 1, backgroundColor: colors.bg }}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Header gradient accent */}
         <LinearGradient
           colors={['rgba(245,158,11,0.18)', 'transparent']}
           style={styles.topGlow}
@@ -60,15 +64,16 @@ export default function LoginScreen({ navigation }) {
         {/* Logo */}
         <View style={styles.logoBlock}>
           <View style={styles.logoCircle}>
-            <Text style={styles.logoText}>N7</Text>
+            <Text style={styles.logoText}>X</Text>
           </View>
-          <Text style={styles.appName}>NOVA7 MINING</Text>
+          <Text style={styles.appName}>XELTIS</Text>
           <Text style={styles.tagline}>Earth Intelligence Platform</Text>
         </View>
 
         {/* Card */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Sign In</Text>
+          <Text style={styles.cardSub}>Welcome back — sign in to your account</Text>
 
           <View style={styles.field}>
             <Text style={styles.label}>EMAIL</Text>
@@ -105,6 +110,10 @@ export default function LoginScreen({ navigation }) {
             </View>
           </View>
 
+          <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotBtn}>
+            <Text style={styles.forgotText}>Forgot password?</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.btn, loading && { opacity: 0.6 }]}
             onPress={handleLogin}
@@ -119,24 +128,30 @@ export default function LoginScreen({ navigation }) {
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>NEW HERE?</Text>
+            <Text style={styles.dividerText}>NEW TO XELTIS?</Text>
             <View style={styles.dividerLine} />
           </View>
-
-          <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotBtn}>
-            <Text style={styles.forgotText}>Mot de passe oublié ?</Text>
-          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.ghostBtn}
             onPress={() => navigation.navigate('Register')}
             activeOpacity={0.8}
           >
-            <Text style={styles.ghostBtnText}>Créer un compte</Text>
+            <Text style={styles.ghostBtnText}>Create Account</Text>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.footer}>Nova7 Mining · Xeltis Intelligence</Text>
+        {/* Offline notice */}
+        {!isOnline && (
+          <View style={styles.offlineBox}>
+            <Ionicons name="cloud-offline-outline" size={14} color={colors.warning} />
+            <Text style={styles.offlineText}>
+              You're offline. Previously cached data is available after sign-in.
+            </Text>
+          </View>
+        )}
+
+        <Text style={styles.footer}>Xeltis Intelligence · Nova7 Mining</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -147,26 +162,24 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: colors.bg,
     alignItems: 'center',
-    paddingBottom: 40,
+    paddingBottom: 48,
   },
-  topGlow: {
-    position: 'absolute', top: 0, left: 0, right: 0, height: 300,
-  },
+  topGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
   logoBlock: {
     alignItems: 'center',
-    marginTop: 90,
-    marginBottom: 40,
+    marginTop: 80,
+    marginBottom: 36,
   },
   logoCircle: {
-    width: 80, height: 80,
-    borderRadius: 40,
+    width: 84, height: 84,
+    borderRadius: 42,
     backgroundColor: 'rgba(245,158,11,0.15)',
     borderWidth: 2, borderColor: colors.accent,
     alignItems: 'center', justifyContent: 'center',
     marginBottom: 16,
   },
-  logoText: { fontSize: 28, fontWeight: '900', color: colors.accent, letterSpacing: 2 },
-  appName:  { fontSize: 20, fontWeight: '800', color: colors.text, letterSpacing: 4 },
+  logoText: { fontSize: 32, fontWeight: '900', color: colors.accent },
+  appName:  { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: 6 },
   tagline:  { fontSize: 12, color: colors.textMuted, marginTop: 6, letterSpacing: 1.5 },
   card: {
     width: '90%',
@@ -176,12 +189,10 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: colors.border,
   },
-  cardTitle: {
-    fontSize: 22, fontWeight: '800', color: colors.text,
-    marginBottom: spacing.lg,
-  },
-  field:    { marginBottom: spacing.md },
-  label:    { fontSize: 11, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.5, marginBottom: 6 },
+  cardTitle: { fontSize: 22, fontWeight: '800', color: colors.text, marginBottom: 4 },
+  cardSub:   { fontSize: 13, color: colors.textMuted, marginBottom: spacing.lg },
+  field:     { marginBottom: spacing.md },
+  label:     { fontSize: 11, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.5, marginBottom: 6 },
   inputRow: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.bgCard2,
@@ -190,11 +201,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   inputIcon: { marginRight: 8 },
-  input: {
-    flex: 1, height: 48,
-    color: colors.text, fontSize: 15,
-  },
-  eyeBtn: { padding: 8 },
+  input:     { flex: 1, height: 48, color: colors.text, fontSize: 15 },
+  eyeBtn:    { padding: 8 },
+  forgotBtn: { alignItems: 'flex-end', marginBottom: spacing.sm, marginTop: -4 },
+  forgotText: { fontSize: 13, color: colors.accent, fontWeight: '600' },
   btn: {
     backgroundColor: colors.accent,
     borderRadius: radius.md,
@@ -207,14 +217,23 @@ const styles = StyleSheet.create({
     marginVertical: spacing.lg,
   },
   dividerLine: { flex: 1, height: 0.5, backgroundColor: colors.border },
-  dividerText: { fontSize: 11, fontWeight: '700', color: colors.textMuted, marginHorizontal: 12, letterSpacing: 1 },
-  forgotBtn:  { alignItems: 'center', marginBottom: spacing.md },
-  forgotText: { fontSize: 13, color: colors.accent, fontWeight: '600' },
+  dividerText: {
+    fontSize: 11, fontWeight: '700', color: colors.textMuted,
+    marginHorizontal: 12, letterSpacing: 1,
+  },
   ghostBtn: {
     borderRadius: radius.md, height: 48,
     alignItems: 'center', justifyContent: 'center',
     borderWidth: 1.5, borderColor: colors.accentDark,
   },
   ghostBtnText: { fontSize: 14, fontWeight: '700', color: colors.accent },
+  offlineBox: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    width: '90%', marginTop: 16,
+    backgroundColor: colors.warning + '14',
+    borderRadius: radius.md, padding: 12,
+    borderWidth: 1, borderColor: colors.warning + '33',
+  },
+  offlineText: { flex: 1, fontSize: 12, color: colors.warning, lineHeight: 17 },
   footer: { marginTop: 32, fontSize: 11, color: colors.textMuted, letterSpacing: 1 },
 });

@@ -177,6 +177,8 @@ export default function DashboardScreen() {
   const fetchData = useCallback(async () => {
     if (!session) { setLoading(false); return; }
     const user = session.user;
+
+    // Fallback profile from auth metadata
     setProfile({
       full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Analyst',
       email: user.email || '',
@@ -191,12 +193,31 @@ export default function DashboardScreen() {
     }
 
     try {
-      const { data: scanData } = await supabase
-        .from('user_scans')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(50);
+      // Fetch real profile from user_profiles_extended
+      const [{ data: profileData }, { data: scanData }] = await Promise.all([
+        supabase
+          .from('user_profiles_extended')
+          .select('display_name, role, avatar_url, is_verified')
+          .eq('id', user.id)
+          .single(),
+        supabase
+          .from('user_scans')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(50),
+      ]);
+
+      if (profileData?.display_name) {
+        setProfile({
+          full_name: profileData.display_name,
+          email: user.email || '',
+          role: profileData.role,
+          avatar_url: profileData.avatar_url,
+          is_verified: profileData.is_verified,
+        });
+      }
+
       const scansToStore = scanData || [];
       setScans(scansToStore);
       await cacheScans(scansToStore);

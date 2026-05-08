@@ -9,35 +9,39 @@ import { useAuth } from '../../context/AuthContext';
 import { useNetwork } from '../../context/NetworkContext';
 import { colors, spacing, radius } from '../../config/theme';
 
+const ROLES = ['Mining Engineer', 'Geologist', 'Investor', 'Trader', 'Analyst', 'Other'];
+
 export default function RegisterScreen({ navigation }) {
   const { signUp } = useAuth();
   const { isOnline } = useNetwork();
   const [name, setName]         = useState('');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole]         = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [showRoles, setShowRoles] = useState(false);
   const [loading, setLoading]   = useState(false);
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !password)
-      return Alert.alert('Champs requis', 'Veuillez remplir tous les champs.');
+      return Alert.alert('Required fields', 'Please fill in all fields.');
     if (password.length < 8)
-      return Alert.alert('Mot de passe trop court', 'Minimum 8 caractères requis.');
+      return Alert.alert('Password too short', 'Minimum 8 characters required.');
     if (!isOnline)
-      return Alert.alert('Pas de connexion', 'Une connexion internet est requise pour créer un compte.');
+      return Alert.alert('No connection', 'An internet connection is required to create an account.');
     setLoading(true);
-    const { error } = await signUp(email.trim().toLowerCase(), password, name.trim());
+    const { error } = await signUp(email.trim().toLowerCase(), password, name.trim(), role);
     setLoading(false);
     if (error) {
       const msg = error.message.includes('already registered')
-        ? 'Cet email est déjà utilisé. Essayez de vous connecter.'
+        ? 'This email is already in use. Try signing in instead.'
         : error.message;
-      return Alert.alert('Échec de la création', msg);
+      return Alert.alert('Registration failed', msg);
     }
     Alert.alert(
-      'Compte créé !',
-      'Un email de vérification a été envoyé à ' + email.trim() + '.\n\nOuvrez cet email et cliquez sur le lien de confirmation, puis revenez vous connecter.',
-      [{ text: 'Compris', onPress: () => navigation.navigate('Login') }]
+      'Account created!',
+      `A verification email has been sent to ${email.trim()}.\n\nOpen the email, click the confirmation link, then come back to sign in.`,
+      [{ text: 'Got it', onPress: () => navigation.navigate('Login') }]
     );
   };
 
@@ -63,41 +67,55 @@ export default function RegisterScreen({ navigation }) {
 
         <View style={styles.logoBlock}>
           <View style={styles.logoCircle}>
-            <Text style={styles.logoText}>N7</Text>
+            <Text style={styles.logoText}>X</Text>
           </View>
-          <Text style={styles.tagline}>Join Nova7 Mining Intelligence</Text>
+          <Text style={styles.tagline}>Join Xeltis Mining Intelligence</Text>
         </View>
 
         <View style={styles.card}>
-          {[
-            { key: 'name',     icon: 'person-outline',      label: 'FULL NAME',  placeholder: 'John Doe', value: name,     set: setName,     type: 'default',       caps: 'words' },
-            { key: 'email',    icon: 'mail-outline',         label: 'EMAIL',      placeholder: 'you@example.com', value: email,    set: setEmail,    type: 'email-address', caps: 'none' },
-          ].map(f => (
-            <View style={styles.field} key={f.key}>
-              <Text style={styles.label}>{f.label}</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name={f.icon} size={18} color={colors.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder={f.placeholder}
-                  placeholderTextColor={colors.textMuted}
-                  value={f.value}
-                  onChangeText={f.set}
-                  keyboardType={f.type}
-                  autoCapitalize={f.caps}
-                  autoCorrect={false}
-                />
-              </View>
+          {/* Name */}
+          <View style={styles.field}>
+            <Text style={styles.label}>FULL NAME</Text>
+            <View style={styles.inputRow}>
+              <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="John Doe"
+                placeholderTextColor={colors.textMuted}
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="words"
+                autoCorrect={false}
+              />
             </View>
-          ))}
+          </View>
 
+          {/* Email */}
+          <View style={styles.field}>
+            <Text style={styles.label}>EMAIL</Text>
+            <View style={styles.inputRow}>
+              <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="you@example.com"
+                placeholderTextColor={colors.textMuted}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
+          </View>
+
+          {/* Password */}
           <View style={styles.field}>
             <Text style={styles.label}>PASSWORD</Text>
             <View style={styles.inputRow}>
               <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
               <TextInput
                 style={[styles.input, { flex: 1 }]}
-                placeholder="Min 8 characters"
+                placeholder="Min. 8 characters"
                 placeholderTextColor={colors.textMuted}
                 value={password}
                 onChangeText={setPassword}
@@ -107,6 +125,37 @@ export default function RegisterScreen({ navigation }) {
                 <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
+          </View>
+
+          {/* Role picker */}
+          <View style={styles.field}>
+            <Text style={styles.label}>YOUR ROLE (OPTIONAL)</Text>
+            <TouchableOpacity
+              style={styles.inputRow}
+              onPress={() => setShowRoles(!showRoles)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="briefcase-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+              <Text style={[styles.input, { lineHeight: 48, color: role ? colors.text : colors.textMuted }]}>
+                {role || 'Select your role...'}
+              </Text>
+              <Ionicons name={showRoles ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+            </TouchableOpacity>
+            {showRoles && (
+              <View style={styles.roleDropdown}>
+                {ROLES.map(r => (
+                  <TouchableOpacity
+                    key={r}
+                    style={[styles.roleOption, role === r && { backgroundColor: colors.accent + '18' }]}
+                    onPress={() => { setRole(r); setShowRoles(false); }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.roleOptionText, role === r && { color: colors.accent }]}>{r}</Text>
+                    {role === r && <Ionicons name="checkmark" size={15} color={colors.accent} />}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </View>
 
           <TouchableOpacity
@@ -124,12 +173,14 @@ export default function RegisterScreen({ navigation }) {
           <View style={styles.infoBox}>
             <Ionicons name="mail-outline" size={14} color={colors.accent} style={{ marginTop: 2 }} />
             <Text style={styles.infoText}>
-              Un email de vérification sera envoyé à votre adresse. Cliquez sur le lien pour activer votre compte, puis connectez-vous.
+              A verification email will be sent to your address. Click the link to activate your account, then sign in.
             </Text>
           </View>
 
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.link}>
-            <Text style={styles.linkText}>Déjà un compte ? <Text style={{ color: colors.accent }}>Se connecter</Text></Text>
+            <Text style={styles.linkText}>
+              Already have an account? <Text style={{ color: colors.accent }}>Sign In</Text>
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -140,7 +191,7 @@ export default function RegisterScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1, backgroundColor: colors.bg, alignItems: 'center', paddingBottom: 40 },
+  scroll: { flexGrow: 1, backgroundColor: colors.bg, alignItems: 'center', paddingBottom: 48 },
   topGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 200 },
   headerRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -155,7 +206,7 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: colors.accent,
     alignItems: 'center', justifyContent: 'center', marginBottom: 12,
   },
-  logoText: { fontSize: 22, fontWeight: '900', color: colors.accent },
+  logoText: { fontSize: 24, fontWeight: '900', color: colors.accent },
   tagline:  { fontSize: 13, color: colors.textMuted, letterSpacing: 0.5 },
   card: {
     width: '90%', backgroundColor: colors.bgCard,
@@ -172,6 +223,19 @@ const styles = StyleSheet.create({
   inputIcon: { marginRight: 8 },
   input:     { flex: 1, height: 48, color: colors.text, fontSize: 15 },
   eyeBtn:    { padding: 8 },
+  roleDropdown: {
+    marginTop: 4,
+    backgroundColor: colors.bgCard2,
+    borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  roleOption: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 14, paddingVertical: 13,
+    borderBottomWidth: 0.5, borderColor: colors.border,
+  },
+  roleOptionText: { fontSize: 14, fontWeight: '600', color: colors.text },
   btn: {
     backgroundColor: colors.accent, borderRadius: radius.md,
     height: 52, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm,
@@ -184,7 +248,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.accent + '33',
   },
   infoText: { flex: 1, fontSize: 12, color: colors.textSub, lineHeight: 17 },
-  link:    { alignItems: 'center', marginTop: spacing.lg },
+  link:     { alignItems: 'center', marginTop: spacing.lg },
   linkText: { fontSize: 14, color: colors.textSub },
   terms: { marginTop: 24, fontSize: 11, color: colors.textMuted, textAlign: 'center', width: '80%' },
 });
