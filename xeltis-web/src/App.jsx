@@ -49,6 +49,9 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import UserDataDeletion from './pages/UserDataDeletion';
 
+// Training
+import Training from './pages/Training';
+
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
   if (!session) {
@@ -113,6 +116,7 @@ export default function App() {
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/terms-of-service" element={<TermsOfService />} />
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />
+        <Route path="/training" element={<Training />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />

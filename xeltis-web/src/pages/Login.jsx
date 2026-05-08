@@ -159,6 +159,26 @@ export default function Login() {
           </div>
         </div>
 
+        {/* Training CTA */}
+        <div className="mt-4 border border-yellow-400/30 rounded-2xl p-5 bg-yellow-400/5 backdrop-blur-sm">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-full bg-yellow-400/20 flex items-center justify-center text-xl">🎓</div>
+            <div>
+              <p className="text-sm font-bold text-yellow-400">Xeltis Certified Training</p>
+              <p className="text-xs text-gray-400">Learn the platform · Get certified</p>
+            </div>
+          </div>
+          <Link
+            to="/training"
+            className="block w-full text-center bg-yellow-400 text-black font-bold py-3 rounded-xl hover:bg-yellow-300 transition-colors text-sm"
+          >
+            Start Free Training →
+          </Link>
+          <p className="text-[10px] text-gray-500 text-center mt-2">
+            Signed certificate by Sapiens Ndatabaye, Chief Engineering Officer
+          </p>
+        </div>
+
         {/* ── Mobile App Download ── */}
         <div className="mt-8 bg-white/5 border border-white/10 rounded-2xl p-6 backdrop-blur-sm">
           <div className="text-center mb-4">

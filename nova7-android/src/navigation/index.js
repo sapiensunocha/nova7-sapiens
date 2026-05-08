@@ -28,6 +28,7 @@ import CreateListingScreen from '../screens/app/CreateListingScreen';
 import OrderTrackingScreen from '../screens/app/OrderTrackingScreen';
 import ProjectsScreen      from '../screens/app/ProjectsScreen';
 import ProjectDetailScreen from '../screens/app/ProjectDetailScreen';
+import TrainingScreen      from '../screens/app/TrainingScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab   = createBottomTabNavigator();
@@ -108,6 +109,9 @@ function AppStack() {
       {/* Projects */}
       <Stack.Screen name="Projects"      component={ProjectsScreen}       options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen}  options={{ animation: 'slide_from_right' }} />
+
+      {/* Training */}
+      <Stack.Screen name="Training"      component={TrainingScreen}       options={{ animation: 'slide_from_right' }} />
     </Stack.Navigator>
   );
 }
