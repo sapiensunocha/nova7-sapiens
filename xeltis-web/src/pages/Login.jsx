@@ -168,7 +168,7 @@ export default function Login() {
           <div className="flex flex-col gap-3">
             {/* Android */}
             <a
-              href="https://github.com/sapiensxeltis/NOVA7X/releases/download/v2.1.0/Nova7-Android-v2.1.0.apk"
+              href="https://github.com/sapiensunocha/nova7-sapiens/releases/download/v2.1.0/Nova7-Android-v2.1.0.apk"
               download
               className="flex items-center gap-3 bg-[#1a1a1a] hover:bg-[#2a2a2a] border border-white/10 rounded-xl px-5 py-3 transition-all group"
             >
