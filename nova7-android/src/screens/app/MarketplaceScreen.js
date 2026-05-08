@@ -14,6 +14,7 @@ const MINERALS = [
   { key: 'All',     color: colors.accent,   emoji: '🌍' },
   { key: 'Gold',    color: '#F59E0B',        emoji: '🟡' },
   { key: 'Copper',  color: '#B45309',        emoji: '🔶' },
+  { key: 'Cathode', color: '#0EA5E9',        emoji: '🔷' }, // LME Grade A copper cathode 99.99% Cu
   { key: 'Cobalt',  color: '#6366F1',        emoji: '🔵' },
   { key: 'Coltan',  color: '#8B5CF6',        emoji: '🟣' },
   { key: 'Lithium', color: '#10B981',        emoji: '🟢' },

@@ -25,7 +25,7 @@ export const ENGINES = [
     fields: [
       {
         key: 'mineral', label: 'Target Mineral', placeholder: 'gold',
-        options: ['gold','copper','cobalt','tin','lithium','diamonds','rare_earths','uranium','iron'],
+        options: ['gold','copper','cathode','cobalt','tin','lithium','diamonds','rare_earths','uranium','iron'],
       },
     ],
     call: (lat, lng, p) => http.post('/analyze', { lat, lng, target_mineral: p.mineral || 'gold' }),
@@ -41,7 +41,7 @@ export const ENGINES = [
     fields: [
       {
         key: 'mineral', label: 'Target Mineral', placeholder: 'gold',
-        options: ['gold','copper','cobalt','tin','lithium'],
+        options: ['gold','copper','cathode','cobalt','tin','lithium'],
       },
     ],
     call: (lat, lng, p) => http.post('/generate_jorc_report', { lat, lng, target_mineral: p.mineral || 'gold' }),

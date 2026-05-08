@@ -392,9 +392,11 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     else:
         mineral_weights = {
             "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 30, "slope": 0},       
-            "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},     
-            "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 10, "slope": 0},        
-            "lithium": {"iron": 0, "hydrox": 30, "silica": 50, "structure": 20, "slope": 0},     
+            "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},
+            # Cathode (electrorefined copper): same host-rock signature as copper sulfide deposits
+            "cathode": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},
+            "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 10, "slope": 0},
+            "lithium": {"iron": 0, "hydrox": 30, "silica": 50, "structure": 20, "slope": 0},
             "default": {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25, "slope": 0}
         }
         depth = max(30, 250 - int(slope * 2 + hydrox * 10))
@@ -417,12 +419,16 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     grades = {
         "gold": 0.064, "diamonds": 1.0, "gemstones": 1.5, "copper": 0.015,
         "iron": 0.55, "scandium": 0.0003, "rare_earths": 0.015, "cobalt": 0.005,
-        "uranium": 2.2, "lithium": 0.012, "tin": 0.01, "coal": 0.85
+        "uranium": 2.2, "lithium": 0.012, "tin": 0.01, "coal": 0.85,
+        # Copper cathode = 99.99% Cu electrowon/refined from copper ore (~0.5-2% Cu ore grade)
+        "cathode": 0.015,
     }
     prices_usd = {
         "gold": 2000, "diamonds": 200, "gemstones": 150, "copper": 8000,
         "iron": 120, "scandium": 1000000, "rare_earths": 50000, "cobalt": 30000,
-        "uranium": 50, "lithium": 15000, "tin": 25000, "coal": 100
+        "uranium": 50, "lithium": 15000, "tin": 25000, "coal": 100,
+        # LME Grade A copper cathode (99.99% Cu) commands a refining premium over raw copper ore
+        "cathode": 9500,
     }
     
     grade_multiplier = grades.get(target_mineral.lower(), 0.01)

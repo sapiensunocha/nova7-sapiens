@@ -266,6 +266,7 @@ export async function updateSellerProfile(supabase, userId, updates) {
 export const MINERAL_COLORS = {
   Gold:     '#F59E0B',
   Copper:   '#B45309',
+  Cathode:  '#0EA5E9',  // LME Grade A copper cathode (99.99% Cu) — sky blue, distinct from raw copper
   Cobalt:   '#6366F1',
   Coltan:   '#8B5CF6',
   Lithium:  '#10B981',
@@ -279,7 +280,7 @@ export const MINERAL_COLORS = {
 };
 
 export const MINERAL_EMOJIS = {
-  Gold: '🥇', Copper: '🔶', Cobalt: '🔵', Coltan: '⚫', Lithium: '⚡',
+  Gold: '🥇', Copper: '🔶', Cathode: '🔷', Cobalt: '🔵', Coltan: '⚫', Lithium: '⚡',
   Diamond: '💎', Tin: '⬜', Iron: '🔩', Zinc: '🔘', Uranium: '☢️', REE: '🌟', Other: '🪨',
 };
 

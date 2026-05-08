@@ -8,12 +8,14 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing, radius } from '../../config/theme';
 
-const MINERALS = ['Gold', 'Copper', 'Cobalt', 'Coltan', 'Lithium', 'Diamond', 'Tin', 'Iron'];
+const MINERALS = ['Gold', 'Copper', 'Cathode', 'Cobalt', 'Coltan', 'Lithium', 'Diamond', 'Tin', 'Iron'];
 const UNITS    = ['kg', 'ton', 'gram', 'oz'];
 const CURRENCIES = ['USD', 'EUR', 'CDF'];
 
 const MINERAL_COLOR = {
-  Gold: '#F59E0B', Copper: '#B45309', Cobalt: '#6366F1', Coltan: '#8B5CF6',
+  Gold: '#F59E0B', Copper: '#B45309',
+  Cathode: '#0EA5E9', // LME Grade A copper cathode (99.99% Cu electrowon/refined)
+  Cobalt: '#6366F1', Coltan: '#8B5CF6',
   Lithium: '#10B981', Diamond: '#60A5FA', Tin: '#6B7280', Iron: '#DC2626',
 };
 

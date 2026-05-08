@@ -34,6 +34,13 @@ export const MINERAL_OCCURRENCES = [
   { id:'c011', name:'Ruashi (Jinchuan)', lat:-11.55, lng:27.58, mineral:'copper', grade:'Medium-High', type:'Oxide', province:'Haut-Katanga', active:true },
   { id:'c012', name:'Frontier Mine', lat:-10.22, lng:28.93, mineral:'copper', grade:'High', type:'Stratiform', province:'Haut-Katanga', active:false },
 
+  // ─── COPPER CATHODE FACILITIES (SX-EW electrowinning — LME Grade A 99.99% Cu) ──────────────
+  { id:'ca01', name:'Chemaf SX-EW Plant (Usoke)', lat:-10.73, lng:25.47, mineral:'cathode', grade:'LME Grade A (99.99% Cu)', type:'SX-EW Electrowinning', province:'Lualaba', active:true },
+  { id:'ca02', name:'Tenke Fungurume Cathode', lat:-10.6, lng:26.1, mineral:'cathode', grade:'LME Grade A (99.99% Cu)', type:'SX-EW Electrowinning', province:'Lualaba', active:true },
+  { id:'ca03', name:'Kinsevere Cathode (MMG)', lat:-10.87, lng:27.17, mineral:'cathode', grade:'LME Grade A (99.99% Cu)', type:'SX-EW Electrowinning', province:'Haut-Katanga', active:true },
+  { id:'ca04', name:'Boss Mining Cathode', lat:-10.45, lng:25.55, mineral:'cathode', grade:'LME Grade A (99.99% Cu)', type:'SX-EW Electrowinning', province:'Lualaba', active:true },
+  { id:'ca05', name:'Ruashi Cathode (Jinchuan)', lat:-11.55, lng:27.58, mineral:'cathode', grade:'LME Grade A (99.99% Cu)', type:'SX-EW Electrowinning', province:'Haut-Katanga', active:true },
+
   // ─── COBALT DEPOSITS ───────────────────────────────────────────────────────
   { id:'co01', name:'Mukondo (CTT)', lat:-10.55, lng:25.87, mineral:'cobalt', grade:'Very High (1.5% Co)', type:'Supergene', province:'Lualaba', active:true },
   { id:'co02', name:'Bou Azzer Style Cobalt', lat:-10.62, lng:26.4, mineral:'cobalt', grade:'High', type:'Supergene', province:'Lualaba', active:false },
@@ -97,8 +104,8 @@ export const GEOLOGICAL_PROVINCES = [
     bounds: { minLat:-12.5, maxLat:-9.0, minLng:24.5, maxLng:29.5 },
     rock: 'Katangan Supergroup sedimentary sequences (Roan, Nguba, Kundelungu groups)',
     mineralization: 'Stratiform copper-cobalt in reduced shales and dolomites',
-    primary_minerals: ['copper', 'cobalt', 'zinc', 'uranium'],
-    potential: 'Exceptional — world-class copper-cobalt province',
+    primary_minerals: ['copper', 'cathode', 'cobalt', 'zinc', 'uranium'],
+    potential: 'Exceptional — world-class copper-cobalt province with major SX-EW cathode output',
   },
   {
     id: 'kivu_rift',

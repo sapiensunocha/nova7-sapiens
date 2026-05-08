@@ -11,6 +11,7 @@ import AppSidebar from '../components/AppSidebar';
 const MINERAL_COLORS = {
   Gold:     '#F59E0B',
   Copper:   '#B45309',
+  Cathode:  '#0EA5E9',  // LME Grade A copper cathode (99.99% Cu)
   Cobalt:   '#6366F1',
   Coltan:   '#8B5CF6',
   Lithium:  '#10B981',
@@ -80,7 +81,7 @@ const PlaceholderImage = ({ mineral }) => {
       style={{ background: `linear-gradient(135deg, ${color}15, ${color}30)` }}
     >
       <div className="text-5xl mb-2">
-        {mineral === 'Gold' ? '⬡' : mineral === 'Diamond' ? '◈' : mineral === 'Lithium' ? '⚡' : '◉'}
+        {mineral === 'Gold' ? '⬡' : mineral === 'Diamond' ? '◈' : mineral === 'Lithium' ? '⚡' : mineral === 'Cathode' ? '⬢' : mineral === 'Uranium' ? '☢' : '◉'}
       </div>
       <span className="text-xs font-bold tracking-widest uppercase" style={{ color }}>
         {mineral || 'Mineral'}
