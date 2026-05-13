@@ -1,0 +1,30 @@
+steps:
+  # Build the Docker image from uploaded source
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/white-setting-405903/xeltis-frontend'
+      - '.'
+
+  # Push to GCR
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/white-setting-405903/xeltis-frontend']
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'xeltis-frontend'
+      - '--image=gcr.io/white-setting-405903/xeltis-frontend'
+      - '--region=us-central1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--port=8080'
+      - '--memory=512Mi'
+      - '--project=white-setting-405903'
+
+images:
+  - 'gcr.io/white-setting-405903/xeltis-frontend'
