@@ -391,16 +391,25 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         exploitation_type = "Alluvial Dredging / Shallow Strip"
     else:
         mineral_weights = {
-            "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 30, "slope": 0},       
+            "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 30, "slope": 0},
             "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},
-            # Cathode (electrorefined copper): same host-rock signature as copper sulfide deposits
-            "cathode": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},
+            # Cathode = LME Grade A 99.99% Cu via SX-EW from copper OXIDE ore (supergene zone).
+            # Oxide minerals (malachite, azurite, chrysocolla) have a strong OH/hydroxyl spectral
+            # signature → hydrox is the dominant detector (weight 50). Gossan iron cap overlies
+            # the oxide blanket → iron weight 35. Low structural complexity (no vein control).
+            # Flat terrain required for heap leach pads → slope penalises cathode potential.
+            "cathode": {"iron": 35, "hydrox": 50, "silica": 10, "structure": 5, "slope": 0},
             "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 10, "slope": 0},
             "lithium": {"iron": 0, "hydrox": 30, "silica": 50, "structure": 20, "slope": 0},
             "default": {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25, "slope": 0}
         }
-        depth = max(30, 250 - int(slope * 2 + hydrox * 10))
-        exploitation_type = "Open Pit / Hard Rock Underground"
+        # Cathode precursor (copper oxide/supergene zone) is shallow: 0–120 m vs sulfide at 30–250 m
+        if target_mineral.lower() == "cathode":
+            depth = max(10, 120 - int(hydrox * 8 + slope * 1.5))
+            exploitation_type = "Heap Leach → SX-EW (Solvent Extraction-Electrowinning) | No Smelting"
+        else:
+            depth = max(30, 250 - int(slope * 2 + hydrox * 10))
+            exploitation_type = "Open Pit / Hard Rock Underground"
         
     weights = mineral_weights.get(target_mineral.lower(), mineral_weights["default"])
     
@@ -421,13 +430,14 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         "iron": 0.55, "scandium": 0.0003, "rare_earths": 0.015, "cobalt": 0.005,
         "uranium": 2.2, "lithium": 0.012, "tin": 0.01, "coal": 0.85,
         # Copper cathode = 99.99% Cu electrowon/refined from copper ore (~0.5-2% Cu ore grade)
-        "cathode": 0.015,
+        # ~0.8% Cu oxide ore grade × 87% SX-EW recovery = ~0.007 t cathode per tonne of ore
+        "cathode": 0.007,
     }
     prices_usd = {
         "gold": 2000, "diamonds": 200, "gemstones": 150, "copper": 8000,
         "iron": 120, "scandium": 1000000, "rare_earths": 50000, "cobalt": 30000,
         "uranium": 50, "lithium": 15000, "tin": 25000, "coal": 100,
-        # LME Grade A copper cathode (99.99% Cu) commands a refining premium over raw copper ore
+        # LME Grade A copper cathode (99.99% Cu, SX-EW) — premium over blister/concentrate
         "cathode": 9500,
     }
     
@@ -455,8 +465,12 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         },
         "Operational_Details": {
             "Exploitation_Type": exploitation_type,
-            "Estimated_CapEx": "$15 - $50 Million" if deposit_type == "primary" else "$2 - $10 Million (Low CapEx)",
-            "Life_of_Mine_Years": 12 if deposit_type == "primary" else 5
+            "Estimated_CapEx": (
+                "$8 - $25 Million (Heap Leach + SX-EW Plant)" if target_mineral.lower() == "cathode"
+                else "$15 - $50 Million" if deposit_type == "primary"
+                else "$2 - $10 Million (Low CapEx)"
+            ),
+            "Life_of_Mine_Years": 8 if target_mineral.lower() == "cathode" else (12 if deposit_type == "primary" else 5)
         },
         "Value_USD": adjusted_value
     }
