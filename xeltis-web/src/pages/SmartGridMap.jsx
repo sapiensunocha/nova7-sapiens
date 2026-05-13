@@ -23,7 +23,7 @@ const unitMap = {
   'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE',
   'scandium': 'tonnes Sc2O3', 'iron': 'tonnes', 'rare_earths': 'tonnes TREO', 'coal': 'tonnes', 'gemstones': 'carats'
 };
-const VALID_ACCESS_CODES = ['XELTIS-ADMIN-2024', 'VIP-SAPIENS-X7', 'AFRICA-MINING-PRO', 'SMART-GRID-BETA', 'TRIAL-ACCESS-001'];
+const LEGACY_ACCESS_CODES = ['XELTIS-ADMIN-2024', 'VIP-SAPIENS-X7', 'AFRICA-MINING-PRO', 'SMART-GRID-BETA', 'TRIAL-ACCESS-001'];
 const XELTIS_ENGINES = [
   { id: 'SUPER', path: '/earth-intel', icon: '🌌', title: 'Earth Intelligence', sub: 'Omni-Sector Analysis', color: 'text-cyan-500', bg: 'bg-cyan-500/20' },
   { id: 'GOLD', path: '', workspace: 'workspace-validation', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
@@ -206,14 +206,37 @@ export default function SmartGridMap() {
     setTimeout(() => div.remove(), 5000);
   };
   // --- ACCESS CONTROL HANDLERS ---
-  const handleAccessSubmit = (e) => {
+  const handleAccessSubmit = async (e) => {
     e.preventDefault();
-    if (VALID_ACCESS_CODES.includes(accessCode.trim())) {
+    const code = accessCode.trim().toUpperCase();
+
+    // Legacy hardcoded codes still work
+    if (LEGACY_ACCESS_CODES.includes(code)) {
       setHasAccess(true);
       localStorage.setItem('xeltis_smartgrid_access', 'true');
       setAccessError('');
       showToast("Access Granted.", "success");
-    } else {
+      return;
+    }
+
+    // Check against Supabase discount_codes table
+    const supabase = window.supabaseClient;
+    if (!supabase) { setAccessError("System error. Please refresh."); return; }
+
+    try {
+      const { data, error } = await supabase.rpc('redeem_discount_code', { p_code: code });
+      if (error) throw error;
+      if (data?.success) {
+        setHasAccess(true);
+        localStorage.setItem('xeltis_smartgrid_access', 'true');
+        setAccessError('');
+        showToast("Access Granted. Subscription unlocked!", "success");
+      } else {
+        setAccessError(data?.error === 'Not authenticated'
+          ? "Please log in to use a discount code."
+          : "Invalid or already used access code.");
+      }
+    } catch {
       setAccessError("Invalid access code.");
     }
   };
