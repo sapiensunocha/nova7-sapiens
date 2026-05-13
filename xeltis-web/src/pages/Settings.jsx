@@ -187,9 +187,17 @@ export default function Settings() {
             <div className="flex items-center gap-5 mb-6">
               <div className="relative flex-shrink-0">
                 {avatarSrc
-                  ? <img src={avatarSrc} alt="Avatar" className="w-20 h-20 rounded-full object-cover border-2 border-yellow-400/60" />
-                  : <div className="w-20 h-20 rounded-full bg-yellow-400/20 border-2 border-yellow-400/50 flex items-center justify-center text-yellow-400 font-black text-2xl">{initial}</div>
-                }
+                  ? <img
+                      src={avatarSrc}
+                      alt="Avatar"
+                      className="w-20 h-20 rounded-full object-cover border-2 border-yellow-400/60"
+                      onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
+                    />
+                  : null}
+                <div
+                  className="w-20 h-20 rounded-full bg-yellow-400/20 border-2 border-yellow-400/50 flex items-center justify-center text-yellow-400 font-black text-2xl"
+                  style={{ display: avatarSrc ? 'none' : 'flex' }}
+                >{initial}</div>
                 <button
                   onClick={() => avatarRef.current?.click()}
                   disabled={uploadingAvatar}

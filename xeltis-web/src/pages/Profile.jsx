@@ -115,10 +115,17 @@ export default function Profile() {
               <div className="w-32 h-32 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-600 p-1 shadow-2xl shadow-yellow-500/20">
                 <div className="w-full h-full rounded-full bg-black flex items-center justify-center overflow-hidden">
                   {profile?.avatar_url ? (
-                    <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-5xl font-bold text-yellow-400">{profile?.full_name?.charAt(0) || 'U'}</span>
-                  )}
+                    <img
+                      src={profile.avatar_url}
+                      alt="Avatar"
+                      className="w-full h-full object-cover"
+                      onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'block'; }}
+                    />
+                  ) : null}
+                  <span
+                    className="text-5xl font-bold text-yellow-400"
+                    style={{ display: profile?.avatar_url ? 'none' : 'block' }}
+                  >{profile?.full_name?.charAt(0) || 'U'}</span>
                 </div>
               </div>
               <div className="absolute bottom-2 right-2 w-5 h-5 bg-green-500 border-2 border-black rounded-full shadow-lg"></div>

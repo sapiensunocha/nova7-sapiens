@@ -74,12 +74,15 @@ export default function AppSidebar({ active }) {
               src={profile.avatar_url}
               alt={displayName}
               className="w-11 h-11 rounded-full object-cover border-2 border-yellow-400/60 group-hover:border-yellow-400 transition-colors"
+              onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
             />
-          ) : (
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 group-hover:border-yellow-400 flex items-center justify-center text-yellow-400 font-black text-lg transition-colors">
-              {initial}
-            </div>
-          )}
+          ) : null}
+          <div
+            className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 group-hover:border-yellow-400 flex items-center justify-center text-yellow-400 font-black text-lg transition-colors"
+            style={{ display: profile?.avatar_url ? 'none' : 'flex' }}
+          >
+            {initial}
+          </div>
           <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-black" />
         </div>
         <div className="min-w-0 flex-1">
