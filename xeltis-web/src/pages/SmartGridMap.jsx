@@ -19,9 +19,10 @@ const baseMaps = {
   dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
 };
 const unitMap = {
-  'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'diamonds': 'carats',
-  'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes', 'tantalum': 'tonnes', 'lithium': 'tonnes LCE',
-  'scandium': 'tonnes Sc2O3', 'iron': 'tonnes', 'rare_earths': 'tonnes TREO', 'coal': 'tonnes', 'gemstones': 'carats'
+  'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'cathode': 'tonnes',
+  'diamonds': 'carats', 'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes',
+  'tantalum': 'tonnes', 'lithium': 'tonnes LCE', 'scandium': 'tonnes Sc2O3', 'iron': 'tonnes',
+  'rare_earths': 'tonnes TREO', 'coal': 'tonnes', 'gemstones': 'carats'
 };
 const LEGACY_ACCESS_CODES = ['XELTIS-ADMIN-2024', 'VIP-SAPIENS-X7', 'AFRICA-MINING-PRO', 'SMART-GRID-BETA', 'TRIAL-ACCESS-001'];
 const XELTIS_ENGINES = [
@@ -1243,6 +1244,7 @@ export default function SmartGridMap() {
                     <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
                       <option value="gold">Or (Gold)</option>
                       <option value="copper">Cuivre (Copper)</option>
+                      <option value="cathode">Cathode (LME Grade A, 99.99% Cu)</option>
                       <option value="iron">Minerai de fer (Iron Ore)</option>
                       <option value="lithium">Lithium</option>
                       <option value="cobalt">Cobalt (Battery)</option>
