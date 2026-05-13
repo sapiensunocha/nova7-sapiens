@@ -4,7 +4,7 @@ import {
   TouchableOpacity, Share, Alert, SafeAreaView,
   StatusBar, Animated, Platform,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radius } from '../../config/theme';
 
@@ -365,18 +365,18 @@ export default function TrainingScreen({ navigation }) {
   const [certName, setCertName] = useState('');
   const fadeAnim = useState(new Animated.Value(0))[0];
 
-  /* Load progress from AsyncStorage */
+  /* Load progress from SecureStore */
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
+    SecureStore.getItemAsync(STORAGE_KEY).then((raw) => {
       if (raw) {
         try { setProgress(JSON.parse(raw)); } catch {}
       }
-    });
+    }).catch(() => {});
   }, []);
 
   const saveProgress = useCallback((p) => {
     setProgress(p);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(p)).catch(() => {});
+    SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(p)).catch(() => {});
   }, []);
 
   const fadeIn = () => {
