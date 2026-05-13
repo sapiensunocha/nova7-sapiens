@@ -63,7 +63,10 @@ export default function Settings() {
       const { error: uploadErr } = await supabase.storage.from('user-avatars').upload(path, file, { upsert: true });
       if (uploadErr) throw uploadErr;
       const { data: { publicUrl } } = supabase.storage.from('user-avatars').getPublicUrl(path);
-      await supabase.from('user_profiles_extended').update({ avatar_url: publicUrl }).eq('id', userId);
+      // upsert instead of update — creates the row if the user has no profile yet
+      const { error: dbErr } = await supabase.from('user_profiles_extended')
+        .upsert({ id: userId, avatar_url: publicUrl }, { onConflict: 'id' });
+      if (dbErr) throw dbErr;
       setProfile(p => ({ ...p, avatar_url: publicUrl }));
       showToast('Profile photo updated!');
     } catch (err) {
@@ -78,8 +81,7 @@ export default function Settings() {
     setSavingProfile(true);
     try {
       const { error } = await supabase.from('user_profiles_extended')
-        .update({ display_name: profile.display_name, bio: profile.bio, location_name: profile.location_name })
-        .eq('id', userId);
+        .upsert({ id: userId, display_name: profile.display_name, bio: profile.bio, location_name: profile.location_name }, { onConflict: 'id' });
       if (error) throw error;
       showToast('Profile saved successfully!');
     } catch (err) {
