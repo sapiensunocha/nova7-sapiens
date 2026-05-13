@@ -15,6 +15,9 @@ export default function Settings() {
   const [toast, setToast]                   = useState({ show: false, message: '', type: 'success' });
   const [avatarPreview, setAvatarPreview]   = useState(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [discountCode, setDiscountCode]     = useState('');
+  const [redeemLoading, setRedeemLoading]   = useState(false);
+  const [redeemed, setRedeemed]             = useState(false);
 
   const [profile, setProfile] = useState({ display_name: '', email: '', bio: '', location_name: '', avatar_url: null });
   const [passwords, setPasswords] = useState({ newPassword: '', confirmPassword: '' });
@@ -114,6 +117,26 @@ export default function Settings() {
       showToast(`Error: ${err.message}`, 'error');
     } finally {
       setUpdatingPassword(false);
+    }
+  };
+
+  const handleRedeemCode = async () => {
+    if (!discountCode.trim()) return;
+    setRedeemLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('redeem_discount_code', { p_code: discountCode.trim().toUpperCase() });
+      if (error) throw error;
+      if (data?.success) {
+        setRedeemed(true);
+        setDiscountCode('');
+        showToast('🎉 Code activated! Your subscription is now unlocked.', 'success');
+      } else {
+        showToast(data?.error || 'Invalid or already used code.', 'error');
+      }
+    } catch (e) {
+      showToast(e.message || 'Could not redeem code.', 'error');
+    } finally {
+      setRedeemLoading(false);
     }
   };
 
@@ -255,6 +278,40 @@ export default function Settings() {
                 </div>
               </div>
             </div>
+          </section>
+
+          {/* Discount / Access Code */}
+          <section className="bg-white/5 backdrop-blur border border-yellow-400/20 rounded-2xl p-6 lg:p-8">
+            <h2 className="text-base font-bold text-white mb-2 flex items-center gap-3 border-b border-white/10 pb-4">
+              <span className="text-xl">🎟️</span> Access Code
+            </h2>
+            <p className="text-gray-400 text-sm mb-5">Enter a discount code to unlock your subscription for free.</p>
+
+            {redeemed ? (
+              <div className="flex flex-col items-center gap-3 py-4">
+                <div className="text-4xl">✅</div>
+                <p className="text-green-400 font-bold text-lg">Subscription Unlocked</p>
+                <p className="text-gray-400 text-sm">Full access granted via discount code.</p>
+              </div>
+            ) : (
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  value={discountCode}
+                  onChange={e => setDiscountCode(e.target.value.toUpperCase())}
+                  placeholder="XELTIS-XXXXXXXX"
+                  className={`${inp} flex-1 font-mono tracking-widest`}
+                  maxLength={17}
+                />
+                <button
+                  onClick={handleRedeemCode}
+                  disabled={redeemLoading || !discountCode.trim()}
+                  className="bg-yellow-400 hover:bg-yellow-300 text-black font-bold px-6 py-3 rounded-xl transition-all disabled:opacity-50 whitespace-nowrap"
+                >
+                  {redeemLoading ? '...' : 'Apply'}
+                </button>
+              </div>
+            )}
           </section>
 
         </div>

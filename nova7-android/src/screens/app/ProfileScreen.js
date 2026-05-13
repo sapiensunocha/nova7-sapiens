@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
-  SafeAreaView, Alert, Switch, Image, ActivityIndicator,
+  SafeAreaView, Alert, Switch, Image, ActivityIndicator, TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,7 +10,7 @@ import { useNetwork } from '../../context/NetworkContext';
 import { colors, spacing, radius } from '../../config/theme';
 import { API_BASE } from '../../services/api';
 
-const VERSION = '2.1.0';
+const VERSION = '2.3.0';
 
 function Row({ icon, label, value, onPress, right, accent }) {
   return (
@@ -40,6 +40,9 @@ export default function ProfileScreen() {
   const [profile, setProfile]   = useState(null);
   const [loading, setLoading]   = useState(true);
   const [notifications, setNotifications] = useState(true);
+  const [discountCode, setDiscountCode] = useState('');
+  const [redeemLoading, setRedeemLoading] = useState(false);
+  const [redeemed, setRedeemed] = useState(false);
 
   useEffect(() => {
     if (!user) { setLoading(false); return; }
@@ -67,6 +70,26 @@ export default function ProfileScreen() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: signOut },
     ]);
+  };
+
+  const handleRedeemCode = async () => {
+    if (!discountCode.trim()) return;
+    setRedeemLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('redeem_discount_code', { p_code: discountCode.trim().toUpperCase() });
+      if (error) throw error;
+      if (data?.success) {
+        setRedeemed(true);
+        setDiscountCode('');
+        Alert.alert('🎉 Code Activated!', 'Your subscription has been unlocked. Enjoy full access to all Xeltis features.');
+      } else {
+        Alert.alert('Invalid Code', data?.error || 'This code is not valid or has already been used.');
+      }
+    } catch (e) {
+      Alert.alert('Error', e.message || 'Could not redeem code. Please try again.');
+    } finally {
+      setRedeemLoading(false);
+    }
   };
 
   const handlePasswordReset = () => {
@@ -223,6 +246,44 @@ export default function ProfileScreen() {
           />
         </View>
 
+        {/* Discount / Access Code */}
+        <Text style={styles.sectionLabel}>ACCESS CODE</Text>
+        <View style={[styles.card, { padding: 16 }]}>
+          {redeemed ? (
+            <View style={{ alignItems: 'center', gap: 6 }}>
+              <Ionicons name="checkmark-circle" size={36} color={colors.success} />
+              <Text style={{ color: colors.success, fontWeight: '800', fontSize: 15 }}>Subscription Unlocked</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12, textAlign: 'center' }}>Full access granted via discount code.</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14, marginBottom: 4 }}>Have a discount code?</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12, marginBottom: 12 }}>Enter it below to unlock your subscription for free.</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput
+                  style={styles.codeInput}
+                  value={discountCode}
+                  onChangeText={t => setDiscountCode(t.toUpperCase())}
+                  placeholder="XELTIS-XXXXXXXX"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                />
+                <TouchableOpacity
+                  style={[styles.redeemBtn, redeemLoading && { opacity: 0.6 }]}
+                  onPress={handleRedeemCode}
+                  disabled={redeemLoading || !discountCode.trim()}
+                  activeOpacity={0.8}
+                >
+                  {redeemLoading
+                    ? <ActivityIndicator size="small" color="#000" />
+                    : <Text style={styles.redeemBtnText}>Apply</Text>}
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+        </View>
+
         {/* Sign out */}
         <TouchableOpacity style={styles.signOutBtn} onPress={handleSignOut} activeOpacity={0.8}>
           <Ionicons name="log-out-outline" size={20} color={colors.error} />
@@ -298,4 +359,20 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.error + '33',
   },
   signOutText: { fontSize: 15, fontWeight: '800', color: colors.error },
+  codeInput: {
+    flex: 1, height: 46,
+    backgroundColor: colors.bg,
+    borderWidth: 1, borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    color: colors.text,
+    fontSize: 14, fontWeight: '700', letterSpacing: 1,
+  },
+  redeemBtn: {
+    height: 46, paddingHorizontal: 18,
+    backgroundColor: colors.accent,
+    borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  redeemBtnText: { color: '#000', fontWeight: '800', fontSize: 14 },
 });
