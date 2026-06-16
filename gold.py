@@ -380,42 +380,165 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     structure = abs(stats.get("Structural_Complexity", 0) or 0)
     slope = stats.get("Slope", 0) or 0
 
+    # ── COMPREHENSIVE MINERAL SPECTRAL WEIGHT LIBRARY ────────────────────────
+    # Weights are tuned to Sentinel-2 derived indices:
+    #   iron     → Iron Oxide Index  (B4/B2)   : gossan, laterite, Fe-oxide alteration
+    #   hydrox   → Hydroxyl Index    (B11/B8)  : clays, micas, carbonates, sulfates, evaporites
+    #   silica   → Silica Index      (B12/B11) : silicification, quartzite, pegmatite
+    #   structure→ SAR Structural Complexity   : faults, shear zones, fracture density
+    #   slope    → Terrain slope               : alluvial/placer trap (only secondary deposits)
+    # All weight rows must sum to 100.
+
     if deposit_type == "secondary":
         mineral_weights = {
-            "gold": {"iron": 20, "hydrox": 0, "silica": 10, "structure": 0, "slope": 70},      
-            "diamonds": {"iron": 10, "hydrox": 0, "silica": 20, "structure": 0, "slope": 70},  
-            "scandium": {"iron": 60, "hydrox": 20, "silica": 0, "structure": 0, "slope": 20},  
-            "default": {"iron": 20, "hydrox": 0, "silica": 20, "structure": 0, "slope": 60}
+            # ── Precious Metals (alluvial/placer)
+            "gold":       {"iron": 20, "hydrox":  0, "silica": 10, "structure":  0, "slope": 70},
+            "silver":     {"iron": 15, "hydrox":  5, "silica": 10, "structure":  0, "slope": 70},
+            "platinum":   {"iron": 10, "hydrox":  0, "silica": 10, "structure":  0, "slope": 80},
+            "palladium":  {"iron": 10, "hydrox":  0, "silica": 10, "structure":  0, "slope": 80},
+            # ── Gems / Heavy Minerals (alluvial)
+            "diamonds":   {"iron": 10, "hydrox":  0, "silica": 20, "structure":  0, "slope": 70},
+            "gemstones":  {"iron": 10, "hydrox":  5, "silica": 15, "structure":  0, "slope": 70},
+            "coltan":     {"iron": 10, "hydrox": 10, "silica": 30, "structure":  0, "slope": 50},
+            "cassiterite":{"iron": 15, "hydrox":  5, "silica": 20, "structure":  0, "slope": 60},
+            # ── Byproduct / Laterite (secondary enrichment)
+            "scandium":   {"iron": 60, "hydrox": 20, "silica":  0, "structure":  0, "slope": 20},
+            "gallium":    {"iron": 40, "hydrox": 30, "silica":  0, "structure":  0, "slope": 30},
+            "nickel":     {"iron": 40, "hydrox": 20, "silica":  5, "structure":  0, "slope": 35},
+            "bauxite":    {"iron": 35, "hydrox": 30, "silica":  5, "structure":  0, "slope": 30},
+            "manganese":  {"iron": 55, "hydrox": 20, "silica":  5, "structure":  0, "slope": 20},
+            # ── Potash (surface brine / shallow evaporite)
+            "potash":     {"iron":  0, "hydrox": 45, "silica": 15, "structure":  0, "slope": 40},
+            "default":    {"iron": 20, "hydrox":  0, "silica": 20, "structure":  0, "slope": 60},
         }
-        depth = max(2, 25 - int(slope * 0.8)) 
+        depth = max(2, 25 - int(slope * 0.8))
         exploitation_type = "Alluvial Dredging / Shallow Strip"
-    else:
+
+    else:  # primary hard rock
         mineral_weights = {
-            "gold": {"iron": 20, "hydrox": 40, "silica": 10, "structure": 30, "slope": 0},
-            "copper": {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},
-            # Cathode = LME Grade A 99.99% Cu via SX-EW from copper OXIDE ore (supergene zone).
-            # Oxide minerals (malachite, azurite, chrysocolla) have a strong OH/hydroxyl spectral
-            # signature → hydrox is the dominant detector (weight 50). Gossan iron cap overlies
-            # the oxide blanket → iron weight 35. Low structural complexity (no vein control).
-            # Flat terrain required for heap leach pads → slope penalises cathode potential.
-            "cathode": {"iron": 35, "hydrox": 50, "silica": 10, "structure": 5, "slope": 0},
-            "iron": {"iron": 80, "hydrox": 0, "silica": 10, "structure": 10, "slope": 0},
-            "lithium": {"iron": 0, "hydrox": 30, "silica": 50, "structure": 20, "slope": 0},
-            "default": {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25, "slope": 0}
+            # ── Precious Metals
+            "gold":       {"iron": 20, "hydrox": 40, "silica": 10, "structure": 30, "slope": 0},
+            # Silver: epithermal argillic alteration → strong hydroxyl; structural vein control
+            "silver":     {"iron": 20, "hydrox": 40, "silica": 15, "structure": 25, "slope": 0},
+            # Platinum-group: mafic/ultramafic host → high iron; reef-type structural control
+            "platinum":   {"iron": 40, "hydrox": 10, "silica": 20, "structure": 30, "slope": 0},
+            "palladium":  {"iron": 40, "hydrox": 10, "silica": 20, "structure": 30, "slope": 0},
+            "rhodium":    {"iron": 40, "hydrox": 10, "silica": 20, "structure": 30, "slope": 0},
+            # ── Base Metals
+            "copper":     {"iron": 30, "hydrox": 40, "silica": 10, "structure": 20, "slope": 0},
+            # Cathode = SX-EW from oxide zone: gossan iron cap + strong hydroxyl (malachite/azurite)
+            "cathode":    {"iron": 35, "hydrox": 50, "silica": 10, "structure":  5, "slope": 0},
+            "iron":       {"iron": 80, "hydrox":  0, "silica": 10, "structure": 10, "slope": 0},
+            # Zinc: carbonate/VMS; dolomitization → high hydroxyl; some iron sulfide
+            "zinc":       {"iron": 20, "hydrox": 40, "silica": 20, "structure": 20, "slope": 0},
+            # Lead: co-hosted with zinc; carbonate replacement dominant
+            "lead":       {"iron": 20, "hydrox": 40, "silica": 15, "structure": 25, "slope": 0},
+            # Nickel laterite: limonite/saprolite → high iron; ultramafic → some structure
+            "nickel":     {"iron": 50, "hydrox": 20, "silica": 10, "structure": 20, "slope": 0},
+            # Manganese: Fe-Mn oxide → very high iron; sedimentary or supergene
+            "manganese":  {"iron": 60, "hydrox": 20, "silica": 10, "structure": 10, "slope": 0},
+            # Chromium: ultramafic/mafic; ferromagnesian minerals → high iron; structural
+            "chromium":   {"iron": 60, "hydrox": 10, "silica": 10, "structure": 20, "slope": 0},
+            # ── Battery / Tech Metals
+            # Lithium: pegmatite silica-rich + muscovite hydroxyl; no iron
+            "lithium":    {"iron":  0, "hydrox": 30, "silica": 50, "structure": 20, "slope": 0},
+            # Cobalt: oxide zone in Cu-Co laterite → iron + hydroxyl
+            "cobalt":     {"iron": 35, "hydrox": 35, "silica": 10, "structure": 20, "slope": 0},
+            # Vanadium: magnetite BIF → high iron; redox contact
+            "vanadium":   {"iron": 60, "hydrox": 10, "silica": 10, "structure": 20, "slope": 0},
+            # Graphite: metamorphic; structural foliation → structure; dark absorber (low all)
+            "graphite":   {"iron": 15, "hydrox": 20, "silica": 25, "structure": 40, "slope": 0},
+            # Gallium: byproduct of bauxite/zinc; follows iron (laterite) + hydroxyl
+            "gallium":    {"iron": 40, "hydrox": 30, "silica": 10, "structure": 20, "slope": 0},
+            # Germanium: sphalerite/coal hosted; zinc-type weights
+            "germanium":  {"iron": 20, "hydrox": 35, "silica": 20, "structure": 25, "slope": 0},
+            # Indium: sphalerite-hosted (zinc deposit); zinc-type weights
+            "indium":     {"iron": 20, "hydrox": 35, "silica": 20, "structure": 25, "slope": 0},
+            # Tellurium: gold-telluride epithermal; gold-type
+            "tellurium":  {"iron": 20, "hydrox": 40, "silica": 15, "structure": 25, "slope": 0},
+            # ── Critical Minerals
+            # Niobium/Tantalum: carbonatite or pegmatite → silica + hydroxyl (carbonatite-Fe)
+            "niobium":    {"iron": 20, "hydrox": 20, "silica": 40, "structure": 20, "slope": 0},
+            "tantalum":   {"iron": 10, "hydrox": 25, "silica": 45, "structure": 20, "slope": 0},
+            # Coltan: Ta+Nb in pegmatite; silica-dominated + mica hydroxyl
+            "coltan":     {"iron": 10, "hydrox": 30, "silica": 40, "structure": 20, "slope": 0},
+            # Tungsten: skarn (calc-silicate) or greisen (muscovite); hydroxyl dominant
+            "tungsten":   {"iron": 15, "hydrox": 45, "silica": 25, "structure": 15, "slope": 0},
+            # Molybdenum: porphyry-style; phyllic alteration → high hydroxyl; potassic core iron
+            "molybdenum": {"iron": 20, "hydrox": 40, "silica": 15, "structure": 25, "slope": 0},
+            # Rare earths: carbonatite (iron-rich) or ionic clay (hydroxyl-rich)
+            "rare_earths":{"iron": 30, "hydrox": 30, "silica": 20, "structure": 20, "slope": 0},
+            "scandium":   {"iron": 60, "hydrox": 20, "silica": 10, "structure": 10, "slope": 0},
+            # ── Fertilizer Minerals
+            # Potash: evaporite/halite; clay-bound K → hydroxyl; flat basin → low structure
+            "potash":     {"iron":  0, "hydrox": 50, "silica": 25, "structure":  5, "slope": 20},
+            # Phosphate: carbonatite or marine sediment; carbonate/clay → hydroxyl
+            "phosphate":  {"iron": 10, "hydrox": 50, "silica": 25, "structure": 15, "slope": 0},
+            # ── Industrial Minerals
+            # Bauxite: gibbsite/boehmite laterite; high iron AND hydroxyl
+            "bauxite":    {"iron": 40, "hydrox": 40, "silica":  5, "structure": 15, "slope": 0},
+            # Fluorite: carbonate-hosted hydrothermal vein; calcite/dolomite hydroxyl; structural
+            "fluorite":   {"iron": 15, "hydrox": 40, "silica": 20, "structure": 25, "slope": 0},
+            # Baryte: hydrothermal vein; low spectral distinctiveness; use structural
+            "baryte":     {"iron": 20, "hydrox": 30, "silica": 20, "structure": 30, "slope": 0},
+            # ── Energy Minerals
+            "uranium":    {"iron": 30, "hydrox": 30, "silica": 20, "structure": 20, "slope": 0},
+            "thorium":    {"iron": 30, "hydrox": 20, "silica": 20, "structure": 30, "slope": 0},
+            "coal":       {"iron": 10, "hydrox": 20, "silica": 30, "structure": 40, "slope": 0},
+            # ── Gems
+            "diamonds":   {"iron": 10, "hydrox": 20, "silica": 30, "structure": 40, "slope": 0},
+            "gemstones":  {"iron": 15, "hydrox": 25, "silica": 25, "structure": 35, "slope": 0},
+            # ── Other
+            "tin":        {"iron": 20, "hydrox": 30, "silica": 30, "structure": 20, "slope": 0},
+            "cassiterite":{"iron": 20, "hydrox": 30, "silica": 30, "structure": 20, "slope": 0},
+            "default":    {"iron": 25, "hydrox": 25, "silica": 25, "structure": 25, "slope": 0},
         }
-        # Cathode precursor (copper oxide/supergene zone) is shallow: 0–120 m vs sulfide at 30–250 m
-        if target_mineral.lower() == "cathode":
+
+        # ── Mineral-specific depth & exploitation type ─────────────────────
+        m = target_mineral.lower()
+        if m == "cathode":
+            # Copper oxide/supergene zone: shallow 0–120 m; heap leach + SX-EW
             depth = max(10, 120 - int(hydrox * 8 + slope * 1.5))
             exploitation_type = "Heap Leach → SX-EW (Solvent Extraction-Electrowinning) | No Smelting"
+        elif m in ("potash",):
+            # Evaporite basins: very flat terrain; solution mining or open pit 20–500 m
+            depth = max(20, 500 - int(slope * 10 + hydrox * 15))
+            exploitation_type = "Solution Mining / Conventional Evaporite Mining"
+        elif m in ("bauxite", "manganese", "nickel", "gallium", "scandium"):
+            # Laterite / surface enrichment: shallow 5–80 m
+            depth = max(5, 80 - int(iron * 15 + slope * 1))
+            exploitation_type = "Open Pit / Laterite Strip Mining"
+        elif m in ("coal", "graphite", "phosphate", "fluorite", "baryte"):
+            # Sedimentary / industrial: moderate depth 30–200 m
+            depth = max(30, 200 - int(silica * 10 + structure * 5))
+            exploitation_type = "Open Pit / Room-and-Pillar Underground"
+        elif m in ("lithium", "coltan", "niobium", "tantalum", "cassiterite", "tin"):
+            # Pegmatite: hard rock 30–250 m; open pit or underground
+            depth = max(30, 250 - int(silica * 8 + hydrox * 5))
+            exploitation_type = "Hard Rock Open Pit / Underground (Pegmatite)"
+        elif m in ("platinum", "palladium", "rhodium", "chromium", "vanadium"):
+            # Layered intrusion / reef: can be very deep 50–1000 m
+            depth = max(50, 500 - int(iron * 15 + structure * 10))
+            exploitation_type = "Deep Underground Reef Mining / Open Pit (shallow reef)"
+        elif m in ("diamonds",):
+            # Kimberlite pipe: deep 100–800 m
+            depth = max(100, 800 - int(structure * 20 + silica * 10))
+            exploitation_type = "Kimberlite Open Pit / Block Cave Underground"
         else:
             depth = max(30, 250 - int(slope * 2 + hydrox * 10))
             exploitation_type = "Open Pit / Hard Rock Underground"
-        
+
     weights = mineral_weights.get(target_mineral.lower(), mineral_weights["default"])
-    
+
     slope_factor = max(0, 15 - slope) if deposit_type == "secondary" else 0
-    raw_score = (iron * weights["iron"]) + (hydrox * weights["hydrox"]) + (silica * weights["silica"]) + (structure * weights["structure"]) + (slope_factor * (weights["slope"] / 15))
-    
+    raw_score = (
+        (iron      * weights["iron"])      +
+        (hydrox    * weights["hydrox"])    +
+        (silica    * weights["silica"])    +
+        (structure * weights["structure"]) +
+        (slope_factor * (weights["slope"] / 15))
+    )
+
     confidence = min(94, max(12, int(raw_score * 0.8)))
     active_profile = f"{target_mineral.upper()} ({deposit_type.upper()})"
 
@@ -423,33 +546,149 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         confidence = min(98, confidence + 20)
         active_profile += " 🟢 [LOCAL ÉTALON CALIBRATED]"
 
-    ore_tonnes = depth * 2500 * 2.7 * iron 
-    
+    ore_tonnes = depth * 2500 * 2.7 * iron
+
+    # ── COMPREHENSIVE GRADE & PRICE LIBRARY ───────────────────────────────────
+    # grade: contained product per tonne of ore (oz/t for PMs; fraction for base/bulk; ppm-derived for critical)
+    # price: USD per unit of contained product
     grades = {
-        "gold": 0.064, "diamonds": 1.0, "gemstones": 1.5, "copper": 0.015,
-        "iron": 0.55, "scandium": 0.0003, "rare_earths": 0.015, "cobalt": 0.005,
-        "uranium": 2.2, "lithium": 0.012, "tin": 0.01, "coal": 0.85,
-        # Copper cathode = 99.99% Cu electrowon/refined from copper ore (~0.5-2% Cu ore grade)
-        # ~0.8% Cu oxide ore grade × 87% SX-EW recovery = ~0.007 t cathode per tonne of ore
-        "cathode": 0.007,
+        # Precious metals (oz/t)
+        "gold":       0.064,   # ~2 g/t typical
+        "silver":     5.0,     # ~155 g/t typical
+        "platinum":   0.003,   # ~0.09 g/t typical reef grade
+        "palladium":  0.003,
+        "rhodium":    0.001,
+        # Base metals (mass fraction)
+        "copper":     0.015,   # 1.5% Cu
+        "cathode":    0.007,   # 99.99% Cu oxide ore × 87% SX-EW recovery
+        "iron":       0.55,    # 55% Fe
+        "zinc":       0.04,    # 4% Zn
+        "lead":       0.025,   # 2.5% Pb
+        "nickel":     0.010,   # 1.0% Ni
+        "manganese":  0.30,    # 30% Mn
+        "chromium":   0.35,    # 35% Cr2O3
+        "tin":        0.010,
+        "cassiterite":0.010,
+        # Battery / tech metals (mass fraction)
+        "lithium":    0.012,   # 1.2% Li2O
+        "cobalt":     0.005,   # 0.5% Co
+        "vanadium":   0.005,   # 0.5% V2O5
+        "graphite":   0.08,    # 8% C
+        "gallium":    0.0001,  # 100 ppm Ga
+        "germanium":  0.0001,  # 100 ppm Ge
+        "indium":     0.0001,  # 100 ppm In
+        "tellurium":  0.00001, # 10 ppm Te
+        # Critical minerals
+        "niobium":    0.003,   # 0.3% Nb2O5
+        "tantalum":   0.0001,  # 100 ppm Ta2O5
+        "coltan":     0.0003,  # 300 ppm Ta+Nb combined
+        "tungsten":   0.005,   # 0.5% WO3
+        "molybdenum": 0.002,   # 0.2% Mo
+        "rare_earths":0.015,   # 1.5% TREO
+        "scandium":   0.0003,  # 300 ppm Sc2O3
+        "thorium":    0.0003,
+        # Fertilizer
+        "potash":     0.20,    # 20% K2O
+        "phosphate":  0.25,    # 25% P2O5
+        # Industrial
+        "bauxite":    0.45,    # 45% Al2O3
+        "fluorite":   0.35,    # 35% CaF2
+        "baryte":     0.40,    # 40% BaSO4
+        # Energy
+        "uranium":    2.20,    # lbs U3O8 per tonne (lb/t basis, ~1000 ppm U3O8)
+        "coal":       0.85,    # 85% product yield
+        # Gems
+        "diamonds":   1.0,     # carats per tonne
+        "gemstones":  1.5,
     }
+
     prices_usd = {
-        "gold": 2000, "diamonds": 200, "gemstones": 150, "copper": 8000,
-        "iron": 120, "scandium": 1000000, "rare_earths": 50000, "cobalt": 30000,
-        "uranium": 50, "lithium": 15000, "tin": 25000, "coal": 100,
-        # LME Grade A copper cathode (99.99% Cu, SX-EW) — premium over blister/concentrate
-        "cathode": 9500,
+        # Precious metals ($/oz)
+        "gold":       2500,
+        "silver":     30,
+        "platinum":   950,
+        "palladium":  1000,
+        "rhodium":    6000,
+        # Base metals ($/tonne unless noted)
+        "copper":     9500,
+        "cathode":    9800,    # LME Grade A premium
+        "iron":       120,
+        "zinc":       2800,
+        "lead":       2100,
+        "nickel":     18000,
+        "manganese":  280,
+        "chromium":   380,
+        "tin":        28000,
+        "cassiterite":28000,
+        # Battery / tech metals ($/tonne)
+        "lithium":    14000,
+        "cobalt":     28000,
+        "vanadium":   8000,
+        "graphite":   1400,
+        "gallium":    350000,
+        "germanium":  1100000,
+        "indium":     200000,
+        "tellurium":  65000,
+        # Critical minerals ($/tonne)
+        "niobium":    42000,
+        "tantalum":   200000,
+        "coltan":     160000,
+        "tungsten":   32000,
+        "molybdenum": 27000,
+        "rare_earths":55000,
+        "scandium":   1100000,
+        "thorium":    55000,
+        # Fertilizer ($/tonne)
+        "potash":     420,
+        "phosphate":  320,
+        # Industrial ($/tonne)
+        "bauxite":    280,
+        "fluorite":   450,
+        "baryte":     220,
+        # Energy
+        "uranium":    52,      # $/lb U3O8
+        "coal":       110,
+        # Gems ($/carat)
+        "diamonds":   250,
+        "gemstones":  180,
     }
-    
+
     grade_multiplier = grades.get(target_mineral.lower(), 0.01)
-    
+
     if calibration and calibration.get("known_grade"):
         grade_multiplier = float(calibration.get("known_grade"))
-        
+
     contained_product = int(ore_tonnes * grade_multiplier)
     market_price = prices_usd.get(target_mineral.lower(), 1000)
     adjusted_value = int(contained_product * market_price * 0.70)
-    
+
+    # ── CapEx guidance by mineral/method ──────────────────────────────────────
+    m = target_mineral.lower()
+    if m == "cathode":
+        capex_range = "$8–$25 Million (Heap Leach + SX-EW Plant)"
+    elif m in ("potash",):
+        capex_range = "$50–$200 Million (Solution Mining / Evaporite)"
+    elif m in ("platinum", "palladium", "rhodium", "diamonds"):
+        capex_range = "$100–$500 Million (Deep Underground / Kimberlite)"
+    elif m in ("bauxite", "manganese", "phosphate", "iron"):
+        capex_range = "$30–$120 Million (Large Open Pit / Bulk)"
+    elif m in ("gallium", "germanium", "indium", "tellurium", "scandium"):
+        capex_range = "$5–$30 Million (Byproduct Recovery Circuit)"
+    elif deposit_type == "secondary":
+        capex_range = "$2–$10 Million (Low CapEx Alluvial)"
+    else:
+        capex_range = "$15–$80 Million (Primary Hard Rock)"
+
+    mine_life = (
+        8  if m == "cathode" else
+        25 if m in ("iron", "coal", "bauxite", "phosphate", "potash") else
+        20 if m in ("copper", "gold", "nickel", "lithium", "zinc") else
+        15 if m in ("silver", "cobalt", "graphite", "manganese") else
+        10 if m in ("platinum", "palladium", "rhodium", "niobium", "rare_earths") else
+        5  if deposit_type == "secondary" else
+        12
+    )
+
     return {
         "Confidence": confidence,
         "Indicators": {
@@ -459,18 +698,14 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "Deposit_Type": deposit_type.capitalize()
         },
         "Depth_Estimate": {
-            "Depth_m": depth, 
+            "Depth_m": depth,
             "Estimated_Tonnes": int(ore_tonnes),
             "Contained_Amount": contained_product
         },
         "Operational_Details": {
             "Exploitation_Type": exploitation_type,
-            "Estimated_CapEx": (
-                "$8 - $25 Million (Heap Leach + SX-EW Plant)" if target_mineral.lower() == "cathode"
-                else "$15 - $50 Million" if deposit_type == "primary"
-                else "$2 - $10 Million (Low CapEx)"
-            ),
-            "Life_of_Mine_Years": 8 if target_mineral.lower() == "cathode" else (12 if deposit_type == "primary" else 5)
+            "Estimated_CapEx": capex_range,
+            "Life_of_Mine_Years": mine_life
         },
         "Value_USD": adjusted_value
     }

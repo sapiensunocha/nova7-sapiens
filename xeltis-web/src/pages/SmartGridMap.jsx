@@ -19,12 +19,94 @@ const baseMaps = {
   dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
 };
 const unitMap = {
-  'gold': 'oz', 'uranium': 'lbs', 'cobalt': 'tonnes', 'copper': 'tonnes', 'cathode': 'tonnes',
-  'diamonds': 'carats', 'oil': 'barrels', 'groundwater': 'm3', 'tin': 'tonnes', 'tungsten': 'tonnes',
-  'tantalum': 'tonnes', 'lithium': 'tonnes LCE', 'scandium': 'tonnes Sc2O3', 'iron': 'tonnes',
-  'rare_earths': 'tonnes TREO', 'coal': 'tonnes', 'gemstones': 'carats'
+  // Precious metals
+  'gold': 'oz', 'silver': 'oz', 'platinum': 'oz', 'palladium': 'oz', 'rhodium': 'oz',
+  // Base metals
+  'copper': 'tonnes', 'cathode': 'tonnes', 'iron': 'tonnes', 'zinc': 'tonnes',
+  'lead': 'tonnes', 'nickel': 'tonnes', 'manganese': 'tonnes', 'chromium': 'tonnes',
+  'tin': 'tonnes', 'cassiterite': 'tonnes',
+  // Battery / tech metals
+  'lithium': 'tonnes LCE', 'cobalt': 'tonnes', 'vanadium': 'tonnes V2O5',
+  'graphite': 'tonnes C', 'gallium': 'kg', 'germanium': 'kg', 'indium': 'kg', 'tellurium': 'kg',
+  // Critical minerals
+  'niobium': 'tonnes Nb2O5', 'tantalum': 'tonnes Ta2O5', 'coltan': 'tonnes',
+  'tungsten': 'tonnes WO3', 'molybdenum': 'tonnes Mo', 'rare_earths': 'tonnes TREO',
+  'scandium': 'tonnes Sc2O3', 'thorium': 'tonnes ThO2',
+  // Fertilizer
+  'potash': 'tonnes K2O', 'phosphate': 'tonnes P2O5',
+  // Industrial
+  'bauxite': 'tonnes Al2O3', 'fluorite': 'tonnes CaF2', 'baryte': 'tonnes BaSO4',
+  // Energy
+  'uranium': 'lbs U3O8', 'coal': 'tonnes',
+  // Gems / other
+  'diamonds': 'carats', 'gemstones': 'carats',
+  // Fluids
+  'oil': 'barrels', 'groundwater': 'm³',
 };
 const LEGACY_ACCESS_CODES = ['XELTIS-ADMIN-2024', 'VIP-SAPIENS-X7', 'AFRICA-MINING-PRO', 'SMART-GRID-BETA', 'TRIAL-ACCESS-001'];
+
+// ── Universal coordinate parser ───────────────────────────────────────────────
+// Accepts DD, DMS and DDM in any common notation and returns { lat, lng, format }
+function parseCoordLine(raw) {
+  const s = raw.trim();
+  if (!s) return null;
+  const neg = (d) => /[SsWw]/.test(d) ? -1 : 1;
+
+  // 1. DMS — Degrees° Minutes' Seconds" [NSEW]
+  //    Signature: 3 numeric groups per coordinate side
+  {
+    const re = /([NSns]?)\s*(\d+)\s*[°d\s]\s*(\d+)\s*['′\s]\s*(\d+\.?\d*)\s*["″″]?\s*([NSns]?)\s*[,;/\s]\s*([EWew]?)\s*(\d+)\s*[°d\s]\s*(\d+)\s*['′\s]\s*(\d+\.?\d*)\s*["″″]?\s*([EWew]?)/i;
+    const m = s.match(re);
+    if (m) {
+      const [, ld1, ldeg, lmin, lsec, ld2, lod1, lodeg, lomin, losec, lod2] = m;
+      const lmin_n = parseFloat(lmin), lomin_n = parseFloat(lomin);
+      if (lmin_n < 60 && lomin_n < 60) {
+        const lat = neg(ld1 || ld2) * (parseFloat(ldeg) + lmin_n / 60 + parseFloat(lsec) / 3600);
+        const lng = neg(lod1 || lod2) * (parseFloat(lodeg) + lomin_n / 60 + parseFloat(losec) / 3600);
+        if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng, format: 'DMS' };
+      }
+    }
+  }
+
+  // 2. DDM — Degrees° Decimal-Minutes' [NSEW]
+  //    Signature: minutes must have a decimal point (e.g. 51.600)
+  {
+    const re = /([NSns]?)\s*(\d+)\s*[°d\s]\s*(\d+\.\d+)\s*['′]?\s*([NSns]?)\s*[,;/\s]\s*([EWew]?)\s*(\d+)\s*[°d\s]\s*(\d+\.\d+)\s*['′]?\s*([EWew]?)/i;
+    const m = s.match(re);
+    if (m) {
+      const [, ld1, ldeg, lmin, ld2, lod1, lodeg, lomin, lod2] = m;
+      const lmin_n = parseFloat(lmin), lomin_n = parseFloat(lomin);
+      if (lmin_n < 60 && lomin_n < 60) {
+        const lat = neg(ld1 || ld2) * (parseFloat(ldeg) + lmin_n / 60);
+        const lng = neg(lod1 || lod2) * (parseFloat(lodeg) + lomin_n / 60);
+        if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng, format: 'DDM' };
+      }
+    }
+  }
+
+  // 3. DD — Decimal Degrees (signed or with NSEW suffix/prefix)
+  {
+    const re = /([NSns]?)\s*(-?\d+\.?\d*)[°]?\s*([NSns]?)\s*[,;\s]\s*([EWew]?)\s*(-?\d+\.?\d*)[°]?\s*([EWew]?)/i;
+    const m = s.match(re);
+    if (m) {
+      const [, ld1, lval, ld2, lod1, loval, lod2] = m;
+      let lat = parseFloat(lval), lng = parseFloat(loval);
+      if (/[Ss]/.test(ld1 + ld2) && lat > 0) lat = -lat;
+      if (/[Ww]/.test(lod1 + lod2) && lng > 0) lng = -lng;
+      if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
+        return { lat, lng, format: 'DD' };
+    }
+  }
+
+  return null;
+}
+
+const COORD_FORMAT_EXAMPLES = [
+  { label: 'DD — Decimal Degrees', hint: 'Most common GPS output', example: '-2.8600, 28.7500', color: 'text-yellow-400' },
+  { label: 'DMS — Deg° Min\' Sec"', hint: 'Traditional survey notation', example: '2°51\'36"S, 28°45\'0"E', color: 'text-blue-400' },
+  { label: 'DDM — Deg° Dec-Min\'', hint: 'Nautical / aviation standard', example: '2°51.600\'S, 28°45.000\'E', color: 'text-emerald-400' },
+  { label: 'DD with hemisphere', hint: 'Direction letter instead of sign', example: 'S2.8600, E28.7500', color: 'text-purple-400' },
+];
 const XELTIS_ENGINES = [
   { id: 'SUPER', path: '/earth-intel', icon: '🌌', title: 'Earth Intelligence', sub: 'Omni-Sector Analysis', color: 'text-cyan-500', bg: 'bg-cyan-500/20' },
   { id: 'GOLD', path: '', workspace: 'workspace-validation', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
@@ -120,6 +202,7 @@ export default function SmartGridMap() {
   const [highContrast] = useState(false);
   const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
  
+  const [showFormatHelp, setShowFormatHelp] = useState(false);
   const [targetMineral, setTargetMineral] = useState('gold');
   const [depositType, setDepositType] = useState('primary');
   const [analysisMode, setAnalysisMode] = useState('manual');
@@ -808,10 +891,10 @@ export default function SmartGridMap() {
      
       let reqLat = 0, reqLng = 0;
       if (analysisMode === 'manual') {
-        const parts = line.replace(/\s+/g, ' ').trim().split(',');
-        if (parts.length !== 2 || isNaN(parts[0]) || isNaN(parts[1])) continue;
-        reqLat = parseFloat(parts[0]);
-        reqLng = parseFloat(parts[1]);
+        const parsed = parseCoordLine(line);
+        if (!parsed) continue;
+        reqLat = parsed.lat;
+        reqLng = parsed.lng;
         payload.lat = reqLat;
         payload.lng = reqLng;
       } else {
@@ -1242,21 +1325,66 @@ export default function SmartGridMap() {
                   <div>
                     <label className="block text-sm font-medium text-gray-400 mb-2">Target Resource:</label>
                     <select value={targetMineral} onChange={e => setTargetMineral(e.target.value)} className="w-full p-3 bg-black/50 border border-white/10 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500">
-                      <option value="gold">Or (Gold)</option>
-                      <option value="copper">Cuivre (Copper)</option>
-                      <option value="cathode">Cathode (LME Grade A, 99.99% Cu)</option>
-                      <option value="iron">Minerai de fer (Iron Ore)</option>
-                      <option value="lithium">Lithium</option>
-                      <option value="cobalt">Cobalt (Battery)</option>
-                      <option value="rare_earths">Terres Rares (Rare Earth Elements)</option>
-                      <option value="scandium">Oxyde de Scandium</option>
-                      <option value="tin">Étain (Tin)</option>
-                      <option value="coal">Charbon (Coal)</option>
-                      <option value="gemstones">Pierres Précieuses (Gemstones)</option>
-                      <option value="uranium">Uranium</option>
-                      <option value="diamonds">Diamants (Diamonds)</option>
-                      <option value="oil">Pétrole (Oil)</option>
-                      <option value="groundwater">Eau (Groundwater)</option>
+                      <optgroup label="── Precious Metals ──">
+                        <option value="gold">Or / Gold</option>
+                        <option value="silver">Argent / Silver</option>
+                        <option value="platinum">Platine / Platinum</option>
+                        <option value="palladium">Palladium</option>
+                        <option value="rhodium">Rhodium</option>
+                      </optgroup>
+                      <optgroup label="── Base Metals ──">
+                        <option value="copper">Cuivre / Copper</option>
+                        <option value="cathode">Cathode Cu (LME Grade A, 99.99%)</option>
+                        <option value="iron">Minerai de Fer / Iron Ore</option>
+                        <option value="zinc">Zinc</option>
+                        <option value="lead">Plomb / Lead</option>
+                        <option value="nickel">Nickel</option>
+                        <option value="manganese">Manganèse / Manganese</option>
+                        <option value="chromium">Chrome / Chromium</option>
+                        <option value="tin">Étain / Tin</option>
+                        <option value="cassiterite">Cassitérite / Cassiterite</option>
+                      </optgroup>
+                      <optgroup label="── Battery & Tech Metals ──">
+                        <option value="lithium">Lithium</option>
+                        <option value="cobalt">Cobalt (Battery)</option>
+                        <option value="vanadium">Vanadium</option>
+                        <option value="graphite">Graphite</option>
+                        <option value="gallium">Gallium</option>
+                        <option value="germanium">Germanium</option>
+                        <option value="indium">Indium</option>
+                        <option value="tellurium">Tellure / Tellurium</option>
+                      </optgroup>
+                      <optgroup label="── Critical Minerals ──">
+                        <option value="rare_earths">Terres Rares / Rare Earths (REE)</option>
+                        <option value="scandium">Scandium (Sc2O3)</option>
+                        <option value="niobium">Niobium (Nb2O5)</option>
+                        <option value="tantalum">Tantale / Tantalum</option>
+                        <option value="coltan">Coltan (Ta+Nb)</option>
+                        <option value="tungsten">Tungstène / Tungsten (WO3)</option>
+                        <option value="molybdenum">Molybdène / Molybdenum</option>
+                        <option value="thorium">Thorium</option>
+                      </optgroup>
+                      <optgroup label="── Fertilizer Minerals ──">
+                        <option value="potash">Potasse / Potash (K2O)</option>
+                        <option value="phosphate">Phosphate (P2O5)</option>
+                      </optgroup>
+                      <optgroup label="── Industrial Minerals ──">
+                        <option value="bauxite">Bauxite (Al2O3)</option>
+                        <option value="fluorite">Fluorite (CaF2)</option>
+                        <option value="baryte">Baryte (BaSO4)</option>
+                      </optgroup>
+                      <optgroup label="── Energy Minerals ──">
+                        <option value="uranium">Uranium</option>
+                        <option value="coal">Charbon / Coal</option>
+                      </optgroup>
+                      <optgroup label="── Gemstones ──">
+                        <option value="diamonds">Diamants / Diamonds</option>
+                        <option value="gemstones">Pierres Précieuses / Gemstones</option>
+                      </optgroup>
+                      <optgroup label="── Fluids ──">
+                        <option value="oil">Pétrole / Oil</option>
+                        <option value="groundwater">Eau / Groundwater</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div>
@@ -1294,8 +1422,39 @@ export default function SmartGridMap() {
                         <label className="text-sm font-bold text-gray-300">
                             1. Enter Coordinates Manually:
                         </label>
-                        <div className="flex items-center">
-                            <span className="text-gray-500 font-bold mr-4 text-sm hidden md:inline">OR</span>
+                        <div className="flex items-center gap-2">
+                            {/* FORMAT HELP BUTTON */}
+                            <div className="relative">
+                              <button
+                                onClick={() => setShowFormatHelp(v => !v)}
+                                className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-yellow-400 hover:bg-yellow-400/10 hover:border-yellow-400/30 transition"
+                              >
+                                <HelpCircle size={13} /> Formats
+                              </button>
+                              {showFormatHelp && (
+                                <div className="absolute top-full left-0 mt-2 z-[999] w-72 bg-gray-950 border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+                                  <div className="px-4 py-3 border-b border-white/10 flex justify-between items-center">
+                                    <span className="text-xs font-black uppercase tracking-widest text-white">Accepted Formats</span>
+                                    <span className="text-[10px] text-gray-500">click to copy</span>
+                                  </div>
+                                  {COORD_FORMAT_EXAMPLES.map((fmt) => (
+                                    <button
+                                      key={fmt.label}
+                                      onClick={() => {
+                                        setCoordsInput(prev => prev ? `${prev}\n${fmt.example}` : fmt.example);
+                                        setShowFormatHelp(false);
+                                      }}
+                                      className="w-full text-left px-4 py-3 border-b border-white/5 hover:bg-white/5 transition group"
+                                    >
+                                      <div className={`text-xs font-black mb-0.5 ${fmt.color}`}>{fmt.label}</div>
+                                      <div className="text-[10px] text-gray-500 mb-1">{fmt.hint}</div>
+                                      <div className="font-mono text-xs text-white bg-black/40 px-2 py-1 rounded group-hover:text-yellow-300 transition">{fmt.example}</div>
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            <span className="text-gray-500 font-bold text-sm hidden md:inline">OR</span>
                             <label className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-xl cursor-pointer transition font-bold text-sm flex items-center shadow-[0_0_15px_rgba(37,99,235,0.4)] border border-blue-500/50">
                                 <Upload size={16} className="mr-2" /> Auto-Extract via AI (CSV/PDF/Image)
                                 <input type="file" accept=".csv,.txt,.pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg" className="hidden" onChange={handleFileUpload} />
@@ -1307,8 +1466,32 @@ export default function SmartGridMap() {
                       onChange={e => setCoordsInput(e.target.value)}
                       className="w-full p-4 bg-black/50 border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500 outline-none transition font-mono text-sm shadow-inner"
                       rows="2"
-                      placeholder="e.g. -2.8600, 28.7500&#10;Type here... or upload a file above to let the Omni-Parser extract and queue tasks automatically."
+                      placeholder="Any format accepted: DD, DMS or DDM — e.g.  -2.8600, 28.7500  |  2°51'36&quot;S, 28°45'0&quot;E  |  2°51.600'S, 28°45.000'E"
                     ></textarea>
+                    {/* LIVE FORMAT DETECTION BADGES */}
+                    {coordsInput.trim() && (() => {
+                      const lines = coordsInput.trim().split('\n').filter(l => l.trim());
+                      const parsed = lines.map(l => ({ raw: l.trim(), result: parseCoordLine(l) }));
+                      const formatColors = { DD: 'text-yellow-400 bg-yellow-400/10 border-yellow-400/20', DMS: 'text-blue-400 bg-blue-400/10 border-blue-400/20', DDM: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20' };
+                      return (
+                        <div className="mt-2 flex flex-col gap-1">
+                          {parsed.map((p, i) => p.result ? (
+                            <div key={i} className={`flex items-center gap-2 text-[10px] font-mono px-3 py-1.5 rounded-lg border ${formatColors[p.result.format]}`}>
+                              <span className="font-black uppercase">{p.result.format}</span>
+                              <span className="text-gray-500">→</span>
+                              <span>{p.result.lat.toFixed(6)}, {p.result.lng.toFixed(6)}</span>
+                              <span className="ml-auto text-green-400 font-black">✓</span>
+                            </div>
+                          ) : (
+                            <div key={i} className="flex items-center gap-2 text-[10px] font-mono px-3 py-1.5 rounded-lg border border-red-500/20 text-red-400 bg-red-400/5">
+                              <span className="font-black">?</span>
+                              <span className="text-gray-500 truncate">{p.raw}</span>
+                              <span className="ml-auto">unrecognized</span>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     {taskQueue.length > 0 && (
                         <div className="mt-6 p-6 bg-gray-900/90 border border-blue-500/40 rounded-2xl shadow-2xl relative overflow-hidden">
                             <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-full h-1 bg-gradient-to-r from-transparent via-blue-500 to-transparent opacity-50"></div>
