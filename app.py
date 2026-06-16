@@ -56,6 +56,8 @@ def _try_import(module, alias):
 
 gold_app           = _try_import('gold',                 'gold_app')
 jorc_app           = _try_import('jorc_reporter',        'jorc_app')
+ni43101_app        = _try_import('ni43101_reporter',     'ni43101_app')
+dual_std_app       = _try_import('dual_standard_reporter','dual_std_app')
 carbon_app         = _try_import('carbon_reporter',      'carbon_app')
 green_app          = _try_import('green_reporter',       'green_app')
 operations_app     = _try_import('operations_reporter',  'operations_app')
@@ -92,6 +94,8 @@ def merge_apps(master, sub, name_prefix):
 engines = [
     (gold_app,           "gold"),
     (jorc_app,           "jorc"),
+    (ni43101_app,        "ni43101"),
+    (dual_std_app,       "dual_standard"),
     (carbon_app,         "carbon"),
     (green_app,          "green"),
     (operations_app,     "operations"),

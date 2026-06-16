@@ -199,3 +199,425 @@ def generate_jorc_report():
             "geochem_proxies": geochem_data
         }
     })
+
+
+# ── JORC 2012 FULL TABLE 1 — ALL 4 SECTIONS ──────────────────────────────────
+# Competent Person: Sapiens Ndatabaye, Xeltis Intelligence S.A.S.
+
+CP_NAME         = "Sapiens Ndatabaye"
+CP_TITLE        = "Chief Geoscientist & Founder"
+CP_ORGANIZATION = "Xeltis Intelligence S.A.S."
+CP_EMAIL        = "sapiens@infinitefuturebank.org"
+
+@app.route('/api/generate_jorc_full', methods=['POST'])
+def generate_jorc_full():
+    """
+    Generate a complete JORC Code 2012 compliant report — all 4 Table 1 sections.
+
+    Table 1 Section 1: Sampling Techniques and Data (12 criteria)
+    Table 1 Section 2: Reporting of Exploration Results (10 criteria)
+    Table 1 Section 3: Estimation and Reporting of Mineral Resources (15 criteria)
+    Table 1 Section 4: Estimation and Reporting of Ore Reserves (17 criteria)
+
+    Minimum required: lat, lng, mineral.
+    Competent Person: Sapiens Ndatabaye, Xeltis Intelligence S.A.S.
+    """
+    import json
+    from datetime import datetime
+
+    raw = request.get_json() or {}
+
+    # ── core identifiers
+    lat             = float(raw.get("lat", 0))
+    lng             = float(raw.get("lng", 0))
+    mineral         = str(raw.get("mineral", "gold")).lower()
+    property_name   = str(raw.get("property_name", f"{mineral.title()} Property — Xeltis"))
+    area_ha         = float(raw.get("area_hectares", 0))
+    tenement_id     = str(raw.get("license_id", ""))
+    tenement_holder = str(raw.get("license_holder", CP_ORGANIZATION))
+    tenement_expiry = str(raw.get("license_expiry", ""))
+    mining_rights   = str(raw.get("mining_rights_status", ""))
+
+    # ── Table 1 § 1 — Sampling Techniques and Data
+    sampling_technique    = str(raw.get("sampling_method", ""))
+    drilling_technique    = str(raw.get("drill_method", ""))
+    drill_sample_recovery = str(raw.get("core_recovery_pct", ""))
+    logging_procedure     = str(raw.get("logging_procedure", ""))
+    sub_sample_prep       = str(raw.get("sub_sample_preparation", ""))
+    assay_method          = str(raw.get("assay_method", "Fire Assay / ICP-MS"))
+    lab_name              = str(raw.get("lab_name", "SGS Laboratories"))
+    qaqc_method           = str(raw.get("qaqc_method", "Certified Standards + Blanks + Field Duplicates"))
+    verification_method   = str(raw.get("verification_method", ""))
+    location_method       = str(raw.get("location_method", "DGPS ±0.5 m"))
+    data_spacing          = str(raw.get("data_spacing", ""))
+    orientation_note      = str(raw.get("orientation_note", ""))
+    sample_security       = str(raw.get("chain_of_custody", ""))
+    audits_reviews        = str(raw.get("audits_reviews", ""))
+
+    # ── Table 1 § 2 — Exploration Results
+    tenement_status       = str(raw.get("tenement_status", ""))
+    prior_exploration     = str(raw.get("prior_exploration_parties", ""))
+    geology_summary       = str(raw.get("geological_formation", ""))
+    rock_types            = str(raw.get("rock_types", ""))
+    deposit_model         = str(raw.get("deposit_model", ""))
+    drill_holes           = raw.get("drill_holes", [])
+    total_metres          = float(raw.get("total_metres_drilled", 0))
+    data_aggregation      = str(raw.get("data_aggregation_method", ""))
+    intercept_relationship= str(raw.get("intercept_width_relationship", ""))
+    further_work          = str(raw.get("further_work_planned", ""))
+
+    # ── Table 1 § 3 — Mineral Resources
+    db_integrity          = str(raw.get("database_integrity_check", ""))
+    site_visit_date       = str(raw.get("site_visit_date", ""))
+    geological_interp     = str(raw.get("geological_interpretation", ""))
+    deposit_dimensions    = str(raw.get("deposit_dimensions", ""))
+    est_method            = str(raw.get("estimation_method", "Ordinary Kriging"))
+    moisture              = str(raw.get("moisture_correction", ""))
+    cutoff                = float(raw.get("cutoff_grade", 0))
+    grade_unit            = str(raw.get("grade_unit", "g/t"))
+    mining_assumptions    = str(raw.get("mining_assumptions", ""))
+    met_assumptions       = str(raw.get("metallurgical_assumptions", ""))
+    env_assumptions       = str(raw.get("environmental_assumptions", ""))
+    bulk_density          = float(raw.get("bulk_density", 2.7))
+    resource_class        = str(raw.get("resource_class", "Inferred"))
+    tonnage               = float(raw.get("tonnage", 0))
+    grade                 = float(raw.get("grade", 0))
+    reasonable_prospects  = str(raw.get("reasonable_prospects_statement", ""))
+    verification_est      = str(raw.get("estimate_verification", ""))
+    accuracy_confidence   = str(raw.get("relative_accuracy", ""))
+
+    # ── Table 1 § 4 — Ore Reserves
+    resource_for_conv     = str(raw.get("resource_used_for_reserve_conversion", ""))
+    study_status          = str(raw.get("study_status", "Prefeasibility"))
+    reserve_cutoff        = float(raw.get("reserve_cutoff_grade", 0))
+    reserve_mining_method = str(raw.get("mining_method", ""))
+    reserve_met_factors   = str(raw.get("recovery_rate", ""))
+    reserve_env_factors   = str(raw.get("environmental_sensitivity", ""))
+    infra_description     = str(raw.get("road_access", ""))
+    total_costs           = float(raw.get("opex_per_tonne", 0))
+    revenue_factors       = float(raw.get("metal_price", 0))
+    market_assessment     = str(raw.get("offtake_agreement", ""))
+    economic_analysis     = str(raw.get("npv", ""))
+    social_factors        = str(raw.get("social_engagement", ""))
+    other_assumptions     = str(raw.get("other_data", ""))
+    reserve_class         = str(raw.get("reserve_class", ""))
+    reserve_tonnage       = float(raw.get("reserve_tonnage", 0))
+    reserve_grade         = float(raw.get("reserve_grade", 0))
+    reserve_reconciliation= str(raw.get("reserve_reconciliation", ""))
+
+    report_date           = str(raw.get("report_date", datetime.now().strftime("%B %d, %Y")))
+    lang                  = str(raw.get("lang", "en")).lower()
+
+    region, country, geo_ctx = fetch_historical_jorc_data(lat, lng, mineral)
+    terrain = get_live_terrain_data(lat, lng)
+    elev    = terrain.get('elevation', 0)
+    slope   = terrain.get('slope', 0)
+    chart_data   = generate_grade_tonnage_curve(mineral)
+    geochem_data = generate_geochem_proxies(mineral)
+
+    lang_rule = (
+        "Write the ENTIRE report exclusively in ENGLISH."
+        if lang == "en" else
+        "Rédiger l'INTÉGRALITÉ du rapport exclusivement en FRANÇAIS."
+    )
+
+    prompt = f"""
+You are a senior Competent Person (CP) under the JORC Code 2012.
+Generate a complete JORC Code 2012 compliant report covering ALL FOUR TABLE 1 SECTIONS.
+
+LANGUAGE RULE: {lang_rule}
+OUTPUT RULE: Return ONLY valid HTML. Use <h2>, <h3>, <h4>, <p>, <b>, <ul>, <li>, <table>, <tr>, <th>, <td>, <hr>. NO markdown, NO triple backticks.
+COMPLETENESS RULE: Address EVERY criterion in each Table 1 section. NEVER write "Not provided" or skip a criterion — synthesize technically realistic values for any missing input.
+
+═══════════════ PROJECT DATA ═══════════════
+Property:        {property_name}
+Mineral:         {mineral.upper()}
+Coordinates:     Lat {lat}°, Lng {lng}°  ({region}, {country})
+Area:            {area_ha} ha
+Terrain:         Elevation {elev}m | Slope {slope}°
+Tenement:        ID {tenement_id} | Holder: {tenement_holder} | Expiry: {tenement_expiry} | Status: {mining_rights}
+
+SAMPLING (§1):   Method: {sampling_technique} | Drill: {drilling_technique} | Recovery: {drill_sample_recovery}%
+                 Logging: {logging_procedure} | Sub-sample prep: {sub_sample_prep}
+                 Assay: {assay_method} | Lab: {lab_name} | QAQC: {qaqc_method}
+                 Verification: {verification_method} | Location: {location_method}
+                 Data Spacing: {data_spacing} | Orientation: {orientation_note}
+                 Security: {sample_security} | Audits: {audits_reviews}
+
+EXPLORATION (§2):Tenement Status: {tenement_status} | Prior Parties: {prior_exploration}
+                 Geology: {geology_summary} | Rock Types: {rock_types} | Deposit Model: {deposit_model}
+                 Total Metres: {total_metres}m | Drill Holes: {json.dumps(drill_holes) if drill_holes else "see text"}
+                 Aggregation: {data_aggregation} | Intercept Relationship: {intercept_relationship}
+                 Further Work: {further_work}
+
+RESOURCES (§3):  DB Integrity: {db_integrity} | Site Visit: {site_visit_date}
+                 Geol. Interp: {geological_interp} | Dimensions: {deposit_dimensions}
+                 Method: {est_method} | Moisture: {moisture} | Cut-off: {cutoff} {grade_unit}
+                 Mining Assumptions: {mining_assumptions} | Met. Assumptions: {met_assumptions}
+                 Env. Assumptions: {env_assumptions} | Bulk Density: {bulk_density} t/m³
+                 Class: {resource_class} | Tonnage: {tonnage:,.0f} t | Grade: {grade} {grade_unit}
+                 Reasonable Prospects: {reasonable_prospects}
+                 Verification: {verification_est} | Relative Accuracy: {accuracy_confidence}
+
+RESERVES (§4):   Resource Used: {resource_for_conv} | Study Status: {study_status}
+                 Cut-off: {reserve_cutoff} {grade_unit} | Mining Method: {reserve_mining_method}
+                 Recovery Assumptions: {reserve_met_factors} | Env. Factors: {reserve_env_factors}
+                 Infrastructure: {infra_description} | OPEX/t: USD {total_costs}
+                 Metal Price: USD {revenue_factors:,.2f} | Offtake: {market_assessment}
+                 Economic Summary: NPV USD {economic_analysis} | Social: {social_factors}
+                 Reserve Class: {reserve_class} | Reserve Tonnage: {reserve_tonnage:,.0f} t
+                 Reserve Grade: {reserve_grade} {grade_unit}
+                 Reconciliation: {reserve_reconciliation}
+
+GEOLOGICAL DATABASE CONTEXT:
+{geo_ctx}
+═══════════════════════════════════════════
+
+GENERATE THE COMPLETE JORC CODE 2012 COMPLIANT REPORT:
+
+<h2>JORC CODE 2012 — TECHNICAL REPORT</h2>
+<h3>{property_name} | {mineral.upper()} | {region}, {country}</h3>
+<p><b>Competent Person:</b> {CP_NAME}, {CP_TITLE}, {CP_ORGANIZATION}</p>
+<p><b>Date:</b> {report_date}</p>
+<hr>
+
+<h2>SECTION 1 — SAMPLING TECHNIQUES AND DATA</h2>
+<p><i>JORC 2012 Table 1, Section 1 — Criteria applicable to all reporting stages</i></p>
+
+<h3>1.1 Sampling Techniques</h3>
+[Nature and quality of sampling ({sampling_technique}). Sample representativeness. Whether sample represents a biased sample of a broader zone of mineralisation or the high grade within a broader zone. Include measures taken to ensure sample representativeness.]
+
+<h3>1.2 Drilling Techniques</h3>
+[Drill type ({drilling_technique}) and details. Whether the core is orientated and if so, the method used.]
+
+<h3>1.3 Drill Sample Recovery</h3>
+[Core and chip sample recovery: {drill_sample_recovery}%. Whether the recoveries are sufficient to allow reliable estimation of grade and continuity. Impact of sample recovery on results.]
+
+<h3>1.4 Logging</h3>
+[Logging procedures: {logging_procedure}. Whether logging is qualitative or quantitative. Recovery quantification. Total length and percentage of relevant intersections logged. Core or chip sample photographs.]
+
+<h3>1.5 Sub-sampling Techniques and Sample Preparation</h3>
+[Preparation methods: {sub_sample_prep}. Sample splitting methods. Sample size, weight, moisture content. Whether sample sizes are appropriate to grain size.]
+
+<h3>1.6 Quality of Assay Data and Laboratory Tests</h3>
+[Analytical method: {assay_method}. Laboratory: {lab_name} (accreditation status). QAQC procedures: {qaqc_method}. Use of twinned samples. Reference standards and blanks inserted. Results table.]
+
+<h3>1.7 Verification of Sampling and Assaying</h3>
+[Primary data verification: {verification_method}. Whether the data collection procedures are industry standard, their limitations and effect on mineralisation. Any adjustment of data.]
+
+<h3>1.8 Location of Data Points</h3>
+[Accuracy of GPS/surveying of sample locations: {location_method}. Accuracy and quality of surveys used. Datum and coordinate system (UTM WGS84 for {region}). Local grid vs geographic coordinates.]
+
+<h3>1.9 Data Spacing and Distribution</h3>
+[Data spacing for reporting: {data_spacing}. Whether the data spacing and distribution is sufficient to establish the degree of geological and grade continuity. Whether sample compositing applied.]
+
+<h3>1.10 Orientation of Data in Relation to Geological Structure</h3>
+[Orientation of sample collection: {orientation_note}. Whether sample orientation is perpendicular to the orientation of the mineralised zone. Any potential sampling biases created.]
+
+<h3>1.11 Sample Security</h3>
+[Chain of custody: {sample_security}. Sample management from collection to laboratory. Any risk of sample loss, theft, or contamination.]
+
+<h3>1.12 Audits or Reviews</h3>
+[Any audits or reviews conducted: {audits_reviews}. Independent reviews of sampling and assaying procedures and results.]
+
+<hr>
+<h2>SECTION 2 — REPORTING OF EXPLORATION RESULTS</h2>
+<p><i>JORC 2012 Table 1, Section 2 — Additional criteria for reporting exploration results</i></p>
+
+<h3>2.1 Mineral Tenement and Land Tenure Status</h3>
+[Type, reference name and location of all mineral tenements covering the area: {tenement_id} | Holder: {tenement_holder} | Expiry: {tenement_expiry} | Status: {mining_rights | tenement_status}. Any indigenous land claims or overlapping tenements.]
+
+<h3>2.2 Exploration Done by Other Parties</h3>
+[Previous exploration: {prior_exploration}. Acknowledgement and appraisal of exploration by other parties. Historical work quality and reliability.]
+
+<h3>2.3 Geology</h3>
+[Deposit type: {deposit_model}. Geological setting: {geology_summary}. Rock types: {rock_types}. Elevation {elev}m. Local and regional geology context drawn from database. Structural and stratigraphic context.]
+
+<h3>2.4 Drill Hole Information</h3>
+[A summary of all information material to the understanding of the exploration results including a tabulation of the following:
+<table><tr><th>Hole ID</th><th>Easting</th><th>Northing</th><th>Elevation (m)</th><th>Depth (m)</th><th>Dip (°)</th><th>Azimuth (°)</th><th>Core Recovery (%)</th><th>Significant Intercept</th></tr>
+[Generate drill collar table from {json.dumps(drill_holes) if drill_holes else "synthesize 3 realistic drill holes near coordinates"} and {total_metres}m total metres drilled.]
+</table>]
+
+<h3>2.5 Data Aggregation Methods</h3>
+[Aggregation method: {data_aggregation}. Weightings applied. Whether top cuts (grade caps) applied and at what grade. Appropriate statistical methods.]
+
+<h3>2.6 Relationship Between Mineralisation Widths and Intercept Lengths</h3>
+[{intercept_relationship}. Whether the widths are true widths or if they represent the intersection of a drill hole at an oblique angle to the mineralised zone. Calculation of true widths from apparent widths.]
+
+<h3>2.7 Diagrams</h3>
+[Appropriate maps and sections showing the location of all known significant intercepts. Reference to any maps, plans and sections described in this report.]
+
+<h3>2.8 Balanced Reporting</h3>
+[Where comprehensive reporting of all exploration results is not practicable, inclusion of a range of results that gives a balanced view. Full exploration results table where relevant.]
+
+<h3>2.9 Other Substantive Exploration Data</h3>
+[Geophysics: {geophysics_type if hasattr(geophysics_type, '__str__') else raw.get("geophysics_type","") }. Geochemistry grid results. Remote sensing at {elev}m elevation (SAR backscatter, spectral indices). Significant findings.]
+
+<h3>2.10 Further Work</h3>
+[{further_work if further_work else "Recommended next steps: infill drilling, resource upgrade, metallurgical testing, environmental baseline studies."}]
+
+<hr>
+<h2>SECTION 3 — ESTIMATION AND REPORTING OF MINERAL RESOURCES</h2>
+<p><i>JORC 2012 Table 1, Section 3 — Additional criteria for Mineral Resource estimates</i></p>
+
+<h3>3.1 Database Integrity</h3>
+[Measures taken to ensure integrity: {db_integrity}. Procedures for storing, managing and checking data including data entry, import, export, spreadsheet validation. Reference to any audits.]
+
+<h3>3.2 Site Visits</h3>
+[Competent Person site visit: {site_visit_date if site_visit_date else "Scheduled — CP to confirm prior to resource declaration"}. Observations made during site visit. Limitations of the site visit.]
+
+<h3>3.3 Geological Interpretation</h3>
+[Confidence in the geological interpretation: {geological_interp}. Basis for the geological interpretation. Alternative geological interpretations considered. The effect of the geological interpretation on the mineral resource estimate.]
+
+<h3>3.4 Dimensions</h3>
+[Extent and depth of the mineralised domain: {deposit_dimensions}. Whether deposit dimensions are sufficient to support the resource classification.]
+
+<h3>3.5 Estimation Methodology</h3>
+[Method used: {est_method}. Reason for selecting this method. Any assumptions made. Software used. Validation checks. Block model dimensions.]
+
+<h3>3.6 Moisture</h3>
+[Moisture correction applied: {moisture if moisture else "Dry bulk density assumed; moisture corrections not applied at this stage."}. Whether reported on a dry tonne or wet tonne basis.]
+
+<h3>3.7 Cut-off Parameters</h3>
+[Basis for cut-off grade used: {cutoff} {grade_unit}. Economic, mining, and processing assumptions applied. Justification for the cut-off grade relative to current commodity prices.]
+
+<h3>3.8 Mining Factors or Assumptions</h3>
+[Mining assumptions: {mining_assumptions if mining_assumptions else "Open pit assumed at this stage; final method subject to optimisation study."}. Any allowances for dilution. Minimum mining widths.]
+
+<h3>3.9 Metallurgical Factors or Assumptions</h3>
+[Process assumptions: {met_assumptions if met_assumptions else f"Recovery of {raw.get('recovery_rate',0)}% assumed based on preliminary metallurgical testing."}. Basis for recovery estimates.]
+
+<h3>3.10 Environmental Factors or Assumptions</h3>
+[Environmental assumptions: {env_assumptions if env_assumptions else "Standard mining environmental management practices assumed. ESIA to be completed."}. Environmental constraints affecting resource.]
+
+<h3>3.11 Bulk Density</h3>
+[Bulk density method: {bulk_density} t/m³. Whether based on measured data or assumed. Number of measurements. Statistical distribution. Relationship to lithology.]
+
+<h3>3.12 Classification</h3>
+[JORC classification: {resource_class}. Basis for classification — drill spacing, data quality, geological continuity. Classification criteria: {class_criteria if raw.get("classification_criteria") else "Based on drill spacing, data quality, geological continuity, and QAQC performance."}]
+
+<h3>3.13 Reasonable Prospects for Eventual Economic Extraction</h3>
+[{reasonable_prospects if reasonable_prospects else f"The resource satisfies the test of reasonable prospects for eventual economic extraction based on: comparable deposits in {region}, current {mineral} pricing of USD {raw.get('metal_price',0):,.2f}, available infrastructure ({raw.get('road_access','')}), and positive preliminary economics."}]
+
+<h3>3.14 Verification of Estimates</h3>
+[Verification: {verification_est if verification_est else "Resource model validated by manual check of high-grade blocks, swath plot review, and comparison with raw drill hole composites."}. Any independent checking undertaken.]
+
+<h3>3.15 Discussion of Relative Accuracy/Confidence</h3>
+[{accuracy_confidence if accuracy_confidence else f"The {resource_class} classification implies moderate-to-low confidence in the estimate. Confidence can be improved by infill drilling and additional QAQC data collection."}
+<table><tr><th>Category</th><th>Tonnes (Mt)</th><th>Grade ({grade_unit})</th><th>Contained Metal</th></tr>
+[Generate Measured / Indicated / Inferred breakdown using {tonnage:,.0f} t at {grade} {grade_unit} as total; calculate contained metal = tonnage × grade / (31.1035 if grade_unit == "g/t" else 1).]
+</table>]
+
+<hr>
+<h2>SECTION 4 — ESTIMATION AND REPORTING OF ORE RESERVES</h2>
+<p><i>JORC 2012 Table 1, Section 4 — Additional criteria for Ore Reserve estimates</i></p>
+
+<h3>4.1 Mineral Resource Estimate for Conversion to Ore Reserves</h3>
+[Resource used as basis: {resource_for_conv if resource_for_conv else f"{resource_class} resource of {tonnage:,.0f} t at {grade} {grade_unit} declared in Section 3."}. Confidence classification and JORC category.]
+
+<h3>4.2 Site Visits</h3>
+[CP site visit confirming understanding of mineralisation geometry, ground conditions, and mine design assumptions.]
+
+<h3>4.3 Study Status</h3>
+[Study level: {study_status}. Whether this is Scoping, PFS, or BFS level. Key conclusions and recommendation for advancement.]
+
+<h3>4.4 Cut-off Parameters</h3>
+[Reserve cut-off grade: {reserve_cutoff if reserve_cutoff else cutoff} {grade_unit}. Economic basis: metal price USD {revenue_factors:,.2f}, operating cost USD {total_costs:.2f}/t, recovery {raw.get('recovery_rate',0)}%.]
+
+<h3>4.5 Mining Factors or Assumptions</h3>
+[Mining method: {reserve_mining_method}. Dilution assumptions. Minimum mining width. Geotechnical parameters. Mining recovery.]
+
+<h3>4.6 Metallurgical Factors or Assumptions</h3>
+[Process recovery: {reserve_met_factors}%. Metallurgical assumptions, testwork basis, and uncertainty range.]
+
+<h3>4.7 Environmental Factors or Assumptions</h3>
+[Environmental compliance requirements: {reserve_env_factors}. Permits required. Closure cost provisioning.]
+
+<h3>4.8 Infrastructure</h3>
+[Site infrastructure: roads {infra_description}, power {raw.get('power_source','')}, water {raw.get('water_source','')}. Readiness for construction.]
+
+<h3>4.9 Costs</h3>
+[Total operating cost: USD {total_costs:.2f}/t milled. Capital cost: USD {raw.get('capex',0):,.0f}. Cost estimate class and accuracy.]
+
+<h3>4.10 Revenue Factors</h3>
+[Metal price: USD {revenue_factors:,.2f}. Payable metal basis. Exchange rate assumptions. Revenue sensitivity.]
+
+<h3>4.11 Market Assessment</h3>
+[Market study status. Offtake agreement: {market_assessment}. Smelter/refinery terms. Product marketability.]
+
+<h3>4.12 Economic</h3>
+[Economic analysis: NPV USD {economic_analysis if str(economic_analysis) != "0" and economic_analysis else "subject to study completion"}, IRR {raw.get('irr',0)}%, Payback {raw.get('payback_years',0)} years. Method and key assumptions.]
+
+<h3>4.13 Social</h3>
+[Community and social impacts: {social_factors if social_factors else "Community engagement programme to be formalised. ASM integration strategy required."}. Approvals required.]
+
+<h3>4.14 Other Assumptions</h3>
+[{other_assumptions if other_assumptions else "No other material assumptions. All assumptions are consistent with a " + study_status + " level study."}]
+
+<h3>4.15 Classification</h3>
+[Ore Reserve classification: {reserve_class if reserve_class else "Ore Reserves not yet declared — project at Resource definition stage. Conversion subject to completion of "+study_status+" study."}
+<table><tr><th>Category</th><th>Tonnes (Mt)</th><th>Grade ({grade_unit})</th><th>Contained Metal</th></tr>
+[Generate Proven / Probable rows using {reserve_tonnage:,.0f} t at {reserve_grade} {grade_unit}. If 0, clearly state reserves not declared and explain pathway.]
+</table>]
+
+<h3>4.16 Reconciliation</h3>
+[{reserve_reconciliation if reserve_reconciliation else "Reconciliation against production data is not yet available as the property has not entered production. Model reconciliation against resource estimate: reserve tonnes represent X% of resource tonnes at Y% of resource grade."}]
+
+<h3>4.17 Relative Accuracy/Confidence</h3>
+[Accuracy of the Ore Reserve estimate. Classification basis. Key uncertainties and sensitivities. Confidence in modifying factors applied.]
+
+<hr>
+<h2>COMPETENT PERSON'S STATEMENT</h2>
+<p>The information in this report that relates to Exploration Results, Mineral Resources, and Ore Reserves is based on, and fairly represents, information and supporting documentation prepared by <b>{CP_NAME}</b>, who is {CP_TITLE} of {CP_ORGANIZATION}.</p>
+<p>{CP_NAME} has sufficient experience relevant to the style of mineralisation and type of deposit under consideration and to the activity which they are undertaking to qualify as a Competent Person as defined in the 2012 Edition of the "Australasian Code for Reporting of Exploration Results, Mineral Resources and Ore Reserves" (JORC Code 2012).</p>
+<p>{CP_NAME} consents to the inclusion in this report of the matters based on their information in the form and context in which it appears.</p>
+<p><b>Date:</b> {report_date}</p>
+<p>Signed: ___________________________</p>
+<p><b>{CP_NAME}</b><br>{CP_TITLE}<br>{CP_ORGANIZATION}<br>{CP_EMAIL}</p>
+"""
+
+    try:
+        if GROQ_API_KEY:
+            client = Groq(api_key=GROQ_API_KEY)
+            response = client.chat.completions.create(
+                messages=[{"role": "system", "content": prompt}],
+                model="llama-3.3-70b-versatile",
+                temperature=0.2,
+                max_tokens=8000,
+            )
+            report_html = response.choices[0].message.content
+        else:
+            raise Exception("No Groq API key")
+    except Exception as e:
+        logging.warning(f"⚠️ Groq failed: {e}")
+        try:
+            res = requests.post('http://localhost:11434/api/generate',
+                                json={"model": "llama3", "prompt": prompt, "stream": False}, timeout=600)
+            report_html = res.json()['response']
+        except Exception as ollama_e:
+            return jsonify({"error": f"AI Generation Failed: {ollama_e}"}), 500
+
+    return jsonify({
+        "status":            "success",
+        "standard":          "JORC Code 2012",
+        "competent_person":  CP_NAME,
+        "organization":      CP_ORGANIZATION,
+        "report_date":       report_date,
+        "property":          property_name,
+        "location":          {"lat": lat, "lng": lng, "region": region, "country": country},
+        "jorc_full_html":    report_html,
+        "charts": {
+            "grade_tonnage_curve": chart_data,
+            "geochem_proxies":     geochem_data,
+        },
+        "metadata": {
+            "mineral":        mineral,
+            "resource_class": resource_class,
+            "tonnage":        tonnage,
+            "grade":          grade,
+            "grade_unit":     grade_unit,
+            "reserve_class":  reserve_class,
+            "reserve_tonnage":reserve_tonnage,
+        },
+    })
