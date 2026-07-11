@@ -7,7 +7,7 @@ import {
 
 const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
 
-export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, analysisData }) {
+export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, analysisData, resourceEstimate }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
@@ -85,7 +85,8 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
             silica_index: analysisData?.Indicators?.Silica ?? analysisData?.Silica ?? 0,
             structure_index: analysisData?.Indicators?.Structure ?? analysisData?.Structure ?? 0,
             deposit_type: analysisData?.Indicators?.Deposit_Type || analysisData?.Deposit_Type || 'Primary Hard Rock / Lode Gold',
-            active_profile: analysisData?.Indicators?.Active_Tuning_Profile || analysisData?.Active_Tuning_Profile || `${mineral.toUpperCase()} (PRIMARY)`
+            active_profile: analysisData?.Indicators?.Active_Tuning_Profile || analysisData?.Active_Tuning_Profile || `${mineral.toUpperCase()} (PRIMARY)`,
+            resource_estimate: resourceEstimate || null
           })
         }),
         fetch(`${API_URL}/cadastre`, {
@@ -152,14 +153,22 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
       });
     }
 
-    // Line chart (grade-tonnage) — use backend data or generate conceptual curve
-    const gtCurve = reportData.charts?.grade_tonnage_curve || [
-      { cutoff_grade: 0.5, tonnage: 3200000, average_grade: 1.8 },
-      { cutoff_grade: 1.0, tonnage: 1800000, average_grade: 2.4 },
-      { cutoff_grade: 1.5, tonnage: 950000,  average_grade: 3.2 },
-      { cutoff_grade: 2.0, tonnage: 480000,  average_grade: 4.1 },
-      { cutoff_grade: 2.5, tonnage: 210000,  average_grade: 5.3 },
-    ];
+    // Line chart (grade-tonnage) — use LLM resource estimate, then backend charts, then hardcoded fallback
+    const rawCurve = reportData.resource_estimate?.grade_tonnage_curve
+      || reportData.charts?.grade_tonnage_curve;
+    const gtCurve = rawCurve
+      ? rawCurve.map(d => ({
+          cutoff_grade: d.cutoff_grade,
+          tonnage: d.tonnage_t ?? d.tonnage,
+          average_grade: d.avg_grade ?? d.average_grade
+        }))
+      : [
+          { cutoff_grade: 0.5, tonnage: 3200000, average_grade: 1.8 },
+          { cutoff_grade: 1.0, tonnage: 1800000, average_grade: 2.4 },
+          { cutoff_grade: 1.5, tonnage: 950000,  average_grade: 3.2 },
+          { cutoff_grade: 2.0, tonnage: 480000,  average_grade: 4.1 },
+          { cutoff_grade: 2.5, tonnage: 210000,  average_grade: 5.3 },
+        ];
     if (lineChartRef.current && window.Chart) {
       new window.Chart(lineChartRef.current.getContext('2d'), {
         type: 'line',

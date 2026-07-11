@@ -252,6 +252,8 @@ export default function SmartGridMap() {
   const [jorcData, setJorcData] = useState(null);
   const [ni43ModalOpen, setNi43ModalOpen] = useState(false);
   const [ni43Data, setNi43Data] = useState(null);
+  const [ni43ResourceEstimate, setNi43ResourceEstimate] = useState(null);
+  const [multiSynthesis, setMultiSynthesis] = useState(null);
   const [activeReportCountry, setActiveReportCountry] = useState('Ghana');
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -286,6 +288,7 @@ export default function SmartGridMap() {
   const searchBoundaryRef = useRef(null);
   const geeDynamicLayerRef = useRef(null);
   const samplingMarkersRef = useRef([]);
+  const corridorLinesRef = useRef([]);
   const showToast = (msg, type = "error") => {
     const div = document.createElement('div');
     div.className = `fixed bottom-4 right-4 z-[9999] p-4 rounded-xl font-bold text-white shadow-2xl ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
@@ -525,8 +528,9 @@ export default function SmartGridMap() {
     if (!mapRef.current || !window.L) return;
     samplingMarkersRef.current.forEach(m => mapRef.current.removeLayer(m));
     samplingMarkersRef.current = [];
+    const _SITE_PALETTE = ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6'];
     dynamicSamplingPoints.forEach(pt => {
-        const color  = pt.color  || '#3b82f6';
+        const color  = pt.siteIndex != null ? _SITE_PALETTE[pt.siteIndex % _SITE_PALETTE.length] : (pt.color || '#3b82f6');
         const pri    = pt.priority || '?';
         const id     = pt.id     || 'S';
         const pinIcon = window.L.divIcon({
@@ -590,10 +594,13 @@ export default function SmartGridMap() {
     }
     if (searchBoundaryRef.current && mapRef.current) mapRef.current.removeLayer(searchBoundaryRef.current);
     activePolygonRef.current = null;
+    corridorLinesRef.current.forEach(l => mapRef.current?.removeLayer(l));
+    corridorLinesRef.current = [];
     setCoordsInput('');
     setTaskQueue([]);
     setAllResults([]);
     setDynamicSamplingPoints([]);
+    setMultiSynthesis(null);
     setExecutiveVerdict('');
     setTotals({ coords: 0, depth: 0, minAmt: 0, value: 0 });
     setTickerVisible(false);
@@ -679,6 +686,7 @@ export default function SmartGridMap() {
   };
   const handleGenerateNI43 = (r, mineral) => {
     setNi43Data(r.data[`${mineral}_analysis`] || r.data.analysis);
+    setNi43ResourceEstimate(r.data.resource_estimate || null);
     setActiveReportCountry(extractCountry(r));
     setNi43ModalOpen(true);
   };
@@ -961,19 +969,19 @@ export default function SmartGridMap() {
         if (!parsedCoords.length) { showToast('No valid coordinates found.'); setIsAnalyzing(false); return; }
 
         if (parsedCoords.length === 1) {
-          // Single point — analyze as-is
           const { lat, lng } = parsedCoords[0];
           await runSingleRequest({ ...basePayload, lat, lng }, lat, lng);
         } else {
-          // Multiple coordinates = one polygon/concession — compute centroid, send ONE request
-          const centroidLat = parsedCoords.reduce((s, c) => s + c.lat, 0) / parsedCoords.length;
-          const centroidLng = parsedCoords.reduce((s, c) => s + c.lng, 0) / parsedCoords.length;
-          const polygonCoords = parsedCoords.map(c => [c.lng, c.lat]); // [lng, lat] for GeoJSON
-          await runSingleRequest(
-            { ...basePayload, lat: centroidLat, lng: centroidLng, polygon: polygonCoords },
-            centroidLat,
-            centroidLng
-          );
+          // Multiple locations — analyze each site independently, then synthesize
+          for (let idx = 0; idx < parsedCoords.length; idx++) {
+            const { lat, lng } = parsedCoords[idx];
+            setReasoning(prev => ({
+              ...prev,
+              steps: [...prev.steps, `📍 Scanning site ${idx + 1}/${parsedCoords.length}: ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`],
+              progress: Math.round(((idx) / parsedCoords.length) * 75)
+            }));
+            await runSingleRequest({ ...basePayload, lat, lng }, lat, lng);
+          }
         }
       } else {
         // Drawn polygon mode
@@ -989,20 +997,82 @@ export default function SmartGridMap() {
    
     setReasoning(prev => ({ ...prev, visible: false }));
     setAllResults(tempResults);
+
+    // Multi-site synthesis + corridor lines
+    if (tempResults.length > 1) {
+      try {
+        const sitesPayload = tempResults.map(r => ({
+          lat: r.lat, lng: r.lng,
+          confidence: r.data.analysis?.Confidence || 0,
+          iron:       r.data.analysis?.Indicators?.Iron      || 0,
+          silica:     r.data.analysis?.Indicators?.Silica    || 0,
+          structure:  r.data.analysis?.Indicators?.Structure || 0,
+          depth_m:    r.data.analysis?.Depth_Estimate?.Depth_m || 0,
+          tonnage_best: r.data.resource_estimate?.tonnage_best_t || 0,
+          grade_best:   r.data.resource_estimate?.grade_best     || 0,
+          grade_unit:   r.data.resource_estimate?.grade_unit     || 'g/t',
+          eci:          r.data.resource_estimate?.eci            || 0,
+          deposit_type: r.data.deposit_type || depositType,
+        }));
+        const synthRes = await fetch(`${API_URL}/multi_synthesize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sites: sitesPayload, mineral: targetMineral, deposit_type: depositType })
+        });
+        if (synthRes.ok) {
+          const synthData = await synthRes.json();
+          setMultiSynthesis(synthData);
+          // Draw corridor lines between sites in priority order
+          corridorLinesRef.current.forEach(l => mapRef.current?.removeLayer(l));
+          corridorLinesRef.current = [];
+          const SITE_COLORS = ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6'];
+          const priorityOrder = synthData.site_priority_ranking || tempResults.map((_, i) => i+1);
+          const orderedLatLngs = priorityOrder.map(rank => {
+            const r = tempResults[rank - 1];
+            return r ? [r.lat, r.lng] : null;
+          }).filter(Boolean);
+          if (orderedLatLngs.length > 1) {
+            const corridorLine = window.L.polyline(orderedLatLngs, {
+              color: '#f59e0b', weight: 3, dashArray: '8, 6', opacity: 0.8
+            }).addTo(mapRef.current).bindPopup(`<b style="color:#000">Structural Corridor</b><br><span style="color:#000">${synthData.trend_description || ''}</span>`);
+            corridorLinesRef.current.push(corridorLine);
+          }
+          // Site-index labels on each scan point
+          tempResults.forEach((r, idx) => {
+            const color = SITE_COLORS[idx % SITE_COLORS.length];
+            const siteLabel = window.L.divIcon({
+              className: '',
+              html: `<div style="background:${color};color:#fff;font-weight:900;font-size:13px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid rgba(255,255,255,0.9);box-shadow:0 0 12px ${color}99;">S${idx+1}</div>`,
+              iconSize: [28,28], iconAnchor: [14,14]
+            });
+            const rank = (synthData.site_priority_ranking || []).indexOf(idx+1) + 1;
+            const siteMarker = window.L.marker([r.lat, r.lng], { icon: siteLabel })
+              .bindPopup(`<div style="color:#000"><b>Site ${idx+1}</b> — Priority #${rank || '?'}<br>Confidence: ${r.data.analysis?.Confidence || 0}%<br>ECI: ${r.data.resource_estimate?.eci || 0}</div>`)
+              .addTo(mapRef.current);
+            markersRef.current.push(siteMarker);
+          });
+        }
+      } catch(e) { console.warn('Synthesis failed', e); }
+    }
+
     if (tempResults.length > 0) {
-      markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
-      markersRef.current = [];
+      markersRef.current.forEach(m => { if (!m._latlng) mapRef.current?.removeLayer(m); });
+      if (tempResults.length === 1) {
+        markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
+        markersRef.current = [];
+      }
       if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
       setMapLayerMode('topography');
-      // Use scientifically-computed backend sampling points when available
-      const backendSamplingPts = tempResults.flatMap(r => r.data.sampling_points || []);
+      // Tag sampling points with siteIndex for color-coding
+      const backendSamplingPts = tempResults.flatMap((r, siteIdx) =>
+        (r.data.sampling_points || []).map(pt => ({ ...pt, siteIndex: siteIdx }))
+      );
       if (backendSamplingPts.length > 0) {
         setDynamicSamplingPoints(backendSamplingPts);
       } else {
-        // Minimal fallback if backend didn't return points (e.g. old backend version)
-        const fallbackPts = tempResults.flatMap(r => [
-          { lat: r.lat + 0.003, lng: r.lng + 0.003, id: 'RC-01', priority: 1, color: '#ef4444', type: 'Rock Chip', rationale: 'Primary anomaly centroid.' },
-          { lat: r.lat - 0.003, lng: r.lng - 0.003, id: 'SS-01', priority: 2, color: '#f97316', type: 'Soil Sample', rationale: 'Cross-strike control point.' },
+        const fallbackPts = tempResults.flatMap((r, siteIdx) => [
+          { lat: r.lat + 0.003, lng: r.lng + 0.003, id: 'RC-01', priority: 1, color: '#ef4444', type: 'Rock Chip', rationale: 'Primary anomaly centroid.', siteIndex: siteIdx },
+          { lat: r.lat - 0.003, lng: r.lng - 0.003, id: 'SS-01', priority: 2, color: '#f97316', type: 'Soil Sample', rationale: 'Cross-strike control point.', siteIndex: siteIdx },
         ]);
         setDynamicSamplingPoints(fallbackPts);
       }
@@ -1723,16 +1793,83 @@ export default function SmartGridMap() {
                   </div>
                 </div>
                 <div className="mt-8">
+                  {/* ── MULTI-SITE GEOLOGICAL SYNTHESIS ───────────────────── */}
+                  {multiSynthesis && allResults.length > 1 && (
+                    <div className="bg-gradient-to-br from-yellow-900/30 to-slate-900/80 border border-yellow-500/40 rounded-2xl shadow-2xl p-6 mb-8 text-gray-200">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="w-10 h-10 rounded-full bg-yellow-500/20 border border-yellow-500/50 flex items-center justify-center text-yellow-400 font-black text-lg">∑</div>
+                        <div>
+                          <h2 className="font-black text-xl text-white">District-Scale Geological Synthesis</h2>
+                          <p className="text-xs text-yellow-400/80">{allResults.length} sites · {multiSynthesis.district_extent_km?.ns} km N-S × {multiSynthesis.district_extent_km?.ew} km E-W · {multiSynthesis.district_style}</p>
+                        </div>
+                      </div>
+                      <p className="text-gray-300 text-sm leading-relaxed mb-4 border-l-2 border-yellow-500/50 pl-4">{multiSynthesis.district_interpretation}</p>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div className="bg-black/30 rounded-xl p-4 border border-white/5">
+                          <div className="text-xs text-gray-500 uppercase mb-1">Structural Trend</div>
+                          <div className="text-white font-bold">{multiSynthesis.trend_description}</div>
+                          <div className="text-yellow-400 text-xs mt-1">{multiSynthesis.structural_trend_deg}° azimuth</div>
+                        </div>
+                        <div className="bg-black/30 rounded-xl p-4 border border-white/5">
+                          <div className="text-xs text-gray-500 uppercase mb-1">Site Priority Order</div>
+                          <div className="flex gap-2 flex-wrap mt-1">
+                            {(multiSynthesis.site_priority_ranking || []).map((rank, pos) => (
+                              <span key={pos} className="text-xs font-bold px-2 py-1 rounded-lg"
+                                style={{ background: ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#ec4899'][rank-1] + '33',
+                                         color: ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#ec4899'][rank-1],
+                                         border: `1px solid ${['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#ec4899'][rank-1]}55` }}>
+                                #{pos+1} → S{rank}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="text-gray-400 text-xs mt-2">{multiSynthesis.priority_rationale?.slice(0, 80)}...</div>
+                        </div>
+                        <div className="bg-black/30 rounded-xl p-4 border border-white/5">
+                          <div className="text-xs text-gray-500 uppercase mb-1">Combined District Target</div>
+                          <div className="text-white font-bold">{(multiSynthesis.combined_exploration_target?.tonnage_best_t || 0).toLocaleString()} t</div>
+                          <div className="text-green-400 text-xs">{multiSynthesis.combined_exploration_target?.grade_best} {multiSynthesis.combined_exploration_target?.grade_unit} best case</div>
+                          <div className="text-gray-400 text-xs mt-1">≈ ${(multiSynthesis.combined_exploration_target?.district_value_usd_best || 0).toLocaleString()}</div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div className="bg-black/30 rounded-xl p-4 border border-white/5">
+                          <div className="text-xs text-yellow-400 font-bold uppercase mb-2">Recommended Drill Corridor</div>
+                          <div className="text-gray-300 text-sm">{multiSynthesis.recommended_drill_corridor}</div>
+                        </div>
+                        <div className="bg-black/30 rounded-xl p-4 border border-white/5">
+                          <div className="text-xs text-gray-500 uppercase mb-2">Analogous District</div>
+                          <div className="text-white font-bold text-sm mb-1">{multiSynthesis.analogous_district}</div>
+                          <div className="text-xs text-gray-500 uppercase mb-1 mt-2">Data Gaps</div>
+                          <div className="text-gray-400 text-xs">{multiSynthesis.data_gaps}</div>
+                        </div>
+                      </div>
+                      {(multiSynthesis.key_geological_risks || []).length > 0 && (
+                        <div className="flex gap-2 flex-wrap">
+                          {multiSynthesis.key_geological_risks.map((risk, ri) => (
+                            <span key={ri} className="text-xs px-3 py-1 rounded-lg bg-red-900/30 text-red-400 border border-red-500/30">⚠️ {risk}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {allResults.map((r, i) => {
+                    const _SITE_COLORS_R = ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#ec4899','#14b8a6'];
+                    const siteColor = allResults.length > 1 ? _SITE_COLORS_R[i % _SITE_COLORS_R.length] : null;
+                    const synthRank = multiSynthesis?.site_priority_ranking ? (multiSynthesis.site_priority_ranking.indexOf(i+1) + 1) : null;
                     const analysis = r.data[`${targetMineral}_analysis`] || r.data.analysis || {};
                     const d = analysis.Depth_Estimate || {};
                     const g = analysis.Indicators || {};
                     const op = analysis.Operational_Details || {};
                     const rep = r.data.exploration_report || {};
                     return (
-                      <div key={i} className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
+                      <div key={i} className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden"
+                           style={siteColor ? { borderLeft: `4px solid ${siteColor}` } : {}}>
                         <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
-                          <span className="font-black text-xl text-white">{r.data.polygon || r.data.is_polygon ? `Concession Analysis (Centroid: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)})` : `Target Area: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Confidence > 35 ? 'bg-green-500/20 text-green-400 border border-green-500/50' : 'bg-red-500/20 text-red-400 border border-red-500/50'}`}>Confidence: {analysis.Confidence || '?'}%</span></span>
+                          <span className="font-black text-xl text-white flex items-center gap-3">
+                            {siteColor && <span style={{ background: siteColor + '33', color: siteColor, border: `1px solid ${siteColor}66` }} className="text-sm px-2 py-0.5 rounded-lg font-bold">S{i+1}{synthRank ? ` · #${synthRank} Priority` : ''}</span>}
+                            {`Site ${i+1}: ${r.lat.toFixed(4)}°, ${r.lng.toFixed(4)}°`}
+                            <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Confidence > 35 ? 'bg-green-500/20 text-green-400 border border-green-500/50' : 'bg-red-500/20 text-red-400 border border-red-500/50'}`}>Confidence: {analysis.Confidence || '?'}%</span>
+                          </span>
                           <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
                         </div>
                         <div className="mt-6 hidden">
@@ -2233,6 +2370,7 @@ export default function SmartGridMap() {
           mineral={targetMineral}
           country={activeReportCountry}
           analysisData={ni43Data}
+          resourceEstimate={ni43ResourceEstimate}
         />
       </div>
     </div>

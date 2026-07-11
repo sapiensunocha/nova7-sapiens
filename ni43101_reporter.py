@@ -365,6 +365,25 @@ def generate_ni43101_report():
     deposit_type  = str(raw.get("deposit_type", "Primary Hard Rock / Lode Gold"))
     active_profile= str(raw.get("active_profile", f"{mineral.upper()} (PRIMARY)"))
 
+    # ── LLM resource estimate (from _estimate_resource_llm in gold.py)
+    resource_estimate = raw.get("resource_estimate") or {}
+    re_tonnage_low    = int(resource_estimate.get("tonnage_low_t",  0))
+    re_tonnage_best   = int(resource_estimate.get("tonnage_best_t", 0))
+    re_tonnage_high   = int(resource_estimate.get("tonnage_high_t", 0))
+    re_grade_low      = float(resource_estimate.get("grade_low",    0))
+    re_grade_best     = float(resource_estimate.get("grade_best",   0))
+    re_grade_high     = float(resource_estimate.get("grade_high",   0))
+    re_grade_unit     = str(resource_estimate.get("grade_unit",     "g/t"))
+    re_strike_m       = int(resource_estimate.get("strike_length_m", 0))
+    re_width_m        = int(resource_estimate.get("orebody_width_m", 0))
+    re_value_low      = int(resource_estimate.get("resource_value_usd_low",  0))
+    re_value_best     = int(resource_estimate.get("resource_value_usd_best", 0))
+    re_value_high     = int(resource_estimate.get("resource_value_usd_high", 0))
+    re_rationale      = str(resource_estimate.get("geological_rationale", ""))
+    re_comparables    = resource_estimate.get("comparable_deposits", [])
+    re_next_step      = str(resource_estimate.get("recommended_next_step", ""))
+    re_eci            = float(resource_estimate.get("eci", 0))
+
     # ECI — Evidence Convergence Index (0–5.0)
     _eci_conf  = (confidence / 100) * 2.0          # 40% weight
     _eci_iron  = min(iron_index / 2.0, 1.0)        # 20%
@@ -377,15 +396,22 @@ def generate_ni43101_report():
         "MEDIUM PRIORITY — Further Sampling Recommended" if eci >= 3.0 else
         "LOW PRIORITY — Reconnaissance Required"
     )
-    # Tonnage range for exploration target (conceptual ±50%)
-    t_low  = max(est_tonnes * 0.5, 500000)
-    t_high = est_tonnes * 1.5
-    # Grade range proxy from mineral
-    g_ranges = {"gold": (1.5, 4.2), "copper": (0.4, 1.2), "silver": (80, 250),
-                "iron": (35, 62), "lithium": (0.8, 2.1), "cobalt": (0.1, 0.5)}
-    g_lo, g_hi = g_ranges.get(mineral.lower(), (1.5, 4.0))
-    g_unit = {"gold":"g/t","copper":"%","silver":"g/t","iron":"%","lithium":"%","cobalt":"%"}.get(mineral.lower(),"g/t")
-    target_range = f"{t_low/1e6:.1f}–{t_high/1e6:.1f} Mt at {g_lo}–{g_hi} {g_unit} {mineral.title()}"
+    # Tonnage range for exploration target — prefer LLM volumetric estimate, fall back to ±50% heuristic
+    if re_tonnage_best > 0:
+        t_low  = re_tonnage_low
+        t_high = re_tonnage_high
+        g_lo   = re_grade_low
+        g_hi   = re_grade_high
+        g_unit = re_grade_unit
+    else:
+        t_low  = max(est_tonnes * 0.5, 500000)
+        t_high = est_tonnes * 1.5
+        # Grade range proxy from mineral
+        g_ranges = {"gold": (1.5, 4.2), "copper": (0.4, 1.2), "silver": (80, 250),
+                    "iron": (35, 62), "lithium": (0.8, 2.1), "cobalt": (0.1, 0.5)}
+        g_lo, g_hi = g_ranges.get(mineral.lower(), (1.5, 4.0))
+        g_unit = {"gold":"g/t","copper":"%","silver":"g/t","iron":"%","lithium":"%","cobalt":"%"}.get(mineral.lower(),"g/t")
+    target_range = f"{t_low/1e6:.2f}–{t_high/1e6:.2f} Mt at {g_lo}–{g_hi} {g_unit} {mineral.title()}"
 
     # ── pre-computed drill hole offsets (avoids passing arithmetic strings to AI)
     dh001_lat = round(lat + 0.0012, 6)
@@ -430,6 +456,15 @@ Terrain: Elevation {elev:.0f}m | Slope {slope:.1f}° | SAR Backscatter {radar:.2
 ECI (Evidence Convergence Index): {eci:.1f}/5.0 — {eci_label}
 Exploration Target Range: {target_range} (conceptual — pre-drill)
 Land Tenure: {license_id or "Open — Available"} | Regulatory: Ghana Minerals Commission (MINCOM) | Rights: {mining_rights or "Available"}
+
+LLM VOLUMETRIC RESOURCE MODEL (Xeltis Engine — Deposit-Model Geometry × Spectral Confidence):
+  Low Case:  {re_tonnage_low:,} t @ {re_grade_low} {re_grade_unit}
+  Best Case: {re_tonnage_best:,} t @ {re_grade_best} {re_grade_unit}
+  High Case: {re_tonnage_high:,} t @ {re_grade_high} {re_grade_unit}
+  Strike Length: {re_strike_m} m | Orebody Width: {re_width_m} m
+  In-situ Value (Best Case, 70% recovery): USD {re_value_best:,}
+  Geological Rationale: {re_rationale or "Volumetric estimate based on deposit-model geometry and spectral confidence indices."}
+  Recommended Drill Programme: {re_next_step or "Systematic rock chip sampling followed by RC drilling."}
 
 GEOLOGICAL DATABASE:
 {geo_ctx_short}
@@ -484,7 +519,17 @@ DH-003 | {dh003_lat:.6f} | {dh003_lng:.6f} | {depth_m:.0f} | -70° | 090° | Dep
 Then a Phase Budget HTML table: Phase | Activity | Timeline | Estimated Cost (USD).]
 
 <h2>SECTION 10 — CONCEPTUAL EXPLORATION TARGET</h2>
-[State: "The conceptual exploration target for the {property_name} is estimated at {target_range}." Then mandatory: "This is conceptual in nature. There is insufficient exploration data to define a Mineral Resource under NI 43-101, JORC 2012, or CIM standards. Drilling and sampling are required before a Resource can be reported." Include sensitivity table: Cut-off Grade | Low Tonnage | High Tonnage | Low Grade | High Grade.]
+[State: "The conceptual exploration target for the {property_name} is estimated at {target_range}." Then mandatory: "This is conceptual in nature. There is insufficient exploration data to define a Mineral Resource under NI 43-101, JORC 2012, or CIM standards. Drilling and sampling are required before a Resource can be reported."
+
+Present the LLM Volumetric Resource Model as an HTML table with these exact values:
+Scenario | Tonnage (t) | Grade ({re_grade_unit}) | Strike (m) | Width (m) | In-situ Value (USD, 70% recovery)
+Low Case | {re_tonnage_low:,} | {re_grade_low} | {re_strike_m} | {re_width_m} | {re_value_low:,}
+Best Case | {re_tonnage_best:,} | {re_grade_best} | {re_strike_m} | {re_width_m} | {re_value_best:,}
+High Case | {re_tonnage_high:,} | {re_grade_high} | {re_strike_m} | {re_width_m} | {re_value_high:,}
+
+After the table, include 1 paragraph: geological rationale: "{re_rationale or "Volumetric estimate based on deposit-model geometry and spectral confidence indices."}"
+Recommended next step: "{re_next_step or "Systematic rock chip sampling followed by RC drilling."}"
+{(f"Then present a Comparable Deposits table with columns: Deposit Name | Country | Tonnage (Mt) | Grade | Unit — using these real deposits: " + " | ".join([f"{d.get('name','')}, {d.get('country','')}, {d.get('tonnage_mt',0)} Mt, {d.get('grade',0)} {d.get('grade_unit','')}" for d in re_comparables])) if re_comparables else ""}]
 
 <h2>SECTION 11 — PATH TO NI 43-101 COMPLIANCE</h2>
 [Table: Stage | Activity | Timeline | Est. Cost (USD) | Deliverable.

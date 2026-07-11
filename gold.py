@@ -556,7 +556,21 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         confidence = min(98, confidence + 20)
         active_profile += " 🟢 [LOCAL ÉTALON CALIBRATED]"
 
-    ore_tonnes = depth * 2500 * 2.7 * iron
+    # Deposit-model geometry for quick estimate (strike × width × depth × density)
+    _QUICK_GEOMETRY = {
+        "gold": (350, 4), "silver": (300, 3), "copper": (900, 280), "cathode": (600, 150),
+        "lithium": (500, 35), "cobalt": (400, 80), "nickel": (700, 200),
+        "platinum": (1500, 2), "palladium": (1500, 2), "rhodium": (1200, 2),
+        "diamonds": (200, 200), "manganese": (1200, 120), "iron": (3000, 500),
+        "zinc": (400, 20), "lead": (400, 20), "chromium": (800, 50),
+        "vanadium": (600, 80), "coltan": (300, 30), "rare_earths": (600, 100),
+        "graphite": (800, 80), "phosphate": (2000, 200), "potash": (5000, 800),
+        "bauxite": (2000, 300), "uranium": (300, 10), "coal": (4000, 600),
+        "tungsten": (300, 15), "molybdenum": (800, 300),
+    }
+    _qs, _qw = _QUICK_GEOMETRY.get(target_mineral.lower(), (400, 30))
+    _conf_scale = max(0.3, confidence / 100)
+    ore_tonnes = int(_qs * _qw * depth * 2.7 * _conf_scale)
 
     # ── COMPREHENSIVE GRADE & PRICE LIBRARY ───────────────────────────────────
     # grade: contained product per tonne of ore (oz/t for PMs; fraction for base/bulk; ppm-derived for critical)
@@ -719,6 +733,266 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         },
         "Value_USD": adjusted_value
     }
+
+
+def _estimate_resource_llm(lat, lng, satellite_analysis, target_mineral, deposit_type, location_name):
+    """
+    Scientific LLM resource estimation combining:
+    - Volumetric tonnage: deposit-model strike × width × depth × density
+    - Spectral confidence scaling of geometry
+    - Lasky's law grade-tonnage curve
+    - Groq LLM for grade ranges, comparable deposits, geological rationale
+    """
+    import math
+
+    indicators  = satellite_analysis.get("Indicators", {})
+    depth_est   = satellite_analysis.get("Depth_Estimate", {})
+    iron        = float(indicators.get("Iron", 0.1))
+    silica      = float(indicators.get("Silica", 0.0))
+    structure   = float(indicators.get("Structure", 0.0))
+    confidence  = float(satellite_analysis.get("Confidence", 50))
+    depth_m     = float(depth_est.get("Depth_m", 100))
+
+    eci = min(5.0, (confidence / 100) * 2.0 + iron * 1.0 + silica * 0.5 + structure * 1.0 + 0.5)
+
+    # (strike_m, width_m, density, lasky_n)
+    _GEOMETRY = {
+        "gold_primary":      (350,  4,   2.70, 2.5),
+        "gold_secondary":    (1800, 80,  1.85, 2.0),
+        "silver_primary":    (300,  3,   2.65, 2.3),
+        "silver_secondary":  (1000, 60,  1.85, 2.0),
+        "copper_primary":    (900,  280, 2.70, 2.0),
+        "copper_secondary":  (600,  150, 2.10, 1.8),
+        "cathode_primary":   (600,  150, 2.20, 1.8),
+        "lithium_primary":   (500,  35,  2.60, 1.8),
+        "cobalt_primary":    (400,  80,  2.80, 2.0),
+        "nickel_primary":    (700,  200, 3.00, 1.9),
+        "nickel_secondary":  (800,  180, 2.00, 1.7),
+        "platinum_primary":  (1500, 2,   3.10, 3.0),
+        "palladium_primary": (1500, 2,   3.10, 3.0),
+        "rhodium_primary":   (1200, 2,   3.10, 3.0),
+        "diamonds_primary":  (200,  200, 2.70, 2.5),
+        "manganese_primary": (1200, 120, 3.50, 1.8),
+        "iron_primary":      (3000, 500, 3.50, 1.5),
+        "zinc_primary":      (400,  20,  3.00, 2.2),
+        "lead_primary":      (400,  20,  3.00, 2.2),
+        "chromium_primary":  (800,  50,  3.80, 1.9),
+        "vanadium_primary":  (600,  80,  3.50, 1.9),
+        "coltan_primary":    (300,  30,  2.65, 2.0),
+        "coltan_secondary":  (1000, 50,  1.90, 1.8),
+        "rare_earths_primary":(600, 100, 2.80, 2.0),
+        "graphite_primary":  (800,  80,  2.50, 1.8),
+        "phosphate_primary": (2000, 200, 2.60, 1.5),
+        "potash_primary":    (5000, 800, 2.20, 1.5),
+        "coal_primary":      (4000, 600, 1.50, 1.5),
+        "bauxite_primary":   (2000, 300, 2.20, 1.5),
+        "bauxite_secondary": (3000, 500, 2.00, 1.3),
+        "uranium_primary":   (300,  10,  2.50, 2.5),
+        "cassiterite_primary":(400, 20,  2.70, 2.2),
+        "tungsten_primary":  (300,  15,  2.80, 2.5),
+        "molybdenum_primary":(800,  300, 2.70, 2.0),
+        "gallium_primary":   (500,  150, 2.20, 1.8),
+        "scandium_primary":  (400,  100, 2.30, 1.9),
+        "niobium_primary":   (600,  80,  2.80, 2.0),
+        "tantalum_primary":  (400,  30,  2.65, 2.2),
+        "default_primary":   (400,  30,  2.70, 2.0),
+        "default_secondary": (1000, 100, 2.00, 1.8),
+    }
+
+    # Grade anchors: (low, best, high, unit, price_usd_per_unit)
+    _GRADES = {
+        "gold_primary":       (0.8,  2.5,   8.0,   "g/t",       2500),
+        "gold_secondary":     (0.05, 0.25,  0.8,   "g/t",       2500),
+        "silver_primary":     (50,   150,   400,   "g/t",       30),
+        "silver_secondary":   (10,   40,    120,   "g/t",       30),
+        "copper_primary":     (0.3,  0.8,   2.0,   "%",         9500),
+        "copper_secondary":   (0.2,  0.5,   1.2,   "%",         9500),
+        "cathode_primary":    (0.15, 0.4,   1.0,   "%",         9800),
+        "lithium_primary":    (0.6,  1.2,   2.5,   "% Li2O",   14000),
+        "cobalt_primary":     (0.1,  0.3,   0.8,   "%",        28000),
+        "nickel_primary":     (0.4,  1.0,   2.5,   "%",        18000),
+        "nickel_secondary":   (0.8,  1.5,   3.0,   "%",        18000),
+        "platinum_primary":   (1.5,  3.5,   8.0,   "g/t",        950),
+        "palladium_primary":  (1.0,  2.5,   6.0,   "g/t",       1000),
+        "rhodium_primary":    (0.5,  1.5,   4.0,   "g/t",       6000),
+        "diamonds_primary":   (0.5,  1.0,   2.5,   "cpht",        250),
+        "manganese_primary":  (25,   35,    50,    "% Mn",        280),
+        "iron_primary":       (45,   55,    65,    "% Fe",        120),
+        "zinc_primary":       (2.0,  4.0,   8.0,   "%",         2800),
+        "lead_primary":       (1.5,  3.0,   6.0,   "%",         2100),
+        "chromium_primary":   (30,   40,    55,    "% Cr2O3",    380),
+        "vanadium_primary":   (0.3,  0.6,   1.2,   "% V2O5",   8000),
+        "coltan_primary":     (200,  400,   800,   "ppm",      160000),
+        "coltan_secondary":   (100,  250,   500,   "ppm",      160000),
+        "rare_earths_primary":(0.5,  1.5,   3.0,   "% TREO",   55000),
+        "uranium_primary":    (300,  800,   2000,  "ppm U3O8",     52),
+        "graphite_primary":   (5,    10,    20,    "% C",       1400),
+        "phosphate_primary":  (20,   28,    35,    "% P2O5",     320),
+        "potash_primary":     (15,   25,    35,    "% K2O",      420),
+        "coal_primary":       (70,   82,    90,    "% yield",    110),
+        "bauxite_primary":    (40,   48,    55,    "% Al2O3",    280),
+        "bauxite_secondary":  (38,   46,    52,    "% Al2O3",    280),
+        "cassiterite_primary":(0.3,  0.8,   1.5,   "%",        28000),
+        "tungsten_primary":   (0.2,  0.5,   1.2,   "% WO3",    32000),
+        "molybdenum_primary": (0.05, 0.12,  0.3,   "% Mo",     27000),
+        "gallium_primary":    (50,   100,   200,   "ppm",      350000),
+        "scandium_primary":   (100,  250,   500,   "ppm Sc2O3",1100000),
+        "niobium_primary":    (0.1,  0.3,   0.8,   "% Nb2O5",  42000),
+        "tantalum_primary":   (50,   120,   300,   "ppm Ta2O5",200000),
+        "default_primary":    (0.5,  1.5,   4.0,   "%",         5000),
+        "default_secondary":  (0.2,  0.8,   2.0,   "%",         5000),
+    }
+
+    gkey = f"{target_mineral.lower()}_{deposit_type}"
+    gkey = gkey if gkey in _GEOMETRY else (f"default_{deposit_type}" if f"default_{deposit_type}" in _GEOMETRY else "default_primary")
+
+    strike_base, width_base, density, lasky_n = _GEOMETRY[gkey]
+    g_low, g_best, g_high, g_unit, g_price = _GRADES.get(gkey, _GRADES["default_primary"])
+
+    # Spectral confidence scaling (ECI 0–5 → scale 0.5–1.5)
+    scale    = 0.5 + (eci / 5.0)
+    strike_m = int(max(strike_base // 3, min(strike_base * 3,
+               strike_base * scale * (1 + iron * 0.3) * (1 + structure * 0.2))))
+    width_m  = int(max(width_base  // 3, min(width_base  * 3,
+               width_base  * scale * (1 + silica * 0.2))))
+
+    volume_m3  = strike_m * width_m * depth_m
+    ore_tonnes = volume_m3 * density
+    t_low  = int(ore_tonnes * 0.35)
+    t_best = int(ore_tonnes)
+    t_high = int(ore_tonnes * 2.5)
+
+    # Lasky's law grade-tonnage curve: T × g^n = constant
+    try:
+        C = math.log10(max(t_best, 1)) + lasky_n * math.log10(max(g_best, 0.001))
+        cutoffs = [g_best * f for f in (0.25, 0.4, 0.6, 1.0, 1.6, 2.5)]
+        gt_curve_fallback = []
+        for g in cutoffs:
+            t = int(10 ** (C - lasky_n * math.log10(max(g, 0.001))))
+            gt_curve_fallback.append({"cutoff_grade": round(g, 3), "tonnage_t": t, "avg_grade": round(g * 1.25, 3)})
+    except Exception:
+        gt_curve_fallback = []
+
+    # Value calculation
+    def _calc_value(t, grade):
+        if "g/t" in g_unit:
+            return int(t * grade / 31.1035 * g_price * 0.70)  # oz recovery
+        elif "%" in g_unit:
+            return int(t * grade / 100 * g_price * 0.70)
+        elif "ppm" in g_unit:
+            return int(t * grade / 1e6 * g_price * 0.70)
+        return int(t * grade * g_price * 0.70)
+
+    v_low  = _calc_value(t_low,  g_low)
+    v_best = _calc_value(t_best, g_best)
+    v_high = _calc_value(t_high, g_high)
+
+    # Groq LLM call for scientific refinement
+    if not ai_client:
+        return {
+            "resource_class": "Exploration Target",
+            "tonnage_low_t": t_low, "tonnage_best_t": t_best, "tonnage_high_t": t_high,
+            "grade_low": g_low, "grade_best": g_best, "grade_high": g_high, "grade_unit": g_unit,
+            "depth_low_m": int(depth_m * 0.6), "depth_best_m": int(depth_m), "depth_high_m": int(depth_m * 1.8),
+            "strike_length_m": strike_m, "orebody_width_m": width_m, "density_t_m3": density,
+            "resource_value_usd_low": v_low, "resource_value_usd_best": v_best, "resource_value_usd_high": v_high,
+            "grade_tonnage_curve": gt_curve_fallback,
+            "comparable_deposits": [],
+            "geological_rationale": "Volumetric estimate based on deposit-model geometry and spectral confidence indices.",
+            "key_controls": ["Spectral alteration extent", "Structural corridor", "Depth to mineralisation"],
+            "confidence_statement": "Exploration target only. Insufficient data for formal resource classification.",
+            "recommended_next_step": "Systematic rock chip sampling followed by RC drilling.",
+            "eci": round(eci, 2),
+        }
+
+    prompt = f"""You are a senior economic geologist with 30+ years experience in resource estimation (Africa, South America, Australia). You have published in Economic Geology and the Journal of Geochemical Exploration.
+
+TASK: Refine a pre-drill exploration target estimate. Return ONLY a valid JSON object — no text outside the JSON.
+
+SPECTRAL SCAN DATA:
+- Location: {location_name} ({lat:.5f}°, {lng:.5f}°)
+- Target Mineral: {target_mineral.upper()}
+- Deposit Model: {deposit_type}
+- Iron Oxide Index (Sentinel-2 B4/B2): {iron:.4f}
+- Silica Index (Sentinel-2 B12/B11): {silica:.4f}
+- Structural Complexity (SAR Sentinel-1): {structure:.4f}
+- MCDA Confidence: {confidence:.0f}%
+- Evidence Convergence Index: {eci:.2f}/5.0
+- Depth Model: {depth_m:.0f} m
+
+VOLUMETRIC BASE (your anchors to refine, do not deviate wildly):
+- Strike length: {strike_m} m | Orebody width: {width_m} m | Density: {density} t/m³
+- Tonnage low/best/high: {t_low:,} / {t_best:,} / {t_high:,} t
+- Grade anchors: {g_low}–{g_best}–{g_high} {g_unit}
+
+Return this JSON structure with real numbers (no placeholders):
+{{
+  "resource_class": "Exploration Target",
+  "tonnage_low_t": <integer>,
+  "tonnage_best_t": <integer>,
+  "tonnage_high_t": <integer>,
+  "grade_low": <number>,
+  "grade_best": <number>,
+  "grade_high": <number>,
+  "grade_unit": "{g_unit}",
+  "depth_low_m": <integer>,
+  "depth_best_m": <integer>,
+  "depth_high_m": <integer>,
+  "strike_length_m": <integer>,
+  "orebody_width_m": <integer>,
+  "density_t_m3": <number>,
+  "resource_value_usd_low": <integer>,
+  "resource_value_usd_best": <integer>,
+  "resource_value_usd_high": <integer>,
+  "grade_tonnage_curve": [
+    {{"cutoff_grade": <number>, "tonnage_t": <integer>, "avg_grade": <number>}},
+    {{"cutoff_grade": <number>, "tonnage_t": <integer>, "avg_grade": <number>}},
+    {{"cutoff_grade": <number>, "tonnage_t": <integer>, "avg_grade": <number>}},
+    {{"cutoff_grade": <number>, "tonnage_t": <integer>, "avg_grade": <number>}},
+    {{"cutoff_grade": <number>, "tonnage_t": <integer>, "avg_grade": <number>}},
+    {{"cutoff_grade": <number>, "tonnage_t": <integer>, "avg_grade": <number>}}
+  ],
+  "comparable_deposits": [
+    {{"name": "<real deposit name>", "country": "<country>", "tonnage_mt": <number>, "grade": <number>, "grade_unit": "{g_unit}"}},
+    {{"name": "<real deposit name>", "country": "<country>", "tonnage_mt": <number>, "grade": <number>, "grade_unit": "{g_unit}"}},
+    {{"name": "<real deposit name>", "country": "<country>", "tonnage_mt": <number>, "grade": <number>, "grade_unit": "{g_unit}"}}
+  ],
+  "geological_rationale": "<2–3 sentences: why these numbers are justified by the spectral evidence>",
+  "key_controls": ["<control 1>", "<control 2>", "<control 3>"],
+  "confidence_statement": "Exploration target only. This is conceptual in nature. Insufficient exploration data to estimate a Mineral Resource under NI 43-101, JORC 2012, or CIM standards. Physical drilling and independent sampling are required.",
+  "recommended_next_step": "<specific drilling/sampling recommendation with hole spacing and depth>"
+}}"""
+
+    try:
+        resp = ai_client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
+            max_tokens=2500,
+            response_format={"type": "json_object"},
+        )
+        result = json.loads(resp.choices[0].message.content)
+        result["eci"]               = round(eci, 2)
+        result["volumetric_base_t"] = t_best
+        result.setdefault("grade_tonnage_curve", gt_curve_fallback)
+        return result
+    except Exception as e:
+        logging.warning(f"⚠️ Resource LLM failed: {e}")
+        return {
+            "resource_class": "Exploration Target",
+            "tonnage_low_t": t_low, "tonnage_best_t": t_best, "tonnage_high_t": t_high,
+            "grade_low": g_low, "grade_best": g_best, "grade_high": g_high, "grade_unit": g_unit,
+            "depth_low_m": int(depth_m * 0.6), "depth_best_m": int(depth_m), "depth_high_m": int(depth_m * 1.8),
+            "strike_length_m": strike_m, "orebody_width_m": width_m, "density_t_m3": density,
+            "resource_value_usd_low": v_low, "resource_value_usd_best": v_best, "resource_value_usd_high": v_high,
+            "grade_tonnage_curve": gt_curve_fallback,
+            "comparable_deposits": [],
+            "geological_rationale": "Volumetric estimate based on deposit-model geometry and spectral confidence indices.",
+            "key_controls": ["Spectral alteration extent", "Structural corridor", "Depth to mineralisation"],
+            "confidence_statement": "Exploration target only. Insufficient data for formal resource classification.",
+            "recommended_next_step": "Systematic rock chip sampling followed by RC drilling.",
+            "eci": round(eci, 2),
+        }
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1102,6 +1376,11 @@ def analyze_target():
             lat, lng, satellite_analysis, target_mineral, deposit_type, location_name, ""
         )
 
+        resource_estimate = _estimate_resource_llm(
+            lat, lng, satellite_analysis, target_mineral, deposit_type, location_name
+        )
+        traces.append(f"🧮 LLM Resource Estimation: {resource_estimate.get('tonnage_best_t', 0):,} t @ {resource_estimate.get('grade_best', 0)} {resource_estimate.get('grade_unit', '')}")
+
         return jsonify({
             "location": {"lat": lat, "lng": lng, "name": location_name},
             "primary_mineral": target_mineral,
@@ -1113,11 +1392,123 @@ def analyze_target():
             "reasoning_trace": traces,
             "database_context_used": True if "HISTORICAL DATA" in db_context else False,
             "sampling_points": sampling_points,
+            "resource_estimate": resource_estimate,
         })
         
     except Exception as e:
         logging.error(f"❌ Server Error: {e}")
         return jsonify({"error": str(e)}), 500
+
+@app.route('/api/multi_synthesize', methods=['POST'])
+def multi_synthesize():
+    """
+    District-scale geological synthesis across multiple scan sites.
+    Input: { sites: [{lat, lng, confidence, iron, silica, structure, depth_m,
+                       tonnage_best, grade_best, grade_unit, eci, deposit_type}],
+             mineral: str }
+    """
+    import math
+
+    def _haversine(lat1, lng1, lat2, lng2):
+        R = 6371000
+        p1, p2 = math.radians(lat1), math.radians(lat2)
+        dp = math.radians(lat2 - lat1)
+        dl = math.radians(lng2 - lng1)
+        a = math.sin(dp/2)**2 + math.cos(p1)*math.cos(p2)*math.sin(dl/2)**2
+        return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
+
+    def _bearing(lat1, lng1, lat2, lng2):
+        p1, p2 = math.radians(lat1), math.radians(lat2)
+        dl = math.radians(lng2 - lng1)
+        x = math.sin(dl)*math.cos(p2)
+        y = math.cos(p1)*math.sin(p2) - math.sin(p1)*math.cos(p2)*math.cos(dl)
+        return (math.degrees(math.atan2(x, y)) + 360) % 360
+
+    try:
+        data = request.get_json()
+        sites = data.get('sites', [])
+        target_mineral = data.get('mineral', 'gold')
+        deposit_type = data.get('deposit_type', 'primary')
+
+        if len(sites) < 2:
+            return jsonify({"error": "Need at least 2 sites for synthesis"}), 400
+
+        # Inter-site geometry
+        inter = []
+        for i in range(len(sites) - 1):
+            d = _haversine(sites[i]['lat'], sites[i]['lng'], sites[i+1]['lat'], sites[i+1]['lng'])
+            b = _bearing(sites[i]['lat'], sites[i]['lng'], sites[i+1]['lat'], sites[i+1]['lng'])
+            inter.append({'from': i+1, 'to': i+2, 'distance_m': int(d), 'bearing_deg': round(b, 1)})
+
+        lats = [s['lat'] for s in sites]
+        lngs = [s['lng'] for s in sites]
+        ns_km = round(_haversine(min(lats), lngs[0], max(lats), lngs[0]) / 1000, 2)
+        ew_km = round(_haversine(lats[0], min(lngs), lats[0], max(lngs)) / 1000, 2)
+
+        site_lines = []
+        for i, s in enumerate(sites):
+            site_lines.append(
+                f"Site {i+1}: ({s['lat']:.5f}, {s['lng']:.5f}) | "
+                f"Confidence {s.get('confidence',0):.0f}% | ECI {s.get('eci',0):.2f} | "
+                f"Fe {s.get('iron',0):.4f} | SiO2 {s.get('silica',0):.4f} | SAR {s.get('structure',0):.4f} | "
+                f"Depth {s.get('depth_m',0):.0f} m | "
+                f"{s.get('tonnage_best',0):,} t @ {s.get('grade_best',0)} {s.get('grade_unit','g/t')}"
+            )
+        inter_lines = [f"Site {r['from']}→{r['to']}: {r['distance_m']/1000:.2f} km bearing {r['bearing_deg']:.1f}°" for r in inter]
+
+        prompt = f"""You are a senior economic geologist conducting a district-scale multi-site exploration assessment for a mining company that submitted {len(sites)} prospect locations.
+
+TARGET MINERAL: {target_mineral.upper()} ({deposit_type})
+
+SITE SPECTRAL PROFILES:
+{chr(10).join(site_lines)}
+
+INTER-SITE GEOMETRY:
+{chr(10).join(inter_lines)}
+District extent: ~{ns_km} km N-S × {ew_km} km E-W
+
+Your task: understand WHY this company submitted these specific locations together. They likely define a structural corridor, mineralized belt, alteration footprint, or exploration portfolio. Return ONLY valid JSON:
+{{
+  "district_interpretation": "<2-3 scientific sentences: what geological system connects these sites? Describe alteration zonation, structural controls, deposit model>",
+  "structural_trend_deg": <dominant azimuth 0-360 connecting the highest-priority sites>,
+  "trend_description": "<e.g. NE-SW trending shear corridor, 045°>",
+  "district_style": "<Orogenic Belt / Greenstone Terrane / Porphyry System / Epithermal Field / Sediment-Hosted / Skarn Cluster / Laterite Belt>",
+  "site_priority_ranking": [<site numbers in priority order, 1-based, most important first>],
+  "priority_rationale": "<which site has best ECI + grade + structural position and why>",
+  "combined_exploration_target": {{
+    "tonnage_low_t": <integer>,
+    "tonnage_best_t": <integer>,
+    "tonnage_high_t": <integer>,
+    "grade_best": <number>,
+    "grade_unit": "<unit>",
+    "district_value_usd_best": <integer>
+  }},
+  "recommended_drill_corridor": "<specific: which site to drill first, hole spacing between sites, target depth, order of drilling>",
+  "key_geological_risks": ["<risk 1>", "<risk 2>", "<risk 3>"],
+  "analogous_district": "<name a real mining district with similar multi-site signature — include country and approximate production>",
+  "data_gaps": "<what additional data — geophysics, geochemistry, mapping — would most reduce uncertainty across the district>"
+}}"""
+
+        if not ai_client:
+            return jsonify({"error": "AI client not available"}), 503
+
+        resp = ai_client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
+            max_tokens=2000,
+            response_format={"type": "json_object"},
+        )
+        result = json.loads(resp.choices[0].message.content)
+        result['site_count'] = len(sites)
+        result['inter_site_distances'] = inter
+        result['district_extent_km'] = {'ns': ns_km, 'ew': ew_km}
+        return jsonify(result)
+
+    except Exception as e:
+        logging.error(f"❌ Multi-synthesis error: {e}")
+        return jsonify({"error": str(e)}), 500
+
 
 @app.route('/api/extract_file_coords', methods=['POST'])
 def extract_file_coords():
