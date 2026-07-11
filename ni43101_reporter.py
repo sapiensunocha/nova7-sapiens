@@ -254,6 +254,63 @@ def generate_ni43101_report():
     """
     raw = request.get_json() or {}
 
+    # ── Multi-site district mode: flatten synthesis into scalar fields ─────────
+    is_multi = bool(raw.get("is_multi_site", False))
+    if is_multi:
+        sites_s   = raw.get("sites_summary", [])
+        synthesis = raw.get("synthesis", {})
+        cet       = synthesis.get("combined_exploration_target", {})
+        mineral_n = str(raw.get("mineral", "gold")).lower()
+        n_sites   = int(raw.get("site_count", len(sites_s)))
+        # centroid
+        _lats = [s.get("lat", 0) for s in sites_s]
+        _lngs = [s.get("lng", 0) for s in sites_s]
+        raw["lat"]             = sum(_lats) / max(len(_lats), 1)
+        raw["lng"]             = sum(_lngs) / max(len(_lngs), 1)
+        raw["property_name"]   = f"Multi-Site District Portfolio — {mineral_n.upper()} ({n_sites} Prospects)"
+        raw["confidence"]      = max((s.get("confidence", 0) for s in sites_s), default=0)
+        raw["iron_index"]      = sum(s.get("iron", 0) for s in sites_s) / max(n_sites, 1)
+        raw["silica_index"]    = sum(s.get("silica", 0) for s in sites_s) / max(n_sites, 1)
+        raw["structure_index"] = sum(s.get("structure", 0) for s in sites_s) / max(n_sites, 1)
+        raw["depth_m"]         = max((s.get("depth_m", 0) for s in sites_s), default=0)
+        raw["estimated_tonnes"]= cet.get("tonnage_best_t", 0)
+        # Inject synthesis as resource_estimate override
+        raw["resource_estimate"] = {
+            "tonnage_low_t":  cet.get("tonnage_low_t",  0),
+            "tonnage_best_t": cet.get("tonnage_best_t", 0),
+            "tonnage_high_t": cet.get("tonnage_high_t", 0),
+            "grade_low":      cet.get("grade_best", 0) * 0.5,
+            "grade_best":     cet.get("grade_best", 0),
+            "grade_high":     cet.get("grade_best", 0) * 2.0,
+            "grade_unit":     cet.get("grade_unit", "g/t"),
+            "strike_length_m": synthesis.get("district_extent_km", {}).get("ew", 1) * 1000,
+            "orebody_width_m": synthesis.get("district_extent_km", {}).get("ns", 0.5) * 1000,
+            "resource_value_usd_low":  int(cet.get("district_value_usd_best", 0) * 0.3),
+            "resource_value_usd_best": int(cet.get("district_value_usd_best", 0)),
+            "resource_value_usd_high": int(cet.get("district_value_usd_best", 0) * 2.5),
+            "geological_rationale": synthesis.get("district_interpretation", ""),
+            "comparable_deposits":  [],
+            "recommended_next_step": synthesis.get("recommended_drill_corridor", ""),
+            "eci": 0,
+        }
+        # Build multi-site context string for the AI prompt
+        site_rows = "\n".join(
+            f"  Site {s.get('site','?')}: ({s.get('lat',0):.5f}°, {s.get('lng',0):.5f}°) | "
+            f"Conf {s.get('confidence',0):.0f}% | {s.get('tonnage_best',0):,} t @ {s.get('grade_best',0)} {s.get('grade_unit','g/t')}"
+            for s in sites_s
+        )
+        raw["other_data"] = (
+            f"DISTRICT MULTI-SITE ASSESSMENT ({n_sites} PROSPECT SITES)\n"
+            f"District Style: {synthesis.get('district_style','')}\n"
+            f"Structural Trend: {synthesis.get('trend_description','')} ({synthesis.get('structural_trend_deg',0)}°)\n"
+            f"Site Priority: {synthesis.get('site_priority_ranking','')}\n"
+            f"Priority Rationale: {synthesis.get('priority_rationale','')}\n"
+            f"Analogous District: {synthesis.get('analogous_district','')}\n"
+            f"Data Gaps: {synthesis.get('data_gaps','')}\n\n"
+            f"Individual Site Profiles:\n{site_rows}\n\n"
+            f"District Interpretation:\n{synthesis.get('district_interpretation','')}"
+        )
+
     # ── extract & cast every variable with safe defaults
     lat             = float(raw.get("lat", 0))
     lng             = float(raw.get("lng", 0))

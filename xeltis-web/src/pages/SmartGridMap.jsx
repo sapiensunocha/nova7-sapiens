@@ -1022,6 +1022,34 @@ export default function SmartGridMap() {
         if (synthRes.ok) {
           const synthData = await synthRes.json();
           setMultiSynthesis(synthData);
+          // Combined executive summary for all sites
+          const topSiteIdx = (synthData.site_priority_ranking?.[0] || 1) - 1;
+          const cet = synthData.combined_exploration_target || {};
+          setExecutiveVerdict(`
+            <div style="font-family:system-ui;color:#e2e8f0">
+              <div style="color:#f59e0b;font-weight:900;font-size:16px;margin-bottom:10px">
+                District Assessment — ${targetMineral.toUpperCase()} Portfolio · ${tempResults.length} Sites
+              </div>
+              <p style="color:#cbd5e1;line-height:1.7;margin-bottom:12px">${synthData.district_interpretation || ''}</p>
+              <div style="background:#1e293b;border-radius:8px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div>
+                  <div style="color:#64748b;font-size:10px;text-transform:uppercase;margin-bottom:3px">Combined Target (Best)</div>
+                  <div style="color:#fff;font-weight:700;font-size:16px">${(cet.tonnage_best_t||0).toLocaleString()} t</div>
+                  <div style="color:#4ade80;font-size:12px">@ ${cet.grade_best||0} ${cet.grade_unit||'g/t'}</div>
+                </div>
+                <div>
+                  <div style="color:#64748b;font-size:10px;text-transform:uppercase;margin-bottom:3px">District Value</div>
+                  <div style="color:#4ade80;font-weight:700;font-size:15px">$${(cet.district_value_usd_best||0).toLocaleString()}</div>
+                  <div style="color:#94a3b8;font-size:11px">${synthData.district_style||''}</div>
+                </div>
+              </div>
+              <p style="color:#94a3b8;font-size:12px;margin-bottom:6px"><strong style="color:#f59e0b">Priority site:</strong> S${synthData.site_priority_ranking?.[0]||1} — ${(synthData.priority_rationale||'').slice(0,120)}...</p>
+              <p style="color:#94a3b8;font-size:12px;margin-bottom:6px"><strong style="color:#f59e0b">Trend:</strong> ${synthData.trend_description||''} (${synthData.structural_trend_deg||0}°)</p>
+              <p style="color:#94a3b8;font-size:12px;margin-bottom:6px"><strong style="color:#f59e0b">Drill programme:</strong> ${(synthData.recommended_drill_corridor||'').slice(0,150)}</p>
+              <p style="color:#94a3b8;font-size:12px"><strong style="color:#f59e0b">Analogous district:</strong> ${synthData.analogous_district||''}</p>
+            </div>`);
+          // Store full results snapshot for district reports
+          window._xeltisDistrictData = { sites: tempResults, synthesis: synthData, mineral: targetMineral, deposit_type: depositType };
           // Draw corridor lines between sites in priority order
           corridorLinesRef.current.forEach(l => mapRef.current?.removeLayer(l));
           corridorLinesRef.current = [];
@@ -1844,12 +1872,84 @@ export default function SmartGridMap() {
                         </div>
                       </div>
                       {(multiSynthesis.key_geological_risks || []).length > 0 && (
-                        <div className="flex gap-2 flex-wrap">
+                        <div className="flex gap-2 flex-wrap mb-4">
                           {multiSynthesis.key_geological_risks.map((risk, ri) => (
                             <span key={ri} className="text-xs px-3 py-1 rounded-lg bg-red-900/30 text-red-400 border border-red-500/30">⚠️ {risk}</span>
                           ))}
                         </div>
                       )}
+                      {/* District-level report buttons */}
+                      <div className="flex gap-3 mt-2">
+                        <button
+                          onClick={() => {
+                            const dd = window._xeltisDistrictData || { sites: allResults, synthesis: multiSynthesis, mineral: targetMineral, deposit_type: depositType };
+                            const best = dd.sites[( multiSynthesis.site_priority_ranking?.[0] || 1) - 1] || dd.sites[0];
+                            const combined = {
+                              is_multi_site: true,
+                              site_count: dd.sites.length,
+                              sites_summary: dd.sites.map((r, idx) => ({
+                                site: idx + 1, lat: r.lat, lng: r.lng,
+                                confidence: r.data.analysis?.Confidence || 0,
+                                iron: r.data.analysis?.Indicators?.Iron || 0,
+                                silica: r.data.analysis?.Indicators?.Silica || 0,
+                                structure: r.data.analysis?.Indicators?.Structure || 0,
+                                depth_m: r.data.analysis?.Depth_Estimate?.Depth_m || 0,
+                                tonnage_best: r.data.resource_estimate?.tonnage_best_t || 0,
+                                grade_best: r.data.resource_estimate?.grade_best || 0,
+                                grade_unit: r.data.resource_estimate?.grade_unit || 'g/t',
+                              })),
+                              synthesis: multiSynthesis,
+                              Confidence: Math.max(...dd.sites.map(r => r.data.analysis?.Confidence || 0)),
+                              Indicators: { ...(best?.data.analysis?.Indicators || {}), District_Style: multiSynthesis.district_style },
+                              Depth_Estimate: {
+                                Depth_m: best?.data.analysis?.Depth_Estimate?.Depth_m || 100,
+                                Estimated_Tonnes: multiSynthesis.combined_exploration_target?.tonnage_best_t || 0,
+                              },
+                              Operational_Details: best?.data.analysis?.Operational_Details || {},
+                            };
+                            setJorcData(combined);
+                            setJorcModalOpen(true);
+                          }}
+                          className="flex-1 bg-blue-600 text-white px-4 py-3 rounded-xl font-black hover:bg-blue-500 transition flex items-center justify-center shadow-lg shadow-blue-900/50 text-sm"
+                        >
+                          <FileText className="mr-2" size={16}/> District JORC 2012
+                        </button>
+                        <button
+                          onClick={() => {
+                            const dd = window._xeltisDistrictData || { sites: allResults, synthesis: multiSynthesis, mineral: targetMineral, deposit_type: depositType };
+                            const best = dd.sites[(multiSynthesis.site_priority_ranking?.[0] || 1) - 1] || dd.sites[0];
+                            const combined = {
+                              is_multi_site: true,
+                              site_count: dd.sites.length,
+                              sites_summary: dd.sites.map((r, idx) => ({
+                                site: idx + 1, lat: r.lat, lng: r.lng,
+                                confidence: r.data.analysis?.Confidence || 0,
+                                iron: r.data.analysis?.Indicators?.Iron || 0,
+                                silica: r.data.analysis?.Indicators?.Silica || 0,
+                                structure: r.data.analysis?.Indicators?.Structure || 0,
+                                depth_m: r.data.analysis?.Depth_Estimate?.Depth_m || 0,
+                                tonnage_best: r.data.resource_estimate?.tonnage_best_t || 0,
+                                grade_best: r.data.resource_estimate?.grade_best || 0,
+                                grade_unit: r.data.resource_estimate?.grade_unit || 'g/t',
+                              })),
+                              synthesis: multiSynthesis,
+                              Confidence: Math.max(...dd.sites.map(r => r.data.analysis?.Confidence || 0)),
+                              Indicators: { ...(best?.data.analysis?.Indicators || {}), District_Style: multiSynthesis.district_style },
+                              Depth_Estimate: {
+                                Depth_m: best?.data.analysis?.Depth_Estimate?.Depth_m || 100,
+                                Estimated_Tonnes: multiSynthesis.combined_exploration_target?.tonnage_best_t || 0,
+                              },
+                              Operational_Details: best?.data.analysis?.Operational_Details || {},
+                            };
+                            setNi43Data(combined);
+                            setNi43ResourceEstimate(best?.data.resource_estimate || null);
+                            setNi43ModalOpen(true);
+                          }}
+                          className="flex-1 bg-orange-600 text-white px-4 py-3 rounded-xl font-black hover:bg-orange-500 transition flex items-center justify-center shadow-lg shadow-orange-900/50 text-sm"
+                        >
+                          <FileText className="mr-2" size={16}/> District Pre-Drill Assessment
+                        </button>
+                      </div>
                     </div>
                   )}
                   {allResults.map((r, i) => {

@@ -267,6 +267,45 @@ def generate_jorc_full():
 
     raw = request.get_json() or {}
 
+    # ── Multi-site district mode ───────────────────────────────────────────────
+    is_multi = bool(raw.get("is_multi_site", False))
+    if is_multi:
+        sites_s   = raw.get("sites_summary", [])
+        synthesis = raw.get("synthesis", {})
+        cet       = synthesis.get("combined_exploration_target", {})
+        mineral_n = str(raw.get("mineral", "gold")).lower()
+        n_sites   = int(raw.get("site_count", len(sites_s)))
+        _lats = [s.get("lat", 0) for s in sites_s]
+        _lngs = [s.get("lng", 0) for s in sites_s]
+        raw["lat"]           = sum(_lats) / max(len(_lats), 1)
+        raw["lng"]           = sum(_lngs) / max(len(_lngs), 1)
+        raw["property_name"] = f"Multi-Prospect Portfolio — {mineral_n.upper()} District ({n_sites} Sites)"
+        raw["confidence"]    = max((s.get("confidence", 0) for s in sites_s), default=0)
+        raw["iron_index"]    = sum(s.get("iron", 0) for s in sites_s) / max(n_sites, 1)
+        raw["silica_index"]  = sum(s.get("silica", 0) for s in sites_s) / max(n_sites, 1)
+        raw["struct_index"]  = sum(s.get("structure", 0) for s in sites_s) / max(n_sites, 1)
+        raw["depth_m"]       = max((s.get("depth_m", 0) for s in sites_s), default=0)
+        raw["estimated_tonnes"] = cet.get("tonnage_best_t", 0)
+        raw["tonnage"]       = cet.get("tonnage_best_t", 0)
+        raw["grade"]         = cet.get("grade_best", 0)
+        raw["grade_unit"]    = cet.get("grade_unit", "g/t")
+        site_rows = "\n".join(
+            f"  Site {s.get('site','?')}: ({s.get('lat',0):.5f}°, {s.get('lng',0):.5f}°) | "
+            f"Conf {s.get('confidence',0):.0f}% | {s.get('tonnage_best',0):,} t @ {s.get('grade_best',0)} {s.get('grade_unit','g/t')}"
+            for s in sites_s
+        )
+        raw["other_data"] = (
+            f"DISTRICT MULTI-SITE JORC ASSESSMENT ({n_sites} PROSPECT SITES)\n"
+            f"District Style: {synthesis.get('district_style','')}\n"
+            f"Structural Trend: {synthesis.get('trend_description','')} ({synthesis.get('structural_trend_deg',0)}°)\n"
+            f"Site Priority Ranking: {synthesis.get('site_priority_ranking','')}\n"
+            f"Priority Rationale: {synthesis.get('priority_rationale','')}\n"
+            f"Analogous District: {synthesis.get('analogous_district','')}\n"
+            f"Drill Corridor Recommendation: {synthesis.get('recommended_drill_corridor','')}\n\n"
+            f"Individual Site JORC Profiles:\n{site_rows}\n\n"
+            f"District Geological Interpretation:\n{synthesis.get('district_interpretation','')}"
+        )
+
     # ── core identifiers
     lat             = float(raw.get("lat", 0))
     lng             = float(raw.get("lng", 0))
