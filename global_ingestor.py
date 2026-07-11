@@ -7,6 +7,8 @@ import re
 import argparse
 import psycopg2
 import psycopg2.extras
+import io
+import PyPDF2
 from groq import Groq
 from google import genai
 from google.genai import types
@@ -58,6 +60,34 @@ def get_db_connection():
     except Exception as e:
         logging.error(f"❌ Failed to connect to Google Cloud SQL: {e}")
         return None
+
+# ---------------------------------------------------------
+# NEW: DEEP DOCUMENT SCRAPER
+# ---------------------------------------------------------
+def scrape_url_text(url):
+    """Actually opens the link and reads the website or PDF content."""
+    try:
+        headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) XeltisBot/1.0'}
+        response = requests.get(url, headers=headers, timeout=15)
+        
+        # Handle PDFs
+        if 'application/pdf' in response.headers.get('Content-Type', '').lower() or url.lower().endswith('.pdf'):
+            pdf = PyPDF2.PdfReader(io.BytesIO(response.content))
+            text = ""
+            # Extract first 10 pages for maximum geological context
+            for page in pdf.pages[:10]:
+                text += page.extract_text() + "\n"
+            return text[:18000] # Limit for technical density
+            
+        # Handle HTML/Websites
+        clean_text = re.sub(r'<style.*?</style>', '', response.text, flags=re.DOTALL)
+        clean_text = re.sub(r'<script.*?</script>', '', clean_text, flags=re.DOTALL)
+        clean_text = re.sub(r'<[^>]+>', ' ', clean_text)
+        clean_text = re.sub(r'\s+', ' ', clean_text).strip()
+        return clean_text[:15000]
+    except Exception as e:
+        logging.warning(f"      ⚠️ Failed to deep scrape {url[:50]}: {e}")
+        return ""
 
 # ---------------------------------------------------------
 # CRAWLER SETTINGS
@@ -248,7 +278,7 @@ def extract_schema_via_waterfall(document):
             data = json.loads(res.text)
             logging.info("   -> Success: Gemini")
         except Exception as e:
-            logging.warning(f"   -> ⚠️ Gemini Failed. Swapping to Local Ollama...")
+            logging.warning(f"   -> ⚠️ Gemini Failed ({type(e).__name__}: {e}). Swapping to Local Ollama...")
 
     if not data:
         try:
@@ -319,10 +349,11 @@ def fetch_fallback_web(location, search_type, year=None):
     minerals = "gold copper cobalt diamonds lithium uranium tin"
     
     if search_type == "ancient":
-        query = f"{location} ancient historical mining {minerals}"
+        query = f'"{location}" ancient historical mining {minerals} -wikipedia'
         year_to_log = "Ancient Era"
     else:
-        query = f"{location} {local_terms} {minerals} report {year}"
+        # 🚨 THE FIX: Force strict technical queries and exclude consumer sites
+        query = f'"{location}" {minerals} ("NI 43-101" OR "JORC" OR "Technical Report" OR "Drill Results") -wikipedia -news -facebook'
         year_to_log = year
         
     documents = []
@@ -332,13 +363,18 @@ def fetch_fallback_web(location, search_type, year=None):
         with DDGS() as ddgs:
             results = list(ddgs.text(query, max_results=3))
             for result in results:
-                if len(result.get('body', '')) > 15:
+                url = result.get('href', '')
+                logging.info(f"   📥 Downloading actual document from: {url}")
+                full_text = scrape_url_text(url)
+                
+                # Only accept substantial documents, effectively dropping weak snippet matches
+                if len(full_text) > 500:
                     documents.append({
                         "title": result.get('title', f'Report {location} {year_to_log}'),
-                        "source_url": result.get('href', ''),
+                        "source_url": url,
                         "publication_year": year if isinstance(year, int) else None, 
-                        "authors": ["DDG Web Extraction"], 
-                        "raw_text": result.get('body', '')
+                        "authors": ["DDG Deep Extraction"], 
+                        "raw_text": full_text
                     })
         if documents:
             return documents
@@ -360,14 +396,17 @@ def fetch_fallback_web(location, search_type, year=None):
             if res.status_code == 200:
                 data = res.json()
                 for item in data.get("items", []):
-                    snippet = item.get("snippet", "")
-                    if len(snippet) > 15:
+                    link = item.get('link', '')
+                    logging.info(f"   📥 Downloading actual document from: {link}")
+                    full_text = scrape_url_text(link)
+                    
+                    if len(full_text) > 500:
                         documents.append({
                             "title": item.get('title', f'Report {location} {year_to_log}'),
-                            "source_url": item.get('link', ''),
+                            "source_url": link,
                             "publication_year": year if isinstance(year, int) else None, 
                             "authors": ["Google API Extraction"], 
-                            "raw_text": snippet
+                            "raw_text": full_text
                         })
         except Exception as e:
             logging.error(f"❌ Google Custom API Error: {e}")

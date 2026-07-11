@@ -19,11 +19,17 @@ import 'leaflet-draw/dist/leaflet.draw.css';
 // CONFIGURATION & DICTIONARIES
 // -------------------------------------------------------------
 const XELTIS_ENGINES = [
-  { id: 'SUPER', path: '/earth-intel', icon: '🌌', title: 'Earth Intelligence', sub: 'Omni-Sector Analysis', color: 'text-blue-500', bg: 'bg-blue-50' },
-  { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-600', bg: 'bg-yellow-50' },
-  { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { id: 'INFRASTRUCTURE', path: '/infrastructure', icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', color: 'text-indigo-600', bg: 'bg-indigo-50' },
-  { id: 'DEFENSE', path: '/defense', icon: '🛡️', title: 'Sovereign Defense', sub: 'Tactical Recon', color: 'text-red-600', bg: 'bg-red-50' }
+  { id: 'EARTH',       path: '/earth-intel',  icon: '🌌', title: 'Earth Intelligence',     sub: 'Omni-sector satellite analysis',  color: 'text-blue-500',    bg: 'bg-blue-500/20' },
+  { id: 'GOLD',        path: '/map',          icon: '💰', title: 'Mining Intelligence',    sub: 'Mineral targeting & JORC',        color: 'text-yellow-500',  bg: 'bg-yellow-500/20' },
+  { id: 'AGRI',        path: '/agriculture',  icon: '🌾', title: 'Agriculture Intel',      sub: 'Food security & crop analysis',   color: 'text-green-500',   bg: 'bg-green-500/20' },
+  { id: 'CARBON',      path: '/carbon',       icon: '♻️', title: 'Carbon & ESG',           sub: 'Verra/VCS sustainability',        color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
+  { id: 'REAL_ESTATE', path: '/real-estate',  icon: '🏢', title: 'Commercial Land Hub',    sub: 'Arbitrage & zoning',              color: 'text-orange-500',  bg: 'bg-orange-500/20' },
+  { id: 'STOCKPILE',   path: '/stockpile',    icon: '⛰️', title: 'Inventory Monitor',      sub: 'AI stockpile volumetrics',        color: 'text-amber-500',   bg: 'bg-amber-500/20' },
+  { id: 'ROCK_SCAN',   path: '/rock-scanner', icon: '💎', title: 'Rock & Mineral Scanner', sub: 'Live spectrometric analysis',     color: 'text-purple-500',  bg: 'bg-purple-500/20' },
+  { id: 'LAND_INTEL',  path: '/land-intel',   icon: '🗺️', title: 'Land Acquisition',       sub: 'Parcel & arbitrage engine',       color: 'text-cyan-500',    bg: 'bg-cyan-500/20' },
+  { id: 'DEFENSE',     path: '/defense',      icon: '🛡️', title: 'Sovereign Defense',      sub: 'Tactical GEOINT recon',           color: 'text-red-500',     bg: 'bg-red-500/20' },
+  { id: 'OPERATIONS',  path: '/operations',   icon: '⚙️', title: 'Operations Hub',         sub: 'Asset & fleet telemetry',         color: 'text-blue-400',    bg: 'bg-blue-400/20' },
+  { id: 'DISASTER',    path: '/disaster',     icon: '🚨', title: 'Disaster Assessment',    sub: 'Humanitarian SITREP',             color: 'text-rose-500',    bg: 'bg-rose-500/20' },
 ];
 
 const INTELLIGENCE_SECTORS = [

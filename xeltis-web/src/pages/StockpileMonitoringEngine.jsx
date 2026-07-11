@@ -1,21 +1,25 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Search, Target, Activity, List, X, Cpu,
-  Filter, LayoutDashboard, Map as MapIcon, Store, Settings,
-  Globe, Info, Image as ImageIcon, LayoutGrid, Sliders, Building2, TrendingUp, Shield, Layers, Mountain, AlertTriangle, Box
+  Filter, Info, LayoutGrid, Sliders, Layers, Mountain, AlertTriangle, Box, DollarSign, Terminal
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
  
-// Universal Xeltis App Directory
 const XELTIS_ENGINES = [
-  { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
-  { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
-  { id: 'REAL_ESTATE', path: '/real-estate', icon: '🏢', title: 'Commercial Land Hub', sub: 'Arbitrage & Zoning', color: 'text-orange-500', bg: 'bg-orange-500/20' },
-  { id: 'INFRASTRUCTURE', path: '/infrastructure', icon: '🏗️', title: 'Infrastructure Hub', sub: 'Regional Planning & Logistics', color: 'text-indigo-500', bg: 'bg-indigo-500/20' },
-  { id: 'DEFENSE', path: '/defense', icon: '🛡️', title: 'Sovereign Defense', sub: 'Tactical Recon', color: 'text-red-500', bg: 'bg-red-500/20' },
-  { id: 'OPERATIONS', path: '/operations', icon: '⚙️', title: 'Operations Hub', sub: 'Asset & Fleet Telemetry', color: 'text-blue-500', bg: 'bg-blue-500/20' }
+  { id: 'GOLD',        path: '/map',          icon: '💰', title: 'Mining Intelligence',    sub: 'Mineral targeting & JORC',        color: 'text-yellow-500',  bg: 'bg-yellow-500/20' },
+  { id: 'EARTH',       path: '/earth-intel',  icon: '🌌', title: 'Earth Intelligence',     sub: 'Omni-sector satellite analysis',  color: 'text-blue-500',    bg: 'bg-blue-500/20' },
+  { id: 'AGRI',        path: '/agriculture',  icon: '🌾', title: 'Agriculture Intel',      sub: 'Food security & crop analysis',   color: 'text-green-500',   bg: 'bg-green-500/20' },
+  { id: 'CARBON',      path: '/carbon',       icon: '♻️', title: 'Carbon & ESG',           sub: 'Verra/VCS sustainability',        color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
+  { id: 'REAL_ESTATE', path: '/real-estate',  icon: '🏢', title: 'Commercial Land Hub',    sub: 'Arbitrage & zoning',              color: 'text-orange-500',  bg: 'bg-orange-500/20' },
+  { id: 'STOCKPILE',   path: '/stockpile',    icon: '⛰️', title: 'Inventory Monitor',      sub: 'AI stockpile volumetrics',        color: 'text-amber-500',   bg: 'bg-amber-500/20' },
+  { id: 'ROCK_SCAN',   path: '/rock-scanner', icon: '💎', title: 'Rock & Mineral Scanner', sub: 'Live spectrometric analysis',     color: 'text-purple-500',  bg: 'bg-purple-500/20' },
+  { id: 'LAND_INTEL',  path: '/land-intel',   icon: '🗺️', title: 'Land Acquisition',       sub: 'Parcel & arbitrage engine',       color: 'text-cyan-500',    bg: 'bg-cyan-500/20' },
+  { id: 'DEFENSE',     path: '/defense',      icon: '🛡️', title: 'Sovereign Defense',      sub: 'Tactical GEOINT recon',           color: 'text-red-500',     bg: 'bg-red-500/20' },
+  { id: 'OPERATIONS',  path: '/operations',   icon: '⚙️', title: 'Operations Hub',         sub: 'Asset & fleet telemetry',         color: 'text-blue-400',    bg: 'bg-blue-400/20' },
+  { id: 'DISASTER',    path: '/disaster',     icon: '🚨', title: 'Disaster Assessment',    sub: 'Humanitarian SITREP',             color: 'text-rose-500',    bg: 'bg-rose-500/20' },
 ];
  
 const SCAN_STEPS = [
@@ -208,7 +212,7 @@ export default function StockpileMonitoringEngine() {
     const stepInterval = setInterval(() => { setScanStep(prev => (prev < SCAN_STEPS.length - 1 ? prev + 1 : prev)); }, 1800);
  
     try {
-        const response = await fetch('http://localhost:5004/api/stockpile_intelligence', {
+        const response = await fetch('/api/stockpile_intelligence', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ lat: localLat, lng: localLng, oreType: oreFilter })
         });
@@ -263,17 +267,7 @@ export default function StockpileMonitoringEngine() {
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-amber-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-orange-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
  
-      <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-[1000]">
-        <div className="p-6 border-b border-white/10 flex justify-center">
-          <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
-        </div>
-        <nav className="flex-1 p-4 space-y-2">
-          <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portfolio</Link>
-          <Link to="/stockpile" className="flex items-center gap-3 p-3 rounded-xl bg-amber-600 text-black font-bold shadow-lg shadow-amber-900/20"><Mountain size={20} /> Inventory Monitor</Link>
-          <Link to="/carbon" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Globe size={20} /> Sustainability & ESG</Link>
-          <Link to="/real-estate" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Building2 size={20} /> Commercial Land Hub</Link>
-        </nav>
-      </aside>
+      <AppSidebar active="map" />
  
       <main className="lg:ml-64 page-main flex-1 relative h-screen overflow-hidden">
         <div ref={mapRef} className="w-full h-full z-0"></div>

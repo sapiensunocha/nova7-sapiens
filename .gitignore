@@ -17,6 +17,20 @@ public/images/video*.jpg
 images/video*.jpg
 images/hero-fallback.jpg
 
+# Node / frontend build artifacts
+node_modules/
+dist/
+.cache/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment secrets
+.env
+*.env.*
+
 # Ignore OS / editor files
 .DS_Store
 *.swp

@@ -10,7 +10,8 @@ import {
 import AppSidebar from '../components/AppSidebar';
 import { requestInstitutionalCertification } from '../services/afrManager';
 import JORCReport from './JORC';
-const API_URL = 'https://nova7-backend-986524078856.us-central1.run.app/api';
+import NI43101Report from './NI43101';
+const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
 const baseMaps = {
   satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   regional: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -249,6 +250,9 @@ export default function SmartGridMap() {
   const [modal3DOpen, setModal3DOpen] = useState(false);
   const [jorcModalOpen, setJorcModalOpen] = useState(false);
   const [jorcData, setJorcData] = useState(null);
+  const [ni43ModalOpen, setNi43ModalOpen] = useState(false);
+  const [ni43Data, setNi43Data] = useState(null);
+  const [activeReportCountry, setActiveReportCountry] = useState('Ghana');
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -622,9 +626,20 @@ export default function SmartGridMap() {
     }
     setHeatmapVisible(!heatmapVisible);
   };
+  const extractCountry = (r) => {
+    const name = r.data?.location?.name || '';
+    const parts = name.split(',');
+    return parts.length > 1 ? parts[parts.length - 1].trim() : (name || 'Ghana');
+  };
   const handleGenerateJorc = (r, mineral) => {
     setJorcData(r.data[`${mineral}_analysis`] || r.data.analysis);
+    setActiveReportCountry(extractCountry(r));
     setJorcModalOpen(true);
+  };
+  const handleGenerateNI43 = (r, mineral) => {
+    setNi43Data(r.data[`${mineral}_analysis`] || r.data.analysis);
+    setActiveReportCountry(extractCountry(r));
+    setNi43ModalOpen(true);
   };
   const handleCertify = async (result, mineral) => {
     const userAfrWallet = "TEST-USER-WALLET-001";
@@ -866,61 +881,69 @@ export default function SmartGridMap() {
     setTickerVisible(false);
     setExecutiveVerdict('');
    
-    let lines = [];
-    if (analysisMode === 'manual') {
-      lines = coordsInput.trim().split('\n').filter(l => l.trim());
-      if (!lines.length) { showToast('Invalid Coordinates.'); setIsAnalyzing(false); return; }
-    } else {
-      if (!activePolygonRef.current) { showToast('Please draw a polygon on the map first.'); setIsAnalyzing(false); return; }
-      lines = ["polygon"];
-    }
-   
     let tempResults = [];
-    for (const line of lines) {
-      let payload = {
-        mineral: targetMineral,
-        mode: scanMode,
-        lang: reportLang,
-        deposit_type: depositType,
-        calibration: {
-            is_calibrated: isCalibrated,
-            known_grade: knownGrade ? parseFloat(knownGrade) : null
-        },
-        advanced_data: advancedDataInput
-      };
-     
-      let reqLat = 0, reqLng = 0;
-      if (analysisMode === 'manual') {
-        const parsed = parseCoordLine(line);
-        if (!parsed) continue;
-        reqLat = parsed.lat;
-        reqLng = parsed.lng;
-        payload.lat = reqLat;
-        payload.lng = reqLng;
-      } else {
-        payload.polygon = activePolygonRef.current;
-        reqLat = activePolygonRef.current[0][1];
-        reqLng = activePolygonRef.current[0][0];
-      }
-     
-      try {
-        const res = await fetch(`${API_URL}/analyze`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error(res.statusText);
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
-        tempResults.push({ lat: reqLat, lng: reqLng, data: data });
-        if (data.reasoning_trace) {
-          for (let i = 0; i < data.reasoning_trace.length; i++) {
-            setReasoning(prev => ({ ...prev, steps: [...prev.steps, data.reasoning_trace[i]], progress: ((i + 1) / data.reasoning_trace.length) * 100 }));
-            await new Promise(r => setTimeout(r, 800));
-          }
+
+    const basePayload = {
+      mineral: targetMineral,
+      mode: scanMode,
+      lang: reportLang,
+      deposit_type: depositType,
+      calibration: {
+        is_calibrated: isCalibrated,
+        known_grade: knownGrade ? parseFloat(knownGrade) : null
+      },
+      advanced_data: advancedDataInput
+    };
+
+    const runSingleRequest = async (payload, reqLat, reqLng) => {
+      const res = await fetch(`${API_URL}/analyze`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(res.statusText);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      tempResults.push({ lat: reqLat, lng: reqLng, data: data });
+      if (data.reasoning_trace) {
+        for (let i = 0; i < data.reasoning_trace.length; i++) {
+          setReasoning(prev => ({ ...prev, steps: [...prev.steps, data.reasoning_trace[i]], progress: ((i + 1) / data.reasoning_trace.length) * 100 }));
+          await new Promise(r => setTimeout(r, 800));
         }
-      } catch (err) {
-        console.error("Scan Error:", err);
-        showToast(`Scan error: ${err.message}`);
       }
+    };
+
+    try {
+      if (analysisMode === 'manual') {
+        const lines = coordsInput.trim().split('\n').filter(l => l.trim());
+        if (!lines.length) { showToast('Invalid Coordinates.'); setIsAnalyzing(false); return; }
+
+        const parsedCoords = lines.map(l => parseCoordLine(l)).filter(Boolean);
+        if (!parsedCoords.length) { showToast('No valid coordinates found.'); setIsAnalyzing(false); return; }
+
+        if (parsedCoords.length === 1) {
+          // Single point — analyze as-is
+          const { lat, lng } = parsedCoords[0];
+          await runSingleRequest({ ...basePayload, lat, lng }, lat, lng);
+        } else {
+          // Multiple coordinates = one polygon/concession — compute centroid, send ONE request
+          const centroidLat = parsedCoords.reduce((s, c) => s + c.lat, 0) / parsedCoords.length;
+          const centroidLng = parsedCoords.reduce((s, c) => s + c.lng, 0) / parsedCoords.length;
+          const polygonCoords = parsedCoords.map(c => [c.lng, c.lat]); // [lng, lat] for GeoJSON
+          await runSingleRequest(
+            { ...basePayload, lat: centroidLat, lng: centroidLng, polygon: polygonCoords },
+            centroidLat,
+            centroidLng
+          );
+        }
+      } else {
+        // Drawn polygon mode
+        if (!activePolygonRef.current) { showToast('Please draw a polygon on the map first.'); setIsAnalyzing(false); return; }
+        const reqLat = activePolygonRef.current[0][1];
+        const reqLng = activePolygonRef.current[0][0];
+        await runSingleRequest({ ...basePayload, polygon: activePolygonRef.current }, reqLat, reqLng);
+      }
+    } catch (err) {
+      console.error("Scan Error:", err);
+      showToast(`Scan error: ${err.message}`);
     }
    
     setReasoning(prev => ({ ...prev, visible: false }));
@@ -1659,7 +1682,7 @@ export default function SmartGridMap() {
                     return (
                       <div key={i} className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl shadow-xl p-6 mb-6 text-gray-200 relative overflow-hidden">
                         <div className="cursor-pointer flex justify-between items-center" onClick={toggleAccordion}>
-                          <span className="font-black text-xl text-white">Target Area: {r.lat.toFixed(4)}, {r.lng.toFixed(4)} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Confidence > 35 ? 'bg-green-500/20 text-green-400 border border-green-500/50' : 'bg-red-500/20 text-red-400 border border-red-500/50'}`}>Confidence: {analysis.Confidence || '?'}%</span></span>
+                          <span className="font-black text-xl text-white">{r.data.polygon || r.data.is_polygon ? `Concession Analysis (Centroid: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)})` : `Target Area: ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} <span className={`ml-2 px-3 py-1 text-sm rounded-full ${analysis.Confidence > 35 ? 'bg-green-500/20 text-green-400 border border-green-500/50' : 'bg-red-500/20 text-red-400 border border-red-500/50'}`}>Confidence: {analysis.Confidence || '?'}%</span></span>
                           <i className="fas fa-chevron-down text-gray-400 transition-transform"></i>
                         </div>
                         <div className="mt-6 hidden">
@@ -1727,15 +1750,26 @@ export default function SmartGridMap() {
                                 <button onClick={() => { setFbData({lat: r.lat, lng: r.lng, conf: analysis.Confidence, iron: g.Iron||0, hydrox: g.Hydroxyl||0, finding:'', grade:'', depth:''}); setFeedbackModalOpen(true); }} className="bg-purple-600/20 text-purple-400 border border-purple-500/50 px-4 py-3 rounded-xl font-bold hover:bg-purple-600 hover:text-white transition w-full flex items-center justify-center">
                                   <i className="fas fa-hammer mr-2"></i> Log Field Results
                                 </button>
-                                <button
-                                  onClick={() => {
-                                    setFbData({...fbData, lat: r.lat, lng: r.lng});
-                                    handleGenerateJorc(r, targetMineral);
-                                  }}
-                                  className="bg-blue-600 text-white px-4 py-3 rounded-xl font-black hover:bg-blue-500 transition w-full flex items-center justify-center shadow-lg shadow-blue-900/50"
-                                >
-                                  <FileText className="mr-2" size={20} /> Generate JORC & GRI Report
-                                </button>
+                                <div className="grid grid-cols-2 gap-3">
+                                  <button
+                                    onClick={() => {
+                                      setFbData({...fbData, lat: r.lat, lng: r.lng});
+                                      handleGenerateJorc(r, targetMineral);
+                                    }}
+                                    className="bg-blue-600 text-white px-4 py-3 rounded-xl font-black hover:bg-blue-500 transition w-full flex items-center justify-center shadow-lg shadow-blue-900/50 text-sm"
+                                  >
+                                    <FileText className="mr-2" size={16} /> JORC 2012
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setFbData({...fbData, lat: r.lat, lng: r.lng});
+                                      handleGenerateNI43(r, targetMineral);
+                                    }}
+                                    className="bg-orange-600 text-white px-4 py-3 rounded-xl font-black hover:bg-orange-500 transition w-full flex items-center justify-center shadow-lg shadow-orange-900/50 text-sm"
+                                  >
+                                    <FileText className="mr-2" size={16} /> NI 43-101
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -2137,7 +2171,18 @@ export default function SmartGridMap() {
           lat={fbData.lat || 0}
           lng={fbData.lng || 0}
           mineral={targetMineral}
-          satelliteData={jorcData}
+          country={activeReportCountry}
+          analysisData={jorcData}
+        />
+        {/* NI 43-101 REPORT MODAL */}
+        <NI43101Report
+          isOpen={ni43ModalOpen}
+          onClose={() => setNi43ModalOpen(false)}
+          lat={fbData.lat || 0}
+          lng={fbData.lng || 0}
+          mineral={targetMineral}
+          country={activeReportCountry}
+          analysisData={ni43Data}
         />
       </div>
     </div>

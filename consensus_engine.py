@@ -3,18 +3,32 @@ import logging
 import requests
 import json
 from groq import Groq
+try:
+    from google import genai
+    from google.genai import types as genai_types
+except ImportError:
+    genai = None
+    genai_types = None
 from agents.geologist_agent import GeologistAgent
 from agents.spectral_agent import SpectralAgent
 from agents.financial_agent import FinancialAgent
 
 class ConsensusEngine:
     def __init__(self):
-        api_key = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
-        if api_key:
-            self.client = Groq(api_key=api_key)
-        else:
-            self.client = None
-            
+        # Build ordered list of all unique Groq keys across env vars
+        _groq_keys = []
+        for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4']:
+            _v = os.getenv(_k)
+            if _v and _v not in _groq_keys:
+                _groq_keys.append(_v)
+        self._groq_clients = [Groq(api_key=k) for k in _groq_keys]
+        # Keep .client / .client2 aliases for legacy code paths
+        self.client = self._groq_clients[0] if self._groq_clients else None
+        self.client2 = self._groq_clients[1] if len(self._groq_clients) > 1 else None
+
+        gemini_key = os.getenv('GEMINI_API_KEY')
+        self.gemini = genai.Client(api_key=gemini_key) if (genai and gemini_key) else None
+
         self.geologist = GeologistAgent()
         self.spectral = SpectralAgent()
         self.financier = FinancialAgent()
@@ -39,31 +53,40 @@ class ConsensusEngine:
         # 1. CALCULATE CONFIDENCE & TRIGGER AUGMENTED RESEARCH
         # ---------------------------------------------------------
         dci_score = self.calculate_dci(history, location_name)
+        overall_confidence = stats.get("Calculated_Confidence", 15) if isinstance(stats, dict) else 15
         augmented_context = ""
-        
-        if 30 <= dci_score < 75 and self.client:
-            logging.info(f"🔍 DCI is Moderate ({dci_score}%). Triggering Augmented Research Protocol via Groq...")
-            try:
-                aug_prompt = f"Provide a strict, highly professional 3-sentence geological summary of known {target_mineral} metallogeny and deposit models in {location_name}. Do not invent data."
-                aug_res = self.client.chat.completions.create(
+
+        if (dci_score < 75 or overall_confidence >= 70) and (self.client or self.gemini):
+            logging.info(f"🔍 DCI={dci_score}% / Spectral={overall_confidence}%. Triggering Augmented Research...")
+            aug_prompt = f"Provide a strict, highly professional 3-sentence geological summary of known {target_mineral} metallogeny and deposit models in {location_name}. Do not invent data."
+            # Augmented research — try each provider cheapest first
+            _aug_providers = [
+                (f"Groq-{i+1}", lambda c=c: c.chat.completions.create(
                     messages=[{"role": "user", "content": aug_prompt}],
-                    model="llama-3.3-70b-versatile",
-                    temperature=0.1
-                )
-                augmented_context = "\n--- AUGMENTED AI RESEARCH (LLM Web Context) ---\n" + aug_res.choices[0].message.content
-            except Exception as e:
-                logging.warning(f"Augmented research failed: {e}")
+                    model="llama-3.1-8b-instant", temperature=0.1
+                ).choices[0].message.content)
+                for i, c in enumerate(self._groq_clients)
+            ] + [
+                ("Gemini-Aug", lambda: self.gemini.models.generate_content(
+                    model="gemini-2.0-flash", contents=aug_prompt
+                ).text if self.gemini else (_ for _ in ()).throw(ValueError("no gemini"))),
+            ]
+            for aug_label, aug_fn in _aug_providers:
+                try:
+                    augmented_context = "\n--- AUGMENTED AI RESEARCH ---\n" + aug_fn()
+                    logging.info(f"✅ Augmented research via {aug_label}.")
+                    break
+                except Exception as e:
+                    logging.warning(f"⚠️ Aug research {aug_label} failed: {type(e).__name__}")
                 
         final_history = history + augmented_context
 
         # ---------------------------------------------------------
         # 2. DYNAMIC COMMODITY CONFIDENCE & VOLUMETRIC GUARDRAIL
         # ---------------------------------------------------------
-        # Pull the dynamically calculated confidence directly from the backend tuning (MCDA)
-        overall_confidence = stats.get("Calculated_Confidence", 15) if isinstance(stats, dict) else 15
-
         # JORC / NI 43-101 Guardrail Logic
-        if overall_confidence < 35 or dci_score < 30:
+        # High spectral confidence (>=70%) overrides low DCI — strong satellite signal is a valid greenfield lead
+        if overall_confidence < 35 or (dci_score < 30 and overall_confidence < 70):
             volumetric_statement_en = "<b>Data Insufficient for Quantitative Resource Estimation—Physical Ground Truthing Required.</b>"
             volumetric_statement_fr = "<b>Données insuffisantes pour une estimation quantitative des ressources — Vérification terrain physique requise.</b>"
             dci_warning_en = "No historical corroboration exists. This is a purely spectral greenfield target with uncorroborated signatures."
@@ -78,10 +101,15 @@ class ConsensusEngine:
         # 3. ANTI-HALLUCINATION, VECTORING & STRICT TEMPLATES
         # ---------------------------------------------------------
         anti_hallucination = f"""
-        CRITICAL GEOLOGICAL RULE: You are a strict, skeptical senior geologist adhering to JORC and NI 43-101 reporting standards.
-        If '{target_mineral}' is geologically improbable in '{location_name}', declare the spectral anomaly as an "Uncorroborated spectral signature" or a "False positive caused by surface weathering." 
+        CRITICAL GEOLOGICAL RULE: You are a strict, senior geologist adhering to JORC and NI 43-101 reporting standards.
+
+        SPECTRAL CONFIDENCE OVERRIDE RULE: The calculated spectral confidence is {overall_confidence}%.
+        - If spectral confidence >= 70%: The satellite signal is STRONG. Treat this as a credible greenfield exploration target regardless of historical database gaps. Absence of historical records does NOT mean the mineral is absent — it may mean the area is UNDEREXPLORED. State it as a high-priority greenfield target requiring ground-truthing.
+        - If spectral confidence < 35%: Declare the spectral anomaly as an "Uncorroborated spectral signature" or a "False positive caused by surface weathering."
+        - If 35% <= spectral confidence < 70%: Apply normal geological skepticism and assess probability based on regional geology.
+
         NEVER invent numbers. Use the exact volumetric statement provided.
-        
+
         ECONOMIC VECTORING RULE: If the confidence is below 35%, YOU MUST populate Section 5 with highly specific, actionable advice on WHERE in the country/region the user SHOULD look for '{target_mineral}' instead (name specific geological belts, cratons, or neighboring provinces known for this mineral).
         """
 
@@ -160,34 +188,95 @@ class ConsensusEngine:
         {structure_template}
         """
 
+        # --- VERDICT GENERATION FALLBACK CHAIN ---
+        # Build two prompt variants: full and compressed (for 8B / payload-limit scenarios)
+        MAX_HISTORY_CHARS = 6000
+        truncated_history = final_history[:MAX_HISTORY_CHARS] + "\n[...truncated for payload limits...]" if len(final_history) > MAX_HISTORY_CHARS else final_history
+        compressed_prompt = prompt.replace(final_history, truncated_history)
+
+        # 1..N — All Groq keys in order, try 70B with full prompt then 8B with compressed
+        _groq_attempts = [
+            ("llama-3.3-70b-versatile", prompt),
+            ("llama-3.1-8b-instant", compressed_prompt),
+        ]
+        for idx, client in enumerate(self._groq_clients):
+            for model, mprompt in _groq_attempts:
+                try:
+                    response = client.chat.completions.create(
+                        messages=[{"role": "system", "content": mprompt}],
+                        model=model,
+                        temperature=0.2,
+                        max_tokens=2500,
+                    )
+                    logging.info(f"✅ Verdict via Groq-{idx+1} ({model}).")
+                    return response.choices[0].message.content
+                except Exception as e:
+                    logging.warning(f"⚠️ Groq-{idx+1}/{model} Failed ({type(e).__name__}). Next...")
+
+        # 3 — Gemini
         try:
-            if not self.client:
-                raise ValueError("Groq client not initialized")
-            
-            response = self.client.chat.completions.create(
-                messages=[{"role": "system", "content": prompt}],
-                model="llama-3.3-70b-versatile",
-                temperature=0.2, 
+            if not self.gemini:
+                raise ValueError("No Gemini client")
+            gem_res = self.gemini.models.generate_content(
+                model="gemini-2.0-flash",
+                contents=prompt,
+                config=genai_types.GenerateContentConfig(temperature=0.2) if genai_types else None
             )
-            logging.info(f"✅ JORC-Compliant Verdict & Vectoring generated via Groq in {lang.upper()}.")
-            return response.choices[0].message.content
-            
+            logging.info("✅ Verdict via Gemini.")
+            return gem_res.text
         except Exception as e:
-            logging.warning(f"⚠️ Groq Failed ({e}). Swapping to Local Ollama...")
-            
+            logging.warning(f"⚠️ Gemini Failed ({type(e).__name__}). Next...")
+
+        # 4 — Ollama (supports remote URL via OLLAMA_BASE_URL env var)
+        ollama_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+        try:
+            res = requests.post(
+                f"{ollama_url}/api/generate",
+                json={"model": os.getenv("OLLAMA_MODEL", "llama3"), "prompt": prompt, "stream": False},
+                timeout=180
+            )
+            if res.status_code == 200:
+                logging.info(f"✅ Verdict via Ollama ({ollama_url}).")
+                return res.json()['response']
+            raise ValueError(f"Ollama HTTP {res.status_code}")
+        except Exception as e:
+            logging.warning(f"⚠️ Ollama Failed ({type(e).__name__}). Next...")
+
+        # 5 — HuggingFace Inference API
+        hf_token = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_API_KEY")
+        _hf_attempts = []
+        if hf_token:
+            # Gated model first (better quality, needs token)
+            _hf_attempts.append(("meta-llama/Llama-3.1-8B-Instruct", {"Authorization": f"Bearer {hf_token}", "Content-Type": "application/json"}))
+        # Open/public models (no token required)
+        _open_headers = {"Content-Type": "application/json"}
+        if hf_token:
+            _open_headers["Authorization"] = f"Bearer {hf_token}"
+        _hf_attempts += [
+            ("mistralai/Mistral-7B-Instruct-v0.3", _open_headers),
+            ("HuggingFaceH4/zephyr-7b-beta", _open_headers),
+        ]
+        for hf_model, hf_headers in _hf_attempts:
             try:
-                res = requests.post('http://localhost:11434/api/generate', 
-                                    json={
-                                        "model": "llama3", 
-                                        "prompt": prompt, 
-                                        "stream": False
-                                    }, 
-                                    timeout=180)
-                if res.status_code == 200:
-                    logging.info("✅ Verdict generated via Local Ollama!")
-                    return res.json()['response']
-                else:
-                    return f"<p><b>Ollama API Error:</b> {res.text}</p>"
-            except Exception as ollama_e:
-                logging.error(f"❌ Local Ollama Offline: {ollama_e}")
-                return "<p><b>System Offline. Ensure Ollama is running.</b></p>"
+                # Try both the legacy and newer router endpoints
+                hf_url = f"https://router.huggingface.co/hf-inference/models/{hf_model}/v1/chat/completions"
+                hf_res = requests.post(
+                    hf_url,
+                    headers=hf_headers,
+                    json={
+                        "model": hf_model,
+                        "messages": [{"role": "system", "content": prompt}],
+                        "max_tokens": 2048,
+                        "temperature": 0.2
+                    },
+                    timeout=120
+                )
+                if hf_res.status_code == 200:
+                    logging.info(f"✅ Verdict via HuggingFace ({hf_model}).")
+                    return hf_res.json()["choices"][0]["message"]["content"]
+                raise ValueError(f"HF HTTP {hf_res.status_code}: {hf_res.text[:200]}")
+            except Exception as e:
+                logging.warning(f"⚠️ HuggingFace {hf_model} Failed ({type(e).__name__}: {e}).")
+
+        logging.error("❌ All AI providers exhausted.")
+        return "<p><b>All AI providers are currently at capacity. Groq resets every 24h — please retry shortly. For uninterrupted service, add billing to Groq Dev Tier or Google AI Studio.</b></p>"

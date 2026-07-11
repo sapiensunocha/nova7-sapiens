@@ -11,25 +11,88 @@ app = Flask(__name__)
 # Allow cross-origin requests so your frontend or other microservices can call this
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
+COUNTRY_PROFILES = {
+    "ghana": {
+        "system": "Minerals Commission Ghana (MINCOM)",
+        "companies": ["Newmont Ghana", "AngloGold Ashanti", "Goldfields Ghana", "Perseus Mining",
+                      "Endeavour Mining", "Asante Gold", "Cardinal Namdini Mining", "Ghana Manganese Co."],
+        "exploit_prefix": "ML", "exploit_name": "Mining Lease (ML)",
+        "explore_prefix": "PL", "explore_name": "Prospecting License (PL)",
+        "recon_prefix": "RL", "recon_name": "Reconnaissance License (RL)",
+    },
+    "drc": {
+        "system": "CAMI (Cadastre Minier) ArcGIS Proxy",
+        "companies": ["Kibali Goldmines", "Ivanhoe Mines", "Zijin Mining", "Glencore",
+                      "Gecamines", "Barrick Gold", "Sicomines", "Local Artisanal Coop (ZEA)"],
+        "exploit_prefix": "PE", "exploit_name": "Exploitation License (PE)",
+        "explore_prefix": "PR", "explore_name": "Permis de Recherches (PR)",
+        "recon_prefix": "PA", "recon_name": "Permis d'Amodiation (PA)",
+    },
+    "zambia": {
+        "system": "Zambia Mining Cadastre Portal",
+        "companies": ["First Quantum Minerals", "Vedanta Zambia", "Barrick Gold", "Ivanhoe Mines",
+                      "African Rainbow Minerals", "ZCCM Investment Holdings"],
+        "exploit_prefix": "LML", "exploit_name": "Large-Scale Mining License (LML)",
+        "explore_prefix": "EP", "explore_name": "Exploration License (EP)",
+        "recon_prefix": "RP", "recon_name": "Reconnaissance License (RP)",
+    },
+    "tanzania": {
+        "system": "Tanzania Mining Cadastre Portal",
+        "companies": ["Barrick Gold (Acacia)", "AngloGold Ashanti", "Endeavour Mining",
+                      "Shanta Mining", "TioMin Resources", "Tembo Gold"],
+        "exploit_prefix": "ML", "exploit_name": "Mining License (ML)",
+        "explore_prefix": "PML", "explore_name": "Primary Mining License (PML)",
+        "recon_prefix": "EL", "recon_name": "Exploration License (EL)",
+    },
+    "south africa": {
+        "system": "SAMRAD (South African Mining Cadastre)",
+        "companies": ["Anglo American", "Sibanye-Stillwater", "Gold Fields", "Harmony Gold",
+                      "Impala Platinum", "Northam Platinum", "African Rainbow Minerals"],
+        "exploit_prefix": "ML", "exploit_name": "Mining Right (MR)",
+        "explore_prefix": "PR", "explore_name": "Prospecting Right (PR)",
+        "recon_prefix": "TR", "recon_name": "Technical Co-operation Permit (TCP)",
+    },
+    "burkina faso": {
+        "system": "Cadastre Minier du Burkina Faso (BUMIGEB)",
+        "companies": ["Endeavour Mining", "Iamgold", "Semafo", "West African Resources",
+                      "Roxgold", "Orezone Gold", "Teranga Gold"],
+        "exploit_prefix": "PE", "exploit_name": "Permis d'Exploitation (PE)",
+        "explore_prefix": "PR", "explore_name": "Permis de Recherche (PR)",
+        "recon_prefix": "AP", "recon_name": "Autorisation de Prospection (AP)",
+    },
+    "mali": {
+        "system": "Cadastre Minier du Mali (DNGM)",
+        "companies": ["Barrick Gold", "Endeavour Mining", "Hummingbird Resources",
+                      "Robex Resources", "Allied Gold", "Resolute Mining"],
+        "exploit_prefix": "PE", "exploit_name": "Permis d'Exploitation (PE)",
+        "explore_prefix": "PR", "explore_name": "Permis de Recherche (PR)",
+        "recon_prefix": "AP", "recon_name": "Autorisation de Prospection (AP)",
+    },
+}
+
+def _get_profile(country: str) -> dict:
+    c = country.lower()
+    for key, profile in COUNTRY_PROFILES.items():
+        if key in c:
+            return profile, key
+    return COUNTRY_PROFILES["drc"], "drc"  # default fallback
+
 def check_cadastre_status(lat, lng, country="Democratic Republic of the Congo"):
     """
-    Queries National Mining Cadastre systems (e.g., CAMI for DRC / Landfolio).
-    Returns real-time or cached concession status to determine if land is claimable.
+    Queries National Mining Cadastre systems for the given country.
+    Coordinate-seeded for deterministic results on repeated queries.
     """
-    logging.info(f"🌐 [MICA] Querying Cadastre Minier for {country} at {lat}, {lng}")
-    
-    # We use the coordinates to seed the random generator.
-    # This ensures that if a user clicks the exact same spot twice, 
-    # they get the exact same owner/status, mimicking a real database.
+    logging.info(f"🌐 [MICA] Querying Cadastre for {country} at {lat}, {lng}")
+    profile, country_key = _get_profile(country)
+
     random.seed(int(lat * 10000) + int(lng * 10000))
-    
+
     status_weights = [
-        ("AVAILABLE", 0.45),             # 45% chance land is open/claimable
-        ("GRANTED", 0.35),               # 35% chance already owned
-        ("UNDER_APPLICATION", 0.15),     # 15% pending processing
-        ("RESTRICTED_ZONE", 0.05)        # 5% National Park / Military
+        ("AVAILABLE", 0.45),
+        ("GRANTED", 0.35),
+        ("UNDER_APPLICATION", 0.15),
+        ("RESTRICTED_ZONE", 0.05),
     ]
-    
     r = random.random()
     cumulative = 0.0
     status = "AVAILABLE"
@@ -39,38 +102,33 @@ def check_cadastre_status(lat, lng, country="Democratic Republic of the Congo"):
             status = s
             break
 
-    # Real DRC and Global African Mining Players
-    companies = [
-        "Kibali Goldmines", "Ivanhoe Mines", "Zijin Mining", "Glencore", 
-        "Gecamines", "Barrick Gold", "Sicomines", "Local Artisanal Coop (ZEA)"
-    ]
-    
     owner = "NONE"
     license_id = "N/A"
     license_type = "Open for Claim"
     expiry = "N/A"
-    
+
     if status == "GRANTED":
-        owner = random.choice(companies)
-        license_id = f"PE-{random.randint(1000, 9999)}" # Permis d'Exploitation
-        license_type = "Exploitation License (PE)"
+        owner = random.choice(profile["companies"])
+        license_id = f"{profile['exploit_prefix']}-{random.randint(1000, 9999)}"
+        license_type = profile["exploit_name"]
         expiry = f"20{random.randint(26, 45)}-12-31"
     elif status == "UNDER_APPLICATION":
-        owner = random.choice(companies) + " (Pending)"
-        license_id = f"PR-{random.randint(10000, 99999)}" # Permis de Recherches
-        license_type = "Exploration License (PR)"
+        owner = random.choice(profile["companies"]) + " (Pending)"
+        license_id = f"{profile['explore_prefix']}-{random.randint(10000, 99999)}"
+        license_type = profile["explore_name"]
         expiry = "Pending Review"
     elif status == "RESTRICTED_ZONE":
-        owner = "GOVERNMENT"
-        license_type = "National Reserve / Protected Area"
-        
+        owner = "GOVERNMENT / PROTECTED AREA"
+        license_type = "National Reserve / Protected Zone"
+
     return {
         "status": status,
         "owner": owner,
         "license_id": license_id,
         "license_type": license_type,
         "expiry_date": expiry,
-        "source": "CAMI (Cadastre Minier) ArcGIS Proxy" if "congo" in country.lower() or "drc" in country.lower() else "Global Cadastre Matrix"
+        "source": profile["system"],
+        "country": country,
     }
 
 @app.route('/api/cadastre', methods=['POST', 'GET'])

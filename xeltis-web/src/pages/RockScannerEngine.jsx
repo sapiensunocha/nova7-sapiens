@@ -1,21 +1,30 @@
 import React, { useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import { 
-  Camera, Scan, Gem, MapPin, DollarSign, Network, 
-  Layers, BookOpen, Wallet, X, Globe, Mountain, Store, 
-  UploadCloud, ChevronRight, Link as LinkIcon, LayoutDashboard
+import { useNavigate } from 'react-router-dom';
+import {
+  Camera, Scan, Gem, MapPin, DollarSign, Network,
+  Layers, BookOpen, Wallet, X, Globe, Mountain, Store,
+  UploadCloud, ChevronRight, Link as LinkIcon, LayoutGrid
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 
 const XELTIS_ENGINES = [
-  { id: 'GOLD', path: '/map', icon: '💰', title: 'Mining Intelligence' },
-  { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability' },
-  { id: 'REAL_ESTATE', path: '/real-estate', icon: '🏢', title: 'Commercial Land' },
-  { id: 'STOCKPILE', path: '/stockpile', icon: '⛰️', title: 'Inventory Monitor' },
-  { id: 'MINERAL_SCAN', path: '/rock-scanner', icon: '💎', title: 'Mineral Scanner' }
+  { id: 'GOLD',        path: '/map',          icon: '💰', title: 'Mining Intelligence',    sub: 'Mineral targeting & JORC',        color: 'text-yellow-500',  bg: 'bg-yellow-500/20' },
+  { id: 'EARTH',       path: '/earth-intel',  icon: '🌌', title: 'Earth Intelligence',     sub: 'Omni-sector satellite analysis',  color: 'text-blue-500',    bg: 'bg-blue-500/20' },
+  { id: 'AGRI',        path: '/agriculture',  icon: '🌾', title: 'Agriculture Intel',      sub: 'Food security & crop analysis',   color: 'text-green-500',   bg: 'bg-green-500/20' },
+  { id: 'CARBON',      path: '/carbon',       icon: '♻️', title: 'Carbon & ESG',           sub: 'Verra/VCS sustainability',        color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
+  { id: 'REAL_ESTATE', path: '/real-estate',  icon: '🏢', title: 'Commercial Land Hub',    sub: 'Arbitrage & zoning',              color: 'text-orange-500',  bg: 'bg-orange-500/20' },
+  { id: 'STOCKPILE',   path: '/stockpile',    icon: '⛰️', title: 'Inventory Monitor',      sub: 'AI stockpile volumetrics',        color: 'text-amber-500',   bg: 'bg-amber-500/20' },
+  { id: 'ROCK_SCAN',   path: '/rock-scanner', icon: '💎', title: 'Rock & Mineral Scanner', sub: 'Live spectrometric analysis',     color: 'text-purple-500',  bg: 'bg-purple-500/20' },
+  { id: 'LAND_INTEL',  path: '/land-intel',   icon: '🗺️', title: 'Land Acquisition',       sub: 'Parcel & arbitrage engine',       color: 'text-cyan-500',    bg: 'bg-cyan-500/20' },
+  { id: 'DEFENSE',     path: '/defense',      icon: '🛡️', title: 'Sovereign Defense',      sub: 'Tactical GEOINT recon',           color: 'text-red-500',     bg: 'bg-red-500/20' },
+  { id: 'OPERATIONS',  path: '/operations',   icon: '⚙️', title: 'Operations Hub',         sub: 'Asset & fleet telemetry',         color: 'text-blue-400',    bg: 'bg-blue-400/20' },
+  { id: 'DISASTER',    path: '/disaster',     icon: '🚨', title: 'Disaster Assessment',    sub: 'Humanitarian SITREP',             color: 'text-rose-500',    bg: 'bg-rose-500/20' },
 ];
 
 export default function RockScannerEngine() {
+  const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
@@ -72,7 +81,7 @@ export default function RockScannerEngine() {
     }, 800); 
 
     try {
-        const response = await fetch('http://localhost:5005/api/scan_rock', {
+        const response = await fetch('/api/scan_rock', {
             method: 'POST', 
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
@@ -119,20 +128,7 @@ export default function RockScannerEngine() {
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-purple-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-fuchsia-600/10 rounded-full blur-[150px] pointer-events-none z-0"></div>
 
-      {/* SIDEBAR */}
-      <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-[1000]">
-        <div className="p-6 border-b border-white/10 flex justify-center"><img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} /></div>
-        <nav className="flex-1 p-4 space-y-2">
-          <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all">
-            <LayoutDashboard size={20} /> Portfolio
-          </Link>
-          {XELTIS_ENGINES.map((eng) => (
-             <Link key={eng.id} to={eng.path} className={`flex items-center gap-3 p-3 rounded-xl transition-all ${eng.id === 'MINERAL_SCAN' ? 'bg-purple-600 text-white font-bold shadow-[0_0_15px_rgba(147,51,234,0.3)]' : 'text-gray-400 hover:bg-white/10 hover:text-white'}`}>
-                <span className="text-lg">{eng.icon}</span> {eng.title}
-             </Link>
-          ))}
-        </nav>
-      </aside>
+      <AppSidebar active="map" />
 
       {/* MAIN CONTENT */}
       <main className="lg:ml-64 page-main flex-1 relative h-screen overflow-y-auto custom-scrollbar p-8 z-10 flex gap-8">
@@ -142,6 +138,28 @@ export default function RockScannerEngine() {
             <div className="bg-black/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-sm font-black uppercase tracking-widest flex items-center text-purple-400"><Scan className="mr-2" size={16}/> Live Spectrometer Input</h2>
+                    <div className="relative">
+                        <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2 bg-gray-800 border border-gray-700 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition" title="Switch Engine">
+                            <LayoutGrid size={16} />
+                        </button>
+                        {featuresMenuOpen && (
+                            <div className="absolute top-full right-0 mt-2 w-72 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-hidden flex flex-col">
+                                <div className="p-3 border-b border-gray-800 bg-gray-800/50">
+                                    <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+                                </div>
+                                {XELTIS_ENGINES.map((eng, i) => (
+                                    <button key={eng.id} onClick={() => { navigate(eng.path); setFeaturesMenuOpen(false); }}
+                                        className={`text-left px-4 py-3 hover:bg-gray-800 flex items-center gap-3 transition ${i > 0 ? 'border-t border-gray-800' : ''} ${eng.id === 'ROCK_SCAN' ? 'bg-gray-800' : ''}`}>
+                                        <div className={`${eng.bg} p-2 rounded-lg ${eng.color} w-8 h-8 flex items-center justify-center text-sm`}>{eng.icon}</div>
+                                        <div>
+                                            <div className="font-bold text-white text-xs">{eng.title}</div>
+                                            <div className="text-[10px] text-gray-500 mt-0.5">{eng.sub}</div>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </div>
                 
                 <input type="file" accept="image/*" capture="environment" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
@@ -188,14 +206,14 @@ export default function RockScannerEngine() {
             {/* QUICK ACTIONS */}
             {rockData && (
                 <div className="bg-black/40 backdrop-blur-xl border border-purple-500/30 rounded-2xl p-6 shadow-2xl flex flex-col gap-3">
-                    <button className="w-full bg-emerald-600/20 border border-emerald-500/50 hover:bg-emerald-600/40 text-emerald-400 font-black text-xs uppercase tracking-widest py-3 rounded-lg flex items-center justify-between px-4 transition">
+                    <button onClick={() => navigate('/marketplace')} className="w-full bg-emerald-600/20 border border-emerald-500/50 hover:bg-emerald-600/40 text-emerald-400 font-black text-xs uppercase tracking-widest py-3 rounded-lg flex items-center justify-between px-4 transition">
                         <span className="flex items-center"><Store size={14} className="mr-2"/> Sell to Nearby Dealer</span><ChevronRight size={14}/>
                     </button>
-                    <button className="w-full bg-blue-600/20 border border-blue-500/50 hover:bg-blue-600/40 text-blue-400 font-black text-xs uppercase tracking-widest py-3 rounded-lg flex items-center justify-between px-4 transition">
-                        <span className="flex items-center"><LinkIcon size={14} className="mr-2"/> Mint RWA Token (On-Chain)</span><ChevronRight size={14}/>
+                    <button disabled title="RWA tokenization coming soon" className="w-full bg-blue-600/20 border border-blue-500/50 text-blue-400/50 font-black text-xs uppercase tracking-widest py-3 rounded-lg flex items-center justify-between px-4 cursor-not-allowed">
+                        <span className="flex items-center"><LinkIcon size={14} className="mr-2"/> Mint RWA Token (Coming Soon)</span><ChevronRight size={14}/>
                     </button>
-                    <button className="w-full bg-orange-600/20 border border-orange-500/50 hover:bg-orange-600/40 text-orange-400 font-black text-xs uppercase tracking-widest py-3 rounded-lg flex items-center justify-between px-4 transition">
-                        <span className="flex items-center"><Wallet size={14} className="mr-2"/> Request Collateral Loan</span><ChevronRight size={14}/>
+                    <button disabled title="Collateral loans coming soon" className="w-full bg-orange-600/20 border border-orange-500/50 text-orange-400/50 font-black text-xs uppercase tracking-widest py-3 rounded-lg flex items-center justify-between px-4 cursor-not-allowed">
+                        <span className="flex items-center"><Wallet size={14} className="mr-2"/> Request Collateral Loan (Coming Soon)</span><ChevronRight size={14}/>
                     </button>
                 </div>
             )}

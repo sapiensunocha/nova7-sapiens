@@ -1,9 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, MapPin, Layers, Target, AlertTriangle, DollarSign, Calendar, Trees, Activity, Crosshair } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Search, MapPin, Layers, Target, DollarSign, Trees, Activity, Crosshair, LayoutGrid } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import AppSidebar from '../components/AppSidebar';
+
+const XELTIS_ENGINES = [
+  { id: 'GOLD',        path: '/map',          icon: '💰', title: 'Mining Intelligence',    sub: 'Mineral targeting & JORC',        color: 'text-yellow-500',  bg: 'bg-yellow-500/20' },
+  { id: 'EARTH',       path: '/earth-intel',  icon: '🌌', title: 'Earth Intelligence',     sub: 'Omni-sector satellite analysis',  color: 'text-blue-500',    bg: 'bg-blue-500/20' },
+  { id: 'AGRI',        path: '/agriculture',  icon: '🌾', title: 'Agriculture Intel',      sub: 'Food security & crop analysis',   color: 'text-green-500',   bg: 'bg-green-500/20' },
+  { id: 'CARBON',      path: '/carbon',       icon: '♻️', title: 'Carbon & ESG',           sub: 'Verra/VCS sustainability',        color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
+  { id: 'REAL_ESTATE', path: '/real-estate',  icon: '🏢', title: 'Commercial Land Hub',    sub: 'Arbitrage & zoning',              color: 'text-orange-500',  bg: 'bg-orange-500/20' },
+  { id: 'STOCKPILE',   path: '/stockpile',    icon: '⛰️', title: 'Inventory Monitor',      sub: 'AI stockpile volumetrics',        color: 'text-amber-500',   bg: 'bg-amber-500/20' },
+  { id: 'ROCK_SCAN',   path: '/rock-scanner', icon: '💎', title: 'Rock & Mineral Scanner', sub: 'Live spectrometric analysis',     color: 'text-purple-500',  bg: 'bg-purple-500/20' },
+  { id: 'LAND_INTEL',  path: '/land-intel',   icon: '🗺️', title: 'Land Acquisition',       sub: 'Parcel & arbitrage engine',       color: 'text-cyan-500',    bg: 'bg-cyan-500/20' },
+  { id: 'DEFENSE',     path: '/defense',      icon: '🛡️', title: 'Sovereign Defense',      sub: 'Tactical GEOINT recon',           color: 'text-red-500',     bg: 'bg-red-500/20' },
+  { id: 'OPERATIONS',  path: '/operations',   icon: '⚙️', title: 'Operations Hub',         sub: 'Asset & fleet telemetry',         color: 'text-blue-400',    bg: 'bg-blue-400/20' },
+  { id: 'DISASTER',    path: '/disaster',     icon: '🚨', title: 'Disaster Assessment',    sub: 'Humanitarian SITREP',             color: 'text-rose-500',    bg: 'bg-rose-500/20' },
+];
 
 export default function LandAcquisitionEngine() {
+  const navigate = useNavigate();
+  const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
   const [localLat, setLocalLat] = useState(38.9072);
   const [localLng, setLocalLng] = useState(-77.0369);
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,6 +138,9 @@ export default function LandAcquisitionEngine() {
   return (
     <div className="flex h-screen bg-[#050505] text-white font-sans overflow-hidden">
       <style>{`.property-dot:hover div { transform: scale(1.3); transition: 0.2s; }`}</style>
+      <AppSidebar active="map" />
+      {/* MAIN CONTENT */}
+      <div className="lg:ml-64 page-main flex flex-1 relative h-screen overflow-hidden">
       {/* MAP AREA */}
       <div className="flex-1 relative">
         <div ref={mapRef} className="w-full h-full z-0"></div>
@@ -128,19 +149,41 @@ export default function LandAcquisitionEngine() {
         <div className="absolute top-4 left-4 z-[400] flex gap-2 w-full max-w-2xl">
             <form onSubmit={handleSearch} className="flex-1 flex items-center bg-black/90 backdrop-blur border border-gray-800 rounded-lg p-2 shadow-2xl">
                 <Search size={18} className="text-gray-500 mx-2" />
-                <input 
-                    type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} 
-                    placeholder="Search County or Coordinates..." 
+                <input
+                    type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                    placeholder="Search County or Coordinates..."
                     className="bg-transparent text-white outline-none w-full text-sm font-mono"
                 />
             </form>
-            <button 
-                onClick={triggerScan} 
+            <button
+                onClick={triggerScan}
                 disabled={isScanning}
                 className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 rounded-lg font-black text-sm uppercase tracking-widest flex items-center shadow-[0_0_15px_rgba(16,185,129,0.3)]">
                 {isScanning ? <Activity className="animate-spin mr-2" size={16}/> : <Target className="mr-2" size={16}/>}
                 {isScanning ? 'Scanning...' : 'Execute Scan'}
             </button>
+            <div className="relative">
+                <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="bg-black/90 backdrop-blur border border-gray-800 p-3 rounded-lg text-gray-400 hover:text-white transition shadow-2xl h-full">
+                    <LayoutGrid size={18} />
+                </button>
+                {featuresMenuOpen && (
+                    <div className="absolute top-full right-0 mt-2 w-72 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl z-[999] overflow-hidden flex flex-col">
+                        <div className="p-3 border-b border-gray-800 bg-gray-800/50">
+                            <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Xeltis Earth Engines</span>
+                        </div>
+                        {XELTIS_ENGINES.map((eng, i) => (
+                            <button key={eng.id} onClick={() => { navigate(eng.path); setFeaturesMenuOpen(false); }}
+                                className={`text-left px-4 py-3 hover:bg-gray-800 flex items-center gap-3 transition ${i > 0 ? 'border-t border-gray-800' : ''} ${eng.id === 'LAND_INTEL' ? 'bg-gray-800' : ''}`}>
+                                <div className={`${eng.bg} p-2 rounded-lg ${eng.color} w-8 h-8 flex items-center justify-center text-sm`}>{eng.icon}</div>
+                                <div>
+                                    <div className="font-bold text-white text-xs">{eng.title}</div>
+                                    <div className="text-[10px] text-gray-500 mt-0.5">{eng.sub}</div>
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
         </div>
 
         {/* MAP CONTROLS & PARCEL COUNT */}
@@ -167,7 +210,7 @@ export default function LandAcquisitionEngine() {
       </div>
 
       {/* RIGHT PANEL - DECISION ENGINE */}
-      <div className={`w-[400px] bg-[#0a0a0a] border-l border-gray-800 z-[500] flex flex-col shadow-2xl transition-transform duration-300 ${selectedProperty ? 'translate-x-0' : 'translate-x-full absolute right-0 h-full'}`}>
+      <div className={`w-[400px] bg-[#0a0a0a] border-l border-gray-800 z-[500] flex flex-col shadow-2xl transition-transform duration-300 ${selectedProperty ? 'translate-x-0' : 'translate-x-full absolute right-0 h-full'}`} style={{ scrollbarWidth: 'thin' }}>
         {selectedProperty && (
             <div className="h-full flex flex-col">
                 {/* HEADER */}
@@ -253,6 +296,7 @@ export default function LandAcquisitionEngine() {
                 </div>
             </div>
         )}
+      </div>
       </div>
     </div>
   );

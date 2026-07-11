@@ -5,40 +5,82 @@ import {
   BrainCircuit, Landmark, FileKey 
 } from 'lucide-react';
 
-export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
+export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country, analysisData }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
-  
-  // 🟢 FIX: Generate the random hash ONCE during state initialization to keep it pure
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
-  
   const [reportData, setReportData] = useState(null);
-  const [cadastreData, setCadastreData] = useState(null); 
-  
+  const [cadastreData, setCadastreData] = useState(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+
   const lineChartRef = useRef(null);
   const radarChartRef = useRef(null);
   const barChartRef = useRef(null);
-  
   const mapRef = useRef(null);
   const geoMapRef = useRef(null);
-  
   const jorcMapInstance = useRef(null);
   const geoMapInstance = useRef(null);
+  const reportPageRef = useRef(null);
+
+  const exportPDF = async () => {
+    const el = reportPageRef.current;
+    if (!el || !window.html2canvas) return;
+    setPdfLoading(true);
+    try {
+      const canvas = await window.html2canvas(el, {
+        scale: 1.5,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#0b0f19',
+        logging: false,
+        scrollX: 0,
+        scrollY: -window.scrollY,
+        windowWidth: el.scrollWidth,
+        windowHeight: el.scrollHeight,
+      });
+
+      const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pdfW = pdf.internal.pageSize.getWidth();
+      const pdfH = pdf.internal.pageSize.getHeight();
+      const scale = pdfW / canvas.width;
+      const pageHeightPx = Math.floor(pdfH / scale);
+      let yOffset = 0;
+      let page = 0;
+
+      while (yOffset < canvas.height) {
+        if (page > 0) pdf.addPage();
+        const sliceH = Math.min(pageHeightPx, canvas.height - yOffset);
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = sliceH;
+        sliceCanvas.getContext('2d').drawImage(canvas, 0, yOffset, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+        pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pdfW, sliceH * scale);
+        yOffset += pageHeightPx;
+        page++;
+      }
+      pdf.save(`JORC_${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}.pdf`);
+    } catch (err) {
+      console.error('PDF error:', err);
+      alert('PDF capture failed. Try File → Print → Save as PDF in your browser.');
+    } finally {
+      setPdfLoading(false);
+    }
+  };
 
   const handleGenerate = async () => {
     setStep('generating');
     try {
       // 🟢 FIX: Use Absolute URLs to point directly to Google Cloud!
       const [jorcResponse, cadastreResponse] = await Promise.all([
-        fetch('https://nova7-backend-986524078856.us-central1.run.app/api/generate_jorc_report', {
+        fetch('https://nova7-backend-382117221028.us-central1.run.app/api/generate_jorc_report', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lat, lng, mineral })
         }),
-        fetch('https://nova7-backend-986524078856.us-central1.run.app/api/cadastre', {
+        fetch('https://nova7-backend-382117221028.us-central1.run.app/api/cadastre', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lat, lng, country: "DRC" })
+          body: JSON.stringify({ lat, lng, country: country || "Ghana" })
         })
       ]);
       
@@ -255,17 +297,27 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
 
       {step === 'report' && (
         <div className="min-h-screen pb-20">
-          <div className="sticky top-0 z-50 bg-[#0b0f19]/90 backdrop-blur-xl border-b border-white/10 px-8 py-4 flex justify-between items-center print:hidden">
+          {/* Floating toolbar — excluded from PDF capture */}
+          <div className="sticky top-0 z-50 bg-[#0b0f19]/90 backdrop-blur-xl border-b border-white/10 px-8 py-4 flex justify-between items-center">
             <div className="flex items-center gap-3">
               <ShieldCheck className="text-blue-500" size={24}/>
               <span className="font-bold tracking-widest text-sm uppercase">Xeltis Industry Standard</span>
             </div>
             <div className="flex gap-4">
-              <button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"><Printer size={16} className="mr-2"/> Export PDF</button>
+              <button
+                onClick={exportPDF}
+                disabled={pdfLoading}
+                className="bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"
+              >
+                <Printer size={16} className="mr-2"/>
+                {pdfLoading ? 'Capturing...' : 'Export PDF'}
+              </button>
               <button onClick={onClose} className="bg-white/10 hover:bg-white/20 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"><X size={16} className="mr-2"/> Close</button>
             </div>
           </div>
 
+          {/* This div is what gets captured as PDF */}
+          <div ref={reportPageRef} style={{ backgroundColor: '#0b0f19' }}>
           <div className="max-w-6xl mx-auto p-8 mt-4 space-y-8 report-content">
             
             {/* HEADER */}
@@ -443,6 +495,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral }) {
             </div>
 
           </div>
+          </div>{/* end reportPageRef */}
         </div>
       )}
     </div>

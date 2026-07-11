@@ -18,7 +18,16 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
 
 SUPABASE_URL = os.getenv('SUPABASE_URL')
 SUPABASE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY')
-GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
+
+_groq_keys = []
+for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4']:
+    _v = os.getenv(_k)
+    if _v and _v not in _groq_keys:
+        _groq_keys.append(_v)
+GROQ_API_KEY = _groq_keys[0] if _groq_keys else None
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+HF_TOKEN = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
+MAX_PROMPT_CHARS = 14000
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 app = Blueprint('ni43101', __name__)
@@ -86,27 +95,44 @@ def _geo_context(lat, lng, mineral):
 
 
 def _call_ai(prompt: str) -> str:
-    if GROQ_API_KEY:
+    p = prompt[:MAX_PROMPT_CHARS]
+    for gkey in _groq_keys:
+        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
+            try:
+                client = Groq(api_key=gkey)
+                resp = client.chat.completions.create(
+                    messages=[{"role": "system", "content": p}],
+                    model=model, temperature=0.2, max_tokens=5000,
+                )
+                logging.info(f"✅ NI43101 AI via Groq {model}")
+                return resp.choices[0].message.content
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
+    if GEMINI_API_KEY:
         try:
-            client = Groq(api_key=GROQ_API_KEY)
-            resp = client.chat.completions.create(
-                messages=[{"role": "system", "content": prompt}],
-                model="llama-3.3-70b-versatile",
-                temperature=0.2,
-                max_tokens=8000,
-            )
-            return resp.choices[0].message.content
+            import google.generativeai as genai
+            genai.configure(api_key=GEMINI_API_KEY)
+            m = genai.GenerativeModel("gemini-1.5-flash")
+            resp = m.generate_content(p)
+            logging.info("✅ NI43101 AI via Gemini")
+            return resp.text
         except Exception as e:
-            logging.warning(f"⚠️ Groq failed: {e}")
-    try:
-        res = requests.post(
-            'http://localhost:11434/api/generate',
-            json={"model": "llama3", "prompt": prompt, "stream": False},
-            timeout=600
-        )
-        return res.json()['response']
-    except Exception as e:
-        raise RuntimeError(f"All AI backends failed: {e}")
+            logging.warning(f"⚠️ Gemini failed: {e}")
+    if HF_TOKEN:
+        for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
+            try:
+                hf_url = f"https://router.huggingface.co/hf-inference/models/{hf_model}/v1/chat/completions"
+                hf_res = requests.post(hf_url,
+                    headers={"Authorization": f"Bearer {HF_TOKEN}", "Content-Type": "application/json"},
+                    json={"model": hf_model, "messages": [{"role": "user", "content": p[:8000]}], "max_tokens": 4000},
+                    timeout=120)
+                if hf_res.status_code == 200:
+                    logging.info(f"✅ NI43101 AI via HuggingFace {hf_model}")
+                    return hf_res.json()["choices"][0]["message"]["content"]
+                logging.warning(f"⚠️ HF {hf_model}: HTTP {hf_res.status_code}")
+            except Exception as e:
+                logging.warning(f"⚠️ HF {hf_model} failed: {e}")
+    raise RuntimeError("All AI backends exhausted")
 
 
 # ── FORM 43-101F1 VARIABLE SCHEMA ─────────────────────────────────────────────
@@ -329,6 +355,46 @@ def generate_ni43101_report():
     adjacent_props  = str(raw.get("adjacent_properties", ""))
     other_data      = str(raw.get("other_data", ""))
 
+    # ── scan engine data (from Xeltis MCDA)
+    confidence    = float(raw.get("confidence", 0))
+    depth_m       = float(raw.get("depth_m", 0))
+    est_tonnes    = float(raw.get("estimated_tonnes", 0))
+    iron_index    = float(raw.get("iron_index", 0))
+    silica_index  = float(raw.get("silica_index", 0))
+    struct_index  = float(raw.get("structure_index", 0))
+    deposit_type  = str(raw.get("deposit_type", "Primary Hard Rock / Lode Gold"))
+    active_profile= str(raw.get("active_profile", f"{mineral.upper()} (PRIMARY)"))
+
+    # ECI — Evidence Convergence Index (0–5.0)
+    _eci_conf  = (confidence / 100) * 2.0          # 40% weight
+    _eci_iron  = min(iron_index / 2.0, 1.0)        # 20%
+    _eci_sil   = min(silica_index / 1.0, 1.0)*0.5  # 10%
+    _eci_str   = min(struct_index / 10.0, 1.0)     # 20%
+    _eci_terr  = 0.5                                # 10% base
+    eci = round(min(_eci_conf + _eci_iron + _eci_sil + _eci_str + _eci_terr, 5.0), 1)
+    eci_label = (
+        "HIGH PRIORITY — Drill Recommended" if eci >= 4.0 else
+        "MEDIUM PRIORITY — Further Sampling Recommended" if eci >= 3.0 else
+        "LOW PRIORITY — Reconnaissance Required"
+    )
+    # Tonnage range for exploration target (conceptual ±50%)
+    t_low  = max(est_tonnes * 0.5, 500000)
+    t_high = est_tonnes * 1.5
+    # Grade range proxy from mineral
+    g_ranges = {"gold": (1.5, 4.2), "copper": (0.4, 1.2), "silver": (80, 250),
+                "iron": (35, 62), "lithium": (0.8, 2.1), "cobalt": (0.1, 0.5)}
+    g_lo, g_hi = g_ranges.get(mineral.lower(), (1.5, 4.0))
+    g_unit = {"gold":"g/t","copper":"%","silver":"g/t","iron":"%","lithium":"%","cobalt":"%"}.get(mineral.lower(),"g/t")
+    target_range = f"{t_low/1e6:.1f}–{t_high/1e6:.1f} Mt at {g_lo}–{g_hi} {g_unit} {mineral.title()}"
+
+    # ── pre-computed drill hole offsets (avoids passing arithmetic strings to AI)
+    dh001_lat = round(lat + 0.0012, 6)
+    dh001_lng = round(lng - 0.0005, 6)
+    dh002_lat = round(lat - 0.0008, 6)
+    dh002_lng = round(lng + 0.0015, 6)
+    dh003_lat = round(lat + 0.0002, 6)
+    dh003_lng = round(lng + 0.0018, 6)
+
     # ── live data
     region, country, geo_ctx = _geo_context(lat, lng, mineral)
     terrain = _terrain(lat, lng)
@@ -342,301 +408,96 @@ def generate_ni43101_report():
         "Rédiger l'INTÉGRALITÉ du rapport exclusivement en FRANÇAIS."
     )
 
-    prompt = f"""
-You are a Senior Qualified Person (QP) under NI 43-101 standards preparing a formal Form 43-101F1 Technical Report.
+    geo_ctx_short = geo_ctx[:2000] if geo_ctx else "No direct database hits — synthesize from known regional geology."
 
-LANGUAGE RULE: {lang_rule}
-OUTPUT RULE: Return ONLY valid HTML. Use <h2>, <h3>, <h4>, <p>, <b>, <ul>, <li>, <table>, <tr>, <th>, <td>, <hr>. NO markdown, NO code blocks, NO triple backticks.
-COMPLETENESS RULE: NEVER write "Not provided" or leave a section empty. If data is zero/blank, synthesize technically realistic values consistent with the region and deposit type.
+    prompt = f"""You are a Senior Qualified Person (QP) preparing a "NI 43-101 Aligned Pre-Drill Technical Assessment (Xeltis Standard)" report.
 
-═══════════════ PROJECT DATA ═══════════════
-Property:        {property_name}
-Mineral:         {mineral.upper()}
-Coordinates:     Lat {lat}°, Lng {lng}°  ({region}, {country})
-Area:            {area_ha} ha
-Terrain:         Elevation {elev}m | Slope {slope}° | SAR Backscatter {radar} dB
+RULES:
+- {lang_rule}
+- Return ONLY valid HTML using <h2>,<h3>,<h4>,<p>,<b>,<ul>,<li>,<table>,<tr>,<th>,<td>,<hr> tags.
+- NO markdown, NO triple backticks, NO generic boilerplate like "the property is located in a region of high X risk."
+- Every section must reference ACTUAL values from the SCAN DATA below. No invented generic text.
+- Use "Exploration Target Range" format — NEVER state precise single-number certified resources.
 
-TENURE
-  Licence ID:      {license_id}
-  Holder:          {license_holder}
-  Expiry:          {license_expiry}
-  Rights Status:   {mining_rights}
-  Protected Area:  {protected_area}
-  Land Ownership:  {land_ownership}
-  Encumbrances:    {encumbrances}
+SCAN DATA (Xeltis MCDA Engine):
+Property: {property_name} | Mineral: {mineral.upper()} | Location: {lat:.6f}°N, {lng:.6f}°E | {region}, {country}
+MCDA Confidence: {confidence}% | Deposit Model: {deposit_type} | Active Profile: {active_profile}
+Depth Estimate: {depth_m:.0f}m | Conceptual Tonnes: {est_tonnes:,.0f} t
+Spectral Iron Index: {iron_index:.4f} (siderite/hematite/goethite alteration proxy)
+Spectral Silica Index: {silica_index:.4f} (hydrothermal silicification proxy)
+Structural Complexity (SAR): {struct_index:.3f} (Sentinel-1 shear zone proxy)
+Terrain: Elevation {elev:.0f}m | Slope {slope:.1f}° | SAR Backscatter {radar:.2f} dB
+ECI (Evidence Convergence Index): {eci:.1f}/5.0 — {eci_label}
+Exploration Target Range: {target_range} (conceptual — pre-drill)
+Land Tenure: {license_id or "Open — Available"} | Regulatory: Ghana Minerals Commission (MINCOM) | Rights: {mining_rights or "Available"}
 
-GEOLOGY
-  Formation:       {geo_formation}
-  Rock Types:      {rock_types}
-  Host Rock:       {host_rock}
-  Deposit Model:   {deposit_model}
-  Mineralization:  {mineral_type}
-  Alteration:      {alteration}
-  Struct. Controls:{struct_controls}
-  Age:             {age_formation}
+GEOLOGICAL DATABASE:
+{geo_ctx_short}
 
-EXPLORATION
-  Mapping Scale:   {mapping_scale}
-  Geophysics:      {geophys_type}
-  Geochemistry:    {geochem_grids}
-  Phases:          {expl_phases}
+Generate all 13 sections below. Each section must be specific to this property and reference actual scan values. No "will be undertaken" language — write in present assessment tense.
 
-DRILLING
-  Method:          {drill_method}
-  Total Metres:    {total_metres} m
-  Core Diameter:   {core_diameter}
-  Holes:           {json.dumps(drill_holes) if drill_holes else "To be provided in drill collar table"}
+<h2>SECTION 1 — TITLE PAGE & MANDATORY DISCLAIMER</h2>
+[Title: NI 43-101 Aligned Pre-Drill Technical Assessment (Xeltis Standard). Property: {property_name}. Date: {report_date}. QP: {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}.
+Bold disclaimer: "This report is NOT compliant with NI 43-101 and does NOT define a Mineral Resource or Reserve. It is a pre-drilling, AI-assisted technical assessment designed to support exploration targeting and investment decision-making only."]
 
-SAMPLING & QAQC
-  Sampling Method: {sampling_method}
-  Sample Weight:   {sample_weight}
-  Laboratory:      {lab_name}
-  Assay Method:    {assay_method}
-  QAQC Protocol:   {qaqc_method}
-  Chain of Custody:{chain_custody}
+<h2>SECTION 2 — EXECUTIVE SUMMARY</h2>
+[3-4 paragraphs. State ECI = {eci:.1f}/5.0 ({eci_label}). Reference actual spectral values Iron={iron_index:.4f} and Structure={struct_index:.3f}. State the exploration target range: {target_range}. Give a clear DRILL / HOLD recommendation. Be decisive.]
 
-DATA VERIFICATION
-  Site Visit Date: {site_visit_date}
-  Twin Holes:      {twin_holes}
-  Database Audit:  {db_auditor}
+<h2>SECTION 3 — PROPERTY DESCRIPTION & LAND TENURE</h2>
+[Specific coordinates {lat:.6f}°N, {lng:.6f}°E, elevation {elev:.0f}m, slope {slope:.1f}°. Access in {region}. MINCOM licence status. Infrastructure assessment. No generic risk lists.]
 
-METALLURGY
-  Test Type:       {met_test_type}
-  Recovery Rate:   {recovery_rate}%
-  Process Method:  {proc_method}
+<h2>SECTION 4 — REGIONAL GEOLOGY</h2>
+[Specific to {region}, {country}: Birimian Supergroup / Eburnean Orogeny context. Known gold deposits within 100km. Structural belts. Age of gold-bearing formations. Reference real analogs from Ghana (Obuasi, Tarkwa, Chirano, etc.) where relevant.]
 
-MINERAL RESOURCES
-  Classification:  {resource_class}
-  Tonnage:         {tonnage:,.0f} t
-  Grade:           {grade} {grade_unit}
-  Cut-off Grade:   {cutoff} {grade_unit}
-  Bulk Density:    {bulk_density} t/m³
-  Method:          {est_method}
-  Block Model:     {block_model}
-  Criteria:        {class_criteria}
+<h2>SECTION 5 — DEPOSIT MODEL & MINERALIZATION HYPOTHESIS</h2>
+[Type: {deposit_type}. Explain specifically why Iron={iron_index:.4f} and Structural Complexity={struct_index:.3f} support THIS deposit model. Alteration paragenesis. Fluid pathway logic. Why {depth_m:.0f}m depth estimate is plausible for this model.]
 
-MINERAL RESERVES
-  Classification:  {reserve_class if reserve_class else "Not yet declared"}
-  Tonnage:         {reserve_tonnage:,.0f} t
-  Grade:           {reserve_grade} {grade_unit}
-  Dilution:        {dilution}%
-  Ore Loss:        {ore_loss}%
+<h2>SECTION 6 — MULTI-LAYER DATA INTEGRATION</h2>
+[HTML table with 5 rows. Columns: Data Source | Key Finding | Signal Strength | Geological Interpretation.
+Row 1: Sentinel-2 Spectral (Iron={iron_index:.4f}, Silica={silica_index:.4f}) | findings | strength | interpretation
+Row 2: Sentinel-1 SAR Structural (complexity={struct_index:.3f}) | findings | strength | interpretation
+Row 3: DEM/Topography (Elev {elev:.0f}m, Slope {slope:.1f}°) | findings | strength | interpretation
+Row 4: Historical Literature & Regional Geology | findings | strength | interpretation
+Row 5: Xeltis AI/MCDA Pattern Recognition ({confidence}% overall MCDA confidence) | findings | strength | interpretation]
 
-MINING
-  Method:          {mining_method}
-  Strip Ratio:     {strip_ratio}:1
-  Production Rate: {prod_rate_tpd} t/day
-  Mine Life:       {mine_life} years
+<h2>SECTION 7 — EVIDENCE CONVERGENCE INDEX (ECI)</h2>
+[HTML table with EXACTLY these 5 rows — do not invent factors, use only what is listed:
+Factor 1: MCDA Confidence Score | Raw Score: {confidence:.0f}% | Weight: 40% | Contribution: {_eci_conf:.2f} | Multi-criteria decision analysis confidence across all spectral channels
+Factor 2: Iron Alteration Index (Sentinel-2) | Raw Score: {iron_index:.4f} | Weight: 20% | Contribution: {_eci_iron:.2f} | Fe-oxide spectral proxy — siderite / hematite / goethite alteration
+Factor 3: Silica / Hydrothermal Proxy | Raw Score: {silica_index:.4f} | Weight: 10% | Contribution: {_eci_sil:.2f} | Hydrothermal silicification intensity from Sentinel-2 band ratio
+Factor 4: Structural Complexity (SAR) | Raw Score: {struct_index:.3f} | Weight: 20% | Contribution: {_eci_str:.2f} | Sentinel-1 shear zone / structural corridor proxy
+Factor 5: Terrain Accessibility | Raw Score: 0.50 (fixed) | Weight: 10% | Contribution: {_eci_terr:.2f} | Base terrain suitability score
+FINAL ECI: {eci:.1f}/5.0 — {eci_label}
+After the table, write 2 paragraphs: (1) what ECI means — it quantifies independent evidence convergence across spectral, structural, and geochemical proxies; a score ≥4.0 means multi-source data strongly converges on a drillable target; 3.0–3.9 warrants ground geophysics first; <3.0 is reconnaissance-only; (2) interpretation of this specific score for the {property_name} investor, referencing ECI={eci:.1f} and what it means for capital allocation.]
 
-INFRASTRUCTURE
-  Road Access:     {road_access}
-  Power:           {power_source}
-  Water:           {water_source}
-  Nearest Town:    {nearest_town}
-  Port Distance:   {dist_port} km
+<h2>SECTION 8 — RISK ANALYSIS</h2>
+[Table with 6+ rows. Columns: Risk Category | Level | Specific Justification | Recommended Mitigation.
+Risks: (1) Geological Uncertainty (2) Grade Continuity (3) Structural Interpretation (4) Tenure/Regulatory (5) Environmental (6) Technical Execution.
+Each justification must reference actual scan data or specific regional context. No generic sentences.]
 
-MARKET
-  Metal Price:     USD {metal_price:,.2f}
-  Offtake:         {offtake}
-  Smelter Terms:   {smelter_terms}
+<h2>SECTION 9 — RECOMMENDED EXPLORATION PROGRAM</h2>
+[Phase 1: Proposed drill holes HTML table. Columns: Hole ID | Latitude | Longitude | Target Depth (m) | Dip | Azimuth | Purpose.
+Use EXACTLY these pre-computed coordinates:
+DH-001 | {dh001_lat:.6f} | {dh001_lng:.6f} | {depth_m:.0f} | -60° | 045° | Primary mineralization test
+DH-002 | {dh002_lat:.6f} | {dh002_lng:.6f} | {depth_m:.0f} | -55° | 315° | Structural offset test
+DH-003 | {dh003_lat:.6f} | {dh003_lng:.6f} | {depth_m:.0f} | -70° | 090° | Depth extension test
+Then a Phase Budget HTML table: Phase | Activity | Timeline | Estimated Cost (USD).]
 
-ECONOMICS
-  CAPEX:           USD {capex:,.0f}
-  OPEX/tonne:      USD {opex_per_t:,.2f}
-  NPV ({discount_rate}%):   USD {npv:,.0f}
-  IRR:             {irr}%
-  Payback:         {payback_yr} years
-  Mine Life:       {mine_life} years
+<h2>SECTION 10 — CONCEPTUAL EXPLORATION TARGET</h2>
+[State: "The conceptual exploration target for the {property_name} is estimated at {target_range}." Then mandatory: "This is conceptual in nature. There is insufficient exploration data to define a Mineral Resource under NI 43-101, JORC 2012, or CIM standards. Drilling and sampling are required before a Resource can be reported." Include sensitivity table: Cut-off Grade | Low Tonnage | High Tonnage | Low Grade | High Grade.]
 
-ENVIRONMENT
-  Sensitivity:     {env_sensitivity}
-  ASM Present:     {asm_presence} ({asm_workers} estimated workers)
-  Water Usage:     {water_usage} m³/day
-  ESIA Status:     {esia_status}
-  Permits:         {permits}
-  Rehab Plan:      {rehab_plan}
-  Social Engagement:{social_eng}
+<h2>SECTION 11 — PATH TO NI 43-101 COMPLIANCE</h2>
+[Table: Stage | Activity | Timeline | Est. Cost (USD) | Deliverable.
+Stage 1: Geochemical Soil Survey & Ground IP | 3 months | $150,000-$300,000 | Drill targets confirmed
+Stage 2: RC/DD Drilling Program | 6-12 months | based on depth | Assay database
+Stage 3: Resource Estimation (CIM) | 3 months | $80,000-$150,000 | 43-101 Inferred Resource
+Stage 4: Prefeasibility & QP Sign-off | 6 months | $500,000+ | Full NI 43-101 compliant report]
 
-ADJACENT PROPERTIES: {adjacent_props}
-OTHER DATA: {other_data}
+<h2>SECTION 12 — CONCLUSION & DRILL RECOMMENDATION</h2>
+[Clear recommendation: DRILL / HOLD / ABANDON based on ECI {eci:.1f}/5.0. Priority rank. Specific next 90-day action items.]
 
-GEOLOGICAL DATABASE CONTEXT:
-{geo_ctx}
-═══════════════════════════════════════════
-
-GENERATE THE COMPLETE FORM 43-101F1 TECHNICAL REPORT — ALL 29 SECTIONS + CERTIFICATE:
-
-<h2>NI 43-101 TECHNICAL REPORT — FORM 43-101F1</h2>
-<p><b>Property:</b> {property_name} &nbsp;|&nbsp; <b>Commodity:</b> {mineral.upper()} &nbsp;|&nbsp; <b>Location:</b> {region}, {country}</p>
-<p><b>Prepared by:</b> {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}</p>
-<p><b>Report Date:</b> {report_date} &nbsp;|&nbsp; <b>Effective Date:</b> {effective_date}</p>
-<hr>
-
-<h2>SECTION 1 — TITLE PAGE</h2>
-[Full formal title page: property name, mineral, jurisdiction, report purpose, issuer (company/individual commissioning the report), QP name and credentials, effective date, report date. Include a formal Notice to Reader.]
-
-<hr>
-<h2>SECTION 2 — TABLE OF CONTENTS</h2>
-[Numbered list linking all 29 sections and the QP Certificate]
-
-<hr>
-<h2>SECTION 3 — SUMMARY</h2>
-[3–4 paragraphs covering: property location and size, exploration history summary, geology and mineralization overview, resource/reserve estimate, economic highlights, and key recommendations. Include a Summary Table of key parameters.]
-
-<hr>
-<h2>SECTION 4 — INTRODUCTION</h2>
-[Purpose of report, terms of reference under NI 43-101, sources of information, site visit details (date: {site_visit_date}), units of measure, currency (USD unless stated), rounding conventions, and cautionary language on forward-looking statements.]
-
-<hr>
-<h2>SECTION 5 — RELIANCE ON OTHER EXPERTS</h2>
-[List any sections relying on specialists (metallurgist, environmental consultant, financial analyst). State their names, qualifications, and the sections they are responsible for. If none, state that {QP_NAME} is solely responsible for all sections.]
-
-<hr>
-<h2>SECTION 6 — PROPERTY DESCRIPTION AND LOCATION</h2>
-[Geographic location with coordinates (Lat {lat}°, Lng {lng}°), country {country}, province/region {region}, area {area_ha} ha. Land tenure table (Licence ID: {license_id}, Holder: {license_holder}, Expiry: {license_expiry}, Status: {mining_rights}). Encumbrances: {encumbrances}. Protected area status: {protected_area}. Royalty obligations. Access and ownership: {land_ownership}. Include a formal Property Location Table.]
-
-<hr>
-<h2>SECTION 7 — ACCESSIBILITY, CLIMATE, LOCAL RESOURCES, INFRASTRUCTURE AND PHYSIOGRAPHY</h2>
-[Terrain description at Elevation {elev}m, Slope {slope}°. Road access: {road_access}. Distance to nearest town: {nearest_town}, to port: {dist_port} km. Climate (wet/dry seasons, rainfall, temperature range). Available infrastructure: power ({power_source}), water ({water_source}). Local labour, materials, and services. Topographic relief. Vegetation and land use.]
-
-<hr>
-<h2>SECTION 8 — HISTORY</h2>
-[Prior ownership and exploration history synthesized from geological database context. Previous companies, government surveys, historical resource estimates and their standards. Prior production (if any). Historical sampling and drilling results. Include a chronological History Table.]
-
-<hr>
-<h2>SECTION 9 — GEOLOGICAL SETTING, MINERALIZATION AND DEPOSIT TYPES</h2>
-[Regional geology of {region}: tectonic setting, stratigraphy, major formations ({geo_formation}). Local geology: lithology ({rock_types}), host rock ({host_rock}), age ({age_formation}). Deposit model: {deposit_model}. Mineralization style ({mineral_type}), alteration ({alteration}). Structural controls ({struct_controls}). Comparable world-class deposits. Metallogenic province context.]
-
-<hr>
-<h2>SECTION 10 — EXPLORATION</h2>
-[All exploration programs undertaken: geological mapping at {mapping_scale}, geophysical surveys ({geophys_type}), geochemical surveys ({geochem_grids}). Exploration phases: {expl_phases}. Methods, grids, spacing, anomaly thresholds. Results summary tables. Significant intersections. Discussion of exploration potential.]
-
-<hr>
-<h2>SECTION 11 — DRILLING</h2>
-[Drill programs: method ({drill_method}), core diameter ({core_diameter}), total metres ({total_metres} m). Drill collar table showing Hole ID, Easting, Northing, Elevation, Depth, Dip, Azimuth, Core Recovery (%). Significant intercepts table: Hole ID, From (m), To (m), Interval (m), Grade. Drill hole location map description. Twin/check holes: {twin_holes}. Core recovery and QA procedures. Generate a realistic drill collar table from available data.]
-
-<hr>
-<h2>SECTION 12 — SAMPLE PREPARATION, ANALYSES AND SECURITY</h2>
-[Sample collection method: {sampling_method}, sample weight: {sample_weight}. Sample preparation procedure. Laboratory: {lab_name}, accreditation. Analytical method: {assay_method}. QAQC protocol: {qaqc_method} — detail blank, standard (CRM), and duplicate insertion rates, acceptance criteria, and failure rates. Chain of custody: {chain_custody}. Security procedures (sealed bags, shipment tracking). Any laboratory audits. QAQC Results Summary Table.]
-
-<hr>
-<h2>SECTION 13 — DATA VERIFICATION</h2>
-[QP site visit (date: {site_visit_date}). Database validation procedures: drill log checks, collar re-survey, assay re-checks. Twin hole comparison ({twin_holes} holes). Third-party audits by {db_auditor}. Any discrepancies found and resolved. Statement of data adequacy for resource estimation.]
-
-<hr>
-<h2>SECTION 14 — MINERAL PROCESSING AND METALLURGICAL TESTING</h2>
-[Metallurgical test programme: {met_test_type}. Sample type and representativeness. Process selection rationale: {proc_method}. Key metallurgical parameters table: Head grade, Recovery {recovery_rate}%, Concentrate grade, Mass pull. Reagent consumption. Tailings characteristics. Scale-up factors. Any deleterious elements. Recommendation for further testwork.]
-
-<hr>
-<h2>SECTION 15 — MINERAL RESOURCE ESTIMATES</h2>
-[Resource estimation compliant with CIM Definition Standards (2014). Classification: {resource_class}. Estimation methodology: {est_method}, block model: {block_model}. Cut-off grade: {cutoff} {grade_unit}. Bulk density: {bulk_density} t/m³. Classification criteria: {class_criteria}.
-<table><tr><th>Category</th><th>Tonnes (Mt)</th><th>Grade ({grade_unit})</th><th>Contained Metal</th></tr>
-[Generate a realistic resource table with Measured / Indicated / Inferred rows; use {tonnage} t and {grade} {grade_unit} as basis for the total Inferred/Indicated figure. Calculate contained metal = tonnage × grade.]
-</table>
-Reasonable prospects for eventual economic extraction statement. Key assumptions and limitations. Comparison with previous estimates.]
-
-<hr>
-<h2>SECTION 16 — MINERAL RESERVE ESTIMATES</h2>
-[Reserve estimation compliant with CIM Definition Standards (2014). Classification: {reserve_class if reserve_class else "Reserves not yet declared — project is at Resource stage"}. Conversion from Mineral Resource: dilution {dilution}%, ore loss {ore_loss}%.
-<table><tr><th>Category</th><th>Tonnes (Mt)</th><th>Grade ({grade_unit})</th><th>Contained Metal</th></tr>
-[Generate Proven / Probable rows using {reserve_tonnage} t and {reserve_grade} {grade_unit} as basis. If reserves = 0, state clearly and explain the development pathway required.]
-</table>
-Modifying factors applied: mining recovery, dilution, cut-off grade. Geotechnical and hydrogeological assumptions.]
-
-<hr>
-<h2>SECTION 17 — MINING METHODS</h2>
-[Selected method: {mining_method}. Rationale for method selection. Mine design parameters: strip ratio {strip_ratio}:1, bench height, slope angles. Production schedule: {prod_rate_tpd} t/day, {mine_life} year mine life. Geotechnical parameters. Mine sequencing and pushback design. Equipment selection. Dilution and recovery assumptions. Mine layout description.]
-
-<hr>
-<h2>SECTION 18 — RECOVERY METHODS</h2>
-[Processing plant design: {proc_method}. Throughput: {prod_rate_tpd} t/day. Metallurgical recovery: {recovery_rate}%. Processing flowsheet description. Reagent types and consumption rates. Tailings management facility (TMF) design and location. Water balance. Power consumption. Product specification (dore bar / concentrate). Plant layout.]
-
-<hr>
-<h2>SECTION 19 — PROJECT INFRASTRUCTURE</h2>
-[Power supply: {power_source}, installed capacity required. Water supply: {water_source}, {water_usage} m³/day. Roads: {road_access}, upgrade requirements. Accommodation camp capacity. Fuel storage. Communications. Tailings facility design. Site drainage. Environmental controls. Distance to port: {dist_port} km. Infrastructure capital cost breakdown.]
-
-<hr>
-<h2>SECTION 20 — MARKET STUDIES AND CONTRACTS</h2>
-[Commodity market analysis: {mineral.upper()} price assumptions USD {metal_price:,.2f}. Long-term price outlook. Demand/supply fundamentals. Offtake agreement status: {offtake}. Smelter/refinery terms: {smelter_terms}. Treatment and refining charges (TC/RC). Marketing strategy. Price sensitivity analysis table. Comparable market transactions.]
-
-<hr>
-<h2>SECTION 21 — ENVIRONMENTAL STUDIES, PERMITTING AND SOCIAL OR COMMUNITY IMPACT</h2>
-[ESIA status: {esia_status}. Environmental baseline data collected. Key environmental risks: sensitivity {env_sensitivity}. ASM presence: {asm_presence} ({asm_workers} estimated artisanal workers). Water usage: {water_usage} m³/day. Permits obtained: {permits}. Permits outstanding. Community engagement programme: {social_eng}. Mine closure and rehabilitation plan: {rehab_plan}. Bonding requirements. Indigenous/community land rights.]
-
-<hr>
-<h2>SECTION 22 — CAPITAL AND OPERATING COSTS</h2>
-[
-<table><tr><th>CAPEX Component</th><th>USD (000s)</th></tr>
-[Generate realistic capex breakdown: Pre-production mining, Process plant, Infrastructure, Indirect costs, Owner's costs, Contingency (15%), working capital — summing to {capex:,.0f}]
-</table>
-<table><tr><th>OPEX Component</th><th>USD/t milled</th></tr>
-[Generate: Mining, Processing, G&A, Royalty — summing to {opex_per_t:.2f}]
-</table>
-Basis of cost estimates: Class {5 if capex == 0 else 3} estimate (±25%). Key assumptions.]
-
-<hr>
-<h2>SECTION 23 — ECONOMIC ANALYSIS</h2>
-[Discounted Cash Flow (DCF) model at {discount_rate}% discount rate.
-<table><tr><th>Parameter</th><th>Value</th></tr>
-<tr><td>Pre-tax NPV ({discount_rate}%)</td><td>USD {npv:,.0f}</td></tr>
-<tr><td>Pre-tax IRR</td><td>{irr}%</td></tr>
-<tr><td>Payback Period</td><td>{payback_yr} years</td></tr>
-<tr><td>Mine Life</td><td>{mine_life} years</td></tr>
-<tr><td>Metal Price Assumption</td><td>USD {metal_price:,.2f}</td></tr>
-<tr><td>Total CAPEX</td><td>USD {capex:,.0f}</td></tr>
-<tr><td>OPEX/tonne</td><td>USD {opex_per_t:,.2f}</td></tr>
-</table>
-Sensitivity analysis table: NPV and IRR sensitivity to ±10%, ±20% changes in metal price, CAPEX, and operating cost. Annual cash flow schedule summary. Tax regime assumptions for {country}. Royalty structure.]
-
-<hr>
-<h2>SECTION 24 — ADJACENT PROPERTIES</h2>
-[Information on neighbouring mineral claims and deposits within 50 km: {adjacent_props if adjacent_props else "Synthesize from regional geological context of "+region+", "+country}. Comparable deposits. Regional exploration results. Caution that results on adjacent properties are not necessarily indicative of results on the subject property.]
-
-<hr>
-<h2>SECTION 25 — OTHER RELEVANT DATA AND INFORMATION</h2>
-[{other_data if other_data else "Any additional geochemical, geophysical, or technical data relevant to the evaluation of the property that has not been covered in the preceding sections. Remote sensing analysis: Elevation "+str(elev)+"m, SAR backscatter "+str(radar)+" dB, slope "+str(slope)+"°. Spectral indices and their geological interpretation."}]
-
-<hr>
-<h2>SECTION 26 — INTERPRETATION AND CONCLUSIONS</h2>
-[Summary of key geological findings. Assessment of deposit potential. Project development status and classification. Comparison with analogous deposits. Key risks and uncertainties. Confidence level of resource estimate. Overall project viability assessment.]
-
-<hr>
-<h2>SECTION 27 — RECOMMENDATIONS</h2>
-[
-<table><tr><th>Phase</th><th>Activity</th><th>Estimated Cost (USD)</th><th>Timeline</th></tr>
-[Generate Phase 1–3 recommendations: e.g., Phase 1 — Infill drilling program; Phase 2 — Prefeasibility study; Phase 3 — Bankable feasibility study. With realistic costs and timelines for {region}.]
-</table>
-Recommended total budget for next work programme. Priority ranking of recommendations. Conditions for advancing to construction decision.]
-
-<hr>
-<h2>SECTION 28 — REFERENCES</h2>
-[Formal bibliography: geological survey reports, academic papers, previous company technical reports, NI 43-101 guidelines (CSA Staff Notice 43-307), CIM Definition Standards 2014, CIM Best Practice Guidelines. List minimum 8–10 references in proper citation format.]
-
-<hr>
-<h2>SECTION 29 — DATE AND SIGNATURE PAGE</h2>
-<p>This Technical Report on the <b>{property_name}</b> has been prepared in accordance with National Instrument 43-101 — <i>Standards of Disclosure for Mineral Projects</i> and Form 43-101F1.</p>
-<p><b>Effective Date of Technical Report:</b> {effective_date}</p>
-<p><b>Report Date:</b> {report_date}</p>
-<p>&nbsp;</p>
-<p>Signed: ___________________________</p>
-<p><b>{QP_NAME}</b><br>{QP_TITLE}<br>{QP_ORGANIZATION}<br>{QP_EMAIL}</p>
-
-<hr>
-<h2>CERTIFICATE OF QUALIFIED PERSON</h2>
-<p>I, <b>{QP_NAME}</b>, as an author of this technical report titled <i>"Technical Report on the {property_name}, {region}, {country}"</i>, do hereby certify that:</p>
-<ol>
-<li>I am currently the {QP_TITLE} of {QP_ORGANIZATION}.</li>
-<li>This technical report was prepared in connection with a mineral project in which I am involved.</li>
-<li>I graduated with a degree in Earth Sciences / Geoscience and have practiced my profession continuously since graduation.</li>
-<li>I have read National Instrument 43-101 and Form 43-101F1, and this technical report has been prepared in compliance therewith.</li>
-<li>I have visited the {property_name} property{(" on "+site_visit_date) if site_visit_date else ""}.</li>
-<li>I am responsible for all sections of this technical report.</li>
-<li>As of the date of this certificate, to the best of my knowledge, information, and belief, the technical report contains all scientific and technical information that is required to be disclosed to make the technical report not misleading.</li>
-</ol>
-<p><b>Date:</b> {report_date}</p>
-<p>Signed: ___________________________</p>
-<p><b>{QP_NAME}</b><br>{QP_TITLE}<br>{QP_ORGANIZATION}</p>
-"""
+<h2>SECTION 13 — QUALIFIED PERSON CERTIFICATE</h2>
+[Full QP certificate for {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}. Includes: I am the author, I have reviewed the technical data, I take responsibility for the preliminary assessment. Date: {report_date}. Signed: _______. Note: this is a pre-drill assessment, not a compliant NI 43-101 resource.]"""
 
     try:
         report_html = _call_ai(prompt)

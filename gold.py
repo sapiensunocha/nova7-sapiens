@@ -90,22 +90,32 @@ except Exception as e:
 
 def get_spatial_db_context(lat, lng, mineral):
     try:
-        # FIX 1: Enforce French language to prevent "Upper Uele" vs "Haut-Uele" mismatches
-        url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&accept-language=fr"
+        # Use English for broad compatibility; French alias only for DRC where DB records use French names
+        url_en = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&accept-language=en"
         headers = {'User-Agent': 'Xeltis-AI-Geologist/1.0'}
-        res = requests.get(url, headers=headers, timeout=5).json()
+        res = requests.get(url_en, headers=headers, timeout=5).json()
         address = res.get('address', {})
-        
+
         region = address.get('state', address.get('province', address.get('region', '')))
-        country = address.get('country', 'République démocratique du Congo')
-        
+        country = address.get('country', '')
+
         if region:
             region = region.replace("Province", "").replace("province", "").strip()
-            
-        # Standardize country name to DRC to match the ingested database records
+
+        # Standardize country name to DRC only for Congo to match ingested DB records
         if "Congo" in country or "démocratique" in country.lower() or "Democratic" in country:
             country = "DRC"
-            
+            # Re-fetch in French for DRC to match French region names in DB
+            try:
+                url_fr = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}&accept-language=fr"
+                res_fr = requests.get(url_fr, headers=headers, timeout=5).json()
+                addr_fr = res_fr.get('address', {})
+                region = addr_fr.get('state', addr_fr.get('province', addr_fr.get('region', region)))
+                if region:
+                    region = region.replace("Province", "").replace("province", "").strip()
+            except Exception:
+                pass
+
         location_string = f"{region}, {country}" if region else country
 
         conn = get_db_connection()

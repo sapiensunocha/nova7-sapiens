@@ -18,7 +18,61 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
 
 SUPABASE_URL = os.getenv('SUPABASE_URL')
 SUPABASE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY')
-GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
+
+# Multi-key Groq fallback pool
+_groq_keys = []
+for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4']:
+    _v = os.getenv(_k)
+    if _v and _v not in _groq_keys:
+        _groq_keys.append(_v)
+GROQ_API_KEY = _groq_keys[0] if _groq_keys else None
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+HF_TOKEN = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
+MAX_PROMPT_CHARS = 18000
+
+def _call_ai_report(prompt: str) -> str:
+    """Multi-provider AI call: Groq (all keys, 70B→8B) → Gemini → HuggingFace."""
+    p = prompt[:MAX_PROMPT_CHARS]
+    # Groq — try each key, 70B first then 8B
+    for gkey in _groq_keys:
+        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
+            try:
+                client = Groq(api_key=gkey)
+                resp = client.chat.completions.create(
+                    messages=[{"role": "system", "content": p}],
+                    model=model, temperature=0.3,
+                )
+                logging.info(f"✅ AI via Groq {model}")
+                return resp.choices[0].message.content
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
+    # Gemini
+    if GEMINI_API_KEY:
+        try:
+            import google.generativeai as genai
+            genai.configure(api_key=GEMINI_API_KEY)
+            m = genai.GenerativeModel("gemini-1.5-flash")
+            resp = m.generate_content(p)
+            logging.info("✅ AI via Gemini")
+            return resp.text
+        except Exception as e:
+            logging.warning(f"⚠️ Gemini failed: {e}")
+    # HuggingFace
+    if HF_TOKEN:
+        for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
+            try:
+                hf_url = f"https://router.huggingface.co/hf-inference/models/{hf_model}/v1/chat/completions"
+                hf_res = requests.post(hf_url,
+                    headers={"Authorization": f"Bearer {HF_TOKEN}", "Content-Type": "application/json"},
+                    json={"model": hf_model, "messages": [{"role": "user", "content": p[:8000]}], "max_tokens": 4000},
+                    timeout=120)
+                if hf_res.status_code == 200:
+                    logging.info(f"✅ AI via HuggingFace {hf_model}")
+                    return hf_res.json()["choices"][0]["message"]["content"]
+                logging.warning(f"⚠️ HF {hf_model}: HTTP {hf_res.status_code}")
+            except Exception as e:
+                logging.warning(f"⚠️ HF {hf_model} failed: {e}")
+    raise RuntimeError("All AI backends exhausted")
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
@@ -173,23 +227,9 @@ def generate_jorc_report():
     """
 
     try:
-        if GROQ_API_KEY:
-            client = Groq(api_key=GROQ_API_KEY)
-            response = client.chat.completions.create(
-                messages=[{"role": "system", "content": prompt}],
-                model="llama-3.3-70b-versatile",
-                temperature=0.3,
-            )
-            report_markdown = response.choices[0].message.content
-        else:
-            raise Exception("No Groq API Key found.")
+        report_markdown = _call_ai_report(prompt)
     except Exception as e:
-        logging.warning(f"⚠️ Groq Failed ({e}). Falling back to Local Ollama...")
-        try:
-            res = requests.post('http://localhost:11434/api/generate', json={"model": "llama3", "prompt": prompt, "stream": False}, timeout=600) 
-            report_markdown = res.json()['response']
-        except Exception as ollama_e:
-            return jsonify({"error": f"AI Generation Failed: {ollama_e}"}), 500
+        return jsonify({"error": f"AI Generation Failed: {e}"}), 500
 
     return jsonify({
         "status": "success",
@@ -578,25 +618,9 @@ GENERATE THE COMPLETE JORC CODE 2012 COMPLIANT REPORT:
 """
 
     try:
-        if GROQ_API_KEY:
-            client = Groq(api_key=GROQ_API_KEY)
-            response = client.chat.completions.create(
-                messages=[{"role": "system", "content": prompt}],
-                model="llama-3.3-70b-versatile",
-                temperature=0.2,
-                max_tokens=8000,
-            )
-            report_html = response.choices[0].message.content
-        else:
-            raise Exception("No Groq API key")
+        report_html = _call_ai_report(prompt)
     except Exception as e:
-        logging.warning(f"⚠️ Groq failed: {e}")
-        try:
-            res = requests.post('http://localhost:11434/api/generate',
-                                json={"model": "llama3", "prompt": prompt, "stream": False}, timeout=600)
-            report_html = res.json()['response']
-        except Exception as ollama_e:
-            return jsonify({"error": f"AI Generation Failed: {ollama_e}"}), 500
+        return jsonify({"error": f"AI Generation Failed: {e}"}), 500
 
     return jsonify({
         "status":            "success",

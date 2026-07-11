@@ -85,24 +85,50 @@ def _geo_ctx(lat, lng, mineral):
 
 
 def _ai(prompt: str) -> str:
-    if GROQ_API_KEY:
+    p = prompt[:18000]
+    _groq_keys = []
+    for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4']:
+        _v = os.getenv(_k)
+        if _v and _v not in _groq_keys:
+            _groq_keys.append(_v)
+    for gkey in _groq_keys:
+        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
+            try:
+                r = Groq(api_key=gkey).chat.completions.create(
+                    messages=[{"role": "system", "content": p}],
+                    model=model, temperature=0.2, max_tokens=3000,
+                )
+                logging.info(f"✅ Dual AI via Groq {model}")
+                return r.choices[0].message.content
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
+    gemini_key = os.getenv('GEMINI_API_KEY')
+    if gemini_key:
         try:
-            r = Groq(api_key=GROQ_API_KEY).chat.completions.create(
-                messages=[{"role": "system", "content": prompt}],
-                model="llama-3.3-70b-versatile",
-                temperature=0.2,
-                max_tokens=8000,
-            )
-            return r.choices[0].message.content
+            import google.generativeai as genai
+            genai.configure(api_key=gemini_key)
+            m = genai.GenerativeModel("gemini-1.5-flash")
+            resp = m.generate_content(p)
+            logging.info("✅ Dual AI via Gemini")
+            return resp.text
         except Exception as e:
-            logging.warning(f"Groq failed: {e}")
-    try:
-        return requests.post(
-            'http://localhost:11434/api/generate',
-            json={"model": "llama3", "prompt": prompt, "stream": False}, timeout=600
-        ).json()['response']
-    except Exception as e:
-        raise RuntimeError(f"All AI backends failed: {e}")
+            logging.warning(f"⚠️ Gemini failed: {e}")
+    hf_token = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
+    if hf_token:
+        for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
+            try:
+                hf_url = f"https://router.huggingface.co/hf-inference/models/{hf_model}/v1/chat/completions"
+                hf_res = requests.post(hf_url,
+                    headers={"Authorization": f"Bearer {hf_token}", "Content-Type": "application/json"},
+                    json={"model": hf_model, "messages": [{"role": "user", "content": p[:8000]}], "max_tokens": 4000},
+                    timeout=120)
+                if hf_res.status_code == 200:
+                    logging.info(f"✅ Dual AI via HuggingFace {hf_model}")
+                    return hf_res.json()["choices"][0]["message"]["content"]
+                logging.warning(f"⚠️ HF {hf_model}: HTTP {hf_res.status_code}")
+            except Exception as e:
+                logging.warning(f"⚠️ HF {hf_model} failed: {e}")
+    raise RuntimeError("All AI backends exhausted")
 
 
 # ── UNIFIED VARIABLE SCHEMA ────────────────────────────────────────────────────
