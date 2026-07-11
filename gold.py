@@ -720,6 +720,310 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         "Value_USD": adjusted_value
     }
 
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SCIENTIFIC SAMPLING ENGINE
+# Produces geoscientifically-grounded field sampling recommendations derived
+# from Sentinel-2 spectral gradients, Sentinel-1 SAR structural azimuths,
+# and SRTM DEM drainage directions.
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _derive_azimuths(lat, lng):
+    """
+    Use Earth Engine to compute three azimuths that control sampling geometry:
+      structural_az  — along-structure direction from Sentinel-1 SAR VV gradient
+      spectral_az    — anomaly elongation from Sentinel-2 Iron+Silica gradient
+      downslope_az   — drainage direction from SRTM DEM gradient
+    Returns dict with three float angles in [0, 360) degrees from North.
+    Falls back to geologically-plausible defaults on any EE failure.
+    """
+    import math
+    defaults = {"structural_az": 45.0, "spectral_az": 315.0, "downslope_az": 180.0}
+    try:
+        pt  = ee.Geometry.Point([lng, lat])
+        aoi = pt.buffer(3000).bounds()      # 3 km buffer for robust gradient
+
+        # ── Sentinel-2: combined spectral anomaly index ───────────────────────
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(aoi)
+              .filterDate('2022-01-01', '2024-12-31')
+              .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 30))
+              .median().clip(aoi))
+        # Iron Oxide (B4/B2) weighted with Silica (B12/B11) — combined alteration proxy
+        spectral_img = (s2.select('B4').divide(s2.select('B2')).multiply(0.6)
+                        .add(s2.select('B12').divide(s2.select('B11')).multiply(0.4)))
+
+        # ── Sentinel-1 SAR VV: structural lineament ───────────────────────────
+        s1 = (ee.ImageCollection("COPERNICUS/S1_GRD")
+              .filterBounds(aoi)
+              .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
+              .filter(ee.Filter.eq('instrumentMode', 'IW'))
+              .select('VV').median().clip(aoi))
+
+        # ── SRTM DEM: drainage direction ──────────────────────────────────────
+        dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
+
+        # Single batched reduceRegion for all 6 gradient components
+        all_grads = (ee.Image.cat([
+            spectral_img.gradient().rename(['sp_x', 'sp_y']),
+            s1.gradient().rename(['sar_x', 'sar_y']),
+            dem.gradient().rename(['dem_x', 'dem_y'])
+        ]).reduceRegion(
+            reducer=ee.Reducer.mean(),
+            geometry=aoi, scale=60, maxPixels=1e9
+        ).getInfo())
+
+        def _az(dx, dy, offset=0):
+            if abs(dx or 0) < 1e-12 and abs(dy or 0) < 1e-12:
+                return None
+            return (math.degrees(math.atan2(dx or 0, dy or 0)) + offset) % 360
+
+        # Gradient ⊥ to feature elongation → add 90° for along-feature azimuth
+        sp_az  = _az(all_grads.get('sp_x'),  all_grads.get('sp_y'),  offset=90)
+        sar_az = _az(all_grads.get('sar_x'), all_grads.get('sar_y'), offset=90)
+        # Downslope = 180° from uphill gradient
+        ds_az  = _az(all_grads.get('dem_x'), all_grads.get('dem_y'), offset=180)
+
+        result = {
+            "structural_az": sar_az if sar_az is not None else defaults["structural_az"],
+            "spectral_az":   sp_az  if sp_az  is not None else defaults["spectral_az"],
+            "downslope_az":  ds_az  if ds_az  is not None else defaults["downslope_az"],
+        }
+        logging.info(f"✅ Sampling azimuths — struct:{result['structural_az']:.0f}° "
+                     f"spectral:{result['spectral_az']:.0f}° downslope:{result['downslope_az']:.0f}°")
+        return result
+
+    except Exception as e:
+        logging.warning(f"⚠️ EE azimuth fallback ({e})")
+        return defaults
+
+
+def _compute_sampling_points(lat, lng, satellite_analysis, target_mineral, deposit_type, region, country):
+    """
+    Generate 7 scientifically-positioned sampling points using:
+      • Sentinel-2 spectral gradient → anomaly elongation azimuth
+      • Sentinel-1 SAR gradient      → structural / shear-zone azimuth
+      • SRTM DEM gradient            → downslope / drainage azimuth
+      • Deposit-model geometry       → sample type, distance, and element suite
+      • Groq LLM                     → per-point field rationale and notes
+    """
+    import math
+
+    indicators  = satellite_analysis.get('Indicators', {})
+    iron        = float(indicators.get('Iron',      0.1))
+    silica      = float(indicators.get('Silica',    0.0))
+    structure   = float(indicators.get('Structure', 0.0))
+    confidence  = float(satellite_analysis.get('Confidence', 0))
+    depth_m     = float(satellite_analysis.get('Depth_Estimate', {}).get('Depth_m', 100))
+    dep         = deposit_type.lower()
+    is_secondary = dep == 'secondary'
+
+    # ── Earth-engine-derived azimuths ─────────────────────────────────────────
+    az = _derive_azimuths(lat, lng)
+    structural_az = az["structural_az"]
+    spectral_az   = az["spectral_az"]
+    downslope_az  = az["downslope_az"]
+    cross_az      = (structural_az + 90) % 360
+
+    # ── Offset helper (azimuth in degrees from N, distance in metres) ─────────
+    def _offset(az_deg, dist_m):
+        r = math.radians(az_deg)
+        dlat = dist_m * math.cos(r) / 111320
+        dlng = dist_m * math.sin(r) / (111320 * math.cos(math.radians(lat)))
+        return round(lat + dlat, 6), round(lng + dlng, 6)
+
+    # ── Adaptive distances driven by spectral signal strength ─────────────────
+    if is_secondary:
+        strike_m  = 250
+        cross_m   = 150
+        stream_m  = 300
+        peak_m    = 120
+    else:
+        strike_m  = int(300 + iron * 200)        # 300–700 m along strike
+        cross_m   = int(180 + silica * 150)      # 180–330 m across strike
+        stream_m  = int(380 + structure * 50)    # 380–880 m downstream
+        peak_m    = int(120 + iron * 100)        # 120–320 m to spectral peak
+
+    # ── Point coordinates ─────────────────────────────────────────────────────
+    p = {
+        "RC01": (lat, lng),
+        "RC02": _offset(structural_az, strike_m),
+        "RC03": _offset((structural_az + 180) % 360, strike_m),
+        "SS01": _offset(cross_az, cross_m),
+        "SD01": _offset(downslope_az, stream_m),
+        "SS02": _offset((cross_az + 180) % 360, cross_m),
+        "SP07": _offset(spectral_az, peak_m),
+    }
+
+    # ── Sample-type definitions by deposit model ──────────────────────────────
+    if is_secondary:
+        hard_type  = "Heavy Mineral Concentrate / Pan Sample"
+        soft_type  = "Active Channel Sediment (-80 mesh)"
+        hard_assay = "Heavy liquid separation + ICP-MS on HMC fraction"
+        soft_assay = "Aqua regia ICP-MS (-80 mesh fraction)"
+        hard_kg, soft_kg = 0.5, 0.25
+        depth_hard, depth_soft = 0.3, 0.1
+    else:
+        hard_type  = "Rock Chip / Channel Sample"
+        soft_type  = "Soil Geochemistry (B-horizon, -80 mesh)"
+        hard_assay = "30 g Fire Assay (Au/Ag) + 48-element ICP-MS (aqua regia)"
+        soft_assay = "Enzyme leach (Au) + aqua regia ICP-MS, B-horizon"
+        hard_kg, soft_kg = 2.0, 0.5
+        depth_hard, depth_soft = 0.5, 0.8
+
+    # ── Element suites per mineral target ─────────────────────────────────────
+    SUITES = {
+        "gold":      ["Au","As","Sb","Bi","Te","W","Mo","Ag","Hg"],
+        "silver":    ["Ag","Au","Pb","Zn","Cu","Sb","As","Cd"],
+        "copper":    ["Cu","Mo","Au","Ag","Pb","Zn","Re","Co"],
+        "platinum":  ["Pt","Pd","Rh","Ru","Os","Ir","Ni","Cu","Cr"],
+        "palladium": ["Pd","Pt","Ni","Cu","Au","Co","Cr"],
+        "lithium":   ["Li","Cs","Rb","Be","Nb","Ta","Sn","F"],
+        "cobalt":    ["Co","Cu","Ni","Mn","Fe","Au","REE"],
+        "nickel":    ["Ni","Co","Cu","Cr","Fe","Mg","PGE"],
+        "iron":      ["Fe","Mn","P","S","SiO2","Al2O3","TiO2","V"],
+        "manganese": ["Mn","Fe","Co","Ni","Cu","Ba","Pb"],
+        "chromium":  ["Cr","Ni","Fe","Co","PGE","Al2O3"],
+        "tungsten":  ["W","Mo","Sn","Cu","Bi","Au","Pb"],
+        "uranium":   ["U","Th","K","V","Mo","Se","Cu"],
+        "diamonds":  ["Cr","Co","Ni","Mg","Ca","Mn","Ti","Zr"],
+        "coltan":    ["Ta","Nb","Sn","W","Li","REE","U","Th"],
+        "default":   ["Fe","Al","Mn","Cu","Zn","Pb","As","Sb"],
+    }
+    target_suite = SUITES.get(target_mineral.lower(), SUITES["default"])
+    bg_suite     = ["Fe","Al","Mn","Cr","Ca","Mg","Ti","SiO2"]
+
+    # ── Priority colour palette ────────────────────────────────────────────────
+    COLORS = {1:"#ef4444", 2:"#f97316", 3:"#eab308",
+              4:"#22c55e", 5:"#3b82f6", 6:"#8b5cf6", 7:"#ec4899"}
+
+    raw_points = [
+        dict(id="RC-01", priority=1, color=COLORS[1],
+             type=hard_type,
+             lat=p["RC01"][0], lng=p["RC01"][1],
+             distance_from_centroid_m=0, azimuth_from_centroid_deg=0,
+             structural_context=(f"Scan centroid — peak MCDA anomaly. "
+                                 f"Iron={iron:.4f} Silica={silica:.4f} Structure={structure:.3f}. "
+                                 f"Highest {confidence:.0f}% confidence zone."),
+             target_depth_m=depth_hard, sample_size_kg=hard_kg,
+             assay_method=hard_assay, expected_elements=target_suite,
+             qaqc="1 blank + 1 CRM per 20 samples. Full field duplicate at RC-01 (≥5% of samples)."),
+
+        dict(id="RC-02", priority=2, color=COLORS[2],
+             type=hard_type,
+             lat=p["RC02"][0], lng=p["RC02"][1],
+             distance_from_centroid_m=strike_m,
+             azimuth_from_centroid_deg=round(structural_az, 1),
+             structural_context=(f"Up-strike extension along SAR structural corridor "
+                                 f"({structural_az:.0f}°). Tests lateral continuity of alteration halo."),
+             target_depth_m=depth_hard, sample_size_kg=hard_kg,
+             assay_method=hard_assay, expected_elements=target_suite,
+             qaqc="1 CRM per 20 samples."),
+
+        dict(id="RC-03", priority=3, color=COLORS[3],
+             type=hard_type,
+             lat=p["RC03"][0], lng=p["RC03"][1],
+             distance_from_centroid_m=strike_m,
+             azimuth_from_centroid_deg=round((structural_az + 180) % 360, 1),
+             structural_context=(f"Down-strike extension ({(structural_az+180)%360:.0f}°) — "
+                                 f"opposite limb of structural corridor. Tests strike length."),
+             target_depth_m=depth_hard, sample_size_kg=hard_kg,
+             assay_method=hard_assay, expected_elements=target_suite,
+             qaqc="1 CRM per 20 samples."),
+
+        dict(id="SS-01", priority=4, color=COLORS[4],
+             type=soft_type,
+             lat=p["SS01"][0], lng=p["SS01"][1],
+             distance_from_centroid_m=cross_m,
+             azimuth_from_centroid_deg=round(cross_az, 1),
+             structural_context=(f"Cross-strike profile ({cross_az:.0f}°) — constrains "
+                                 f"width of mineralised zone. Critical for resource geometry."),
+             target_depth_m=depth_soft, sample_size_kg=soft_kg,
+             assay_method=soft_assay,
+             expected_elements=target_suite[:5] + ["Hg","Tl"],
+             qaqc="1 blank per 10 samples. Sieve to -80 mesh before digest."),
+
+        dict(id="SD-01", priority=5, color=COLORS[5],
+             type="Stream Sediment Sample (-80 mesh)",
+             lat=p["SD01"][0], lng=p["SD01"][1],
+             distance_from_centroid_m=stream_m,
+             azimuth_from_centroid_deg=round(downslope_az, 1),
+             structural_context=(f"Active drainage downstream ({downslope_az:.0f}° DEM-derived). "
+                                 f"Captures integrated transported signal from entire upstream catchment."),
+             target_depth_m=0.1, sample_size_kg=0.25,
+             assay_method="Aqua regia + ICP-MS (-80 mesh fraction, dried, sieved)",
+             expected_elements=target_suite + ["Hg","Se"],
+             qaqc="Field duplicate. Dry at <40°C. Sieve -80 mesh before dispatch."),
+
+        dict(id="SS-02", priority=6, color=COLORS[6],
+             type=soft_type,
+             lat=p["SS02"][0], lng=p["SS02"][1],
+             distance_from_centroid_m=cross_m,
+             azimuth_from_centroid_deg=round((cross_az + 180) % 360, 1),
+             structural_context=(f"Background / footwall control ({(cross_az+180)%360:.0f}°). "
+                                 f"Essential geochemical baseline — validates anomaly significance."),
+             target_depth_m=depth_soft, sample_size_kg=soft_kg,
+             assay_method=soft_assay, expected_elements=bg_suite,
+             qaqc="Treat as reference blank. Same preparation protocol as SS-01."),
+
+        dict(id="SP-07", priority=7, color=COLORS[7],
+             type=hard_type,
+             lat=p["SP07"][0], lng=p["SP07"][1],
+             distance_from_centroid_m=peak_m,
+             azimuth_from_centroid_deg=round(spectral_az, 1),
+             structural_context=(f"Sentinel-2 spectral gradient peak intercept ({spectral_az:.0f}°). "
+                                 f"Maximum Iron+Silica index increase direction — "
+                                 f"highest probability of intact alteration outcrop."),
+             target_depth_m=depth_hard, sample_size_kg=hard_kg,
+             assay_method=hard_assay, expected_elements=target_suite,
+             qaqc="Photograph all outcrops. GPS 3-point average per sample location."),
+    ]
+
+    # ── LLM-generated per-point field rationale ───────────────────────────────
+    point_stubs = [{"id": pt["id"], "type": pt["type"],
+                    "context": pt["structural_context"]} for pt in raw_points]
+    ai_prompt = (
+        f"Senior field exploration geologist. Target: {target_mineral.upper()} ({dep}). "
+        f"Region: {region}, {country}.\n"
+        f"Iron={iron:.4f} Silica={silica:.4f} Structure={structure:.3f} Confidence={confidence:.0f}%\n\n"
+        f"For each sampling point write scientific descriptions. "
+        f"Return ONLY valid JSON (no markdown, no backticks):\n"
+        f'{{"RC-01":{{"rationale":"2-sentence geoscientific reason for this exact location",'
+        f'"field_notes":"specific features to observe on the ground (colour, texture, alteration minerals)",'
+        f'"risk":"1-sentence potential pitfall or bias"}}, '
+        f'"RC-02":{{...}},"RC-03":{{...}},"SS-01":{{...}},"SD-01":{{...}},"SS-02":{{...}},"SP-07":{{...}}}}\n\n'
+        f"Points:\n{json.dumps(point_stubs)}"
+    )
+
+    ai_desc = {}
+    try:
+        if ai_client:
+            resp = ai_client.chat.completions.create(
+                model="llama-3.1-8b-instant",
+                messages=[{"role": "user", "content": ai_prompt}],
+                temperature=0.2, max_tokens=1800
+            )
+            raw = resp.choices[0].message.content.strip()
+            # Strip markdown fences if the model adds them
+            raw = raw.lstrip("```json").lstrip("```").rstrip("```").strip()
+            ai_desc = json.loads(raw)
+    except Exception as e:
+        logging.warning(f"⚠️ Sampling AI rationale fallback: {e}")
+
+    # Merge AI descriptions; fall back gracefully to structural_context
+    for pt in raw_points:
+        desc = ai_desc.get(pt["id"], {})
+        pt["rationale"]   = desc.get("rationale",   pt["structural_context"])
+        pt["field_notes"] = desc.get("field_notes",
+                                     "Look for iron staining (goethite/limonite boxworks), "
+                                     "silicification halos, and quartz-carbonate vein networks.")
+        pt["risk"]        = desc.get("risk",
+                                     "Confirm sample is from in-situ bedrock, not transported "
+                                     "float or laterite cap. Log GPS coordinates and photograph.")
+
+    return raw_points
+
+
 @app.route('/api/analyze', methods=['POST'])
 def analyze_target():
     try:
@@ -792,17 +1096,23 @@ def analyze_target():
         traces.append(f"Tuning Sentinel Sensors specifically for {target_mineral.upper()}...")
         traces.append("Pinpointing exact coordinate hotspot for field teams...")
         traces.append("Calculating JORC Volumetrics & Institutional Project Value...")
+        traces.append("🔬 Computing scientifically-grounded field sampling recommendations...")
+
+        sampling_points = _compute_sampling_points(
+            lat, lng, satellite_analysis, target_mineral, deposit_type, location_name, ""
+        )
 
         return jsonify({
             "location": {"lat": lat, "lng": lng, "name": location_name},
             "primary_mineral": target_mineral,
             "deposit_type": deposit_type,
             "analysis": satellite_analysis,
-            "suggested_target": suggested_target, 
+            "suggested_target": suggested_target,
             "Recovery_Adjusted_Value_USD": project_value,
             "executive_summary": exec_summary,
             "reasoning_trace": traces,
-            "database_context_used": True if "HISTORICAL DATA" in db_context else False
+            "database_context_used": True if "HISTORICAL DATA" in db_context else False,
+            "sampling_points": sampling_points,
         })
         
     except Exception as e:

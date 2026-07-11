@@ -523,18 +523,59 @@ export default function SmartGridMap() {
   }, [mapLayerMode, allResults, targetMineral]);
   useEffect(() => {
     if (!mapRef.current || !window.L) return;
-   
     samplingMarkersRef.current.forEach(m => mapRef.current.removeLayer(m));
     samplingMarkersRef.current = [];
     dynamicSamplingPoints.forEach(pt => {
+        const color  = pt.color  || '#3b82f6';
+        const pri    = pt.priority || '?';
+        const id     = pt.id     || 'S';
         const pinIcon = window.L.divIcon({
-            className: 'sampling-pin',
-            html: `<div style="background-color:#3b82f6; width:24px; height:24px; border-radius:50%; border:3px solid white; box-shadow:0 0 15px #3b82f6; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold;">S</div>`,
-            iconSize: [24,24],
-            iconAnchor: [12,12]
+            className: '',
+            html: `<div style="background:${color};width:32px;height:32px;border-radius:50%;border:3px solid rgba(255,255,255,0.9);box-shadow:0 0 18px ${color}99,0 2px 8px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:900;font-family:monospace;">${pri}</div>`,
+            iconSize: [32,32], iconAnchor: [16,16]
         });
+        const elems = (pt.expected_elements || []).slice(0,8)
+            .map(e => `<span style="background:#1e293b;color:#94a3b8;padding:2px 7px;border-radius:4px;font-size:10px;font-family:monospace;margin:2px;display:inline-block;">${e}</span>`).join('');
+        const popup = `
+<div style="font-family:system-ui,sans-serif;width:310px;color:#f1f5f9;background:#0f172a;border-radius:10px;overflow:hidden;margin:-12px;font-size:12px;">
+  <div style="background:${color};padding:10px 14px;display:flex;align-items:center;gap:10px;">
+    <div style="background:rgba(0,0,0,0.35);width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;flex-shrink:0;">${pri}</div>
+    <div><div style="font-weight:900;font-size:13px;letter-spacing:0.03em;">${id}</div><div style="font-size:10px;opacity:0.88;">${pt.type || 'Sampling Point'}</div></div>
+  </div>
+  <div style="padding:10px 14px;">
+    <div style="color:#64748b;font-size:10px;margin-bottom:6px;">📍 ${pt.distance_from_centroid_m || 0} m · ${pt.azimuth_from_centroid_deg || 0}° from centroid</div>
+    <div style="background:#1e293b;border-radius:6px;padding:8px;margin-bottom:6px;">
+      <div style="color:#f97316;font-size:10px;font-weight:700;margin-bottom:4px;text-transform:uppercase;">🔬 Scientific Rationale</div>
+      <div style="color:#cbd5e1;line-height:1.5;">${pt.rationale || pt.structural_context || ''}</div>
+    </div>
+    <div style="background:#1e293b;border-radius:6px;padding:8px;margin-bottom:6px;">
+      <div style="color:#22c55e;font-size:10px;font-weight:700;margin-bottom:4px;text-transform:uppercase;">👁 Field Observations</div>
+      <div style="color:#cbd5e1;line-height:1.5;">${pt.field_notes || ''}</div>
+    </div>
+    <div style="margin-bottom:6px;">
+      <div style="color:#64748b;font-size:10px;margin-bottom:4px;text-transform:uppercase;">Assay Element Suite</div>
+      <div>${elems}</div>
+    </div>
+    <div style="background:#1e293b;border-radius:6px;padding:8px;margin-bottom:6px;">
+      <div style="color:#64748b;font-size:10px;margin-bottom:2px;text-transform:uppercase;">Assay Method</div>
+      <div style="color:#e2e8f0;">${pt.assay_method || ''}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+      <div style="background:#1e293b;border-radius:6px;padding:8px;">
+        <div style="color:#64748b;font-size:10px;text-transform:uppercase;">Sample Depth</div>
+        <div style="color:#e2e8f0;font-weight:700;">${pt.target_depth_m || 0} m</div>
+      </div>
+      <div style="background:#1e293b;border-radius:6px;padding:8px;">
+        <div style="color:#64748b;font-size:10px;text-transform:uppercase;">Sample Mass</div>
+        <div style="color:#e2e8f0;font-weight:700;">${pt.sample_size_kg || 0} kg</div>
+      </div>
+    </div>
+    ${pt.qaqc ? `<div style="background:#1c1917;border:1px solid ${color}66;border-radius:6px;padding:8px;margin-bottom:6px;"><div style="color:${color};font-size:10px;font-weight:700;margin-bottom:2px;">QA/QC PROTOCOL</div><div style="color:#fed7aa;font-size:10px;">${pt.qaqc}</div></div>` : ''}
+    ${pt.risk ? `<div style="background:#1c1917;border:1px solid #ef444466;border-radius:6px;padding:8px;"><div style="color:#ef4444;font-size:10px;font-weight:700;margin-bottom:2px;">⚠️ RISK / BIAS</div><div style="color:#fca5a5;font-size:10px;">${pt.risk}</div></div>` : ''}
+  </div>
+</div>`;
         const marker = window.L.marker([pt.lat, pt.lng], {icon: pinIcon})
-            .bindPopup(`<strong class="text-blue-600">Sampling Target</strong><br><p class="text-sm mt-1">${pt.reason}</p>`)
+            .bindPopup(popup, {maxWidth: 340, className: 'xeltis-dark-popup'})
             .addTo(mapRef.current);
         samplingMarkersRef.current.push(marker);
     });
@@ -953,13 +994,18 @@ export default function SmartGridMap() {
       markersRef.current = [];
       if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
       setMapLayerMode('topography');
-      let initialSamplingPts = [];
-      tempResults.forEach(r => {
-          initialSamplingPts.push({lat: r.lat + 0.005, lng: r.lng + 0.005, reason: "Zone de contact Lithologique (Faille Est)"});
-          initialSamplingPts.push({lat: r.lat - 0.003, lng: r.lng - 0.004, reason: "Anomalie Géochimique (Pathfinders As/Sb)"});
-          initialSamplingPts.push({lat: r.lat + 0.002, lng: r.lng - 0.006, reason: "Intersection de cisaillement (Shear Zone principale)"});
-      });
-      setDynamicSamplingPoints(initialSamplingPts);
+      // Use scientifically-computed backend sampling points when available
+      const backendSamplingPts = tempResults.flatMap(r => r.data.sampling_points || []);
+      if (backendSamplingPts.length > 0) {
+        setDynamicSamplingPoints(backendSamplingPts);
+      } else {
+        // Minimal fallback if backend didn't return points (e.g. old backend version)
+        const fallbackPts = tempResults.flatMap(r => [
+          { lat: r.lat + 0.003, lng: r.lng + 0.003, id: 'RC-01', priority: 1, color: '#ef4444', type: 'Rock Chip', rationale: 'Primary anomaly centroid.' },
+          { lat: r.lat - 0.003, lng: r.lng - 0.003, id: 'SS-01', priority: 2, color: '#f97316', type: 'Soil Sample', rationale: 'Cross-strike control point.' },
+        ]);
+        setDynamicSamplingPoints(fallbackPts);
+      }
       let heatPoints = [], bounds = window.L.latLngBounds();
       let pendingMarkers = [];
      
@@ -1160,6 +1206,10 @@ export default function SmartGridMap() {
         ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
         .glass-orb { position: fixed; border-radius: 50%; filter: blur(150px); pointer-events: none; z-index: 0; }
         .leaflet-container { z-index: 10 !important; border-radius: 1rem; }
+        .xeltis-dark-popup .leaflet-popup-content-wrapper { background: #0f172a; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 8px 32px rgba(0,0,0,0.6); padding: 0; border-radius: 10px; }
+        .xeltis-dark-popup .leaflet-popup-tip { background: #0f172a; }
+        .xeltis-dark-popup .leaflet-popup-content { margin: 0; width: 310px !important; }
+        .xeltis-dark-popup .leaflet-popup-close-button { color: #94a3b8 !important; top: 8px; right: 8px; }
        
         .typing-cursor::after {
           content: '█';
