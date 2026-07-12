@@ -1083,6 +1083,52 @@ export default function SmartGridMap() {
       } catch(e) { console.warn('Synthesis failed', e); }
     }
 
+    // Persist each scan result to backend DB
+    try {
+      const sbUser = await window.supabaseClient?.auth?.getUser();
+      const userEmail = sbUser?.data?.user?.email || '';
+      const userId    = sbUser?.data?.user?.id    || '';
+      for (const r of tempResults) {
+        const an  = r.data.analysis || {};
+        const re  = r.data.resource_estimate || {};
+        const ind = an.Indicators || {};
+        const dep = an.Depth_Estimate || {};
+        const eci = parseFloat(re.eci || 0);
+        const conf = parseFloat(an.Confidence || 0);
+        const goodDeal = conf >= 70 || eci >= 3.5;
+        const synth = tempResults.length > 1 ? (window._xeltisDistrictData?.synthesis || null) : null;
+        await fetch(`${API_URL}/save_scan`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id:          userId,
+            user_email:       userEmail,
+            lat:              r.lat,
+            lng:              r.lng,
+            location_name:    r.data.location?.name || '',
+            mineral:          targetMineral,
+            deposit_type:     depositType,
+            confidence:       conf,
+            eci:              eci,
+            depth_m:          parseFloat(dep.Depth_m || 0),
+            estimated_tonnes: parseInt(re.tonnage_best_t || dep.Estimated_Tonnes || 0),
+            grade_best:       parseFloat(re.grade_best || 0),
+            grade_unit:       re.grade_unit || 'g/t',
+            value_usd:        parseInt(r.data.Recovery_Adjusted_Value_USD || 0),
+            iron_index:       parseFloat(ind.Iron || 0),
+            silica_index:     parseFloat(ind.Silica || 0),
+            structure_index:  parseFloat(ind.Structure || 0),
+            good_deal:        goodDeal,
+            resource_estimate: re,
+            sampling_points:  r.data.sampling_points || [],
+            executive_summary: r.data.executive_summary || '',
+            synthesis:        synth,
+            site_count:       tempResults.length,
+          })
+        });
+      }
+    } catch(saveErr) { console.warn('Scan save failed:', saveErr); }
+
     if (tempResults.length > 0) {
       markersRef.current.forEach(m => { if (!m._latlng) mapRef.current?.removeLayer(m); });
       if (tempResults.length === 1) {

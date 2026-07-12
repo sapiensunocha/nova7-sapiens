@@ -1510,6 +1510,124 @@ Your task: understand WHY this company submitted these specific locations togeth
         return jsonify({"error": str(e)}), 500
 
 
+@app.route('/api/save_scan', methods=['POST'])
+def save_scan():
+    """Persist a scan result to scan_records table for Dashboard history."""
+    try:
+        d = request.get_json() or {}
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS scan_records (
+                id SERIAL PRIMARY KEY,
+                user_id TEXT,
+                user_email TEXT,
+                lat FLOAT,
+                lng FLOAT,
+                location_name TEXT,
+                mineral TEXT,
+                deposit_type TEXT,
+                confidence FLOAT,
+                eci FLOAT,
+                depth_m FLOAT,
+                estimated_tonnes BIGINT,
+                grade_best FLOAT,
+                grade_unit TEXT,
+                value_usd BIGINT,
+                iron_index FLOAT,
+                silica_index FLOAT,
+                structure_index FLOAT,
+                good_deal BOOLEAN,
+                resource_estimate JSONB,
+                sampling_points JSONB,
+                executive_summary TEXT,
+                synthesis JSONB,
+                site_count INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT NOW()
+            )
+        """)
+        cur.execute("""
+            INSERT INTO scan_records (
+                user_id, user_email, lat, lng, location_name, mineral, deposit_type,
+                confidence, eci, depth_m, estimated_tonnes, grade_best, grade_unit,
+                value_usd, iron_index, silica_index, structure_index, good_deal,
+                resource_estimate, sampling_points, executive_summary, synthesis, site_count
+            ) VALUES (
+                %(user_id)s, %(user_email)s, %(lat)s, %(lng)s, %(location_name)s,
+                %(mineral)s, %(deposit_type)s, %(confidence)s, %(eci)s, %(depth_m)s,
+                %(estimated_tonnes)s, %(grade_best)s, %(grade_unit)s, %(value_usd)s,
+                %(iron_index)s, %(silica_index)s, %(structure_index)s, %(good_deal)s,
+                %(resource_estimate)s, %(sampling_points)s, %(executive_summary)s,
+                %(synthesis)s, %(site_count)s
+            )
+        """, {
+            'user_id':          d.get('user_id', ''),
+            'user_email':       d.get('user_email', ''),
+            'lat':              float(d.get('lat', 0)),
+            'lng':              float(d.get('lng', 0)),
+            'location_name':    d.get('location_name', ''),
+            'mineral':          d.get('mineral', 'gold'),
+            'deposit_type':     d.get('deposit_type', 'primary'),
+            'confidence':       float(d.get('confidence', 0)),
+            'eci':              float(d.get('eci', 0)),
+            'depth_m':          float(d.get('depth_m', 0)),
+            'estimated_tonnes': int(d.get('estimated_tonnes', 0)),
+            'grade_best':       float(d.get('grade_best', 0)),
+            'grade_unit':       d.get('grade_unit', 'g/t'),
+            'value_usd':        int(d.get('value_usd', 0)),
+            'iron_index':       float(d.get('iron_index', 0)),
+            'silica_index':     float(d.get('silica_index', 0)),
+            'structure_index':  float(d.get('structure_index', 0)),
+            'good_deal':        bool(d.get('good_deal', False)),
+            'resource_estimate': json.dumps(d.get('resource_estimate') or {}),
+            'sampling_points':   json.dumps(d.get('sampling_points') or []),
+            'executive_summary': d.get('executive_summary', ''),
+            'synthesis':         json.dumps(d.get('synthesis') or {}),
+            'site_count':        int(d.get('site_count', 1)),
+        })
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({'saved': True})
+    except Exception as e:
+        logging.error(f'save_scan error: {e}')
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/scan_history', methods=['GET'])
+def scan_history():
+    """Return scan history for a user from scan_records table."""
+    try:
+        user_email = request.args.get('email', '')
+        if not user_email:
+            return jsonify([])
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute("""
+            SELECT id, user_email, lat, lng, location_name, mineral, deposit_type,
+                   confidence, eci, depth_m, estimated_tonnes, grade_best, grade_unit,
+                   value_usd, iron_index, silica_index, structure_index, good_deal,
+                   resource_estimate, sampling_points, executive_summary, synthesis,
+                   site_count, created_at
+            FROM scan_records
+            WHERE user_email = %s
+            ORDER BY created_at DESC
+            LIMIT 100
+        """, (user_email,))
+        rows = cur.fetchall()
+        cur.close()
+        conn.close()
+        result = []
+        for r in rows:
+            row = dict(r)
+            row['created_at'] = row['created_at'].isoformat() if row['created_at'] else ''
+            result.append(row)
+        return jsonify(result)
+    except Exception as e:
+        logging.error(f'scan_history error: {e}')
+        return jsonify([])
+
+
 @app.route('/api/extract_file_coords', methods=['POST'])
 def extract_file_coords():
     if 'file' not in request.files:
