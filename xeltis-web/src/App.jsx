@@ -44,6 +44,9 @@ import MiningProjects from './pages/MiningProjects';
 import ProposeProject from './pages/ProposeProject';
 import ProjectDetail from './pages/ProjectDetail';
 
+// Public investor pages (no auth required)
+import PublicScanPage from './pages/PublicScanPage';
+
 // Legal Pages
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
@@ -113,6 +116,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/email-verification" element={<EmailVerification />} />
         <Route path="/confirmation" element={<Confirmation />} />
+        <Route path="/public/scan/:token" element={<PublicScanPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/terms-of-service" element={<TermsOfService />} />
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />

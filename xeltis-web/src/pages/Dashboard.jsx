@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { MapPin, Activity, Clock, Layers, Globe, X, ChevronRight, TrendingUp, Star } from 'lucide-react';
+import { MapPin, Activity, Clock, Layers, Globe, X, ChevronRight, TrendingUp, Star, Filter, Share2, Copy, Check, ExternalLink } from 'lucide-react';
 import Chart from 'chart.js/auto';
 import AppSidebar from '../components/AppSidebar';
 
@@ -18,15 +18,37 @@ const MetricCard = ({ title, icon, value, subtitle, color }) => (
   </div>
 );
 
-// ── Confidence colour helper ─────────────────────────────────────────────────
 const confColor = (v) => v >= 70 ? 'text-green-400' : v >= 45 ? 'text-yellow-400' : 'text-red-400';
 const eciColor  = (v) => v >= 3.5 ? 'text-green-400' : v >= 2.5 ? 'text-yellow-400' : 'text-red-400';
 
-// ── Scan Detail Drawer ───────────────────────────────────────────────────────
-const ScanDrawer = ({ scan, onClose }) => {
+// ── Copy-link mini button ─────────────────────────────────────────────────────
+function CopyLinkButton({ token }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${window.location.origin}/public/scan/${token}`;
+  const doCopy = (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+  return (
+    <button
+      onClick={doCopy}
+      className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-500/20 hover:bg-green-500/30 text-green-400 text-xs font-bold transition-colors border border-green-500/30"
+      title="Copy public link"
+    >
+      {copied ? <><Check size={11} /> Copied!</> : <><Copy size={11} /> Copy Link</>}
+    </button>
+  );
+}
+
+// ── Scan Detail Drawer ────────────────────────────────────────────────────────
+const ScanDrawer = ({ scan, onClose, publishedToken, onPublish, publishing }) => {
   if (!scan) return null;
   const re  = scan.resource_estimate  || {};
   const sp  = scan.sampling_points    || [];
+  const token = publishedToken || scan.public_token;
   const locationLabel = scan.location_name
     ? scan.location_name
     : `${parseFloat(scan.lat).toFixed(4)}, ${parseFloat(scan.lng).toFixed(4)}`;
@@ -39,13 +61,7 @@ const ScanDrawer = ({ scan, onClose }) => {
 
   return (
     <>
-      {/* Dark overlay */}
-      <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40"
-        onClick={onClose}
-      />
-
-      {/* Slide-in drawer */}
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40" onClick={onClose} />
       <div className="fixed top-0 right-0 h-full w-full max-w-[480px] bg-[#0d1117] border-l border-white/10 z-50 overflow-y-auto flex flex-col shadow-2xl">
 
         {/* Header */}
@@ -55,6 +71,9 @@ const ScanDrawer = ({ scan, onClose }) => {
               <span className="text-yellow-400 font-black text-lg capitalize">{scan.mineral}</span>
               <span className="text-gray-500 text-sm">·</span>
               <span className="text-gray-400 text-sm capitalize">{scan.deposit_type}</span>
+              {(scan.published || token) && (
+                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 text-[9px] font-black border border-blue-500/30 uppercase tracking-wider">Published</span>
+              )}
             </div>
             <p className="text-gray-300 text-sm">{locationLabel}</p>
             <p className="text-gray-500 text-xs mt-1">{dateStr}</p>
@@ -64,15 +83,13 @@ const ScanDrawer = ({ scan, onClose }) => {
               ? <span className="px-3 py-1 rounded-full bg-green-500/20 text-green-400 text-xs font-black border border-green-500/40">✓ GOOD DEAL</span>
               : <span className="px-3 py-1 rounded-full bg-red-500/20 text-red-400 text-xs font-black border border-red-500/40">✗ PASS</span>
             }
-            <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
-              <X size={20} />
-            </button>
+            <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={20} /></button>
           </div>
         </div>
 
         <div className="flex-1 p-6 space-y-6">
 
-          {/* Key metrics row */}
+          {/* Key metrics */}
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white/5 rounded-xl p-3 text-center">
               <div className="text-gray-400 text-[10px] uppercase tracking-wider mb-1">Confidence</div>
@@ -88,26 +105,22 @@ const ScanDrawer = ({ scan, onClose }) => {
             </div>
           </div>
 
-          {/* Spectral indices */}
+          {/* Spectral */}
           <div>
             <h4 className="text-gray-400 text-xs uppercase tracking-wider font-bold mb-3">Spectral Indicators</h4>
             {[
-              { label: 'Iron Oxide Index',    value: scan.iron_index,      max: 1 },
-              { label: 'Silicification',      value: scan.silica_index,    max: 1 },
-              { label: 'Structure Complexity', value: scan.structure_index, max: 1 },
-            ].map(({ label, value, max }) => {
-              const pct = Math.min(100, Math.round((parseFloat(value || 0) / max) * 100));
+              { label: 'Iron Oxide Index',     value: scan.iron_index },
+              { label: 'Silicification',        value: scan.silica_index },
+              { label: 'Structure Complexity',  value: scan.structure_index },
+            ].map(({ label, value }) => {
+              const pct = Math.min(100, Math.round(parseFloat(value || 0) * 100));
               return (
                 <div key={label} className="mb-3">
                   <div className="flex justify-between text-xs text-gray-400 mb-1">
-                    <span>{label}</span>
-                    <span>{parseFloat(value || 0).toFixed(3)}</span>
+                    <span>{label}</span><span>{parseFloat(value || 0).toFixed(3)}</span>
                   </div>
                   <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-yellow-400 rounded-full transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
+                    <div className="h-full bg-yellow-400 rounded-full transition-all" style={{ width: `${pct}%` }} />
                   </div>
                 </div>
               );
@@ -142,7 +155,6 @@ const ScanDrawer = ({ scan, onClose }) => {
             </div>
           )}
 
-          {/* Sampling points count */}
           {sp.length > 0 && (
             <div className="flex items-center gap-2">
               <MapPin size={14} className="text-yellow-400" />
@@ -160,6 +172,41 @@ const ScanDrawer = ({ scan, onClose }) => {
               />
             </div>
           )}
+
+          {/* Publish section */}
+          <div className="border border-white/10 rounded-xl p-4">
+            <h4 className="text-gray-300 text-xs uppercase tracking-wider font-bold mb-2 flex items-center gap-2">
+              <Share2 size={12} /> Capital Raising — Public Link
+            </h4>
+            <p className="text-gray-500 text-xs mb-3">Publish this scan to generate a shareable investor page. No login required to view.</p>
+            {token ? (
+              <div className="space-y-2">
+                <div className="bg-white/5 rounded-lg px-3 py-2 text-xs text-blue-300 font-mono truncate">
+                  {window.location.origin}/public/scan/{token}
+                </div>
+                <div className="flex gap-2">
+                  <CopyLinkButton token={token} />
+                  <a
+                    href={`/public/scan/${token}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors border border-white/10"
+                  >
+                    <ExternalLink size={11} /> Preview
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={() => onPublish(scan)}
+                disabled={publishing}
+                className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-bold py-2 rounded-lg transition-colors flex items-center justify-center gap-2"
+              >
+                <Share2 size={14} />
+                {publishing ? 'Publishing…' : 'Publish for Investors'}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Bottom actions */}
@@ -182,23 +229,56 @@ const ScanDrawer = ({ scan, onClose }) => {
   );
 };
 
-// ── Main Dashboard ───────────────────────────────────────────────────────────
+// ── Main Dashboard ─────────────────────────────────────────────────────────────
 export default function Dashboard() {
   const navigate = useNavigate();
   const supabase  = window.supabaseClient;
 
-  const [loading,      setLoading]      = useState(true);
-  const [userProfile,  setUserProfile]  = useState({ name: 'Commandant', email: '' });
-  const [scanHistory,  setScanHistory]  = useState([]);
+  const [loading,       setLoading]       = useState(true);
+  const [userProfile,   setUserProfile]   = useState({ name: 'Commandant', email: '' });
+  const [scanHistory,   setScanHistory]   = useState([]);
   const [usingFallback, setUsingFallback] = useState(false);
-  const [stats,        setStats]        = useState({ totalScans: 0, topMineral: '—', avgConf: 0, lastActive: '—' });
-  const [selectedScan, setSelectedScan] = useState(null);
+  const [stats,         setStats]         = useState({ totalScans: 0, topMineral: '—', avgConf: 0, lastActive: '—' });
+  const [selectedScan,  setSelectedScan]  = useState(null);
 
-  const timelineRef      = useRef(null);
-  const modulesRef       = useRef(null);
-  const chartInstances   = useRef({ timeline: null, modules: null });
+  // Publish state
+  const [publishing,      setPublishing]      = useState(false);
+  const [publishedTokens, setPublishedTokens] = useState({}); // { scanId: token }
 
-  // ── Data load ────────────────────────────────────────────────────────────
+  // Filters
+  const [mineralFilter,  setMineralFilter]  = useState('all');
+  const [goodDealFilter, setGoodDealFilter] = useState('all');
+  const [dateFrom,       setDateFrom]       = useState('');
+  const [dateTo,         setDateTo]         = useState('');
+  const [minConf,        setMinConf]        = useState(0);
+  const [showFilters,    setShowFilters]    = useState(false);
+
+  const timelineRef    = useRef(null);
+  const modulesRef     = useRef(null);
+  const chartInstances = useRef({ timeline: null, modules: null });
+
+  // ── Unique minerals for filter dropdown ──────────────────────────────────
+  const uniqueMinerals = useMemo(() => {
+    const set = new Set(scanHistory.map(h => (h.mineral || 'unknown').toLowerCase()));
+    return Array.from(set).sort();
+  }, [scanHistory]);
+
+  // ── Filtered history ─────────────────────────────────────────────────────
+  const filteredHistory = useMemo(() => {
+    return scanHistory.filter(s => {
+      if (mineralFilter !== 'all' && (s.mineral || 'unknown').toLowerCase() !== mineralFilter) return false;
+      if (goodDealFilter === 'yes' && !s.good_deal) return false;
+      if (goodDealFilter === 'no'  &&  s.good_deal) return false;
+      if (minConf > 0 && parseFloat(s.confidence || 0) < minConf) return false;
+      if (dateFrom && s.created_at && s.created_at < dateFrom) return false;
+      if (dateTo   && s.created_at && s.created_at.slice(0,10) > dateTo) return false;
+      return true;
+    });
+  }, [scanHistory, mineralFilter, goodDealFilter, minConf, dateFrom, dateTo]);
+
+  const filtersActive = mineralFilter !== 'all' || goodDealFilter !== 'all' || minConf > 0 || dateFrom || dateTo;
+
+  // ── Data load ─────────────────────────────────────────────────────────────
   useEffect(() => {
     const load = async () => {
       if (!supabase) return;
@@ -207,7 +287,6 @@ export default function Dashboard() {
 
       const user = session.user;
 
-      // Profile name
       const { data: profile } = await supabase
         .from('profiles')
         .select('full_name')
@@ -216,7 +295,6 @@ export default function Dashboard() {
 
       setUserProfile({ name: profile?.full_name || user.email.split('@')[0], email: user.email });
 
-      // Primary: fetch from scan_records via backend
       let history = [];
       let usedFallback = false;
       try {
@@ -229,7 +307,6 @@ export default function Dashboard() {
         console.warn('scan_history fetch failed, trying fallback', err);
       }
 
-      // Fallback: old Supabase search_history table
       if (history.length === 0) {
         const { data: legacyHistory, error } = await supabase
           .from('search_history')
@@ -244,6 +321,11 @@ export default function Dashboard() {
 
       setScanHistory(history);
       setUsingFallback(usedFallback);
+
+      // Seed publishedTokens from existing published records
+      const tokenMap = {};
+      history.forEach(h => { if (h.public_token) tokenMap[h.id] = h.public_token; });
+      setPublishedTokens(tokenMap);
 
       if (history.length > 0 && !usedFallback) {
         const total    = history.length;
@@ -262,13 +344,12 @@ export default function Dashboard() {
     load();
   }, [navigate, supabase]);
 
-  // ── Charts ───────────────────────────────────────────────────────────────
+  // ── Charts ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (loading || scanHistory.length === 0) return;
     if (chartInstances.current.timeline) chartInstances.current.timeline.destroy();
     if (chartInstances.current.modules)  chartInstances.current.modules.destroy();
 
-    // Timeline — scans per day
     const dates = scanHistory
       .map(h => new Date(h.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }))
       .reverse();
@@ -296,7 +377,6 @@ export default function Dashboard() {
       });
     }
 
-    // Mineral breakdown doughnut
     const mineralCounts = scanHistory.reduce((acc, h) => {
       const m = (h.mineral || 'unknown').toLowerCase();
       acc[m] = (acc[m] || 0) + 1;
@@ -321,7 +401,33 @@ export default function Dashboard() {
     }
   }, [scanHistory, loading]);
 
-  // ── Loading screen ───────────────────────────────────────────────────────
+  // ── Publish handler ───────────────────────────────────────────────────────
+  const handlePublish = async (scan) => {
+    if (!scan.id || publishing) return;
+    setPublishing(true);
+    try {
+      const res = await fetch(`${API_URL}/api/publish_scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scan_id: scan.id, user_email: userProfile.email }),
+      });
+      const data = await res.json();
+      if (data.token) {
+        setPublishedTokens(prev => ({ ...prev, [scan.id]: data.token }));
+        setScanHistory(prev => prev.map(s =>
+          s.id === scan.id ? { ...s, published: true, public_token: data.token } : s
+        ));
+        if (selectedScan && selectedScan.id === scan.id) {
+          setSelectedScan(prev => ({ ...prev, published: true, public_token: data.token }));
+        }
+      }
+    } catch (err) {
+      console.error('publish failed', err);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center text-yellow-400 font-bold">
@@ -333,11 +439,9 @@ export default function Dashboard() {
 
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
 
-  // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="flex min-h-screen bg-black text-white overflow-hidden relative font-sans">
 
-      {/* Ambient orbs */}
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-yellow-600/10 rounded-full blur-[150px] pointer-events-none"></div>
 
@@ -366,12 +470,12 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {/* Stats cards */}
+        {/* Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <MetricCard title="Total Scans"     icon={Activity}    value={stats.totalScans}  subtitle="Recorded in scan_records"   color="text-blue-400"    />
-          <MetricCard title="Top Mineral"     icon={Star}        value={stats.topMineral}  subtitle="Most scanned commodity"     color="text-yellow-400"  />
-          <MetricCard title="Avg Confidence"  icon={TrendingUp}  value={usingFallback ? '—' : `${stats.avgConf}%`} subtitle="MCDA confidence average" color="text-green-400"   />
-          <MetricCard title="Last Active"     icon={Clock}       value={stats.lastActive}  subtitle="Most recent scan"           color="text-gray-300"    />
+          <MetricCard title="Total Scans"    icon={Activity}   value={stats.totalScans}  subtitle="Recorded in scan_records"   color="text-blue-400"   />
+          <MetricCard title="Top Mineral"    icon={Star}       value={stats.topMineral}  subtitle="Most scanned commodity"     color="text-yellow-400" />
+          <MetricCard title="Avg Confidence" icon={TrendingUp} value={usingFallback ? '—' : `${stats.avgConf}%`} subtitle="MCDA confidence average" color="text-green-400"  />
+          <MetricCard title="Last Active"    icon={Clock}      value={stats.lastActive}  subtitle="Most recent scan"           color="text-gray-300"   />
         </div>
 
         {/* Charts */}
@@ -394,10 +498,114 @@ export default function Dashboard() {
 
         {/* Scan History Table */}
         <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-xl mb-12">
-          <h3 className="text-xl font-bold mb-6 text-white flex items-center">
-            <MapPin className="mr-2 text-yellow-400" /> Scan History
-            {scanHistory.length > 0 && <span className="ml-3 text-sm font-normal text-gray-500">{scanHistory.length} record{scanHistory.length !== 1 ? 's' : ''}</span>}
-          </h3>
+          {/* Table header row */}
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
+            <h3 className="text-xl font-bold text-white flex items-center">
+              <MapPin className="mr-2 text-yellow-400" /> Scan History
+              {scanHistory.length > 0 && (
+                <span className="ml-3 text-sm font-normal text-gray-500">
+                  {filteredHistory.length}{filtersActive ? ` of ${scanHistory.length}` : ''} record{filteredHistory.length !== 1 ? 's' : ''}
+                </span>
+              )}
+            </h3>
+            {scanHistory.length > 0 && (
+              <button
+                onClick={() => setShowFilters(f => !f)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-colors border ${
+                  filtersActive
+                    ? 'bg-yellow-400/20 text-yellow-400 border-yellow-400/40'
+                    : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10'
+                }`}
+              >
+                <Filter size={14} />
+                Filters
+                {filtersActive && <span className="w-2 h-2 rounded-full bg-yellow-400 inline-block"></span>}
+              </button>
+            )}
+          </div>
+
+          {/* Filter bar */}
+          {showFilters && scanHistory.length > 0 && (
+            <div className="bg-white/3 border border-white/10 rounded-2xl p-4 mb-5 flex flex-wrap gap-4 items-end">
+              {/* Mineral */}
+              <div className="flex flex-col gap-1">
+                <label className="text-gray-500 text-[10px] uppercase tracking-wider font-bold">Mineral</label>
+                <select
+                  value={mineralFilter}
+                  onChange={e => setMineralFilter(e.target.value)}
+                  className="bg-white/10 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-yellow-400/50 min-w-[120px]"
+                >
+                  <option value="all">All</option>
+                  {uniqueMinerals.map(m => (
+                    <option key={m} value={m} className="bg-[#1a1a2e] text-white capitalize">{m.charAt(0).toUpperCase() + m.slice(1)}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Good Deal */}
+              <div className="flex flex-col gap-1">
+                <label className="text-gray-500 text-[10px] uppercase tracking-wider font-bold">Good Deal</label>
+                <div className="flex rounded-lg overflow-hidden border border-white/10">
+                  {['all','yes','no'].map(v => (
+                    <button
+                      key={v}
+                      onClick={() => setGoodDealFilter(v)}
+                      className={`px-4 py-2 text-sm font-bold transition-colors capitalize ${
+                        goodDealFilter === v
+                          ? v === 'yes' ? 'bg-green-500/30 text-green-400' : v === 'no' ? 'bg-red-500/30 text-red-400' : 'bg-white/20 text-white'
+                          : 'bg-white/5 text-gray-400 hover:bg-white/10'
+                      }`}
+                    >
+                      {v === 'all' ? 'All' : v === 'yes' ? '✓ Yes' : '✗ No'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Min Confidence */}
+              <div className="flex flex-col gap-1">
+                <label className="text-gray-500 text-[10px] uppercase tracking-wider font-bold">Min Confidence: {minConf}%</label>
+                <input
+                  type="range" min={0} max={100} step={5}
+                  value={minConf}
+                  onChange={e => setMinConf(Number(e.target.value))}
+                  className="w-32 accent-yellow-400"
+                />
+              </div>
+
+              {/* Date From */}
+              <div className="flex flex-col gap-1">
+                <label className="text-gray-500 text-[10px] uppercase tracking-wider font-bold">From</label>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={e => setDateFrom(e.target.value)}
+                  className="bg-white/10 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-yellow-400/50 [color-scheme:dark]"
+                />
+              </div>
+
+              {/* Date To */}
+              <div className="flex flex-col gap-1">
+                <label className="text-gray-500 text-[10px] uppercase tracking-wider font-bold">To</label>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={e => setDateTo(e.target.value)}
+                  className="bg-white/10 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-yellow-400/50 [color-scheme:dark]"
+                />
+              </div>
+
+              {/* Clear */}
+              {filtersActive && (
+                <button
+                  onClick={() => { setMineralFilter('all'); setGoodDealFilter('all'); setMinConf(0); setDateFrom(''); setDateTo(''); }}
+                  className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/15 text-gray-400 hover:text-white text-sm font-bold transition-colors border border-white/10 flex items-center gap-2"
+                >
+                  <X size={13} /> Clear
+                </button>
+              )}
+            </div>
+          )}
 
           {scanHistory.length === 0 ? (
             <div className="text-center py-16">
@@ -407,6 +615,15 @@ export default function Dashboard() {
               <Link to="/map" className="inline-flex items-center bg-yellow-400 hover:bg-yellow-300 text-black px-6 py-3 rounded-full font-bold transition-all">
                 <Globe className="mr-2" size={16} /> Open Smart Grid
               </Link>
+            </div>
+          ) : filteredHistory.length === 0 ? (
+            <div className="text-center py-12">
+              <Filter className="mx-auto text-gray-600 mb-3" size={36} />
+              <p className="text-gray-400 text-base mb-1">No records match these filters</p>
+              <button
+                onClick={() => { setMineralFilter('all'); setGoodDealFilter('all'); setMinConf(0); setDateFrom(''); setDateTo(''); }}
+                className="text-yellow-400 text-sm underline mt-2"
+              >Clear filters</button>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -420,13 +637,15 @@ export default function Dashboard() {
                     <th className="pb-4 pr-4">ECI</th>
                     <th className="pb-4 pr-4">Good Deal</th>
                     <th className="pb-4 pr-4">Value USD</th>
-                    <th className="pb-4">View</th>
+                    <th className="pb-4 pr-4">Status</th>
+                    <th className="pb-4">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-gray-200 text-sm">
-                  {scanHistory.map((scan, idx) => {
+                  {filteredHistory.map((scan, idx) => {
                     const conf = parseFloat(scan.confidence || 0);
                     const eci  = parseFloat(scan.eci || 0);
+                    const token = publishedTokens[scan.id] || scan.public_token;
                     const locationLabel = scan.location_name
                       ? scan.location_name
                       : `${parseFloat(scan.lat || 0).toFixed(4)}, ${parseFloat(scan.lng || 0).toFixed(4)}`;
@@ -437,7 +656,7 @@ export default function Dashboard() {
                     return (
                       <tr key={scan.id || idx} className="border-b border-white/5 hover:bg-white/5 transition-colors">
                         <td className="py-4 pl-2 pr-4 text-gray-400 whitespace-nowrap">{dateStr}</td>
-                        <td className="py-4 pr-4 max-w-[160px] truncate font-mono text-xs text-gray-300">{locationLabel}</td>
+                        <td className="py-4 pr-4 max-w-[140px] truncate font-mono text-xs text-gray-300">{locationLabel}</td>
                         <td className="py-4 pr-4">
                           <span className="px-2 py-1 rounded text-[10px] font-black tracking-widest bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 capitalize">
                             {scan.mineral || 'unknown'}
@@ -462,13 +681,34 @@ export default function Dashboard() {
                             : <span className="text-gray-600">—</span>
                           }
                         </td>
+                        <td className="py-4 pr-4">
+                          {token
+                            ? <span className="px-2 py-1 rounded-full bg-blue-500/15 text-blue-400 text-[9px] font-black border border-blue-500/30 whitespace-nowrap">Published</span>
+                            : <span className="text-gray-600 text-[10px]">Private</span>
+                          }
+                        </td>
                         <td className="py-4">
-                          <button
-                            onClick={() => setSelectedScan(scan)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors border border-white/10"
-                          >
-                            View <ChevronRight size={12} />
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => setSelectedScan(scan)}
+                              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors border border-white/10"
+                            >
+                              View <ChevronRight size={12} />
+                            </button>
+                            {token
+                              ? <CopyLinkButton token={token} />
+                              : (
+                                <button
+                                  onClick={() => handlePublish(scan)}
+                                  disabled={publishing}
+                                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 text-xs font-bold transition-colors border border-blue-600/30 disabled:opacity-50 whitespace-nowrap"
+                                  title="Publish for investors"
+                                >
+                                  <Share2 size={11} /> Publish
+                                </button>
+                              )
+                            }
+                          </div>
                         </td>
                       </tr>
                     );
@@ -483,8 +723,15 @@ export default function Dashboard() {
         </div>
       </main>
 
-      {/* Scan detail drawer */}
-      {selectedScan && <ScanDrawer scan={selectedScan} onClose={() => setSelectedScan(null)} />}
+      {selectedScan && (
+        <ScanDrawer
+          scan={selectedScan}
+          onClose={() => setSelectedScan(null)}
+          publishedToken={publishedTokens[selectedScan.id] || selectedScan.public_token}
+          onPublish={handlePublish}
+          publishing={publishing}
+        />
+      )}
     </div>
   );
 }

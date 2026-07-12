@@ -9,6 +9,7 @@ import requests
 import re
 import io
 import base64
+import uuid
 import PyPDF2
 import pandas as pd
 import docx
@@ -1608,7 +1609,9 @@ def scan_history():
                    confidence, eci, depth_m, estimated_tonnes, grade_best, grade_unit,
                    value_usd, iron_index, silica_index, structure_index, good_deal,
                    resource_estimate, sampling_points, executive_summary, synthesis,
-                   site_count, created_at
+                   site_count, created_at,
+                   COALESCE(published, FALSE) AS published,
+                   public_token
             FROM scan_records
             WHERE user_email = %s
             ORDER BY created_at DESC
@@ -1626,6 +1629,80 @@ def scan_history():
     except Exception as e:
         logging.error(f'scan_history error: {e}')
         return jsonify([])
+
+
+@app.route('/api/publish_scan', methods=['POST'])
+def publish_scan():
+    """Mark a scan record as published and return a public shareable token."""
+    try:
+        d = request.get_json() or {}
+        scan_id = d.get('scan_id')
+        user_email = d.get('user_email', '')
+        if not scan_id or not user_email:
+            return jsonify({'error': 'scan_id and user_email required'}), 400
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        # Ensure publish columns exist
+        cur.execute("""
+            ALTER TABLE scan_records
+            ADD COLUMN IF NOT EXISTS published BOOLEAN DEFAULT FALSE
+        """)
+        cur.execute("""
+            ALTER TABLE scan_records
+            ADD COLUMN IF NOT EXISTS public_token TEXT
+        """)
+
+        # Check existing token
+        cur.execute(
+            "SELECT public_token FROM scan_records WHERE id = %s AND user_email = %s",
+            (scan_id, user_email)
+        )
+        row = cur.fetchone()
+        if not row:
+            cur.close(); conn.close()
+            return jsonify({'error': 'Scan not found'}), 404
+
+        token = row[0] if row[0] else str(uuid.uuid4())
+        cur.execute(
+            "UPDATE scan_records SET published = TRUE, public_token = %s WHERE id = %s AND user_email = %s",
+            (token, scan_id, user_email)
+        )
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({'published': True, 'token': token})
+    except Exception as e:
+        logging.error(f'publish_scan error: {e}')
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/public_scan/<token>', methods=['GET'])
+def public_scan(token):
+    """Return published scan data by token — no authentication required."""
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute("""
+            SELECT id, lat, lng, location_name, mineral, deposit_type,
+                   confidence, eci, depth_m, estimated_tonnes, grade_best, grade_unit,
+                   value_usd, iron_index, silica_index, structure_index, good_deal,
+                   resource_estimate, executive_summary, synthesis, site_count, created_at
+            FROM scan_records
+            WHERE public_token = %s AND published = TRUE
+        """, (token,))
+        row = cur.fetchone()
+        cur.close()
+        conn.close()
+        if not row:
+            return jsonify({'error': 'Not found'}), 404
+        data = dict(row)
+        data['created_at'] = data['created_at'].isoformat() if data['created_at'] else ''
+        return jsonify(data)
+    except Exception as e:
+        logging.error(f'public_scan error: {e}')
+        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/extract_file_coords', methods=['POST'])
