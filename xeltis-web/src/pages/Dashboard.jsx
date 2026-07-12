@@ -242,6 +242,7 @@ export default function Dashboard() {
   const [selectedScan,  setSelectedScan]  = useState(null);
 
   // Publish state
+  const [supabaseUserId,  setSupabaseUserId]  = useState(null);
   const [publishing,      setPublishing]      = useState(false);
   const [publishedTokens, setPublishedTokens] = useState({}); // { scanId: token }
 
@@ -294,6 +295,7 @@ export default function Dashboard() {
         .maybeSingle();
 
       setUserProfile({ name: profile?.full_name || user.email.split('@')[0], email: user.email });
+      setSupabaseUserId(user.id);
 
       let history = [];
       let usedFallback = false;
@@ -419,6 +421,32 @@ export default function Dashboard() {
         ));
         if (selectedScan && selectedScan.id === scan.id) {
           setSelectedScan(prev => ({ ...prev, published: true, public_token: data.token }));
+        }
+
+        // Auto-post to Community feed
+        if (supabaseUserId) {
+          try {
+            const locationLabel = scan.location_name
+              || `${parseFloat(scan.lat || 0).toFixed(4)}, ${parseFloat(scan.lng || 0).toFixed(4)}`;
+            const scanPostPayload = JSON.stringify({
+              __scan: true,
+              token: data.token,
+              mineral: scan.mineral || 'unknown',
+              deposit_type: scan.deposit_type || '',
+              confidence: parseFloat(scan.confidence || 0),
+              eci: parseFloat(scan.eci || 0),
+              good_deal: !!scan.good_deal,
+              value_usd: parseInt(scan.value_usd || 0),
+              location: locationLabel,
+            });
+            await supabase.from('community_posts').insert({
+              user_id: supabaseUserId,
+              content: scanPostPayload,
+              location_name: locationLabel,
+            });
+          } catch (communityErr) {
+            console.warn('Community post (non-critical):', communityErr);
+          }
         }
       }
     } catch (err) {
