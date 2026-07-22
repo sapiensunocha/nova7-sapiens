@@ -73,18 +73,28 @@ export async function hashBlock(prevHash, blockType, entityId, dataJson, timesta
  * @returns {Promise<object|null>}
  */
 export async function getLastBlock(supabase) {
-  const { data, error } = await supabase
+  // Try block_number ordering first; fall back to created_at if column is absent
+  let result = await supabase
     .from('blockchain_blocks')
     .select('*')
     .order('block_number', { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (error) {
-    throw new Error(`[blockchain] getLastBlock failed: ${error.message}`);
+  if (result.error && result.error.message?.includes('block_number')) {
+    result = await supabase
+      .from('blockchain_blocks')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
   }
 
-  return data; // null when chain is empty
+  if (result.error) {
+    throw new Error(`[blockchain] getLastBlock failed: ${result.error.message}`);
+  }
+
+  return result.data; // null when chain is empty
 }
 
 // ---------------------------------------------------------------------------

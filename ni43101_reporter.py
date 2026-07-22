@@ -481,9 +481,9 @@ def generate_ni43101_report():
     # ── live data
     region, country, geo_ctx = _geo_context(lat, lng, mineral)
     terrain = _terrain(lat, lng)
-    elev = terrain.get('elevation', 0)
-    slope = terrain.get('slope', 0)
-    radar = terrain.get('radar', 0)
+    elev = float(terrain.get('elevation') or 0)
+    slope = float(terrain.get('slope') or 0)
+    radar = float(terrain.get('radar') or 0)
 
     lang_rule = (
         "Write the ENTIRE report exclusively in ENGLISH."

@@ -189,7 +189,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
       if (mapRef.current && window.L && !jorcMapInstance.current) {
         jorcMapInstance.current = window.L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView([lat, lng], 13);
         
-        window.L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(jorcMapInstance.current);
+        window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }).addTo(jorcMapInstance.current);
         
         // Tenement Bounds
         window.L.rectangle([[lat - 0.02, lng - 0.02], [lat + 0.02, lng + 0.02]], { color: "#eab308", weight: 3, fillOpacity: 0.05, dashArray: "10, 5" }).addTo(jorcMapInstance.current);

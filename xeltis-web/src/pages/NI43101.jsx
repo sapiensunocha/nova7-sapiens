@@ -214,7 +214,7 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
     // Regional satellite map
     if (mapRef.current && window.L && !niMapInstance.current) {
       niMapInstance.current = window.L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView([lat, lng], 13);
-      window.L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(niMapInstance.current);
+      window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }).addTo(niMapInstance.current);
       window.L.rectangle([[lat - 0.02, lng - 0.02], [lat + 0.02, lng + 0.02]], { color: '#ea580c', weight: 3, fillOpacity: 0.05, dashArray: '10, 5' }).addTo(niMapInstance.current);
       window.L.circle([lat, lng], { radius: 1000, color: '#f97316', weight: 1, fill: false, dashArray: '4,4' }).addTo(niMapInstance.current);
       window.L.circle([lat, lng], { radius: 3000, color: '#f97316', weight: 1, fill: false, dashArray: '4,4' }).addTo(niMapInstance.current);
