@@ -448,6 +448,36 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
               <div dangerouslySetInnerHTML={{ __html: wrapTables(block4) }} />
             </div>
 
+            {/* FINANCIAL KPI DASHBOARD */}
+            {reportData?.financial_model && (
+              <div className="bg-[#0c150e] border border-emerald-500/40 rounded-3xl p-8 shadow-2xl mt-8">
+                <h3 style={{color:'#34d399', borderBottomColor:'rgba(52,211,153,0.2)'}} className="border-b pb-3 mt-0 font-black uppercase tracking-wide">Pre-Feasibility Economic Model</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  {[
+                    { label: 'NPV @ 8%', value: `$${(reportData.financial_model.npv_8pct_usd/1e6).toFixed(1)}M`, color: reportData.financial_model.npv_8pct_usd > 0 ? '#34d399' : '#ef4444', sub: 'discounted cash flow' },
+                    { label: 'IRR', value: `${reportData.financial_model.irr_pct}%`, color: reportData.financial_model.irr_pct >= 20 ? '#34d399' : '#f59e0b', sub: '>20% target' },
+                    { label: 'Payback', value: `${reportData.financial_model.payback_years}y`, color: '#60a5fa', sub: 'from production start' },
+                    { label: 'CAPEX', value: `$${(reportData.financial_model.capex_usd/1e6).toFixed(0)}M`, color: '#f59e0b', sub: 'order of magnitude' },
+                    { label: 'Annual Revenue', value: `$${(reportData.financial_model.annual_revenue_usd/1e6).toFixed(1)}M`, color: '#a78bfa', sub: `at $${reportData.financial_model.gold_price_usd?.toLocaleString()}/oz` },
+                    { label: 'Annual Net CF', value: `$${(reportData.financial_model.annual_ncf_usd/1e6).toFixed(1)}M`, color: '#34d399', sub: 'after tax & royalty' },
+                    { label: 'AISC/oz', value: `$${reportData.financial_model.aisc_per_oz?.toLocaleString()}`, color: '#94a3b8', sub: 'all-in sustaining' },
+                    { label: 'Mine Life', value: `${reportData.financial_model.mine_life_years}y`, color: '#60a5fa', sub: 'at 2,500 tpd' },
+                    { label: 'Total Revenue', value: `$${(reportData.financial_model.total_revenue_usd/1e9).toFixed(2)}B`, color: '#a78bfa', sub: 'life-of-mine' },
+                    { label: 'Total Au', value: `${(reportData.financial_model.total_oz/1000).toFixed(0)}k oz`, color: '#fbbf24', sub: 'life-of-mine' },
+                    { label: 'Au Price', value: `$${reportData.financial_model.gold_price_usd?.toLocaleString()}/oz`, color: '#fbbf24', sub: 'July 2026 spot' },
+                    { label: 'Annual Production', value: `${reportData.financial_model.annual_oz?.toLocaleString()} oz`, color: '#60a5fa', sub: 'at 88% recovery' },
+                  ].map((kpi, i) => (
+                    <div key={i} className="bg-black/50 rounded-xl p-4 text-center border border-white/5">
+                      <div className="text-[9px] uppercase tracking-widest text-gray-500 mb-1">{kpi.label}</div>
+                      <div className="text-lg font-black" style={{color: kpi.color}}>{kpi.value}</div>
+                      <div className="text-[9px] text-gray-600 mt-1">{kpi.sub}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-600">⚠️ AACE Class 5 estimate (±50% accuracy). Pre-drill conceptual. Not a NI 43-101 compliant economic analysis.</p>
+              </div>
+            )}
+
             {/* QP Signature Block */}
             <div className="mt-16 pt-12 border-t border-orange-500/20 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-10">
               <div className="flex items-center gap-6">

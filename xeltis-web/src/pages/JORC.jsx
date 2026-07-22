@@ -259,7 +259,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
   const block1_ExecLoc = parts[0] || "";
   const block2_RemoteSources = parts[1] || "";
   const block3_GeologyStruct = parts[2] || "";
-  const block4_DetailedTables = parts.slice(3).join('<hr>') || "";
+  const block4 = parts[3] || "";
+  const block5 = parts[4] || "";
+  const block6 = parts.slice(5).join('<hr>') || "";
 
   return (
     <div className="fixed inset-0 z-[9999] bg-[#0b0f19] overflow-y-auto font-sans text-white custom-scrollbar">
@@ -481,8 +483,47 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
 
             {/* FULL DETAILED TABLES (Proxy Data, Drill Holes, Resource block, ESG) */}
             <div className="bg-[#111827] border border-white/10 rounded-3xl p-10 shadow-2xl">
-              <div dangerouslySetInnerHTML={{ __html: block4_DetailedTables.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              <div dangerouslySetInnerHTML={{ __html: block4.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
             </div>
+
+            {/* FINANCIAL KPI DASHBOARD */}
+            {reportData?.financial_model && (
+              <div className="bg-[#111827] border border-emerald-500/30 rounded-3xl p-8 shadow-2xl">
+                <h3 className="text-emerald-400 border-b border-emerald-500/20 pb-3 mt-0" style={{color:'#34d399'}}>Pre-Feasibility Financial Overview</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  {[
+                    { label: 'NPV @ 8%', value: `$${(reportData.financial_model.npv_8pct_usd/1e6).toFixed(1)}M`, color: reportData.financial_model.npv_8pct_usd > 0 ? '#34d399' : '#ef4444' },
+                    { label: 'IRR', value: `${reportData.financial_model.irr_pct}%`, color: reportData.financial_model.irr_pct >= 20 ? '#34d399' : '#f59e0b' },
+                    { label: 'Payback', value: `${reportData.financial_model.payback_years}y`, color: '#60a5fa' },
+                    { label: 'CAPEX', value: `$${(reportData.financial_model.capex_usd/1e6).toFixed(0)}M`, color: '#f59e0b' },
+                    { label: 'Annual Revenue', value: `$${(reportData.financial_model.annual_revenue_usd/1e6).toFixed(1)}M`, color: '#a78bfa' },
+                    { label: 'Annual NCF', value: `$${(reportData.financial_model.annual_ncf_usd/1e6).toFixed(1)}M`, color: '#34d399' },
+                    { label: 'AISC/oz', value: `$${reportData.financial_model.aisc_per_oz}`, color: '#94a3b8' },
+                    { label: 'Mine Life', value: `${reportData.financial_model.mine_life_years}y`, color: '#60a5fa' },
+                  ].map((kpi, i) => (
+                    <div key={i} className="bg-black/40 rounded-xl p-4 text-center border border-white/5">
+                      <div className="text-[10px] uppercase tracking-widest text-gray-500 mb-1">{kpi.label}</div>
+                      <div className="text-xl font-black" style={{color: kpi.color}}>{kpi.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-600 mt-2">⚠️ Class 5 (±50%) order-of-magnitude estimate. Based on {reportData.financial_model.annual_oz?.toLocaleString()} oz/yr at ${reportData.financial_model.gold_price_usd?.toLocaleString()}/oz. Not a feasibility study.</p>
+              </div>
+            )}
+
+            {/* BLOCK 5: Metallurgy, Mining, Infrastructure, Market */}
+            {block5 && (
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-10 shadow-2xl">
+                <div dangerouslySetInnerHTML={{ __html: block5.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+            )}
+
+            {/* BLOCK 6: Financial Model, Sensitivity, Investment Highlights */}
+            {block6 && (
+              <div className="bg-[#111827] border border-emerald-500/20 rounded-3xl p-10 shadow-2xl">
+                <div dangerouslySetInnerHTML={{ __html: block6.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+            )}
 
             {/* 12. COMPETENT PERSON SIGNATURE BLOCK */}
             <div className="mt-16 pt-12 border-t border-white/10 flex flex-col lg:flex-row justify-between items-start lg:items-center page-break-inside-avoid gap-10">

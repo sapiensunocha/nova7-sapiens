@@ -485,6 +485,43 @@ def generate_ni43101_report():
     slope = float(terrain.get('slope') or 0)
     radar = float(terrain.get('radar') or 0)
 
+    # ── PRE-FEASIBILITY FINANCIAL MODEL ──────────────────────────────────────────
+    _gp      = metal_price or 3300.0
+    _rec     = recovery_rate / 100 if recovery_rate > 1 else (recovery_rate or 0.88)
+    _tpd     = prod_rate_tpd or 2500.0
+    _opex_t  = opex_per_t or 32.0
+    _royalty = 0.05
+    _cit     = 0.35
+    _disc    = discount_rate / 100 if discount_rate > 1 else (discount_rate or 0.08)
+
+    _g_best  = re_grade_best or grade or 2.0
+    _t_best  = re_tonnage_best or tonnage or est_tonnes or 1_000_000
+    _mine_life_f = mine_life or max(round(_t_best / (_tpd * 365)), 5)
+
+    _annual_t   = _tpd * 365
+    _annual_oz  = _annual_t * _g_best / 31.1035 * _rec
+    _annual_rev = _annual_oz * _gp
+    _annual_oc  = _annual_t * _opex_t
+    _annual_roy = _annual_rev * _royalty
+    _ebitda_f   = _annual_rev - _annual_oc - _annual_roy
+    _annual_tax = max(_ebitda_f * _cit, 0)
+    _annual_ncf = _ebitda_f - _annual_tax
+
+    _cap_total = capex or max(_t_best * 12, 80_000_000)
+    _cap_mine  = round(_cap_total * 0.20)
+    _cap_proc  = round(_cap_total * 0.35)
+    _cap_infra = round(_cap_total * 0.25)
+    _cap_sust  = round(_cap_total * 0.10)
+    _cap_cont  = round(_cap_total * 0.10)
+
+    _npv_f    = sum(_annual_ncf / (1 + _disc)**yr for yr in range(1, int(_mine_life_f) + 1)) - _cap_total
+    _irr_f    = round((_annual_ncf / _cap_total) * 100, 1) if _cap_total > 0 else 0
+    _pb_f     = round(_cap_total / _annual_ncf, 1) if _annual_ncf > 0 else 99
+    _aisc_f   = (_annual_oc + _annual_roy) / max(_annual_oz, 1)
+    _ann_f    = sum(1 / (1 + _disc)**yr for yr in range(1, int(_mine_life_f) + 1))
+    _total_rev_f = _annual_rev * _mine_life_f
+    _total_oz_f  = _annual_oz * _mine_life_f
+
     lang_rule = (
         "Write the ENTIRE report exclusively in ENGLISH."
         if lang == "en" else
@@ -599,7 +636,81 @@ Stage 4: Prefeasibility & QP Sign-off | 6 months | $500,000+ | Full NI 43-101 co
 [Clear recommendation: DRILL / HOLD / ABANDON based on ECI {eci:.1f}/5.0. Priority rank. Specific next 90-day action items.]
 
 <h2>SECTION 13 — QUALIFIED PERSON CERTIFICATE</h2>
-[Full QP certificate for {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}. Includes: I am the author, I have reviewed the technical data, I take responsibility for the preliminary assessment. Date: {report_date}. Signed: _______. Note: this is a pre-drill assessment, not a compliant NI 43-101 resource.]"""
+[Full QP certificate for {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}. Includes: I am the author, I have reviewed the technical data, I take responsibility for the preliminary assessment. Date: {report_date}. Signed: _______. Note: this is a pre-drill assessment, not a compliant NI 43-101 resource.]
+
+<h2>SECTION 14 — METALLURGY & PROCESSING</h2>
+[2 paragraphs. Recommended circuit: CIL (Carbon-in-Leach) for {mineral} at {region}. Recovery rate assumed: {_rec*100:.0f}%. Gravity pre-concentration where appropriate. Mention cyanide consumption, lime requirements, tailings management. Reference real metallurgical performance from comparable {region} deposits. No generic text — cite specific analogs.]
+
+<h2>SECTION 15 — INFRASTRUCTURE ASSESSMENT</h2>
+[HTML table: Infrastructure Item | Current Status | Required Upgrade | CAPEX Contribution (USD). Items: Road Access, Power Supply, Water, Processing Water, Tailings Storage Facility, Accommodation Camp, Airstrip/Logistics, Communications. Be specific to {region}, {country}.]
+
+<h2>SECTION 16 — MARKET STUDIES & COMMODITY PRICING</h2>
+[Current {mineral} price: USD {_gp:,.0f}/oz (July 2026). 5-year price trend analysis. Analyst consensus 12-month target. Supply/demand drivers. Refinery off-take terms (doré bar). Ghana royalty {_royalty*100:.0f}%, CIT {_cit*100:.0f}%.]
+
+<h2>SECTION 17 — CAPITAL COST ESTIMATE (ORDER OF MAGNITUDE)</h2>
+[Classify as Class 5 (±50%) order-of-magnitude estimate. HTML table with exactly this data — do not alter the numbers:
+CAPEX Item | USD | %
+Mine Development | {_cap_mine:,} | 20%
+Processing Plant (CIL {int(_tpd):,} tpd) | {_cap_proc:,} | 35%
+Infrastructure & Utilities | {_cap_infra:,} | 25%
+Sustaining Capital | {_cap_sust:,} | 10%
+Contingency | {_cap_cont:,} | 10%
+TOTAL | {int(_cap_total):,} | 100%
+State basis: AACE Class 5, ±50% accuracy. Scope: {int(_tpd):,} tpd CIL plant, {int(_mine_life_f)}-year mine life.]
+
+<h2>SECTION 18 — OPERATING COST ESTIMATE</h2>
+[HTML table with columns: Cost Centre | Unit Cost | Annual Cost (USD) | % of OPEX.
+Mining: USD {round(_opex_t*0.45):.0f}/t | {int(_annual_oc*0.45):,} | 45%
+Processing (CIL): USD {round(_opex_t*0.35):.0f}/t | {int(_annual_oc*0.35):,} | 35%
+G&A: USD {round(_opex_t*0.10):.0f}/t | {int(_annual_oc*0.10):,} | 10%
+Refining & Transport: USD {round(_opex_t*0.10):.0f}/t | {int(_annual_oc*0.10):,} | 10%
+TOTAL OPEX: USD {_opex_t:.0f}/t | {int(_annual_oc):,} | 100%
+AISC (All-In Sustaining Cost): USD {int(_aisc_f):,}/oz.]
+
+<h2>SECTION 19 — ECONOMIC ANALYSIS (PRE-FEASIBILITY CLASS)</h2>
+<p><b>Model: {int(_tpd):,} tpd | {int(_mine_life_f)}-year life | {_g_best:.2f} g/t | {_rec*100:.0f}% recovery | USD {_gp:,.0f}/oz</b></p>
+
+[HTML table — use EXACTLY these values:
+Annual Metric | Value
+Annual Ore Processed | {_annual_t:,.0f} t
+Annual Au Production | {int(_annual_oz):,} troy oz
+Annual Revenue | USD {int(_annual_rev):,}
+Annual OPEX | USD {int(_annual_oc):,}
+Royalty (5%) | USD {int(_annual_roy):,}
+EBITDA | USD {int(_ebitda_f):,}
+Income Tax (35%) | USD {int(_annual_tax):,}
+Annual Net Cash Flow | USD {int(_annual_ncf):,}
+]
+
+[Investment KPI table — use EXACTLY these values:
+KPI | This Project | Industry Benchmark
+NPV at {_disc*100:.0f}% | USD {int(_npv_f):,} | > USD 0 required
+IRR | {_irr_f:.1f}% | > 20% (acceptable)
+Payback Period | {_pb_f:.1f} years | < 4 years preferred
+AISC | USD {int(_aisc_f):,}/oz | < USD 1,400/oz (competitive)
+Mine Life | {int(_mine_life_f)} years | 8–15 years typical
+Total Revenue (life-of-mine) | USD {int(_total_rev_f):,} | —
+Total Au Production | {int(_total_oz_f):,} oz | —
+]
+
+<h2>SECTION 20 — SENSITIVITY ANALYSIS</h2>
+[Sensitivity to gold price. Show HTML table: Gold Price (USD/oz) | Annual Revenue | NPV at 8% | Decision.
+Compute NPV ≈ (annual_ncf_at_price × annuity_factor) − capex.
+annuity_factor = {_ann_f:.2f}.
+Use prices: $2,000 | $2,500 | $2,800 | $3,000 | $3,300 (base) | $3,600 | $4,000.
+For each price: revenue = price × {int(_annual_oz):,} oz, ncf = (revenue × 0.60), npv = ncf × {_ann_f:.2f} − {int(_cap_total):,}.
+Mark Go if NPV > 0, No-Go if NPV < 0. Also show grade sensitivity at base gold price: grades 0.8, 1.2, 1.5, 2.0 (base), 2.5, 3.0 g/t.]
+
+<h2>SECTION 21 — INVESTMENT DECISION SUMMARY</h2>
+[Clear recommendation paragraph based on ECI {eci:.1f}/5.0, NPV {int(_npv_f):,}, IRR {_irr_f:.1f}%.
+Investment Highlights bullet list:
+• In-situ resource value (best case): USD {int(_total_rev_f * 0.7):,} (conceptual)
+• Jurisdiction: Ghana — MINCOM licensing, stable mining code, 100% profit repatriation
+• Entry stage: Exploration — lowest-cost entry point
+• Time to resource definition: 18 months from drilling start
+• Exit options: JV with major miner, private placement, TSX-V or ASX listing
+• Key risk: Undrilled — all figures are conceptual class 5 estimates
+Investor Warning: Do not make investment decisions solely on this pre-drill assessment.]"""
 
     try:
         report_html = _call_ai(prompt)
@@ -607,23 +718,37 @@ Stage 4: Prefeasibility & QP Sign-off | 6 months | $500,000+ | Full NI 43-101 co
         return jsonify({"error": str(exc)}), 500
 
     return jsonify({
-        "status":          "success",
-        "standard":        "NI 43-101 Form 43-101F1",
+        "status":           "success",
+        "standard":         "NI 43-101 Form 43-101F1",
         "qualified_person": QP_NAME,
-        "organization":    QP_ORGANIZATION,
-        "report_date":     report_date,
-        "effective_date":  effective_date,
-        "property":        property_name,
-        "location":        {"lat": lat, "lng": lng, "region": region, "country": country},
-        "ni43101_html":    report_html,
+        "organization":     QP_ORGANIZATION,
+        "report_date":      report_date,
+        "effective_date":   effective_date,
+        "property":         property_name,
+        "location":         {"lat": lat, "lng": lng, "region": region, "country": country},
+        "ni43101_html":     report_html,
+        "financial_model": {
+            "gold_price_usd":     _gp,
+            "annual_oz":          int(_annual_oz),
+            "annual_revenue_usd": int(_annual_rev),
+            "annual_ncf_usd":     int(_annual_ncf),
+            "capex_usd":          int(_cap_total),
+            "npv_8pct_usd":       int(_npv_f),
+            "irr_pct":            _irr_f,
+            "payback_years":      _pb_f,
+            "mine_life_years":    int(_mine_life_f),
+            "aisc_per_oz":        int(_aisc_f),
+            "total_revenue_usd":  int(_total_rev_f),
+            "total_oz":           int(_total_oz_f),
+        },
         "metadata": {
-            "mineral":         mineral,
-            "resource_class":  resource_class,
-            "tonnage":         tonnage,
-            "grade":           grade,
-            "grade_unit":      grade_unit,
-            "npv_usd":         npv,
-            "irr_pct":         irr,
-            "capex_usd":       capex,
+            "mineral":        mineral,
+            "resource_class": resource_class,
+            "tonnage":        tonnage,
+            "grade":          grade,
+            "grade_unit":     grade_unit,
+            "npv_usd":        _npv_f,
+            "irr_pct":        _irr_f,
+            "capex_usd":      _cap_total,
         },
     })
