@@ -892,38 +892,81 @@ export default function SmartGridMap() {
       const newConc = { name: data.name, features: data.features, color, totalArea: data.total_area_sqkm, crs: data.crs, status: 'pending' };
       setShpConcessions(prev => [...prev, newConc]);
 
-      // Draw polygons on map
+      // Draw concession polygons on map
       if (mapRef.current && window.L) {
         if (!shpLayerRef.current) {
           shpLayerRef.current = window.L.featureGroup().addTo(mapRef.current);
         }
+
+        // For multi-area concessions draw a dashed envelope first (drawn below polygons)
+        if (data.features.length > 1 && data.overall_bbox) {
+          const bb = data.overall_bbox; // [xmin_lng, ymin_lat, xmax_lng, ymax_lat]
+          window.L.rectangle([[bb[1], bb[0]], [bb[3], bb[2]]], {
+            color, weight: 2, dashArray: '8 5', fillOpacity: 0.04, opacity: 0.55, interactive: false,
+          }).addTo(shpLayerRef.current);
+        }
+
         data.features.forEach((feat, fi) => {
-          const polyLayer = window.L.polygon(feat.all_rings || [feat.latlngs], {
-            color, weight: 3, fillColor: color, fillOpacity: 0.18,
+          const rings = feat.all_rings || [feat.latlngs];
+
+          // Glow halo — wide soft white halo behind the polygon
+          window.L.polygon(rings, {
+            color: '#ffffff', weight: 12, fillOpacity: 0, opacity: 0.12, interactive: false,
+          }).addTo(shpLayerRef.current);
+
+          // Main filled polygon
+          const polyLayer = window.L.polygon(rings, {
+            color, weight: 4, fillColor: color, fillOpacity: 0.28, opacity: 1,
           });
           polyLayer.bindTooltip(
             `<div style="font-family:monospace;font-size:12px;background:#0f172a;color:#f1f5f9;padding:8px 12px;border-radius:8px;border-left:3px solid ${color};">
               <div style="font-weight:900;font-size:13px;">${data.name}</div>
-              ${data.features.length > 1 ? `<div style="color:${color};font-size:11px;">${feat.name}</div>` : ''}
-              <div style="margin-top:4px;color:#94a3b8;">📐 ${feat.area_sqkm} km²</div>
-              <div style="color:#94a3b8;">📍 ${feat.centroid_lat.toFixed(4)}°, ${feat.centroid_lng.toFixed(4)}°</div>
+              ${data.features.length > 1 ? `<div style="color:${color};font-size:11px;margin-top:2px;">${feat.name}</div>` : ''}
+              <div style="margin-top:4px;color:#94a3b8;">📐 ${feat.area_sqkm} km² · ${feat.latlngs.length} boundary points</div>
+              <div style="color:#94a3b8;">📍 ${feat.centroid_lat.toFixed(5)}°, ${feat.centroid_lng.toFixed(5)}°</div>
             </div>`,
             { sticky: true, opacity: 1 }
           );
           polyLayer.addTo(shpLayerRef.current);
 
-          // Label marker at centroid
-          const labelIcon = window.L.divIcon({
-            className: '',
-            html: `<div style="background:${color};color:#fff;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:900;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.3);">${data.features.length > 1 ? feat.name : data.name}</div>`,
-            iconAnchor: [0, 0],
-          });
-          window.L.marker([feat.centroid_lat, feat.centroid_lng], { icon: labelIcon }).addTo(shpLayerRef.current);
+          // Vertex dots along the outer boundary ring (max 60 evenly spaced)
+          const outerRing = feat.latlngs;
+          const step = Math.max(1, Math.floor(outerRing.length / 60));
+          for (let vi = 0; vi < outerRing.length; vi += step) {
+            const [lat, lng] = outerRing[vi];
+            window.L.circleMarker([lat, lng], {
+              radius: 3, color: '#ffffff', fillColor: color, fillOpacity: 1,
+              weight: 1.5, interactive: false,
+            }).addTo(shpLayerRef.current);
+          }
+
+          // Area label badge at centroid
+          const isMulti = data.features.length > 1;
+          const labelHtml = isMulti
+            ? `<div style="background:${color};color:#fff;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:900;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.35);">${feat.name}</div>`
+            : `<div style="background:${color};color:#fff;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:900;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.35);">${data.name}</div>`;
+          window.L.marker([feat.centroid_lat, feat.centroid_lng], {
+            icon: window.L.divIcon({ className: '', html: labelHtml, iconAnchor: [0, 0] }),
+            interactive: false,
+          }).addTo(shpLayerRef.current);
         });
 
-        // Fly to overall bbox [xmin, ymin, xmax, ymax]
+        // For multi-area: add one master label at bbox center
+        if (data.features.length > 1 && data.overall_bbox) {
+          const bb = data.overall_bbox;
+          const cLat = (bb[1] + bb[3]) / 2;
+          const cLng = (bb[0] + bb[2]) / 2;
+          const masterIcon = window.L.divIcon({
+            className: '',
+            html: `<div style="background:rgba(0,0,0,0.75);color:${color};padding:4px 12px;border-radius:8px;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,0.8);border:2px solid ${color};letter-spacing:0.04em;">${data.name.toUpperCase()}</div>`,
+            iconAnchor: [0, 0],
+          });
+          window.L.marker([cLat, cLng], { icon: masterIcon, interactive: false }).addTo(shpLayerRef.current);
+        }
+
+        // Fly to overall bbox
         const bb = data.overall_bbox;
-        mapRef.current.fitBounds([[bb[1], bb[0]], [bb[3], bb[2]]], { padding: [40, 40] });
+        mapRef.current.fitBounds([[bb[1], bb[0]], [bb[3], bb[2]]], { padding: [60, 60] });
       }
 
       // Add centroids to task queue
