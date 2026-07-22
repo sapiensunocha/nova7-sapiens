@@ -26,7 +26,22 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
     const el = reportPageRef.current;
     if (!el || !window.html2canvas) return;
     setPdfLoading(true);
+
+    // Inject temporary styles so tables expand fully (no overflow clipping) during capture
+    const pdfStyle = document.createElement('style');
+    pdfStyle.id = '__pdf_fix';
+    pdfStyle.textContent = `
+      .table-responsive { overflow: visible !important; }
+      .report-content table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; }
+      .report-content th { white-space: normal !important; font-size: 0.68rem !important; padding: 0.45rem 0.5rem !important; letter-spacing: 0 !important; }
+      .report-content td { font-size: 0.72rem !important; padding: 0.45rem 0.5rem !important; word-break: break-word !important; white-space: normal !important; }
+    `;
+    document.head.appendChild(pdfStyle);
+
     try {
+      // Measure actual rendered content height (trim blank tail)
+      const contentH = el.scrollHeight;
+
       const canvas = await window.html2canvas(el, {
         scale: 1.5,
         useCORS: true,
@@ -35,8 +50,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         logging: false,
         scrollX: 0,
         scrollY: -window.scrollY,
-        windowWidth: el.scrollWidth,
-        windowHeight: el.scrollHeight,
+        windowWidth: Math.max(el.scrollWidth, 1200),
+        windowHeight: contentH,
+        height: contentH,
       });
 
       const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -63,6 +79,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
       console.error('PDF error:', err);
       alert('PDF capture failed. Try File → Print → Save as PDF in your browser.');
     } finally {
+      document.getElementById('__pdf_fix')?.remove();
       setPdfLoading(false);
     }
   };
@@ -254,9 +271,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         
         /* Table Fixes */
         .table-responsive { width: 100%; overflow-x: auto; margin-top: 1rem; margin-bottom: 2.5rem; border-radius: 12px; background: rgba(255,255,255,0.02); }
-        .report-content table { width: 100%; border-collapse: collapse; min-width: 600px; }
-        .report-content th { background: rgba(255,255,255,0.05); color: #3b82f6; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em; padding: 1rem; text-align: left; border-bottom: 2px solid rgba(59, 130, 246, 0.3); white-space: nowrap; }
-        .report-content td { padding: 1rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.9rem; }
+        .report-content table { width: 100%; border-collapse: collapse; min-width: 0; table-layout: auto; }
+        .report-content th { background: rgba(255,255,255,0.05); color: #3b82f6; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.06em; padding: 0.75rem; text-align: left; border-bottom: 2px solid rgba(59, 130, 246, 0.3); white-space: normal; word-break: break-word; }
+        .report-content td { padding: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.85rem; word-break: break-word; }
         .report-content tr:hover td { background: rgba(255,255,255,0.04); }
 
         @media print {
