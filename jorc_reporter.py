@@ -158,23 +158,46 @@ def generate_jorc_report():
     lat = float(data.get("lat"))
     lng = float(data.get("lng"))
     target_mineral = data.get("mineral", "gold")
-    
+
+    # Pre-computed scan values from the frontend (avoids re-analysis at wrong coordinates)
+    confidence     = float(data.get("confidence", 0) or 0)
+    depth_m        = float(data.get("depth_m", 0) or 0)
+    estimated_t    = float(data.get("estimated_tonnes", 0) or 0)
+    iron_index     = float(data.get("iron_index", 0) or 0)
+    silica_index   = float(data.get("silica_index", 0) or 0)
+    structure_index= float(data.get("structure_index", 0) or 0)
+    deposit_type   = data.get("deposit_type", "Primary Hard Rock") or "Primary Hard Rock"
+
     region, country, geo_matrix_data = fetch_historical_jorc_data(lat, lng, target_mineral)
     terrain_data = get_live_terrain_data(lat, lng)
     chart_data = generate_grade_tonnage_curve(target_mineral)
     geochem_data = generate_geochem_proxies(target_mineral)
-    
+
+    scan_context = ""
+    if confidence > 0:
+        scan_context = f"""
+    PRE-COMPUTED AI SCAN DATA (satellite spectral analysis already performed):
+    MCDA Overall Confidence: {confidence:.1f}%
+    Fe-Oxide Spectral Index (Iron): {iron_index:.4f}
+    Silicification Index (Silica): {silica_index:.4f}
+    SAR Structural Complexity: {structure_index:.4f}
+    Estimated Mineral Depth: {depth_m:.1f} m
+    Estimated Resource Tonnage: {estimated_t:,.0f} t
+    Deposit Classification: {deposit_type}
+    USE THESE EXACT VALUES in the AI Metrics table — do NOT synthesize different numbers.
+"""
+
     prompt = f"""
-    You are the Chief AI Geologist of Xeltis. 
+    You are the Chief AI Geologist of Xeltis.
     Write an exhaustive, highly advanced "AI Exploration Target Report – Pre-JORC Stage" ENTIRELY IN ENGLISH.
-    
+
     TARGET MINERAL: {target_mineral.upper()}
-    COORDINATES: Lat {lat}, Lng {lng}
+    COORDINATES: Lat {lat:.6f}°, Lng {lng:.6f}°
     REGION: {region}, {country}
-    
+
     TERRAIN SATELLITE DATA:
     Elevation: {terrain_data.get('elevation')}m, Slope: {terrain_data.get('slope')} deg, Radar: {terrain_data.get('radar')} dB
-    
+    {scan_context}
     DATABASE CONTEXT:
     {geo_matrix_data}
     

@@ -92,7 +92,16 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         fetch('https://nova7-backend-382117221028.us-central1.run.app/api/generate_jorc_report', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lat, lng, mineral })
+          body: JSON.stringify({
+            lat, lng, mineral,
+            confidence: analysisData?.Confidence || 0,
+            depth_m: analysisData?.Depth_Estimate?.Depth_m || 0,
+            estimated_tonnes: analysisData?.Depth_Estimate?.Estimated_Tonnes || 0,
+            iron_index: analysisData?.Indicators?.Iron ?? 0,
+            silica_index: analysisData?.Indicators?.Silica ?? 0,
+            structure_index: analysisData?.Indicators?.Structure ?? 0,
+            deposit_type: analysisData?.Indicators?.Deposit_Type || 'Primary Hard Rock',
+          })
         }),
         fetch('https://nova7-backend-382117221028.us-central1.run.app/api/cadastre', {
           method: 'POST',

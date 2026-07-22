@@ -256,6 +256,8 @@ export default function SmartGridMap() {
   const [ni43Data, setNi43Data] = useState(null);
   const [ni43ResourceEstimate, setNi43ResourceEstimate] = useState(null);
   const [multiSynthesis, setMultiSynthesis] = useState(null);
+  const [activeReportLat, setActiveReportLat] = useState(0);
+  const [activeReportLng, setActiveReportLng] = useState(0);
   const [activeReportCountry, setActiveReportCountry] = useState('Ghana');
   const [activeReportScanId, setActiveReportScanId] = useState(null);
   const [activeReportBlockchainHash, setActiveReportBlockchainHash] = useState(null);
@@ -694,12 +696,16 @@ export default function SmartGridMap() {
   const handleGenerateJorc = (r, mineral) => {
     setJorcData(r.data[`${mineral}_analysis`] || r.data.analysis);
     setActiveReportCountry(extractCountry(r));
+    setActiveReportLat(r.lat);
+    setActiveReportLng(r.lng);
     setJorcModalOpen(true);
   };
   const handleGenerateNI43 = (r, mineral) => {
     setNi43Data(r.data[`${mineral}_analysis`] || r.data.analysis);
     setNi43ResourceEstimate(r.data.resource_estimate || null);
     setActiveReportCountry(extractCountry(r));
+    setActiveReportLat(r.lat);
+    setActiveReportLng(r.lng);
     setNi43ModalOpen(true);
   };
   const handleCertify = async (result, mineral) => {
@@ -2114,6 +2120,8 @@ export default function SmartGridMap() {
                                     onClick={() => {
                                       if (!combined) return;
                                       setJorcData(combined.analysis);
+                                      setActiveReportLat(combined.lat);
+                                      setActiveReportLng(combined.lng);
                                       setActiveReportCountry('Ghana');
                                       setActiveReportScanId(scannedFeats[0]?.scan_id || null);
                                       setActiveReportBlockchainHash(scannedFeats[0]?.blockchain_hash || null);
@@ -2131,6 +2139,8 @@ export default function SmartGridMap() {
                                       if (!combined) return;
                                       setNi43Data(combined.analysis);
                                       setNi43ResourceEstimate(combined.resource_estimate);
+                                      setActiveReportLat(combined.lat);
+                                      setActiveReportLng(combined.lng);
                                       setActiveReportCountry('Ghana');
                                       setActiveReportScanId(scannedFeats[0]?.scan_id || null);
                                       setActiveReportBlockchainHash(scannedFeats[0]?.blockchain_hash || null);
@@ -2371,6 +2381,8 @@ export default function SmartGridMap() {
                               Operational_Details: best?.data.analysis?.Operational_Details || {},
                             };
                             setJorcData(combined);
+                            setActiveReportLat(best?.lat || 0);
+                            setActiveReportLng(best?.lng || 0);
                             setJorcModalOpen(true);
                           }}
                           className="flex-1 bg-blue-600 text-white px-4 py-3 rounded-xl font-black hover:bg-blue-500 transition flex items-center justify-center shadow-lg shadow-blue-900/50 text-sm"
@@ -2406,6 +2418,8 @@ export default function SmartGridMap() {
                             };
                             setNi43Data(combined);
                             setNi43ResourceEstimate(best?.data.resource_estimate || null);
+                            setActiveReportLat(best?.lat || 0);
+                            setActiveReportLng(best?.lng || 0);
                             setNi43ModalOpen(true);
                           }}
                           className="flex-1 bg-orange-600 text-white px-4 py-3 rounded-xl font-black hover:bg-orange-500 transition flex items-center justify-center shadow-lg shadow-orange-900/50 text-sm"
@@ -2918,8 +2932,8 @@ export default function SmartGridMap() {
         <JORCReport
           isOpen={jorcModalOpen}
           onClose={() => setJorcModalOpen(false)}
-          lat={fbData.lat || 0}
-          lng={fbData.lng || 0}
+          lat={activeReportLat}
+          lng={activeReportLng}
           mineral={targetMineral}
           country={activeReportCountry}
           analysisData={jorcData}
@@ -2932,8 +2946,8 @@ export default function SmartGridMap() {
         <NI43101Report
           isOpen={ni43ModalOpen}
           onClose={() => setNi43ModalOpen(false)}
-          lat={fbData.lat || 0}
-          lng={fbData.lng || 0}
+          lat={activeReportLat}
+          lng={activeReportLng}
           mineral={targetMineral}
           country={activeReportCountry}
           analysisData={ni43Data}
