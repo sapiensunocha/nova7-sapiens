@@ -7,7 +7,7 @@ import {
 
 const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
 
-export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, analysisData, resourceEstimate, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
+export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, propertyName = '', analysisData, resourceEstimate, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
@@ -75,7 +75,8 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
         yOffset += pageHeightPx;
         page++;
       }
-      pdf.save(`NI43101_${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}.pdf`);
+      const safeName = (propertyName || `${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}`).replace(/[^a-zA-Z0-9_\-. ]/g, '_');
+      pdf.save(`NI43101_${safeName}.pdf`);
     } catch (err) {
       console.error('PDF error:', err);
       alert('PDF capture failed. Try File → Print → Save as PDF in your browser.');
@@ -340,6 +341,9 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
               <div>
                 <p className="text-orange-400 font-mono text-sm tracking-widest mb-2 border border-orange-500/30 bg-orange-500/10 inline-block px-3 py-1 rounded">PRE-DRILL TECHNICAL ASSESSMENT — XELTIS STANDARD</p>
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white leading-none">Pre-Drill<br/><span className="text-orange-500">Assessment</span></h1>
+                {propertyName && (
+                  <p className="text-2xl font-black text-amber-400 mt-3 tracking-tight">{propertyName}</p>
+                )}
                 <p className="text-gray-500 font-mono text-xs mt-3">NOT NI 43-101 Compliant — Exploration Targeting &amp; Investment Support Only</p>
               </div>
               <div className="text-right mt-6 md:mt-0">

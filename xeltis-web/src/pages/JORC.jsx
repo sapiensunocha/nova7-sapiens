@@ -5,7 +5,7 @@ import {
   BrainCircuit, Landmark, FileKey 
 } from 'lucide-react';
 
-export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country, analysisData, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
+export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country, propertyName = '', analysisData, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
@@ -74,7 +74,8 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         yOffset += pageHeightPx;
         page++;
       }
-      pdf.save(`JORC_${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}.pdf`);
+      const safeName = (propertyName || `${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}`).replace(/[^a-zA-Z0-9_\-. ]/g, '_');
+      pdf.save(`JORC_${safeName}.pdf`);
     } catch (err) {
       console.error('PDF error:', err);
       alert('PDF capture failed. Try File → Print → Save as PDF in your browser.');
@@ -353,11 +354,15 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
               <div>
                 <p className="text-blue-400 font-mono text-sm tracking-widest mb-2 border border-blue-500/30 bg-blue-500/10 inline-block px-3 py-1 rounded">AI EXPLORATION TARGET REPORT</p>
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white leading-none">Pre-JORC Stage<br/>Assessment</h1>
+                {propertyName && (
+                  <p className="text-2xl font-black text-amber-400 mt-3 tracking-tight">{propertyName}</p>
+                )}
               </div>
               <div className="text-right mt-6 md:mt-0">
                 <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Target Mineral</p>
                 <p className="text-3xl font-black text-white capitalize">{mineral}</p>
                 <p className="text-gray-400 font-mono text-sm mt-2">{lat.toFixed(6)}°, {lng.toFixed(6)}°</p>
+                {country && <p className="text-gray-500 font-mono text-xs mt-1">{country}</p>}
               </div>
             </div>
 

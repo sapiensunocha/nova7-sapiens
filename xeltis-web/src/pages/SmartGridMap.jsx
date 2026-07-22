@@ -258,6 +258,7 @@ export default function SmartGridMap() {
   const [multiSynthesis, setMultiSynthesis] = useState(null);
   const [activeReportLat, setActiveReportLat] = useState(0);
   const [activeReportLng, setActiveReportLng] = useState(0);
+  const [activeReportTitle, setActiveReportTitle] = useState('');
   const [activeReportCountry, setActiveReportCountry] = useState('Ghana');
   const [activeReportScanId, setActiveReportScanId] = useState(null);
   const [activeReportBlockchainHash, setActiveReportBlockchainHash] = useState(null);
@@ -698,6 +699,7 @@ export default function SmartGridMap() {
     setActiveReportCountry(extractCountry(r));
     setActiveReportLat(r.lat);
     setActiveReportLng(r.lng);
+    setActiveReportTitle(r.data?.location?.name || `${mineral.toUpperCase()} Target — ${r.lat.toFixed(4)}°, ${r.lng.toFixed(4)}°`);
     setJorcModalOpen(true);
   };
   const handleGenerateNI43 = (r, mineral) => {
@@ -706,6 +708,7 @@ export default function SmartGridMap() {
     setActiveReportCountry(extractCountry(r));
     setActiveReportLat(r.lat);
     setActiveReportLng(r.lng);
+    setActiveReportTitle(r.data?.location?.name || `${mineral.toUpperCase()} Target — ${r.lat.toFixed(4)}°, ${r.lng.toFixed(4)}°`);
     setNi43ModalOpen(true);
   };
   const handleCertify = async (result, mineral) => {
@@ -2122,6 +2125,7 @@ export default function SmartGridMap() {
                                       setJorcData(combined.analysis);
                                       setActiveReportLat(combined.lat);
                                       setActiveReportLng(combined.lng);
+                                      setActiveReportTitle(conc.name);
                                       setActiveReportCountry('Ghana');
                                       setActiveReportScanId(scannedFeats[0]?.scan_id || null);
                                       setActiveReportBlockchainHash(scannedFeats[0]?.blockchain_hash || null);
@@ -2141,6 +2145,7 @@ export default function SmartGridMap() {
                                       setNi43ResourceEstimate(combined.resource_estimate);
                                       setActiveReportLat(combined.lat);
                                       setActiveReportLng(combined.lng);
+                                      setActiveReportTitle(conc.name);
                                       setActiveReportCountry('Ghana');
                                       setActiveReportScanId(scannedFeats[0]?.scan_id || null);
                                       setActiveReportBlockchainHash(scannedFeats[0]?.blockchain_hash || null);
@@ -2383,6 +2388,7 @@ export default function SmartGridMap() {
                             setJorcData(combined);
                             setActiveReportLat(best?.lat || 0);
                             setActiveReportLng(best?.lng || 0);
+                            setActiveReportTitle(`${targetMineral.toUpperCase()} District Portfolio — ${dd.sites.length} Sites`);
                             setJorcModalOpen(true);
                           }}
                           className="flex-1 bg-blue-600 text-white px-4 py-3 rounded-xl font-black hover:bg-blue-500 transition flex items-center justify-center shadow-lg shadow-blue-900/50 text-sm"
@@ -2420,6 +2426,7 @@ export default function SmartGridMap() {
                             setNi43ResourceEstimate(best?.data.resource_estimate || null);
                             setActiveReportLat(best?.lat || 0);
                             setActiveReportLng(best?.lng || 0);
+                            setActiveReportTitle(`${targetMineral.toUpperCase()} District Portfolio — ${dd.sites.length} Sites`);
                             setNi43ModalOpen(true);
                           }}
                           className="flex-1 bg-orange-600 text-white px-4 py-3 rounded-xl font-black hover:bg-orange-500 transition flex items-center justify-center shadow-lg shadow-orange-900/50 text-sm"
@@ -2936,6 +2943,7 @@ export default function SmartGridMap() {
           lng={activeReportLng}
           mineral={targetMineral}
           country={activeReportCountry}
+          propertyName={activeReportTitle}
           analysisData={jorcData}
           scanId={activeReportScanId}
           blockchainHash={activeReportBlockchainHash}
@@ -2950,6 +2958,7 @@ export default function SmartGridMap() {
           lng={activeReportLng}
           mineral={targetMineral}
           country={activeReportCountry}
+          propertyName={activeReportTitle}
           analysisData={ni43Data}
           resourceEstimate={ni43ResourceEstimate}
           scanId={activeReportScanId}
