@@ -998,7 +998,9 @@ export default function SmartGridMap() {
       }
       clearInterval(batchTimerRef.current);
       setIsBatchRunning(false);
-      setAllResults(prev => [...prev, ...batchResults]);
+      // Concession features display via their drawn polygon — don't add their centroids as map markers
+      const standaloneResults = batchResults.filter(r => !r.concessionName);
+      if (standaloneResults.length > 0) setAllResults(prev => [...prev, ...standaloneResults]);
 
       // Persist every batch result to scan_records (+ blockchain hash)
       try {
@@ -1981,14 +1983,47 @@ export default function SmartGridMap() {
                         const done = conc.features.filter(f => f.status === 'completed').length;
                         const total = conc.features.length;
                         const pct = total ? Math.round((done / total) * 100) : 0;
-                        const avgConf = done > 0
-                          ? Math.round(conc.features.filter(f => f.result).reduce((s, f) => s + (f.result?.analysis?.Confidence || 0), 0) / done)
+                        const scannedFeats = conc.features.filter(f => f.result);
+                        const avgConf = scannedFeats.length > 0
+                          ? Math.round(scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Confidence || 0), 0) / scannedFeats.length)
                           : null;
-                        const depositType = conc.features.find(f => f.result)?.result?.analysis?.Indicators?.Deposit_Type || null;
+
+                        // Build combined analysis for the whole concession
+                        const buildCombined = () => {
+                          if (!scannedFeats.length) return null;
+                          const n = scannedFeats.length;
+                          const avgLat = conc.features.reduce((s, f) => s + f.centroid_lat, 0) / conc.features.length;
+                          const avgLng = conc.features.reduce((s, f) => s + f.centroid_lng, 0) / conc.features.length;
+                          const avgConfVal = scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Confidence || 0), 0) / n;
+                          const avgDepth = scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Depth_Estimate?.Depth_m || 0), 0) / n;
+                          const totalTonnes = scannedFeats.reduce((s, f) => s + (f.result?.resource_estimate?.tonnage_best_t || f.result?.analysis?.Depth_Estimate?.Estimated_Tonnes || 0), 0);
+                          const avgIron = scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Indicators?.Iron || 0), 0) / n;
+                          const avgSilica = scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Indicators?.Silica || 0), 0) / n;
+                          const avgStruct = scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Indicators?.Structure || 0), 0) / n;
+                          const depositType = scannedFeats[0]?.result?.analysis?.Indicators?.Deposit_Type || 'Primary Hard Rock';
+                          const avgGrade = scannedFeats.reduce((s, f) => s + (f.result?.resource_estimate?.grade_best || 0), 0) / n;
+                          const avgEci = scannedFeats.reduce((s, f) => s + (f.result?.resource_estimate?.eci || 0), 0) / n;
+                          const gradeUnit = scannedFeats[0]?.result?.resource_estimate?.grade_unit || 'g/t';
+                          return {
+                            lat: avgLat, lng: avgLng,
+                            analysis: {
+                              Confidence: avgConfVal,
+                              Depth_Estimate: { Depth_m: avgDepth, Estimated_Tonnes: totalTonnes },
+                              Indicators: { Iron: avgIron, Silica: avgSilica, Structure: avgStruct, Deposit_Type: depositType, Active_Tuning_Profile: `${targetMineral.toUpperCase()} (PRIMARY)` },
+                            },
+                            resource_estimate: { tonnage_best_t: totalTonnes, grade_best: avgGrade, grade_unit: gradeUnit, eci: avgEci },
+                          };
+                        };
+
+                        const combined = buildCombined();
+                        const allScanned = done === total && total > 0;
+                        const depositType = scannedFeats[0]?.result?.analysis?.Indicators?.Deposit_Type || null;
+                        const totalTonnesDisplay = scannedFeats.reduce((s, f) => s + (f.result?.resource_estimate?.tonnage_best_t || 0), 0);
+                        const avgDepthDisplay = scannedFeats.length ? Math.round(scannedFeats.reduce((s, f) => s + (f.result?.analysis?.Depth_Estimate?.Depth_m || 0), 0) / scannedFeats.length) : null;
 
                         return (
                           <div key={ci} className="rounded-xl overflow-hidden border" style={{ borderColor: conc.color + '55', background: '#0f172a' }}>
-                            {/* Header */}
+                            {/* Concession header */}
                             <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: `1px solid ${conc.color}33`, background: conc.color + '18' }}>
                               <span style={{ width: 12, height: 12, borderRadius: 3, background: conc.color, flexShrink: 0 }}></span>
                               <div className="flex-1 min-w-0">
@@ -2010,72 +2045,95 @@ export default function SmartGridMap() {
                               </div>
                             </div>
 
-                            {/* Feature rows */}
-                            <div className="px-4 py-3 space-y-2">
+                            {/* Combined summary + report buttons (shown once scanned) */}
+                            {scannedFeats.length > 0 && (
+                              <div className="mx-4 mt-3 mb-1 rounded-xl border border-white/10 p-3" style={{background:'rgba(255,255,255,0.03)'}}>
+                                <div className="text-[10px] uppercase tracking-widest text-gray-500 mb-2 font-bold">Combined Site Summary</div>
+                                <div className="grid grid-cols-3 gap-2 mb-2">
+                                  <div className="bg-black/40 rounded-lg p-2 text-center">
+                                    <div className="text-[10px] text-gray-500">Avg. Confidence</div>
+                                    <div className="text-sm font-black" style={{ color: avgConf >= 65 ? '#22c55e' : avgConf >= 45 ? '#f59e0b' : '#ef4444' }}>{avgConf}%</div>
+                                  </div>
+                                  <div className="bg-black/40 rounded-lg p-2 text-center">
+                                    <div className="text-[10px] text-gray-500">Avg. Depth</div>
+                                    <div className="text-sm font-black text-blue-400">{avgDepthDisplay ? `${avgDepthDisplay}m` : '—'}</div>
+                                  </div>
+                                  <div className="bg-black/40 rounded-lg p-2 text-center">
+                                    <div className="text-[10px] text-gray-500">Total Tonnes</div>
+                                    <div className="text-sm font-black text-purple-400">{totalTonnesDisplay >= 1e6 ? `${(totalTonnesDisplay/1e6).toFixed(1)}Mt` : totalTonnesDisplay >= 1e3 ? `${(totalTonnesDisplay/1e3).toFixed(0)}Kt` : '—'}</div>
+                                  </div>
+                                </div>
+                                {depositType && <div className="text-[10px] text-amber-400 font-bold mb-2">⛏ {depositType} · {total} sub-areas</div>}
+                                {/* Combined report buttons */}
+                                <div className="flex gap-2 mt-2">
+                                  <button
+                                    disabled={!allScanned}
+                                    onClick={() => {
+                                      if (!combined) return;
+                                      setJorcData(combined.analysis);
+                                      setActiveReportCountry('Ghana');
+                                      setActiveReportScanId(scannedFeats[0]?.scan_id || null);
+                                      setActiveReportBlockchainHash(scannedFeats[0]?.blockchain_hash || null);
+                                      setActiveReportSignatures([]);
+                                      setActiveReportStatus('draft');
+                                      setJorcModalOpen(true);
+                                    }}
+                                    className="flex-1 text-xs font-black py-2 rounded-lg border transition disabled:opacity-40 bg-emerald-600/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-600/40 disabled:cursor-not-allowed"
+                                  >
+                                    <FileText size={12} className="inline mr-1"/>Combined JORC 2012
+                                  </button>
+                                  <button
+                                    disabled={!allScanned}
+                                    onClick={() => {
+                                      if (!combined) return;
+                                      setNi43Data(combined.analysis);
+                                      setNi43ResourceEstimate(combined.resource_estimate);
+                                      setActiveReportCountry('Ghana');
+                                      setActiveReportScanId(scannedFeats[0]?.scan_id || null);
+                                      setActiveReportBlockchainHash(scannedFeats[0]?.blockchain_hash || null);
+                                      setActiveReportSignatures([]);
+                                      setActiveReportStatus('draft');
+                                      setNi43ModalOpen(true);
+                                    }}
+                                    className="flex-1 text-xs font-black py-2 rounded-lg border transition disabled:opacity-40 bg-blue-600/20 text-blue-400 border-blue-500/30 hover:bg-blue-600/40 disabled:cursor-not-allowed"
+                                  >
+                                    <FileText size={12} className="inline mr-1"/>Combined NI 43-101
+                                  </button>
+                                </div>
+                                {!allScanned && <p className="text-[10px] text-gray-600 text-center mt-1">Scan all {total} areas to unlock combined report</p>}
+                              </div>
+                            )}
+
+                            {/* Per-area breakdown (read-only stats, no individual report buttons) */}
+                            <div className="px-4 py-3 space-y-1.5">
                               {conc.features.map((feat, fi) => {
                                 const conf = feat.result?.analysis?.Confidence;
                                 const depth = feat.result?.analysis?.Depth_Estimate?.Depth_m;
                                 const tonnes = feat.result?.resource_estimate?.tonnage_best_t;
-                                const deposit = feat.result?.analysis?.Indicators?.Deposit_Type;
                                 return (
-                                  <div key={fi} className="rounded-lg bg-white/5 p-2.5">
-                                    <div className="flex items-center justify-between mb-1">
-                                      <span className="text-xs font-bold text-gray-300">{feat.name}</span>
-                                      <span className="text-[10px] text-gray-500 font-mono">{feat.centroid_lat.toFixed(4)}°, {feat.centroid_lng.toFixed(4)}°</span>
+                                  <div key={fi} className="rounded-lg bg-white/5 px-3 py-2 flex items-center gap-3">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-xs font-bold text-gray-300">{feat.name}</span>
+                                        <span className="text-[10px] text-gray-600 font-mono">{feat.area_sqkm} km²</span>
+                                      </div>
+                                      {feat.result ? (
+                                        <div className="flex gap-3 mt-1">
+                                          <span className="text-[10px] font-bold" style={{ color: conf >= 65 ? '#22c55e' : conf >= 45 ? '#f59e0b' : '#ef4444' }}>{conf?.toFixed(0)}% conf</span>
+                                          <span className="text-[10px] text-blue-400">{depth ? `${depth}m` : '—'}</span>
+                                          <span className="text-[10px] text-purple-400">{tonnes >= 1e6 ? `${(tonnes/1e6).toFixed(1)}Mt` : tonnes >= 1e3 ? `${(tonnes/1e3).toFixed(0)}Kt` : '—'}</span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-[10px] text-gray-600 italic">{feat.status === 'scanning' ? 'Scanning…' : 'Queued'}</span>
+                                      )}
                                     </div>
-                                    <div className="text-[10px] text-gray-500 mb-2">{feat.area_sqkm} km²</div>
-                                    {feat.result ? (
-                                      <>
-                                        <div className="grid grid-cols-3 gap-1.5 mb-2">
-                                          <div className="bg-black/40 rounded p-1.5 text-center">
-                                            <div className="text-[10px] text-gray-500">Confidence</div>
-                                            <div className="text-xs font-black" style={{ color: conf >= 65 ? '#22c55e' : conf >= 45 ? '#f59e0b' : '#ef4444' }}>{conf?.toFixed(1)}%</div>
-                                          </div>
-                                          <div className="bg-black/40 rounded p-1.5 text-center">
-                                            <div className="text-[10px] text-gray-500">Depth</div>
-                                            <div className="text-xs font-black text-blue-400">{depth ? `${depth}m` : '—'}</div>
-                                          </div>
-                                          <div className="bg-black/40 rounded p-1.5 text-center">
-                                            <div className="text-[10px] text-gray-500">Tonnes</div>
-                                            <div className="text-xs font-black text-purple-400">{tonnes ? (tonnes >= 1e6 ? `${(tonnes/1e6).toFixed(1)}Mt` : `${(tonnes/1e3).toFixed(0)}Kt`) : '—'}</div>
-                                          </div>
-                                        </div>
-                                        {deposit && <div className="text-[10px] text-amber-400 font-bold mb-2 truncate">⛏ {deposit}</div>}
-                                        <div className="flex gap-1.5">
-                                          <button
-                                            onClick={() => {
-                                              setJorcData(feat.result?.[targetMineral+'_analysis'] || feat.result?.analysis);
-                                              setActiveReportCountry('Ghana');
-                                              setActiveReportScanId(feat.scan_id || null);
-                                              setActiveReportBlockchainHash(feat.blockchain_hash || null);
-                                              setActiveReportSignatures(feat.signatures || []);
-                                              setActiveReportStatus(feat.report_status || 'draft');
-                                              setJorcModalOpen(true);
-                                            }}
-                                            className="flex-1 text-[10px] font-black py-1.5 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/40 transition"
-                                          >JORC 2012</button>
-                                          <button
-                                            onClick={() => {
-                                              setNi43Data(feat.result?.[targetMineral+'_analysis'] || feat.result?.analysis);
-                                              setNi43ResourceEstimate(feat.result?.resource_estimate || null);
-                                              setActiveReportCountry('Ghana');
-                                              setActiveReportScanId(feat.scan_id || null);
-                                              setActiveReportBlockchainHash(feat.blockchain_hash || null);
-                                              setActiveReportSignatures(feat.signatures || []);
-                                              setActiveReportStatus(feat.report_status || 'draft');
-                                              setNi43ModalOpen(true);
-                                            }}
-                                            className="flex-1 text-[10px] font-black py-1.5 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/40 transition"
-                                          >NI 43-101</button>
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <div className="text-[10px] text-gray-600 italic">Awaiting scan…</div>
-                                    )}
+                                    {feat.status === 'completed' && <CheckCircle size={12} className="text-green-500 flex-shrink-0"/>}
+                                    {feat.status === 'scanning' && <Activity size={12} className="text-blue-400 flex-shrink-0 animate-spin"/>}
                                   </div>
                                 );
                               })}
                             </div>
+
                           </div>
                         );
                       })}
