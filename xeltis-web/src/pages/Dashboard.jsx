@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { MapPin, Activity, Clock, Layers, Globe, X, ChevronRight, TrendingUp, Star, Filter, Share2, Copy, Check, ExternalLink } from 'lucide-react';
+import { MapPin, Activity, Clock, Layers, Globe, X, ChevronRight, TrendingUp, Star, Filter, Share2, Copy, Check, ExternalLink, ShieldCheck, Users, PenLine, Link2 } from 'lucide-react';
 import Chart from 'chart.js/auto';
 import AppSidebar from '../components/AppSidebar';
 
@@ -43,11 +43,67 @@ function CopyLinkButton({ token }) {
   );
 }
 
+const API_URL_DASH = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
+
+const STATUS_STYLES = {
+  draft:               { label: 'Draft',               bg: 'bg-gray-500/20', text: 'text-gray-400',   border: 'border-gray-500/30' },
+  pending_signatures:  { label: 'Pending Signatures',  bg: 'bg-amber-500/20', text: 'text-amber-400', border: 'border-amber-500/30' },
+  signed:              { label: 'Signed ✓',            bg: 'bg-green-500/20', text: 'text-green-400',  border: 'border-green-500/30' },
+};
+
 // ── Scan Detail Drawer ────────────────────────────────────────────────────────
-const ScanDrawer = ({ scan, onClose, publishedToken, onPublish, publishing }) => {
+const ScanDrawer = ({ scan, onClose, publishedToken, onPublish, publishing, currentUserEmail, onScanUpdate }) => {
   if (!scan) return null;
   const re  = scan.resource_estimate  || {};
   const sp  = scan.sampling_points    || [];
+  const [reqSigCount, setReqSigCount] = useState(1);
+  const [showSigRequest, setShowSigRequest] = useState(false);
+  const [sigNote, setSigNote] = useState('');
+  const [sigBusy, setSigBusy] = useState(false);
+  const [localScan, setLocalScan] = useState(scan);
+
+  useEffect(() => { setLocalScan(scan); }, [scan]);
+
+  const signatures  = localScan.signatures  || [];
+  const reportStatus = localScan.report_status || 'draft';
+  const statusStyle  = STATUS_STYLES[reportStatus] || STATUS_STYLES.draft;
+  const alreadySigned = currentUserEmail && signatures.some(s => s.signer_email === currentUserEmail);
+
+  const handleRequestSignatures = async () => {
+    setSigBusy(true);
+    try {
+      const res = await fetch(`${API_URL_DASH}/api/request_signatures`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scan_id: localScan.id, required_signatures: reqSigCount }),
+      });
+      const data = await res.json();
+      if (data.updated) {
+        const updated = { ...localScan, report_status: 'pending_signatures', required_signatures: reqSigCount };
+        setLocalScan(updated);
+        onScanUpdate?.(updated);
+        setShowSigRequest(false);
+      }
+    } catch(e) { console.error(e); } finally { setSigBusy(false); }
+  };
+
+  const handleSign = async () => {
+    if (!currentUserEmail) return;
+    setSigBusy(true);
+    try {
+      const res = await fetch(`${API_URL_DASH}/api/sign_report`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scan_id: localScan.id, signer_email: currentUserEmail, signer_name: currentUserEmail.split('@')[0], note: sigNote }),
+      });
+      const data = await res.json();
+      if (data.signed) {
+        const newSig = { signer_email: currentUserEmail, signer_name: currentUserEmail.split('@')[0], note: sigNote, signed_at: new Date().toISOString(), sig_hash: data.sig_hash };
+        const updated = { ...localScan, report_status: data.status, signatures: [...signatures, newSig] };
+        setLocalScan(updated);
+        onScanUpdate?.(updated);
+        setSigNote('');
+      }
+    } catch(e) { console.error(e); } finally { setSigBusy(false); }
+  };
   const token = publishedToken || scan.public_token;
   const locationLabel = scan.location_name
     ? scan.location_name
@@ -172,6 +228,85 @@ const ScanDrawer = ({ scan, onClose, publishedToken, onPublish, publishing }) =>
               />
             </div>
           )}
+
+          {/* Concession name */}
+          {localScan.concession_name && (
+            <div className="flex items-center gap-2 text-xs text-amber-400 font-bold bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-2">
+              <i className="fas fa-draw-polygon"></i> Concession: {localScan.concession_name}
+            </div>
+          )}
+
+          {/* Blockchain fingerprint */}
+          {localScan.blockchain_hash && (
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4">
+              <h4 className="text-gray-400 text-xs uppercase tracking-wider font-bold mb-2 flex items-center gap-2">
+                <ShieldCheck size={12} className="text-blue-400"/> Blockchain Fingerprint
+              </h4>
+              <div className="font-mono text-[10px] text-blue-300 break-all bg-black/40 rounded-lg p-2 mb-2 select-all">{localScan.blockchain_hash}</div>
+              <div className="flex items-center justify-between">
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>{statusStyle.label}</span>
+                <button onClick={() => { navigator.clipboard.writeText(localScan.blockchain_hash); }} className="text-[10px] text-gray-500 hover:text-blue-400 transition flex items-center gap-1"><Copy size={10}/> Copy Hash</button>
+              </div>
+            </div>
+          )}
+
+          {/* Signatures */}
+          <div className="border border-white/10 rounded-xl p-4">
+            <h4 className="text-gray-300 text-xs uppercase tracking-wider font-bold mb-3 flex items-center gap-2">
+              <PenLine size={12} className="text-purple-400"/> Report Signatures
+            </h4>
+
+            {signatures.length > 0 && (
+              <div className="space-y-2 mb-3">
+                {signatures.map((s, i) => (
+                  <div key={i} className="bg-white/5 rounded-lg p-2.5 flex items-start gap-2">
+                    <div className="w-6 h-6 rounded-full bg-purple-500/30 flex items-center justify-center text-purple-300 text-[10px] font-black flex-shrink-0">{(s.signer_name||'?')[0].toUpperCase()}</div>
+                    <div className="min-w-0">
+                      <div className="text-white text-xs font-bold truncate">{s.signer_name || s.signer_email}</div>
+                      <div className="text-gray-500 text-[10px]">{new Date(s.signed_at).toLocaleString('en-US', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</div>
+                      {s.note && <div className="text-gray-400 text-[10px] italic mt-0.5">"{s.note}"</div>}
+                      <div className="font-mono text-[9px] text-blue-400/60 truncate mt-0.5">{s.sig_hash?.slice(0,24)}…</div>
+                    </div>
+                    <Check size={12} className="text-green-400 flex-shrink-0 mt-0.5"/>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {reportStatus === 'draft' && !showSigRequest && (
+              <button onClick={() => setShowSigRequest(true)} className="w-full text-xs font-bold py-2 rounded-lg bg-purple-600/20 text-purple-400 border border-purple-500/30 hover:bg-purple-600/40 transition flex items-center justify-center gap-2">
+                <Users size={12}/> Request Peer Signatures Before Publishing
+              </button>
+            )}
+
+            {showSigRequest && (
+              <div className="space-y-2">
+                <label className="text-gray-400 text-xs">Required signatures to unlock report:</label>
+                <div className="flex gap-2">
+                  {[1,2,3].map(n => (
+                    <button key={n} onClick={() => setReqSigCount(n)} className={`flex-1 py-2 rounded-lg text-sm font-black border transition ${reqSigCount === n ? 'bg-purple-600 border-purple-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>{n}</button>
+                  ))}
+                </div>
+                <button onClick={handleRequestSignatures} disabled={sigBusy} className="w-full py-2 rounded-lg bg-purple-600 text-white text-xs font-black hover:bg-purple-500 disabled:opacity-50 transition">
+                  {sigBusy ? 'Saving…' : `Require ${reqSigCount} Signature${reqSigCount > 1 ? 's' : ''}`}
+                </button>
+                <button onClick={() => setShowSigRequest(false)} className="w-full text-xs text-gray-500 hover:text-white transition">Cancel</button>
+              </div>
+            )}
+
+            {(reportStatus === 'pending_signatures' || reportStatus === 'signed') && !alreadySigned && currentUserEmail && (
+              <div className="mt-3 space-y-2">
+                <input value={sigNote} onChange={e => setSigNote(e.target.value)} placeholder="Optional note for your signature…" className="w-full bg-white/5 border border-white/10 text-white text-xs rounded-lg px-3 py-2 outline-none focus:border-purple-500 transition placeholder-gray-600"/>
+                <button onClick={handleSign} disabled={sigBusy} className="w-full py-2 rounded-lg bg-purple-600 text-white text-xs font-black hover:bg-purple-500 disabled:opacity-50 transition flex items-center justify-center gap-2">
+                  <PenLine size={12}/> {sigBusy ? 'Signing…' : 'Sign This Report'}
+                </button>
+              </div>
+            )}
+            {alreadySigned && <p className="text-green-400 text-xs font-bold mt-2 flex items-center gap-1"><Check size={11}/> You have signed this report</p>}
+            {localScan.required_signatures > 0 && (
+              <p className="text-gray-500 text-[10px] mt-2">{signatures.length}/{localScan.required_signatures} signatures collected</p>
+            )}
+          </div>
 
           {/* Publish section */}
           <div className="border border-white/10 rounded-xl p-4">
@@ -715,6 +850,19 @@ export default function Dashboard() {
                             : <span className="text-gray-600 text-[10px]">Private</span>
                           }
                         </td>
+                        <td className="py-4 pr-4">
+                          {(() => {
+                            const st = scan.report_status || 'draft';
+                            const s = STATUS_STYLES[st] || STATUS_STYLES.draft;
+                            return (
+                              <div className="flex flex-col gap-1">
+                                <span className={`px-2 py-0.5 rounded text-[9px] font-black border whitespace-nowrap ${s.bg} ${s.text} ${s.border}`}>{s.label}</span>
+                                {scan.blockchain_hash && <span className="font-mono text-[8px] text-blue-400/60 truncate max-w-[80px]" title={scan.blockchain_hash}>{scan.blockchain_hash.slice(0,8)}…</span>}
+                                {(scan.signatures||[]).length > 0 && <span className="text-[9px] text-purple-400">{(scan.signatures||[]).length} sig{(scan.signatures||[]).length!==1?'s':''}</span>}
+                              </div>
+                            );
+                          })()}
+                        </td>
                         <td className="py-4">
                           <div className="flex items-center gap-2">
                             <button
@@ -758,6 +906,11 @@ export default function Dashboard() {
           publishedToken={publishedTokens[selectedScan.id] || selectedScan.public_token}
           onPublish={handlePublish}
           publishing={publishing}
+          currentUserEmail={userProfile.email}
+          onScanUpdate={(updated) => {
+            setScanHistory(prev => prev.map(s => s.id === updated.id ? { ...s, ...updated } : s));
+            setSelectedScan(updated);
+          }}
         />
       )}
     </div>

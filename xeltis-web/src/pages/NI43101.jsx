@@ -7,7 +7,7 @@ import {
 
 const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
 
-export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, analysisData, resourceEstimate }) {
+export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, analysisData, resourceEstimate, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
@@ -463,6 +463,71 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
                 <p className="text-blue-400 font-bold text-xs mt-1">With blockchain certification + AI model training</p>
               </div>
             </div>
+
+            {/* ── Blockchain & Signature Stamp ── */}
+            {(blockchainHash || signatures.length > 0) && (
+              <div className="mt-10 border border-orange-500/30 rounded-2xl overflow-hidden" style={{background:'rgba(234,88,12,0.04)'}}>
+                <div className="flex items-center justify-between px-6 py-4 border-b border-orange-500/20" style={{background:'rgba(234,88,12,0.08)'}}>
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck size={22} className="text-orange-400"/>
+                    <span className="font-black uppercase tracking-widest text-orange-400 text-sm">Xeltis Blockchain Verification</span>
+                  </div>
+                  <div className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                    reportStatus === 'signed' ? 'bg-green-500/20 text-green-400 border-green-500/40'
+                    : reportStatus === 'pending_signatures' ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                    : 'bg-gray-500/20 text-gray-400 border-gray-500/40'
+                  }`}>
+                    {reportStatus === 'signed' ? '✓ SIGNED & VERIFIED' : reportStatus === 'pending_signatures' ? '⏳ PENDING SIGNATURES' : 'DRAFT'}
+                  </div>
+                </div>
+                <div className="p-6 space-y-4">
+                  {blockchainHash && (
+                    <div className="flex items-start gap-3">
+                      <div className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0 mt-1.5"></div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-0.5">SHA-256 Blockchain Fingerprint</p>
+                        <p className="font-mono text-xs text-orange-300 break-all">{blockchainHash}</p>
+                        {scanId && <p className="font-mono text-[10px] text-gray-600 mt-0.5">Scan Record ID: #{scanId}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {signatures.length > 0 ? (
+                    <div className="space-y-3 mt-2">
+                      <p className="text-[10px] uppercase tracking-widest text-gray-500">Authorized Signatures ({signatures.length})</p>
+                      {signatures.map((sig, idx) => (
+                        <div key={idx} className="flex items-center gap-4 border border-white/10 rounded-xl px-4 py-3" style={{background:'rgba(255,255,255,0.02)'}}>
+                          <div className="w-9 h-9 rounded-full bg-orange-500/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
+                            <span className="text-orange-400 font-black text-sm">{(sig.signer_name || sig.signer_email || '?')[0].toUpperCase()}</span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-white text-sm truncate">{sig.signer_name || sig.signer_email}</p>
+                            <p className="text-gray-500 text-[10px] truncate">{sig.signer_email}</p>
+                            {sig.note && <p className="text-gray-400 text-[10px] italic mt-0.5 truncate">"{sig.note}"</p>}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-green-400 font-bold text-[10px]">✓ SIGNED</p>
+                            <p className="text-gray-600 font-mono text-[9px] mt-0.5">{sig.signed_at ? new Date(sig.signed_at).toLocaleDateString() : ''}</p>
+                            {sig.sig_hash && <p className="text-orange-400 font-mono text-[9px] mt-0.5">{sig.sig_hash.slice(0,12)}…</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-600 text-xs italic">No peer signatures attached to this report.</p>
+                  )}
+                  <div className="mt-4 pt-4 border-t border-orange-500/10 flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full border-2 border-orange-500/40 flex items-center justify-center flex-shrink-0" style={{background:'rgba(234,88,12,0.08)'}}>
+                      <ShieldCheck size={24} className="text-orange-400"/>
+                    </div>
+                    <div>
+                      <p className="font-black text-orange-300 text-xs uppercase tracking-widest">Xeltis Intelligence S.A.S.</p>
+                      <p className="text-gray-500 font-mono text-[10px]">Blockchain-Anchored Geological Intelligence Report</p>
+                      <p className="text-gray-600 font-mono text-[9px]">Issued {new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
           </div>
         </div>

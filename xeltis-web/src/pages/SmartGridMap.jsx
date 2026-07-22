@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
 import { requestInstitutionalCertification } from '../services/afrManager';
+import { hashBlock, getLastBlock, createBlock } from '../services/blockchain';
 import JORCReport from './JORC';
 import NI43101Report from './NI43101';
 const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
@@ -45,6 +46,7 @@ const unitMap = {
   'oil': 'barrels', 'groundwater': 'm³',
 };
 const LEGACY_ACCESS_CODES = ['XELTIS-ADMIN-2024', 'VIP-SAPIENS-X7', 'AFRICA-MINING-PRO', 'SMART-GRID-BETA', 'TRIAL-ACCESS-001'];
+const SHP_COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#f97316', '#14b8a6', '#ef4444'];
 
 // ── Universal coordinate parser ───────────────────────────────────────────────
 // Accepts DD, DMS and DDM in any common notation and returns { lat, lng, format }
@@ -255,6 +257,10 @@ export default function SmartGridMap() {
   const [ni43ResourceEstimate, setNi43ResourceEstimate] = useState(null);
   const [multiSynthesis, setMultiSynthesis] = useState(null);
   const [activeReportCountry, setActiveReportCountry] = useState('Ghana');
+  const [activeReportScanId, setActiveReportScanId] = useState(null);
+  const [activeReportBlockchainHash, setActiveReportBlockchainHash] = useState(null);
+  const [activeReportSignatures, setActiveReportSignatures] = useState([]);
+  const [activeReportStatus, setActiveReportStatus] = useState('draft');
   const [featuresMenuOpen, setFeaturesMenuOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -289,6 +295,10 @@ export default function SmartGridMap() {
   const geeDynamicLayerRef = useRef(null);
   const samplingMarkersRef = useRef([]);
   const corridorLinesRef = useRef([]);
+  // SHP concession upload
+  const [shpConcessions, setShpConcessions] = useState([]);
+  const [shpUploading, setShpUploading] = useState(false);
+  const shpLayerRef = useRef(null);
   const showToast = (msg, type = "error") => {
     const div = document.createElement('div');
     div.className = `fixed bottom-4 right-4 z-[9999] p-4 rounded-xl font-bold text-white shadow-2xl ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
@@ -606,6 +616,8 @@ export default function SmartGridMap() {
     setTickerVisible(false);
     markersRef.current.forEach(m => mapRef.current?.removeLayer(m));
     if (heatLayerRef.current) mapRef.current?.removeLayer(heatLayerRef.current);
+    if (shpLayerRef.current) shpLayerRef.current.clearLayers();
+    setShpConcessions([]);
   };
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -862,6 +874,80 @@ export default function SmartGridMap() {
   const removeTask = (id) => {
       setTaskQueue(prev => prev.filter(t => t.id !== id));
   };
+
+  const handleShapefileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setShpUploading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('mineral', targetMineral);
+    try {
+      const res = await fetch(`${API_URL}/upload_shapefile`, { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+
+      const colorIdx = shpConcessions.length % SHP_COLORS.length;
+      const color = SHP_COLORS[colorIdx];
+      const newConc = { name: data.name, features: data.features, color, totalArea: data.total_area_sqkm, crs: data.crs, status: 'pending' };
+      setShpConcessions(prev => [...prev, newConc]);
+
+      // Draw polygons on map
+      if (mapRef.current && window.L) {
+        if (!shpLayerRef.current) {
+          shpLayerRef.current = window.L.featureGroup().addTo(mapRef.current);
+        }
+        data.features.forEach((feat, fi) => {
+          const polyLayer = window.L.polygon(feat.all_rings || [feat.latlngs], {
+            color, weight: 3, fillColor: color, fillOpacity: 0.18,
+          });
+          polyLayer.bindTooltip(
+            `<div style="font-family:monospace;font-size:12px;background:#0f172a;color:#f1f5f9;padding:8px 12px;border-radius:8px;border-left:3px solid ${color};">
+              <div style="font-weight:900;font-size:13px;">${data.name}</div>
+              ${data.features.length > 1 ? `<div style="color:${color};font-size:11px;">${feat.name}</div>` : ''}
+              <div style="margin-top:4px;color:#94a3b8;">📐 ${feat.area_sqkm} km²</div>
+              <div style="color:#94a3b8;">📍 ${feat.centroid_lat.toFixed(4)}°, ${feat.centroid_lng.toFixed(4)}°</div>
+            </div>`,
+            { sticky: true, opacity: 1 }
+          );
+          polyLayer.addTo(shpLayerRef.current);
+
+          // Label marker at centroid
+          const labelIcon = window.L.divIcon({
+            className: '',
+            html: `<div style="background:${color};color:#fff;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:900;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.3);">${data.features.length > 1 ? feat.name : data.name}</div>`,
+            iconAnchor: [0, 0],
+          });
+          window.L.marker([feat.centroid_lat, feat.centroid_lng], { icon: labelIcon }).addTo(shpLayerRef.current);
+        });
+
+        // Fly to overall bbox [xmin, ymin, xmax, ymax]
+        const bb = data.overall_bbox;
+        mapRef.current.fitBounds([[bb[1], bb[0]], [bb[3], bb[2]]], { padding: [40, 40] });
+      }
+
+      // Add centroids to task queue
+      const newTasks = data.features.map((feat, fi) => ({
+        id: Date.now() + fi,
+        lat: feat.centroid_lat,
+        lng: feat.centroid_lng,
+        concessionName: data.name,
+        featureName: feat.name,
+        featureId: feat.feature_id,
+        concessionIndex: shpConcessions.length,
+        polygonColor: color,
+        status: 'pending',
+        result: null,
+      }));
+      setTaskQueue(prev => [...prev, ...newTasks]);
+      showToast(`${data.name} loaded — ${data.features.length} area(s) queued for scanning.`, 'success');
+    } catch (err) {
+      showToast(`Shapefile error: ${err.message}`);
+    } finally {
+      setShpUploading(false);
+      e.target.value = '';
+    }
+  };
   const runBatchProcessing = async () => {
       if (isBatchRunning) return;
      
@@ -891,8 +977,19 @@ export default function SmartGridMap() {
               if (!res.ok) throw new Error("API Failure");
               const data = await res.json();
              
-              batchResults.push({ lat: taskQueue[i].lat, lng: taskQueue[i].lng, data: data });
+              const taskMeta = { concessionName: taskQueue[i].concessionName, featureId: taskQueue[i].featureId };
+              batchResults.push({ lat: taskQueue[i].lat, lng: taskQueue[i].lng, data: data, ...taskMeta });
               setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'completed', result: data } : t));
+              if (taskMeta.concessionName) {
+                setShpConcessions(prev => prev.map(c => {
+                  if (c.name !== taskMeta.concessionName) return c;
+                  const updatedFeatures = c.features.map(f =>
+                    f.feature_id === taskMeta.featureId ? { ...f, result: data, status: 'completed' } : f
+                  );
+                  const allDone = updatedFeatures.every(f => f.status === 'completed');
+                  return { ...c, features: updatedFeatures, status: allDone ? 'completed' : 'scanning' };
+                }));
+              }
           } catch {
               setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'failed' } : t));
           }
@@ -902,8 +999,81 @@ export default function SmartGridMap() {
       clearInterval(batchTimerRef.current);
       setIsBatchRunning(false);
       setAllResults(prev => [...prev, ...batchResults]);
-      showToast(`Batch completed in ${batchTimeElapsed} seconds.`, "success");
-     
+
+      // Persist every batch result to scan_records (+ blockchain hash)
+      try {
+        const sbUser = await window.supabaseClient?.auth?.getUser();
+        const userEmail = sbUser?.data?.user?.email || '';
+        const userId    = sbUser?.data?.user?.id    || '';
+        for (const r of batchResults) {
+          const an  = r.data.analysis || {};
+          const re  = r.data.resource_estimate || {};
+          const ind = an.Indicators || {};
+          const dep = an.Depth_Estimate || {};
+          const saveRes = await fetch(`${API_URL}/save_scan`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user_id:           userId,
+              user_email:        userEmail,
+              lat:               r.lat, lng: r.lng,
+              location_name:     r.data.location?.name || '',
+              mineral:           targetMineral,
+              deposit_type:      depositType,
+              confidence:        parseFloat(an.Confidence || 0),
+              eci:               parseFloat(re.eci || 0),
+              depth_m:           parseFloat(dep.Depth_m || 0),
+              estimated_tonnes:  parseInt(re.tonnage_best_t || dep.Estimated_Tonnes || 0),
+              grade_best:        parseFloat(re.grade_best || 0),
+              grade_unit:        re.grade_unit || 'g/t',
+              value_usd:         parseInt(r.data.Recovery_Adjusted_Value_USD || 0),
+              iron_index:        parseFloat(ind.Iron || 0),
+              silica_index:      parseFloat(ind.Silica || 0),
+              structure_index:   parseFloat(ind.Structure || 0),
+              good_deal:         (parseFloat(an.Confidence || 0) >= 70 || parseFloat(re.eci || 0) >= 3.5),
+              resource_estimate: re,
+              sampling_points:   r.data.sampling_points || [],
+              executive_summary: r.data.executive_summary || '',
+              site_count:        1,
+              concession_name:   r.concessionName || '',
+              report_status:     'draft',
+              full_analysis:     r.data,
+            })
+          });
+          if (saveRes.ok) {
+            const saved = await saveRes.json();
+            // Store scan_id + blockchain_hash back on the concession feature
+            if (r.concessionName && saved.scan_id) {
+              setShpConcessions(prev => prev.map(c => {
+                if (c.name !== r.concessionName) return c;
+                return { ...c, features: c.features.map(f =>
+                  f.feature_id === r.featureId
+                    ? { ...f, scan_id: saved.scan_id, blockchain_hash: saved.blockchain_hash, report_status: 'draft', signatures: [] }
+                    : f
+                )};
+              }));
+            }
+            // Write blockchain block to Supabase
+            if (saved.blockchain_hash && window.supabaseClient) {
+              try {
+                const lastBlock = await getLastBlock(window.supabaseClient);
+                const prevHash = lastBlock?.block_hash || '0'.repeat(64);
+                const ts = new Date().toISOString();
+                const bHash = await hashBlock(prevHash, 'SCAN_SAVED', String(saved.scan_id), { mineral: targetMineral, confidence: parseFloat(an.Confidence || 0), concession: r.concessionName || '' }, ts);
+                await window.supabaseClient.from('blockchain_blocks').insert({
+                  block_hash: bHash, prev_hash: prevHash,
+                  block_type: 'SCAN_SAVED',
+                  entity_id: String(saved.scan_id),
+                  entity_type: 'scan',
+                  data_json: { mineral: targetMineral, lat: r.lat, lng: r.lng, concession: r.concessionName || '', blockchain_hash: saved.blockchain_hash },
+                  created_at: ts,
+                });
+              } catch(bErr) { console.warn('Blockchain block creation failed (non-critical):', bErr); }
+            }
+          }
+        }
+      } catch(saveErr) { console.warn('Batch save error:', saveErr); }
+
+      showToast(`Batch completed. ${batchResults.length} scans saved to Dashboard.`, "success");
       downloadBatchCSV(batchResults);
   };
   const downloadBatchCSV = (resultsToExport) => {
@@ -1676,6 +1846,12 @@ export default function SmartGridMap() {
                                 <Upload size={16} className="mr-2" /> Auto-Extract via AI (CSV/PDF/Image)
                                 <input type="file" accept=".csv,.txt,.pdf,.docx,.xlsx,.xls,.png,.jpg,.jpeg" className="hidden" onChange={handleFileUpload} />
                             </label>
+                            <label className={`bg-amber-600 hover:bg-amber-500 text-white px-5 py-2.5 rounded-xl cursor-pointer transition font-bold text-sm flex items-center shadow-[0_0_15px_rgba(217,119,6,0.4)] border border-amber-500/50 ${shpUploading ? 'opacity-70 pointer-events-none' : ''}`}>
+                                {shpUploading
+                                  ? <><Activity size={16} className="mr-2 animate-spin"/> Parsing SHP...</>
+                                  : <><i className="fas fa-draw-polygon mr-2"></i> Upload Concession (.zip)</>}
+                                <input type="file" accept=".zip" className="hidden" onChange={handleShapefileUpload} disabled={shpUploading} />
+                            </label>
                         </div>
                     </div>
                     <textarea
@@ -1722,6 +1898,7 @@ export default function SmartGridMap() {
                                 <table className="w-full text-left text-sm text-gray-300">
                                     <thead className="bg-gray-800 sticky top-0 z-10 shadow-md">
                                         <tr>
+                                            {taskQueue.some(t => t.concessionName) && <th className="p-3 font-bold text-gray-400">Concession</th>}
                                             <th className="p-3 font-bold text-gray-400">Target Lat</th>
                                             <th className="p-3 font-bold text-gray-400">Target Lng</th>
                                             <th className="p-3 font-bold text-gray-400">Status</th>
@@ -1731,6 +1908,16 @@ export default function SmartGridMap() {
                                     <tbody>
                                         {taskQueue.map((task, idx) => (
                                             <tr key={task.id} className={`border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors ${idx % 2 === 0 ? 'bg-white/[0.01]' : ''}`}>
+                                                {taskQueue.some(t => t.concessionName) && (
+                                                  <td className="p-3">
+                                                    {task.concessionName
+                                                      ? <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded-md" style={{ background: (task.polygonColor || '#f59e0b') + '22', color: task.polygonColor || '#f59e0b', border: `1px solid ${task.polygonColor || '#f59e0b'}44` }}>
+                                                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: task.polygonColor || '#f59e0b', display: 'inline-block' }}></span>
+                                                          {task.featureName || task.concessionName}
+                                                        </span>
+                                                      : <span className="text-gray-600 text-xs">—</span>}
+                                                  </td>
+                                                )}
                                                 <td className="p-3 font-mono">{task.lat}</td>
                                                 <td className="p-3 font-mono">{task.lng}</td>
                                                 <td className="p-3 font-bold">
@@ -1767,6 +1954,135 @@ export default function SmartGridMap() {
                     )}
                   </div>
                 )}
+
+                {/* ── CONCESSION PANEL ─────────────────────────────────────── */}
+                {shpConcessions.length > 0 && (
+                  <div className="mb-8 p-6 bg-gray-900/90 border border-amber-500/30 rounded-2xl shadow-2xl">
+                    <div className="flex items-center justify-between mb-5">
+                      <h3 className="text-lg font-black text-white flex items-center gap-2">
+                        <i className="fas fa-draw-polygon text-amber-400"></i>
+                        Loaded Concessions
+                        <span className="text-amber-400 text-sm font-bold bg-amber-400/10 px-2 py-0.5 rounded-full">{shpConcessions.length}</span>
+                      </h3>
+                      <button
+                        onClick={() => {
+                          setShpConcessions([]);
+                          if (shpLayerRef.current) shpLayerRef.current.clearLayers();
+                          setTaskQueue(prev => prev.filter(t => !t.concessionName));
+                        }}
+                        className="text-gray-500 hover:text-red-400 text-xs font-bold flex items-center gap-1 bg-white/5 px-3 py-1.5 rounded-lg transition"
+                      >
+                        <X size={13}/> Clear All
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                      {shpConcessions.map((conc, ci) => {
+                        const done = conc.features.filter(f => f.status === 'completed').length;
+                        const total = conc.features.length;
+                        const pct = total ? Math.round((done / total) * 100) : 0;
+                        const avgConf = done > 0
+                          ? Math.round(conc.features.filter(f => f.result).reduce((s, f) => s + (f.result?.analysis?.Confidence || 0), 0) / done)
+                          : null;
+                        const depositType = conc.features.find(f => f.result)?.result?.analysis?.Indicators?.Deposit_Type || null;
+
+                        return (
+                          <div key={ci} className="rounded-xl overflow-hidden border" style={{ borderColor: conc.color + '55', background: '#0f172a' }}>
+                            {/* Header */}
+                            <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: `1px solid ${conc.color}33`, background: conc.color + '18' }}>
+                              <span style={{ width: 12, height: 12, borderRadius: 3, background: conc.color, flexShrink: 0 }}></span>
+                              <div className="flex-1 min-w-0">
+                                <div className="font-black text-white text-sm truncate">{conc.name}</div>
+                                <div className="text-xs text-gray-400">{conc.totalArea} km² · {total} area{total !== 1 ? 's' : ''} · {conc.crs}</div>
+                              </div>
+                              {conc.status === 'completed' && <CheckCircle size={16} className="text-green-400 flex-shrink-0"/>}
+                              {conc.status === 'scanning' && <Activity size={16} className="text-blue-400 flex-shrink-0 animate-spin"/>}
+                            </div>
+
+                            {/* Progress bar */}
+                            <div className="px-4 pt-3">
+                              <div className="flex justify-between text-xs text-gray-500 mb-1">
+                                <span>{done}/{total} scanned</span>
+                                {avgConf !== null && <span className="font-bold" style={{ color: avgConf >= 65 ? '#22c55e' : avgConf >= 45 ? '#f59e0b' : '#ef4444' }}>{avgConf}% confidence</span>}
+                              </div>
+                              <div className="w-full bg-gray-800 h-1.5 rounded-full overflow-hidden">
+                                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: conc.color }}></div>
+                              </div>
+                            </div>
+
+                            {/* Feature rows */}
+                            <div className="px-4 py-3 space-y-2">
+                              {conc.features.map((feat, fi) => {
+                                const conf = feat.result?.analysis?.Confidence;
+                                const depth = feat.result?.analysis?.Depth_Estimate?.Depth_m;
+                                const tonnes = feat.result?.resource_estimate?.tonnage_best_t;
+                                const deposit = feat.result?.analysis?.Indicators?.Deposit_Type;
+                                return (
+                                  <div key={fi} className="rounded-lg bg-white/5 p-2.5">
+                                    <div className="flex items-center justify-between mb-1">
+                                      <span className="text-xs font-bold text-gray-300">{feat.name}</span>
+                                      <span className="text-[10px] text-gray-500 font-mono">{feat.centroid_lat.toFixed(4)}°, {feat.centroid_lng.toFixed(4)}°</span>
+                                    </div>
+                                    <div className="text-[10px] text-gray-500 mb-2">{feat.area_sqkm} km²</div>
+                                    {feat.result ? (
+                                      <>
+                                        <div className="grid grid-cols-3 gap-1.5 mb-2">
+                                          <div className="bg-black/40 rounded p-1.5 text-center">
+                                            <div className="text-[10px] text-gray-500">Confidence</div>
+                                            <div className="text-xs font-black" style={{ color: conf >= 65 ? '#22c55e' : conf >= 45 ? '#f59e0b' : '#ef4444' }}>{conf?.toFixed(1)}%</div>
+                                          </div>
+                                          <div className="bg-black/40 rounded p-1.5 text-center">
+                                            <div className="text-[10px] text-gray-500">Depth</div>
+                                            <div className="text-xs font-black text-blue-400">{depth ? `${depth}m` : '—'}</div>
+                                          </div>
+                                          <div className="bg-black/40 rounded p-1.5 text-center">
+                                            <div className="text-[10px] text-gray-500">Tonnes</div>
+                                            <div className="text-xs font-black text-purple-400">{tonnes ? (tonnes >= 1e6 ? `${(tonnes/1e6).toFixed(1)}Mt` : `${(tonnes/1e3).toFixed(0)}Kt`) : '—'}</div>
+                                          </div>
+                                        </div>
+                                        {deposit && <div className="text-[10px] text-amber-400 font-bold mb-2 truncate">⛏ {deposit}</div>}
+                                        <div className="flex gap-1.5">
+                                          <button
+                                            onClick={() => {
+                                              setJorcData(feat.result?.[targetMineral+'_analysis'] || feat.result?.analysis);
+                                              setActiveReportCountry('Ghana');
+                                              setActiveReportScanId(feat.scan_id || null);
+                                              setActiveReportBlockchainHash(feat.blockchain_hash || null);
+                                              setActiveReportSignatures(feat.signatures || []);
+                                              setActiveReportStatus(feat.report_status || 'draft');
+                                              setJorcModalOpen(true);
+                                            }}
+                                            className="flex-1 text-[10px] font-black py-1.5 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/40 transition"
+                                          >JORC 2012</button>
+                                          <button
+                                            onClick={() => {
+                                              setNi43Data(feat.result?.[targetMineral+'_analysis'] || feat.result?.analysis);
+                                              setNi43ResourceEstimate(feat.result?.resource_estimate || null);
+                                              setActiveReportCountry('Ghana');
+                                              setActiveReportScanId(feat.scan_id || null);
+                                              setActiveReportBlockchainHash(feat.blockchain_hash || null);
+                                              setActiveReportSignatures(feat.signatures || []);
+                                              setActiveReportStatus(feat.report_status || 'draft');
+                                              setNi43ModalOpen(true);
+                                            }}
+                                            className="flex-1 text-[10px] font-black py-1.5 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/40 transition"
+                                          >NI 43-101</button>
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <div className="text-[10px] text-gray-600 italic">Awaiting scan…</div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap gap-4 mb-8">
                   {analysisMode === 'draw' && (
                       <button onClick={analyzeSmartGrid} disabled={isAnalyzing} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-500 disabled:bg-gray-700 flex items-center transition-all shadow-lg shadow-blue-900/50">
@@ -2506,6 +2822,10 @@ export default function SmartGridMap() {
           mineral={targetMineral}
           country={activeReportCountry}
           analysisData={jorcData}
+          scanId={activeReportScanId}
+          blockchainHash={activeReportBlockchainHash}
+          signatures={activeReportSignatures}
+          reportStatus={activeReportStatus}
         />
         {/* NI 43-101 REPORT MODAL */}
         <NI43101Report
@@ -2517,6 +2837,10 @@ export default function SmartGridMap() {
           country={activeReportCountry}
           analysisData={ni43Data}
           resourceEstimate={ni43ResourceEstimate}
+          scanId={activeReportScanId}
+          blockchainHash={activeReportBlockchainHash}
+          signatures={activeReportSignatures}
+          reportStatus={activeReportStatus}
         />
       </div>
     </div>

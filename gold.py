@@ -1513,11 +1513,14 @@ Your task: understand WHY this company submitted these specific locations togeth
 
 @app.route('/api/save_scan', methods=['POST'])
 def save_scan():
-    """Persist a scan result to scan_records table for Dashboard history."""
+    """Persist a scan result to scan_records. Returns scan_id + blockchain_hash."""
+    import hashlib
     try:
         d = request.get_json() or {}
         conn = get_db_connection()
         cur = conn.cursor()
+
+        # Base table
         cur.execute("""
             CREATE TABLE IF NOT EXISTS scan_records (
                 id SERIAL PRIMARY KEY,
@@ -1547,51 +1550,160 @@ def save_scan():
                 created_at TIMESTAMP DEFAULT NOW()
             )
         """)
+        # Add new columns idempotently
+        for col_ddl in [
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS concession_name TEXT",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS report_status TEXT DEFAULT 'draft'",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS blockchain_hash TEXT",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS required_signatures INTEGER DEFAULT 0",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS signatures JSONB DEFAULT '[]'",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS published BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS public_token TEXT",
+            "ALTER TABLE scan_records ADD COLUMN IF NOT EXISTS full_analysis JSONB",
+        ]:
+            cur.execute(col_ddl)
+
+        # Compute blockchain hash from core scan fingerprint
+        fingerprint = json.dumps({
+            'user_email': d.get('user_email', ''),
+            'lat': d.get('lat'), 'lng': d.get('lng'),
+            'mineral': d.get('mineral'), 'confidence': d.get('confidence'),
+            'eci': d.get('eci'), 'depth_m': d.get('depth_m'),
+            'estimated_tonnes': d.get('estimated_tonnes'),
+            'concession_name': d.get('concession_name', ''),
+            'ts': __import__('datetime').datetime.utcnow().isoformat()
+        }, sort_keys=True)
+        blockchain_hash = hashlib.sha256(fingerprint.encode()).hexdigest()
+
         cur.execute("""
             INSERT INTO scan_records (
                 user_id, user_email, lat, lng, location_name, mineral, deposit_type,
                 confidence, eci, depth_m, estimated_tonnes, grade_best, grade_unit,
                 value_usd, iron_index, silica_index, structure_index, good_deal,
-                resource_estimate, sampling_points, executive_summary, synthesis, site_count
+                resource_estimate, sampling_points, executive_summary, synthesis,
+                site_count, concession_name, report_status, blockchain_hash,
+                required_signatures, signatures, full_analysis
             ) VALUES (
                 %(user_id)s, %(user_email)s, %(lat)s, %(lng)s, %(location_name)s,
                 %(mineral)s, %(deposit_type)s, %(confidence)s, %(eci)s, %(depth_m)s,
                 %(estimated_tonnes)s, %(grade_best)s, %(grade_unit)s, %(value_usd)s,
                 %(iron_index)s, %(silica_index)s, %(structure_index)s, %(good_deal)s,
                 %(resource_estimate)s, %(sampling_points)s, %(executive_summary)s,
-                %(synthesis)s, %(site_count)s
-            )
+                %(synthesis)s, %(site_count)s, %(concession_name)s, %(report_status)s,
+                %(blockchain_hash)s, %(required_signatures)s, %(signatures)s, %(full_analysis)s
+            ) RETURNING id
         """, {
-            'user_id':          d.get('user_id', ''),
-            'user_email':       d.get('user_email', ''),
-            'lat':              float(d.get('lat', 0)),
-            'lng':              float(d.get('lng', 0)),
-            'location_name':    d.get('location_name', ''),
-            'mineral':          d.get('mineral', 'gold'),
-            'deposit_type':     d.get('deposit_type', 'primary'),
-            'confidence':       float(d.get('confidence', 0)),
-            'eci':              float(d.get('eci', 0)),
-            'depth_m':          float(d.get('depth_m', 0)),
-            'estimated_tonnes': int(d.get('estimated_tonnes', 0)),
-            'grade_best':       float(d.get('grade_best', 0)),
-            'grade_unit':       d.get('grade_unit', 'g/t'),
-            'value_usd':        int(d.get('value_usd', 0)),
-            'iron_index':       float(d.get('iron_index', 0)),
-            'silica_index':     float(d.get('silica_index', 0)),
-            'structure_index':  float(d.get('structure_index', 0)),
-            'good_deal':        bool(d.get('good_deal', False)),
-            'resource_estimate': json.dumps(d.get('resource_estimate') or {}),
-            'sampling_points':   json.dumps(d.get('sampling_points') or []),
-            'executive_summary': d.get('executive_summary', ''),
-            'synthesis':         json.dumps(d.get('synthesis') or {}),
-            'site_count':        int(d.get('site_count', 1)),
+            'user_id':            d.get('user_id', ''),
+            'user_email':         d.get('user_email', ''),
+            'lat':                float(d.get('lat', 0)),
+            'lng':                float(d.get('lng', 0)),
+            'location_name':      d.get('location_name', ''),
+            'mineral':            d.get('mineral', 'gold'),
+            'deposit_type':       d.get('deposit_type', 'primary'),
+            'confidence':         float(d.get('confidence', 0)),
+            'eci':                float(d.get('eci', 0)),
+            'depth_m':            float(d.get('depth_m', 0)),
+            'estimated_tonnes':   int(d.get('estimated_tonnes', 0)),
+            'grade_best':         float(d.get('grade_best', 0)),
+            'grade_unit':         d.get('grade_unit', 'g/t'),
+            'value_usd':          int(d.get('value_usd', 0)),
+            'iron_index':         float(d.get('iron_index', 0)),
+            'silica_index':       float(d.get('silica_index', 0)),
+            'structure_index':    float(d.get('structure_index', 0)),
+            'good_deal':          bool(d.get('good_deal', False)),
+            'resource_estimate':  json.dumps(d.get('resource_estimate') or {}),
+            'sampling_points':    json.dumps(d.get('sampling_points') or []),
+            'executive_summary':  d.get('executive_summary', ''),
+            'synthesis':          json.dumps(d.get('synthesis') or {}),
+            'site_count':         int(d.get('site_count', 1)),
+            'concession_name':    d.get('concession_name', ''),
+            'report_status':      d.get('report_status', 'draft'),
+            'blockchain_hash':    blockchain_hash,
+            'required_signatures': int(d.get('required_signatures', 0)),
+            'signatures':         json.dumps(d.get('signatures') or []),
+            'full_analysis':      json.dumps(d.get('full_analysis') or {}),
         })
+        row = cur.fetchone()
+        scan_id = row[0] if row else None
         conn.commit()
         cur.close()
         conn.close()
-        return jsonify({'saved': True})
+        return jsonify({'saved': True, 'scan_id': scan_id, 'blockchain_hash': blockchain_hash})
     except Exception as e:
         logging.error(f'save_scan error: {e}')
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/request_signatures', methods=['POST'])
+def request_signatures():
+    """Set a scan to pending_signatures status and specify how many signers required."""
+    try:
+        d = request.get_json() or {}
+        scan_id = d.get('scan_id')
+        required = int(d.get('required_signatures', 1))
+        if not scan_id:
+            return jsonify({'error': 'scan_id required'}), 400
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            UPDATE scan_records
+            SET report_status = 'pending_signatures', required_signatures = %s
+            WHERE id = %s
+        """, (required, scan_id))
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({'updated': True, 'status': 'pending_signatures', 'required': required})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/sign_report', methods=['POST'])
+def sign_report():
+    """Add a signature to a scan record. Moves to 'signed' when threshold met."""
+    import hashlib, datetime
+    try:
+        d = request.get_json() or {}
+        scan_id = d.get('scan_id')
+        signer_email = d.get('signer_email', '')
+        signer_name  = d.get('signer_name', '')
+        note         = d.get('note', '')
+        if not scan_id or not signer_email:
+            return jsonify({'error': 'scan_id and signer_email required'}), 400
+
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute("SELECT signatures, required_signatures, blockchain_hash FROM scan_records WHERE id = %s", (scan_id,))
+        row = cur.fetchone()
+        if not row:
+            return jsonify({'error': 'Scan not found'}), 404
+
+        sigs = row['signatures'] or []
+        # Prevent duplicate signatures from same email
+        if any(s.get('signer_email') == signer_email for s in sigs):
+            return jsonify({'error': 'Already signed by this user'}), 409
+
+        sig_hash = hashlib.sha256(f"{signer_email}{row['blockchain_hash']}{datetime.datetime.utcnow().isoformat()}".encode()).hexdigest()
+        new_sig = {
+            'signer_email': signer_email,
+            'signer_name':  signer_name,
+            'note':         note,
+            'sig_hash':     sig_hash,
+            'signed_at':    datetime.datetime.utcnow().isoformat(),
+        }
+        sigs.append(new_sig)
+
+        required = int(row['required_signatures'] or 0)
+        new_status = 'signed' if (required > 0 and len(sigs) >= required) else 'pending_signatures'
+
+        cur.execute("""
+            UPDATE scan_records SET signatures = %s, report_status = %s WHERE id = %s
+        """, (json.dumps(sigs), new_status, scan_id))
+        conn.commit()
+        cur.close()
+        conn.close()
+        return jsonify({'signed': True, 'status': new_status, 'total_signatures': len(sigs), 'sig_hash': sig_hash})
+    except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 
@@ -1611,7 +1723,12 @@ def scan_history():
                    resource_estimate, sampling_points, executive_summary, synthesis,
                    site_count, created_at,
                    COALESCE(published, FALSE) AS published,
-                   public_token
+                   public_token,
+                   COALESCE(concession_name, '') AS concession_name,
+                   COALESCE(report_status, 'draft') AS report_status,
+                   blockchain_hash,
+                   COALESCE(required_signatures, 0) AS required_signatures,
+                   COALESCE(signatures, '[]'::jsonb) AS signatures
             FROM scan_records
             WHERE user_email = %s
             ORDER BY created_at DESC
