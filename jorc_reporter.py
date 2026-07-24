@@ -108,7 +108,7 @@ def fetch_historical_jorc_data(lat, lng, mineral):
         url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}"
         res = requests.get(url, headers={'User-Agent': 'Xeltis-JORC/1.0'}, timeout=5).json()
         region = res.get('address', {}).get('state', '').replace("Province", "").strip()
-        country = res.get('address', {}).get('country', 'Democratic Republic of the Congo')
+        country = res.get('address', {}).get('country', 'Ghana')
         
         query = supabase.table('geo_document_matrix').select('*').or_(f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%")
         if region:
@@ -263,12 +263,12 @@ def generate_jorc_report():
     <h3>3. Remote Sensing & Transparent AI Metrics</h3>
     [Create an HTML <table> with headers "AI Metric", "Raw Signal Value", "Geological Meaning". Include rows for: Fe Oxide index, Hydroxyl index, Silica index, Structural Complexity index, Radar Slope ({terrain_data.get('slope')} deg), and Radar Backscatter ({terrain_data.get('radar')} dB). Synthesize realistic float values for the indexes.]
     <h3>4. Historical Exploration Data Sources</h3>
-    [Create an HTML <table> with headers "Source", "Year", "Data Type", "Coverage". Synthesize realistic citations like "Geological Survey of Congo", "Academic Paper", "Exploration Company Report".]
+    [Create an HTML <table> with headers "Source", "Year", "Data Type", "Coverage". Synthesize realistic citations specific to {country} — e.g., "Geological Survey of Ghana (GSG)", "Ghana Chamber of Mines", "CSIRO West Africa Study", "Academic Paper", "Exploration Company Report".]
 
     <hr>
 
     <h3>5. Expected Regional and Local Geology</h3>
-    <p>[Detail the exact expected formation, e.g., Kibaran belt, greenstone, and stratigraphy].</p>
+    <p>[Detail the exact expected formation for {region}, {country}. CRITICAL: if the country is Ghana, you MUST reference the Birimian Supergroup (Paleoproterozoic, ~2.1–2.2 Ga), the Ashanti Belt (Ghana's primary orogenic gold corridor), the Eburnean Orogeny, and the Tarkwaian Group where relevant. Do NOT use African belts from other regions (e.g., Kibaran belt belongs to Central Africa and must NEVER appear in a Ghana report). Reference real Ghana analogs: Obuasi (AngloGold), Tarkwa (Gold Fields), Chirano (Kinross), Akyem (Newmont). Describe the stratigraphy, greenstone lithologies (metavolcanics, metasediments), and structural controls appropriate for {region}, {country}.]</p>
     <h3>6. Structural Geology & Tectonics</h3>
     <p>[Explain expected major shear zones, faults, and structural traps for {region}].</p>
 

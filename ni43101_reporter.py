@@ -73,7 +73,7 @@ def _geo_context(lat, lng, mineral):
         ).json()
         addr    = rev.get('address', {})
         region  = addr.get('state', '').replace("Province", "").strip()
-        country = addr.get('country', 'Democratic Republic of the Congo')
+        country = addr.get('country', 'Ghana')
 
         q = supabase.table('geo_document_matrix').select('*').or_(
             f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%"
