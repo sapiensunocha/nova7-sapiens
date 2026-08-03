@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { BLOCK_TYPE_LABELS, BLOCK_TYPE_COLORS } from '../services/marketplace';
+import { BLOCK_TYPE_LABELS, BLOCK_TYPE_COLORS, fetchSkyholTracking } from '../services/marketplace';
 import AppSidebar from '../components/AppSidebar';
 
 const API = 'https://nova7-backend-382117221028.us-central1.run.app';
@@ -31,10 +31,12 @@ export default function OrderTracking() {
   const [checkpointModal, setCheckpointModal] = useState(false);
   const [cpNotes, setCpNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+  const [skyhol, setSkyhol] = useState(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id));
     fetchAll();
+    fetchSkyholTracking(id).then(setSkyhol).catch(() => {});
   }, [id]);
 
   const fetchAll = async () => {
@@ -163,6 +165,41 @@ export default function OrderTracking() {
                 </div>
               )}
             </div>
+
+            {/* Skyhol delivery tracking */}
+            {skyhol && (
+              <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-2xl p-5">
+                <p className="text-xs font-bold text-cyan-400 uppercase tracking-widest mb-3">🚚 Skyhol Live Delivery</p>
+                {skyhol.dispatched ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between"><span className="text-gray-400">Status</span>
+                      <span className="font-bold text-cyan-300 capitalize">{skyhol.skyhol_status || 'Dispatched'}</span>
+                    </div>
+                    {skyhol.carrier && (
+                      <div className="flex justify-between"><span className="text-gray-400">Carrier</span>
+                        <span className="text-white">{skyhol.carrier}</span>
+                      </div>
+                    )}
+                    {skyhol.checkpoints?.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-cyan-500/20">
+                        <p className="text-xs text-gray-500 mb-1">Checkpoints ({skyhol.checkpoints.length})</p>
+                        {skyhol.checkpoints.slice(-2).map((cp, i) => (
+                          <p key={i} className="text-xs text-gray-400">📍 {cp.location || cp.notes || 'Update'}</p>
+                        ))}
+                      </div>
+                    )}
+                    {skyhol.tracking_url && (
+                      <a href={skyhol.tracking_url} target="_blank" rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-2 mt-3 w-full py-2 bg-cyan-500 hover:bg-cyan-600 text-white font-bold rounded-xl text-sm transition-all">
+                        🔗 Track on Skyhol
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-500">Delivery not yet dispatched via Skyhol.</p>
+                )}
+              </div>
+            )}
 
             {/* Actions */}
             {isBuyer && order.status === 'delivered' && (

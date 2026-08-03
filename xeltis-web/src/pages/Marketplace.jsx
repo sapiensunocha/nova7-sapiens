@@ -6,24 +6,9 @@ import {
   Filter, X, Loader2, Store, TrendingUp, Shield, AlertCircle
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
+import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog } from '../services/marketplace';
 
-// ─── MINERAL COLOR MAP ───────────────────────────────────────────────────────
-const MINERAL_COLORS = {
-  Gold:     '#F59E0B',
-  Copper:   '#B45309',
-  Cathode:  '#0EA5E9',  // LME Grade A copper cathode (99.99% Cu)
-  Cobalt:   '#6366F1',
-  Coltan:   '#8B5CF6',
-  Lithium:  '#10B981',
-  Diamond:  '#E0F2FE',
-  Tin:      '#6B7280',
-  Iron:     '#DC2626',
-  Zinc:     '#059669',
-  Uranium:  '#84CC16',
-  REE:      '#EC4899',
-};
-
-const MINERAL_TYPES = Object.keys(MINERAL_COLORS);
+const MINERAL_TYPES = MINERALS_LIST;
 const UNITS = ['kg', 'ton', 'gram', 'oz'];
 const SORT_OPTIONS = [
   { value: 'newest',    label: 'Newest' },
@@ -80,9 +65,7 @@ const PlaceholderImage = ({ mineral }) => {
       className="w-full h-full flex flex-col items-center justify-center"
       style={{ background: `linear-gradient(135deg, ${color}15, ${color}30)` }}
     >
-      <div className="text-5xl mb-2">
-        {mineral === 'Gold' ? '⬡' : mineral === 'Diamond' ? '◈' : mineral === 'Lithium' ? '⚡' : mineral === 'Cathode' ? '⬢' : mineral === 'Uranium' ? '☢' : '◉'}
-      </div>
+      <div className="text-5xl mb-2">{MINERAL_EMOJIS[mineral] || '◉'}</div>
       <span className="text-xs font-bold tracking-widest uppercase" style={{ color }}>
         {mineral || 'Mineral'}
       </span>
@@ -328,6 +311,10 @@ export default function Marketplace() {
     location: '',
     verifiedOnly: false,
   });
+  const [activeTab, setActiveTab] = useState('listings'); // 'listings' | 'catalog'
+  const [catalog, setCatalog] = useState([]);
+  const [catalogCategory, setCatalogCategory] = useState('All');
+  const [catalogLoading, setCatalogLoading] = useState(false);
 
   const PER_PAGE = 12;
 
@@ -392,6 +379,15 @@ export default function Marketplace() {
   useEffect(() => {
     fetchListings();
   }, [fetchListings]);
+
+  useEffect(() => {
+    if (activeTab !== 'catalog') return;
+    setCatalogLoading(true);
+    fetchCatalog(catalogCategory === 'All' ? null : catalogCategory)
+      .then(d => setCatalog(d.catalog || []))
+      .catch(() => setCatalog([]))
+      .finally(() => setCatalogLoading(false));
+  }, [activeTab, catalogCategory]);
 
   const totalPages = Math.ceil(totalCount / PER_PAGE);
   const activeFilterCount =
@@ -481,15 +477,80 @@ export default function Marketplace() {
               )}
             </div>
           )}
+          {/* Tab bar */}
+          <div className="flex items-center gap-1 mt-4 border-b border-white/10 pb-0">
+            {[{id:'listings', label:'Listings'}, {id:'catalog', label:'Product Catalog'}].map(tab => (
+              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                className={`px-5 py-2.5 text-sm font-bold rounded-t-xl transition-all border-b-2 -mb-px ${
+                  activeTab === tab.id
+                    ? 'text-yellow-400 border-yellow-400 bg-yellow-400/5'
+                    : 'text-gray-500 border-transparent hover:text-gray-300'
+                }`}>
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </header>
 
         {/* Content area */}
         <div className="flex-1 flex gap-6 p-8">
-          {/* Filter sidebar */}
-          <Sidebar filters={filters} setFilters={setFilters} />
+          {/* Filter sidebar — only on listings tab */}
+          {activeTab === 'listings' && <Sidebar filters={filters} setFilters={setFilters} />}
 
-          {/* Grid */}
-          <div className="flex-1 min-w-0">
+          {/* Catalog panel */}
+          {activeTab === 'catalog' && (
+            <div className="flex-1 min-w-0">
+              {/* Category filter */}
+              <div className="flex gap-2 flex-wrap mb-6">
+                {PRODUCT_CATEGORIES.map(cat => (
+                  <button key={cat} onClick={() => setCatalogCategory(cat)}
+                    className={`px-4 py-1.5 rounded-full text-sm font-bold transition-all border ${
+                      catalogCategory === cat
+                        ? 'bg-yellow-400 text-black border-yellow-400'
+                        : 'bg-white/5 text-gray-400 border-white/10 hover:border-yellow-400/30'
+                    }`}>
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              {catalogLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {Array.from({length: 6}).map((_,i) => <SkeletonCard key={i}/>)}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {catalog.map((item, i) => {
+                    const color = MINERAL_COLORS[item.mineral_type] || '#9CA3AF';
+                    return (
+                      <div key={i} className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/30 transition-all flex flex-col">
+                        <div className="h-28 flex items-center justify-center" style={{background:`linear-gradient(135deg,${color}10,${color}25)`}}>
+                          <span className="text-4xl">{MINERAL_EMOJIS[item.mineral_type] || '📦'}</span>
+                        </div>
+                        <div className="p-4 flex flex-col flex-1">
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <p className="font-bold text-white text-sm leading-snug">{item.name}</p>
+                            <span className="shrink-0 text-xs px-2 py-0.5 rounded-full font-bold" style={{backgroundColor:color+'20',color}}>{item.category}</span>
+                          </div>
+                          <p className="text-xs text-gray-500 leading-relaxed mb-3 flex-1">{item.description}</p>
+                          <div className="flex items-center justify-between">
+                            <p className="text-yellow-400 font-black">${item.typical_price?.toLocaleString()} <span className="text-gray-500 font-normal text-xs">/ {item.unit}</span></p>
+                            <Link to="/marketplace/create" state={{prefill: item}}
+                              className="text-xs bg-yellow-400 text-black px-3 py-1.5 rounded-xl font-bold hover:bg-yellow-300 transition-colors">
+                              List This
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="text-center text-xs text-gray-600 mt-8">Standard catalog prices are indicative. Final price set by seller.</p>
+            </div>
+          )}
+
+          {/* Grid — listings tab */}
+          {activeTab === 'listings' && <div className="flex-1 min-w-0">
             {error && (
               <div className="mb-6 bg-red-500/10 border border-red-500/30 rounded-2xl p-4 flex items-center gap-3 text-red-400 text-sm">
                 <AlertCircle size={18} /> {error}
@@ -583,7 +644,7 @@ export default function Marketplace() {
                 </p>
               </>
             )}
-          </div>
+          </div>}
         </div>
       </div>
     </div>

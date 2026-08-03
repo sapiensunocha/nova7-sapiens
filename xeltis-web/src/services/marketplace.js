@@ -261,27 +261,70 @@ export async function updateSellerProfile(supabase, userId, updates) {
   return data;
 }
 
+// ── Skyhol delivery tracking ──────────────────────────────────────────────────
+
+export async function fetchSkyholTracking(orderId) {
+  const res = await fetch(`${API_BASE}/api/marketplace/skyhol-tracking/${orderId}`);
+  return res.json();
+}
+
+// ── Product catalog ───────────────────────────────────────────────────────────
+
+export async function fetchCatalog(category = null) {
+  const url = category
+    ? `${API_BASE}/api/marketplace/catalog?category=${encodeURIComponent(category)}`
+    : `${API_BASE}/api/marketplace/catalog`;
+  const res = await fetch(url);
+  return res.json();
+}
+
+export const PRODUCT_CATEGORIES = ['All', 'Minerals', 'Equipment', 'Chemicals', 'Lab Services', 'Transport'];
+
 // ── Mineral metadata ──────────────────────────────────────────────────────────
 
 export const MINERAL_COLORS = {
-  Gold:     '#F59E0B',
-  Copper:   '#B45309',
-  Cathode:  '#0EA5E9',  // LME Grade A copper cathode (99.99% Cu) — sky blue, distinct from raw copper
-  Cobalt:   '#6366F1',
-  Coltan:   '#8B5CF6',
-  Lithium:  '#10B981',
-  Diamond:  '#60A5FA',
-  Tin:      '#6B7280',
-  Iron:     '#DC2626',
-  Zinc:     '#059669',
-  Uranium:  '#84CC16',
-  REE:      '#EC4899',
-  Other:    '#9CA3AF',
+  // Precious
+  Gold:      '#F59E0B',
+  Silver:    '#9CA3AF',
+  Platinum:  '#E2E8F0',
+  // Base metals
+  Copper:    '#B45309',
+  Cathode:   '#0EA5E9',
+  Iron:      '#DC2626',
+  Zinc:      '#059669',
+  Tin:       '#6B7280',
+  Nickel:    '#78716C',
+  Manganese: '#92400E',
+  Lead:      '#475569',
+  Chromium:  '#1D4ED8',
+  Bauxite:   '#C2410C',
+  // Battery / tech
+  Cobalt:    '#6366F1',
+  Coltan:    '#8B5CF6',
+  Lithium:   '#10B981',
+  Graphite:  '#374151',
+  Vanadium:  '#7C3AED',
+  Niobium:   '#5B21B6',
+  Tantalum:  '#4C1D95',
+  // Energy
+  Uranium:   '#84CC16',
+  Coal:      '#1C1917',
+  // Critical
+  REE:       '#EC4899',
+  Phosphate: '#16A34A',
+  Potash:    '#CA8A04',
+  // Gems
+  Diamond:   '#60A5FA',
+  // Other
+  Other:     '#9CA3AF',
 };
 
 export const MINERAL_EMOJIS = {
-  Gold: '🥇', Copper: '🔶', Cathode: '🔷', Cobalt: '🔵', Coltan: '⚫', Lithium: '⚡',
-  Diamond: '💎', Tin: '⬜', Iron: '🔩', Zinc: '🔘', Uranium: '☢️', REE: '🌟', Other: '🪨',
+  Gold: '🥇', Silver: '🪙', Platinum: '⬜', Copper: '🔶', Cathode: '🔷', Iron: '🔩',
+  Zinc: '🔘', Tin: '⬜', Nickel: '⚙️', Manganese: '🪨', Lead: '🧱', Chromium: '🔵',
+  Bauxite: '🏔️', Cobalt: '💙', Coltan: '⚫', Lithium: '⚡', Graphite: '✏️',
+  Vanadium: '🔋', Niobium: '🔬', Tantalum: '🔋', Uranium: '☢️', Coal: '⬛',
+  REE: '🌟', Phosphate: '🌱', Potash: '🌾', Diamond: '💎', Other: '🪨',
 };
 
 export const MINERALS_LIST = Object.keys(MINERAL_COLORS);
@@ -306,6 +349,7 @@ export const STAGE_LABELS = {
 export const BLOCK_TYPE_LABELS = {
   ORDER_CREATED:          'Order Created',
   PAYMENT_ESCROWED:       'Payment Escrowed',
+  DELIVERY_DISPATCHED:    'Delivery Dispatched via Skyhol',
   DELIVERY_BID_ACCEPTED:  'Delivery Assigned',
   DELIVERY_PICKUP:        'Pickup Confirmed',
   DELIVERY_CHECKPOINT:    'Delivery Checkpoint',
@@ -319,6 +363,7 @@ export const BLOCK_TYPE_LABELS = {
 export const BLOCK_TYPE_COLORS = {
   ORDER_CREATED:          '#F59E0B',
   PAYMENT_ESCROWED:       '#3B82F6',
+  DELIVERY_DISPATCHED:    '#06B6D4',
   DELIVERY_BID_ACCEPTED:  '#8B5CF6',
   DELIVERY_PICKUP:        '#F97316',
   DELIVERY_CHECKPOINT:    '#6B7280',
