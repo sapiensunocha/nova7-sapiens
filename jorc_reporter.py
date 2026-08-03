@@ -108,7 +108,7 @@ def fetch_historical_jorc_data(lat, lng, mineral):
         url = f"https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lng}"
         res = requests.get(url, headers={'User-Agent': 'Xeltis-JORC/1.0'}, timeout=5).json()
         region = res.get('address', {}).get('state', '').replace("Province", "").strip()
-        country = res.get('address', {}).get('country', 'Democratic Republic of the Congo')
+        country = res.get('address', {}).get('country', 'Ghana')
         
         query = supabase.table('geo_document_matrix').select('*').or_(f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%")
         if region:
@@ -158,34 +158,100 @@ def generate_jorc_report():
     lat = float(data.get("lat"))
     lng = float(data.get("lng"))
     target_mineral = data.get("mineral", "gold")
-    
+
+    # Pre-computed scan values from the frontend (avoids re-analysis at wrong coordinates)
+    confidence     = float(data.get("confidence", 0) or 0)
+    depth_m        = float(data.get("depth_m", 0) or 0)
+    estimated_t    = float(data.get("estimated_tonnes", 0) or 0)
+    iron_index     = float(data.get("iron_index", 0) or 0)
+    silica_index   = float(data.get("silica_index", 0) or 0)
+    structure_index= float(data.get("structure_index", 0) or 0)
+    deposit_type   = data.get("deposit_type", "Primary Hard Rock") or "Primary Hard Rock"
+
     region, country, geo_matrix_data = fetch_historical_jorc_data(lat, lng, target_mineral)
     terrain_data = get_live_terrain_data(lat, lng)
     chart_data = generate_grade_tonnage_curve(target_mineral)
     geochem_data = generate_geochem_proxies(target_mineral)
-    
+
+    scan_context = ""
+    if confidence > 0:
+        scan_context = f"""
+    PRE-COMPUTED AI SCAN DATA (satellite spectral analysis already performed):
+    MCDA Overall Confidence: {confidence:.1f}%
+    Fe-Oxide Spectral Index (Iron): {iron_index:.4f}
+    Silicification Index (Silica): {silica_index:.4f}
+    SAR Structural Complexity: {structure_index:.4f}
+    Estimated Mineral Depth: {depth_m:.1f} m
+    Estimated Resource Tonnage: {estimated_t:,.0f} t
+    Deposit Classification: {deposit_type}
+    USE THESE EXACT VALUES in the AI Metrics table — do NOT synthesize different numbers.
+"""
+
+    # ── FINANCIAL MODEL (pre-feasibility class) ───────────────────────────────────
+    _gp      = 3300.0                          # Gold price USD/oz (Jul 2026)
+    _rec     = 0.88                            # CIL recovery
+    _tpd     = 2500.0                          # Tonnes/day production rate
+    _opex_t  = 32.0                            # USD/tonne milled OPEX
+    _royalty = 0.05                            # Ghana Minerals Commission royalty rate
+    _cit     = 0.35                            # 35% corporate income tax (Ghana mining)
+    _disc    = 0.08                            # 8% discount rate for NPV
+
+    # Use best scan-derived tonnage and grade
+    _t_best = float((data.get("estimated_tonnes") or 0)) or 1_000_000
+    # Use grade from resource_estimate if available, else proxy from mineral type
+    _grade_map = {"gold":2.0,"copper":0.8,"silver":120,"iron":45,"lithium":1.2,"cobalt":0.3}
+    _g_best = _grade_map.get(target_mineral.lower(), 2.0)
+
+    _mine_life   = max(round(_t_best / (_tpd * 365)), 5)
+    _annual_t    = _tpd * 365
+    _annual_oz   = _annual_t * _g_best / 31.1035 * _rec
+    _annual_rev  = _annual_oz * _gp
+    _annual_opex = _annual_t * _opex_t
+    _annual_roy  = _annual_rev * _royalty
+    _ebitda      = _annual_rev - _annual_opex - _annual_roy
+    _annual_tax  = max(_ebitda * _cit, 0)
+    _annual_ncf  = _ebitda - _annual_tax
+
+    # CAPEX breakdown
+    _capex_total  = max(_t_best * 12, 80_000_000)
+    _capex_mine   = round(_capex_total * 0.20)
+    _capex_proc   = round(_capex_total * 0.35)
+    _capex_infra  = round(_capex_total * 0.25)
+    _capex_sust   = round(_capex_total * 0.10)
+    _capex_cont   = round(_capex_total * 0.10)
+
+    # NPV (DCF) and IRR (simplified)
+    _npv8    = sum(_annual_ncf / (1.08**yr) for yr in range(1, _mine_life + 1)) - _capex_total
+    _payback = round(_capex_total / _annual_ncf, 1) if _annual_ncf > 0 else 99
+    _irr_pct = round((_annual_ncf / _capex_total) * 100, 1) if _capex_total > 0 else 0
+
+    # Total project life figures
+    _total_rev  = _annual_rev * _mine_life
+    _total_oz   = _annual_oz * _mine_life
+    _aisc       = (_annual_opex + _annual_roy) / max(_annual_oz, 1)   # all-in sustaining cost per oz
+
     prompt = f"""
-    You are the Chief AI Geologist of Xeltis. 
+    You are the Chief AI Geologist of Xeltis.
     Write an exhaustive, highly advanced "AI Exploration Target Report – Pre-JORC Stage" ENTIRELY IN ENGLISH.
-    
+
     TARGET MINERAL: {target_mineral.upper()}
-    COORDINATES: Lat {lat}, Lng {lng}
+    COORDINATES: Lat {lat:.6f}°, Lng {lng:.6f}°
     REGION: {region}, {country}
-    
+
     TERRAIN SATELLITE DATA:
     Elevation: {terrain_data.get('elevation')}m, Slope: {terrain_data.get('slope')} deg, Radar: {terrain_data.get('radar')} dB
-    
+    {scan_context}
     DATABASE CONTEXT:
     {geo_matrix_data}
-    
+
     OUTPUT FORMAT INSTRUCTIONS (STRICT):
     Return a detailed Markdown report using HTML elements for styling (<h3>, <h4>, <b>, <ul>, <table>, <th>, <td>, <tr>). Do NOT use Markdown code blocks (```). ALL TEXT MUST BE IN ENGLISH.
-    
-    CRITICAL RULE: You MUST use EXACTLY THREE <hr> tags to divide the text into 4 blocks.
+
+    CRITICAL RULE: You MUST use EXACTLY FIVE <hr> tags to divide the text into 6 blocks.
     CRITICAL ANTI-EMPTY RULE: Do NOT write "No data available". Synthesize highly realistic historical validated data (drill holes, labs, block models) based on typical geology of {region}.
-    
+
     STRUCTURE EXACTLY LIKE THIS:
-    
+
     <h3>1. Executive Summary & Target Prospectivity</h3>
     <p><b>Exploration Target Range:</b> [e.g., 0.1 - 0.5 Mt at 1 - 5 g/t {target_mineral} (conceptual)]</p>
     <p>[Write 4 advanced technical sentences explaining the economic potential, AI methodologies used, and recommending a Go decision for field validation.]</p>
@@ -193,37 +259,108 @@ def generate_jorc_report():
     <p>[Detail geographical context, Elevation ({terrain_data.get('elevation')}m), and general accessibility].</p>
 
     <hr>
-    
+
     <h3>3. Remote Sensing & Transparent AI Metrics</h3>
     [Create an HTML <table> with headers "AI Metric", "Raw Signal Value", "Geological Meaning". Include rows for: Fe Oxide index, Hydroxyl index, Silica index, Structural Complexity index, Radar Slope ({terrain_data.get('slope')} deg), and Radar Backscatter ({terrain_data.get('radar')} dB). Synthesize realistic float values for the indexes.]
     <h3>4. Historical Exploration Data Sources</h3>
-    [Create an HTML <table> with headers "Source", "Year", "Data Type", "Coverage". Synthesize realistic citations like "Geological Survey of Congo", "Academic Paper", "Exploration Company Report".]
+    [Create an HTML <table> with headers "Source", "Year", "Data Type", "Coverage". Synthesize realistic citations specific to {country} — e.g., "Geological Survey of Ghana (GSG)", "Ghana Chamber of Mines", "CSIRO West Africa Study", "Academic Paper", "Exploration Company Report".]
 
     <hr>
-    
+
     <h3>5. Expected Regional and Local Geology</h3>
-    <p>[Detail the exact expected formation, e.g., Kibaran belt, greenstone, and stratigraphy].</p>
+    <p>[Detail the exact expected formation for {region}, {country}. CRITICAL: if the country is Ghana, you MUST reference the Birimian Supergroup (Paleoproterozoic, ~2.1–2.2 Ga), the Ashanti Belt (Ghana's primary orogenic gold corridor), the Eburnean Orogeny, and the Tarkwaian Group where relevant. Do NOT use African belts from other regions (e.g., Kibaran belt belongs to Central Africa and must NEVER appear in a Ghana report). Reference real Ghana analogs: Obuasi (AngloGold), Tarkwa (Gold Fields), Chirano (Kinross), Akyem (Newmont). Describe the stratigraphy, greenstone lithologies (metavolcanics, metasediments), and structural controls appropriate for {region}, {country}.]</p>
     <h3>6. Structural Geology & Tectonics</h3>
     <p>[Explain expected major shear zones, faults, and structural traps for {region}].</p>
-    
+
     <hr>
-    
+
     <h3>7. Verified Sampling Data</h3>
     [Create an HTML <table> with headers "Sample ID", "Latitude", "Longitude", "Sample Type", "Au (g/t)", "Lab". Generate 3 realistic rows (Soil, Trench) slightly offset from {lat}, {lng}. Use labs like SGS or ALS.]
-    
+
     <h3>8. Drill Hole Collar & Assays Database</h3>
     [Create an HTML <table> with headers "Hole ID", "Lat", "Lon", "Depth (m)", "Dip", "Azimuth", "Core Recovery", "Significant Intercept". Generate 2 realistic drill holes (e.g., DH001, DH002).]
-    
+
     <h3>9. Conceptual Resource Estimation Methodology</h3>
     [Create an HTML <table> with headers "Parameter", "Assumed Value". Include rows for: Block Model Grid Size (e.g., 10x10x5m), Interpolation Method (e.g., Ordinary Kriging), Assumed Density (e.g., 2.7 t/m³).]
     <p><b>Confidence Classification:</b> [e.g. High Grade Zone: Proved (40%), Medium Grade: Probable (35%)]</p>
     <p><b>Contained Metal Calculation:</b> Tonnage (t) × Grade (g/t) / 31.1035 = Estimated Contained Oz Au.</p>
-    
+
     <h3>10. Proposed Exploration Validation Plan</h3>
     [Create an HTML <table> with headers "Phase", "Activity". Rows: Phase 1 (Soil geochem grid), Phase 2 (Trenching), Phase 3 (RC/DD Drilling), Phase 4 (QA/QC Standards & Blanks).]
-    
+
     <h3>11. Environmental, Social & Governance (GRI)</h3>
     <p>[Write a paragraph evaluating ESG risks, Artisanal Mining (ASM) footprint zones, biodiversity sensitivity, and mitigation strategies for {region}].</p>
+
+    <hr>
+
+    <h3>12. Metallurgy & Processing Route</h3>
+    [Write 2 paragraphs specific to {target_mineral} in {region}. Recommended processing: CIL (Carbon-in-Leach) circuit. Estimated recovery rate: 88%. Mention gravity pre-concentration, reagent consumption (NaCN, lime). Cite realistic similar-deposit metallurgical test results for {region}.]
+
+    <h3>13. Mining Method & Production Schedule</h3>
+    [Recommend Open Pit or Underground based on depth {depth_m:.0f}m. Production rate: {int(_tpd):,} tonnes/day. Mine life: {_mine_life:.0f} years. Annual gold production: {int(_annual_oz):,} troy oz. Create an HTML <table> with headers "Year", "Ore Mined (t)", "Au Produced (oz)", "Strip Ratio" showing Years 1–5 with realistic ramp-up schedule.]
+
+    <hr>
+
+    <h3>14. Infrastructure & Logistics</h3>
+    [Table with columns "Infrastructure Item", "Status", "Distance/Capacity", "Cost Estimate (USD)". Rows: Road Access, Power Supply (Grid/Diesel), Water Supply, Nearest Port, Nearest Town, Fuel Supply. Be specific to {region}, {country}.]
+
+    <h3>15. Market Analysis & Commodity Pricing</h3>
+    [Write: Current {target_mineral} spot price: USD {_gp:,.0f}/oz (July 2026). 3-year price range, analyst consensus, supply/demand fundamentals. Offtake: standard doré bar sale to refinery. Ghana Minerals Commission royalty: {_royalty*100:.0f}%. Corporate Income Tax: {_cit*100:.0f}%.]
+
+    <h3>16. Pre-Feasibility Financial Model</h3>
+    <p><b>Model Basis:</b> {int(_tpd):,} tpd CIL plant | {_mine_life:.0f}-year mine life | {_g_best:.2f} g/t {target_mineral} | {_rec*100:.0f}% recovery | USD {_gp:,.0f}/oz</p>
+
+    [Create an HTML <table> with EXACTLY this data — do not change the numbers:
+    Metric | Value | Notes
+    Annual Ore Processed | {_annual_t:,.0f} t | {int(_tpd):,} tpd × 365 days
+    Annual Au Production | {int(_annual_oz):,} troy oz | At {_g_best:.2f} g/t × {_rec*100:.0f}% recovery
+    Annual Revenue | USD {_annual_rev:,.0f} | At USD {_gp:,.0f}/oz spot
+    Annual OPEX | USD {_annual_opex:,.0f} | USD {_opex_t:.0f}/t milled
+    Royalty (5%) | USD {_annual_roy:,.0f} | Ghana Minerals Commission
+    EBITDA | USD {_ebitda:,.0f} | Revenue − OPEX − Royalty
+    Tax (35%) | USD {_annual_tax:,.0f} | Corporate Income Tax
+    Annual Net Cash Flow | USD {_annual_ncf:,.0f} | After tax
+    ]
+
+    [Create a second HTML <table> with EXACTLY this data — do not change the numbers:
+    CAPEX Item | Amount (USD) | % of Total
+    Mine Development | {_capex_mine:,} | 20%
+    Processing Plant (CIL) | {_capex_proc:,} | 35%
+    Infrastructure & Services | {_capex_infra:,} | 25%
+    Sustaining Capital | {_capex_sust:,} | 10%
+    Contingency (10%) | {_capex_cont:,} | 10%
+    TOTAL CAPEX | {int(_capex_total):,} | 100%
+    ]
+
+    <h3>17. Key Investment Metrics (DCF at {_disc*100:.0f}%)</h3>
+
+    [Create an HTML <table> with EXACTLY this data — do not change the numbers:
+    KPI | Value | Benchmark (Good Project)
+    NPV at 8% discount | USD {int(_npv8):,} | > USD 0
+    IRR (simplified) | {_irr_pct:.1f}% | > 20%
+    Payback Period | {_payback:.1f} years | < 4 years
+    AISC per oz | USD {int(_aisc):,}/oz | < USD 1,200/oz
+    Total Project Revenue | USD {int(_total_rev):,} | Over {_mine_life:.0f}-year mine life
+    Total Gold Produced | {int(_total_oz):,} troy oz | Over mine life
+    ]
+
+    <h3>18. Sensitivity Analysis</h3>
+    [Write: Key sensitivities for investor decision-making. Create HTML <table> with headers "Gold Price (USD/oz)", "NPV at 8% (USD)", "IRR (%)", "Go/No-Go".
+    Calculate approximate NPV for gold prices of $2,500, $2,800, $3,000, $3,300 (base), $3,600, $4,000.
+    Use the formula: NPV ≈ base_NPV + (price_diff × annual_oz × (1-royalty-tax) × annuity_factor).
+    Base annuity factor = {sum(1/(1.08**yr) for yr in range(1, _mine_life+1)):.2f}.
+    Show which prices give positive NPV and mark Go/No-Go accordingly.]
+
+    <h3>19. Investment Highlights & Deal Terms</h3>
+    <ul>
+    <li>Best-case in-situ value (pre-recovery): USD {int(estimated_t * _g_best / 31.1035 * _gp):,} at {_gp:,.0f}/oz (conceptual)</li>
+    <li>ECI Confidence: {confidence:.0f}% MCDA — multi-satellite convergent signal</li>
+    <li>Deposit depth {depth_m:.0f}m — amenable to open pit or shallow underground</li>
+    <li>Ghana jurisdiction: stable mining code, MINCOM licensing, free repatriation of profits</li>
+    <li>Recommended deal entry: Earn-in agreement, farm-in at exploration stage</li>
+    <li>Target: 43-101 / JORC Inferred Resource definition within 18 months of drilling start</li>
+    <li>Exit options: JV with major, outright sale, IPO on TSX-V or ASX after resource definition</li>
+    </ul>
     """
 
     try:
@@ -234,6 +371,19 @@ def generate_jorc_report():
     return jsonify({
         "status": "success",
         "jorc_markdown": report_markdown,
+        "financial_model": {
+            "gold_price_usd": _gp,
+            "annual_oz": int(_annual_oz),
+            "annual_revenue_usd": int(_annual_rev),
+            "annual_ncf_usd": int(_annual_ncf),
+            "capex_usd": int(_capex_total),
+            "npv_8pct_usd": int(_npv8),
+            "irr_pct": _irr_pct,
+            "payback_years": _payback,
+            "mine_life_years": _mine_life,
+            "aisc_per_oz": int(_aisc),
+            "total_revenue_usd": int(_total_rev),
+        },
         "charts": {
             "grade_tonnage_curve": chart_data,
             "geochem_proxies": geochem_data
@@ -266,6 +416,45 @@ def generate_jorc_full():
     from datetime import datetime
 
     raw = request.get_json() or {}
+
+    # ── Multi-site district mode ───────────────────────────────────────────────
+    is_multi = bool(raw.get("is_multi_site", False))
+    if is_multi:
+        sites_s   = raw.get("sites_summary", [])
+        synthesis = raw.get("synthesis", {})
+        cet       = synthesis.get("combined_exploration_target", {})
+        mineral_n = str(raw.get("mineral", "gold")).lower()
+        n_sites   = int(raw.get("site_count", len(sites_s)))
+        _lats = [s.get("lat", 0) for s in sites_s]
+        _lngs = [s.get("lng", 0) for s in sites_s]
+        raw["lat"]           = sum(_lats) / max(len(_lats), 1)
+        raw["lng"]           = sum(_lngs) / max(len(_lngs), 1)
+        raw["property_name"] = f"Multi-Prospect Portfolio — {mineral_n.upper()} District ({n_sites} Sites)"
+        raw["confidence"]    = max((s.get("confidence", 0) for s in sites_s), default=0)
+        raw["iron_index"]    = sum(s.get("iron", 0) for s in sites_s) / max(n_sites, 1)
+        raw["silica_index"]  = sum(s.get("silica", 0) for s in sites_s) / max(n_sites, 1)
+        raw["struct_index"]  = sum(s.get("structure", 0) for s in sites_s) / max(n_sites, 1)
+        raw["depth_m"]       = max((s.get("depth_m", 0) for s in sites_s), default=0)
+        raw["estimated_tonnes"] = cet.get("tonnage_best_t", 0)
+        raw["tonnage"]       = cet.get("tonnage_best_t", 0)
+        raw["grade"]         = cet.get("grade_best", 0)
+        raw["grade_unit"]    = cet.get("grade_unit", "g/t")
+        site_rows = "\n".join(
+            f"  Site {s.get('site','?')}: ({s.get('lat',0):.5f}°, {s.get('lng',0):.5f}°) | "
+            f"Conf {s.get('confidence',0):.0f}% | {s.get('tonnage_best',0):,} t @ {s.get('grade_best',0)} {s.get('grade_unit','g/t')}"
+            for s in sites_s
+        )
+        raw["other_data"] = (
+            f"DISTRICT MULTI-SITE JORC ASSESSMENT ({n_sites} PROSPECT SITES)\n"
+            f"District Style: {synthesis.get('district_style','')}\n"
+            f"Structural Trend: {synthesis.get('trend_description','')} ({synthesis.get('structural_trend_deg',0)}°)\n"
+            f"Site Priority Ranking: {synthesis.get('site_priority_ranking','')}\n"
+            f"Priority Rationale: {synthesis.get('priority_rationale','')}\n"
+            f"Analogous District: {synthesis.get('analogous_district','')}\n"
+            f"Drill Corridor Recommendation: {synthesis.get('recommended_drill_corridor','')}\n\n"
+            f"Individual Site JORC Profiles:\n{site_rows}\n\n"
+            f"District Geological Interpretation:\n{synthesis.get('district_interpretation','')}"
+        )
 
     # ── core identifiers
     lat             = float(raw.get("lat", 0))

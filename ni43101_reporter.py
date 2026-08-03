@@ -73,7 +73,7 @@ def _geo_context(lat, lng, mineral):
         ).json()
         addr    = rev.get('address', {})
         region  = addr.get('state', '').replace("Province", "").strip()
-        country = addr.get('country', 'Democratic Republic of the Congo')
+        country = addr.get('country', 'Ghana')
 
         q = supabase.table('geo_document_matrix').select('*').or_(
             f"primary_commodity.ilike.%{mineral}%,raw_text_content.ilike.%{mineral}%"
@@ -254,6 +254,63 @@ def generate_ni43101_report():
     """
     raw = request.get_json() or {}
 
+    # ── Multi-site district mode: flatten synthesis into scalar fields ─────────
+    is_multi = bool(raw.get("is_multi_site", False))
+    if is_multi:
+        sites_s   = raw.get("sites_summary", [])
+        synthesis = raw.get("synthesis", {})
+        cet       = synthesis.get("combined_exploration_target", {})
+        mineral_n = str(raw.get("mineral", "gold")).lower()
+        n_sites   = int(raw.get("site_count", len(sites_s)))
+        # centroid
+        _lats = [s.get("lat", 0) for s in sites_s]
+        _lngs = [s.get("lng", 0) for s in sites_s]
+        raw["lat"]             = sum(_lats) / max(len(_lats), 1)
+        raw["lng"]             = sum(_lngs) / max(len(_lngs), 1)
+        raw["property_name"]   = f"Multi-Site District Portfolio — {mineral_n.upper()} ({n_sites} Prospects)"
+        raw["confidence"]      = max((s.get("confidence", 0) for s in sites_s), default=0)
+        raw["iron_index"]      = sum(s.get("iron", 0) for s in sites_s) / max(n_sites, 1)
+        raw["silica_index"]    = sum(s.get("silica", 0) for s in sites_s) / max(n_sites, 1)
+        raw["structure_index"] = sum(s.get("structure", 0) for s in sites_s) / max(n_sites, 1)
+        raw["depth_m"]         = max((s.get("depth_m", 0) for s in sites_s), default=0)
+        raw["estimated_tonnes"]= cet.get("tonnage_best_t", 0)
+        # Inject synthesis as resource_estimate override
+        raw["resource_estimate"] = {
+            "tonnage_low_t":  cet.get("tonnage_low_t",  0),
+            "tonnage_best_t": cet.get("tonnage_best_t", 0),
+            "tonnage_high_t": cet.get("tonnage_high_t", 0),
+            "grade_low":      cet.get("grade_best", 0) * 0.5,
+            "grade_best":     cet.get("grade_best", 0),
+            "grade_high":     cet.get("grade_best", 0) * 2.0,
+            "grade_unit":     cet.get("grade_unit", "g/t"),
+            "strike_length_m": synthesis.get("district_extent_km", {}).get("ew", 1) * 1000,
+            "orebody_width_m": synthesis.get("district_extent_km", {}).get("ns", 0.5) * 1000,
+            "resource_value_usd_low":  int(cet.get("district_value_usd_best", 0) * 0.3),
+            "resource_value_usd_best": int(cet.get("district_value_usd_best", 0)),
+            "resource_value_usd_high": int(cet.get("district_value_usd_best", 0) * 2.5),
+            "geological_rationale": synthesis.get("district_interpretation", ""),
+            "comparable_deposits":  [],
+            "recommended_next_step": synthesis.get("recommended_drill_corridor", ""),
+            "eci": 0,
+        }
+        # Build multi-site context string for the AI prompt
+        site_rows = "\n".join(
+            f"  Site {s.get('site','?')}: ({s.get('lat',0):.5f}°, {s.get('lng',0):.5f}°) | "
+            f"Conf {s.get('confidence',0):.0f}% | {s.get('tonnage_best',0):,} t @ {s.get('grade_best',0)} {s.get('grade_unit','g/t')}"
+            for s in sites_s
+        )
+        raw["other_data"] = (
+            f"DISTRICT MULTI-SITE ASSESSMENT ({n_sites} PROSPECT SITES)\n"
+            f"District Style: {synthesis.get('district_style','')}\n"
+            f"Structural Trend: {synthesis.get('trend_description','')} ({synthesis.get('structural_trend_deg',0)}°)\n"
+            f"Site Priority: {synthesis.get('site_priority_ranking','')}\n"
+            f"Priority Rationale: {synthesis.get('priority_rationale','')}\n"
+            f"Analogous District: {synthesis.get('analogous_district','')}\n"
+            f"Data Gaps: {synthesis.get('data_gaps','')}\n\n"
+            f"Individual Site Profiles:\n{site_rows}\n\n"
+            f"District Interpretation:\n{synthesis.get('district_interpretation','')}"
+        )
+
     # ── extract & cast every variable with safe defaults
     lat             = float(raw.get("lat", 0))
     lng             = float(raw.get("lng", 0))
@@ -365,6 +422,25 @@ def generate_ni43101_report():
     deposit_type  = str(raw.get("deposit_type", "Primary Hard Rock / Lode Gold"))
     active_profile= str(raw.get("active_profile", f"{mineral.upper()} (PRIMARY)"))
 
+    # ── LLM resource estimate (from _estimate_resource_llm in gold.py)
+    resource_estimate = raw.get("resource_estimate") or {}
+    re_tonnage_low    = int(resource_estimate.get("tonnage_low_t",  0))
+    re_tonnage_best   = int(resource_estimate.get("tonnage_best_t", 0))
+    re_tonnage_high   = int(resource_estimate.get("tonnage_high_t", 0))
+    re_grade_low      = float(resource_estimate.get("grade_low",    0))
+    re_grade_best     = float(resource_estimate.get("grade_best",   0))
+    re_grade_high     = float(resource_estimate.get("grade_high",   0))
+    re_grade_unit     = str(resource_estimate.get("grade_unit",     "g/t"))
+    re_strike_m       = int(resource_estimate.get("strike_length_m", 0))
+    re_width_m        = int(resource_estimate.get("orebody_width_m", 0))
+    re_value_low      = int(resource_estimate.get("resource_value_usd_low",  0))
+    re_value_best     = int(resource_estimate.get("resource_value_usd_best", 0))
+    re_value_high     = int(resource_estimate.get("resource_value_usd_high", 0))
+    re_rationale      = str(resource_estimate.get("geological_rationale", ""))
+    re_comparables    = resource_estimate.get("comparable_deposits", [])
+    re_next_step      = str(resource_estimate.get("recommended_next_step", ""))
+    re_eci            = float(resource_estimate.get("eci", 0))
+
     # ECI — Evidence Convergence Index (0–5.0)
     _eci_conf  = (confidence / 100) * 2.0          # 40% weight
     _eci_iron  = min(iron_index / 2.0, 1.0)        # 20%
@@ -377,15 +453,22 @@ def generate_ni43101_report():
         "MEDIUM PRIORITY — Further Sampling Recommended" if eci >= 3.0 else
         "LOW PRIORITY — Reconnaissance Required"
     )
-    # Tonnage range for exploration target (conceptual ±50%)
-    t_low  = max(est_tonnes * 0.5, 500000)
-    t_high = est_tonnes * 1.5
-    # Grade range proxy from mineral
-    g_ranges = {"gold": (1.5, 4.2), "copper": (0.4, 1.2), "silver": (80, 250),
-                "iron": (35, 62), "lithium": (0.8, 2.1), "cobalt": (0.1, 0.5)}
-    g_lo, g_hi = g_ranges.get(mineral.lower(), (1.5, 4.0))
-    g_unit = {"gold":"g/t","copper":"%","silver":"g/t","iron":"%","lithium":"%","cobalt":"%"}.get(mineral.lower(),"g/t")
-    target_range = f"{t_low/1e6:.1f}–{t_high/1e6:.1f} Mt at {g_lo}–{g_hi} {g_unit} {mineral.title()}"
+    # Tonnage range for exploration target — prefer LLM volumetric estimate, fall back to ±50% heuristic
+    if re_tonnage_best > 0:
+        t_low  = re_tonnage_low
+        t_high = re_tonnage_high
+        g_lo   = re_grade_low
+        g_hi   = re_grade_high
+        g_unit = re_grade_unit
+    else:
+        t_low  = max(est_tonnes * 0.5, 500000)
+        t_high = est_tonnes * 1.5
+        # Grade range proxy from mineral
+        g_ranges = {"gold": (1.5, 4.2), "copper": (0.4, 1.2), "silver": (80, 250),
+                    "iron": (35, 62), "lithium": (0.8, 2.1), "cobalt": (0.1, 0.5)}
+        g_lo, g_hi = g_ranges.get(mineral.lower(), (1.5, 4.0))
+        g_unit = {"gold":"g/t","copper":"%","silver":"g/t","iron":"%","lithium":"%","cobalt":"%"}.get(mineral.lower(),"g/t")
+    target_range = f"{t_low/1e6:.2f}–{t_high/1e6:.2f} Mt at {g_lo}–{g_hi} {g_unit} {mineral.title()}"
 
     # ── pre-computed drill hole offsets (avoids passing arithmetic strings to AI)
     dh001_lat = round(lat + 0.0012, 6)
@@ -398,9 +481,46 @@ def generate_ni43101_report():
     # ── live data
     region, country, geo_ctx = _geo_context(lat, lng, mineral)
     terrain = _terrain(lat, lng)
-    elev = terrain.get('elevation', 0)
-    slope = terrain.get('slope', 0)
-    radar = terrain.get('radar', 0)
+    elev = float(terrain.get('elevation') or 0)
+    slope = float(terrain.get('slope') or 0)
+    radar = float(terrain.get('radar') or 0)
+
+    # ── PRE-FEASIBILITY FINANCIAL MODEL ──────────────────────────────────────────
+    _gp      = metal_price or 3300.0
+    _rec     = recovery_rate / 100 if recovery_rate > 1 else (recovery_rate or 0.88)
+    _tpd     = prod_rate_tpd or 2500.0
+    _opex_t  = opex_per_t or 32.0
+    _royalty = 0.05
+    _cit     = 0.35
+    _disc    = discount_rate / 100 if discount_rate > 1 else (discount_rate or 0.08)
+
+    _g_best  = re_grade_best or grade or 2.0
+    _t_best  = re_tonnage_best or tonnage or est_tonnes or 1_000_000
+    _mine_life_f = mine_life or max(round(_t_best / (_tpd * 365)), 5)
+
+    _annual_t   = _tpd * 365
+    _annual_oz  = _annual_t * _g_best / 31.1035 * _rec
+    _annual_rev = _annual_oz * _gp
+    _annual_oc  = _annual_t * _opex_t
+    _annual_roy = _annual_rev * _royalty
+    _ebitda_f   = _annual_rev - _annual_oc - _annual_roy
+    _annual_tax = max(_ebitda_f * _cit, 0)
+    _annual_ncf = _ebitda_f - _annual_tax
+
+    _cap_total = capex or max(_t_best * 12, 80_000_000)
+    _cap_mine  = round(_cap_total * 0.20)
+    _cap_proc  = round(_cap_total * 0.35)
+    _cap_infra = round(_cap_total * 0.25)
+    _cap_sust  = round(_cap_total * 0.10)
+    _cap_cont  = round(_cap_total * 0.10)
+
+    _npv_f    = sum(_annual_ncf / (1 + _disc)**yr for yr in range(1, int(_mine_life_f) + 1)) - _cap_total
+    _irr_f    = round((_annual_ncf / _cap_total) * 100, 1) if _cap_total > 0 else 0
+    _pb_f     = round(_cap_total / _annual_ncf, 1) if _annual_ncf > 0 else 99
+    _aisc_f   = (_annual_oc + _annual_roy) / max(_annual_oz, 1)
+    _ann_f    = sum(1 / (1 + _disc)**yr for yr in range(1, int(_mine_life_f) + 1))
+    _total_rev_f = _annual_rev * _mine_life_f
+    _total_oz_f  = _annual_oz * _mine_life_f
 
     lang_rule = (
         "Write the ENTIRE report exclusively in ENGLISH."
@@ -430,6 +550,15 @@ Terrain: Elevation {elev:.0f}m | Slope {slope:.1f}° | SAR Backscatter {radar:.2
 ECI (Evidence Convergence Index): {eci:.1f}/5.0 — {eci_label}
 Exploration Target Range: {target_range} (conceptual — pre-drill)
 Land Tenure: {license_id or "Open — Available"} | Regulatory: Ghana Minerals Commission (MINCOM) | Rights: {mining_rights or "Available"}
+
+LLM VOLUMETRIC RESOURCE MODEL (Xeltis Engine — Deposit-Model Geometry × Spectral Confidence):
+  Low Case:  {re_tonnage_low:,} t @ {re_grade_low} {re_grade_unit}
+  Best Case: {re_tonnage_best:,} t @ {re_grade_best} {re_grade_unit}
+  High Case: {re_tonnage_high:,} t @ {re_grade_high} {re_grade_unit}
+  Strike Length: {re_strike_m} m | Orebody Width: {re_width_m} m
+  In-situ Value (Best Case, 70% recovery): USD {re_value_best:,}
+  Geological Rationale: {re_rationale or "Volumetric estimate based on deposit-model geometry and spectral confidence indices."}
+  Recommended Drill Programme: {re_next_step or "Systematic rock chip sampling followed by RC drilling."}
 
 GEOLOGICAL DATABASE:
 {geo_ctx_short}
@@ -484,7 +613,17 @@ DH-003 | {dh003_lat:.6f} | {dh003_lng:.6f} | {depth_m:.0f} | -70° | 090° | Dep
 Then a Phase Budget HTML table: Phase | Activity | Timeline | Estimated Cost (USD).]
 
 <h2>SECTION 10 — CONCEPTUAL EXPLORATION TARGET</h2>
-[State: "The conceptual exploration target for the {property_name} is estimated at {target_range}." Then mandatory: "This is conceptual in nature. There is insufficient exploration data to define a Mineral Resource under NI 43-101, JORC 2012, or CIM standards. Drilling and sampling are required before a Resource can be reported." Include sensitivity table: Cut-off Grade | Low Tonnage | High Tonnage | Low Grade | High Grade.]
+[State: "The conceptual exploration target for the {property_name} is estimated at {target_range}." Then mandatory: "This is conceptual in nature. There is insufficient exploration data to define a Mineral Resource under NI 43-101, JORC 2012, or CIM standards. Drilling and sampling are required before a Resource can be reported."
+
+Present the LLM Volumetric Resource Model as an HTML table with these exact values:
+Scenario | Tonnage (t) | Grade ({re_grade_unit}) | Strike (m) | Width (m) | In-situ Value (USD, 70% recovery)
+Low Case | {re_tonnage_low:,} | {re_grade_low} | {re_strike_m} | {re_width_m} | {re_value_low:,}
+Best Case | {re_tonnage_best:,} | {re_grade_best} | {re_strike_m} | {re_width_m} | {re_value_best:,}
+High Case | {re_tonnage_high:,} | {re_grade_high} | {re_strike_m} | {re_width_m} | {re_value_high:,}
+
+After the table, include 1 paragraph: geological rationale: "{re_rationale or "Volumetric estimate based on deposit-model geometry and spectral confidence indices."}"
+Recommended next step: "{re_next_step or "Systematic rock chip sampling followed by RC drilling."}"
+{(f"Then present a Comparable Deposits table with columns: Deposit Name | Country | Tonnage (Mt) | Grade | Unit — using these real deposits: " + " | ".join([f"{d.get('name','')}, {d.get('country','')}, {d.get('tonnage_mt',0)} Mt, {d.get('grade',0)} {d.get('grade_unit','')}" for d in re_comparables])) if re_comparables else ""}]
 
 <h2>SECTION 11 — PATH TO NI 43-101 COMPLIANCE</h2>
 [Table: Stage | Activity | Timeline | Est. Cost (USD) | Deliverable.
@@ -497,7 +636,81 @@ Stage 4: Prefeasibility & QP Sign-off | 6 months | $500,000+ | Full NI 43-101 co
 [Clear recommendation: DRILL / HOLD / ABANDON based on ECI {eci:.1f}/5.0. Priority rank. Specific next 90-day action items.]
 
 <h2>SECTION 13 — QUALIFIED PERSON CERTIFICATE</h2>
-[Full QP certificate for {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}. Includes: I am the author, I have reviewed the technical data, I take responsibility for the preliminary assessment. Date: {report_date}. Signed: _______. Note: this is a pre-drill assessment, not a compliant NI 43-101 resource.]"""
+[Full QP certificate for {QP_NAME}, {QP_TITLE}, {QP_ORGANIZATION}. Includes: I am the author, I have reviewed the technical data, I take responsibility for the preliminary assessment. Date: {report_date}. Signed: _______. Note: this is a pre-drill assessment, not a compliant NI 43-101 resource.]
+
+<h2>SECTION 14 — METALLURGY & PROCESSING</h2>
+[2 paragraphs. Recommended circuit: CIL (Carbon-in-Leach) for {mineral} at {region}. Recovery rate assumed: {_rec*100:.0f}%. Gravity pre-concentration where appropriate. Mention cyanide consumption, lime requirements, tailings management. Reference real metallurgical performance from comparable {region} deposits. No generic text — cite specific analogs.]
+
+<h2>SECTION 15 — INFRASTRUCTURE ASSESSMENT</h2>
+[HTML table: Infrastructure Item | Current Status | Required Upgrade | CAPEX Contribution (USD). Items: Road Access, Power Supply, Water, Processing Water, Tailings Storage Facility, Accommodation Camp, Airstrip/Logistics, Communications. Be specific to {region}, {country}.]
+
+<h2>SECTION 16 — MARKET STUDIES & COMMODITY PRICING</h2>
+[Current {mineral} price: USD {_gp:,.0f}/oz (July 2026). 5-year price trend analysis. Analyst consensus 12-month target. Supply/demand drivers. Refinery off-take terms (doré bar). Ghana royalty {_royalty*100:.0f}%, CIT {_cit*100:.0f}%.]
+
+<h2>SECTION 17 — CAPITAL COST ESTIMATE (ORDER OF MAGNITUDE)</h2>
+[Classify as Class 5 (±50%) order-of-magnitude estimate. HTML table with exactly this data — do not alter the numbers:
+CAPEX Item | USD | %
+Mine Development | {_cap_mine:,} | 20%
+Processing Plant (CIL {int(_tpd):,} tpd) | {_cap_proc:,} | 35%
+Infrastructure & Utilities | {_cap_infra:,} | 25%
+Sustaining Capital | {_cap_sust:,} | 10%
+Contingency | {_cap_cont:,} | 10%
+TOTAL | {int(_cap_total):,} | 100%
+State basis: AACE Class 5, ±50% accuracy. Scope: {int(_tpd):,} tpd CIL plant, {int(_mine_life_f)}-year mine life.]
+
+<h2>SECTION 18 — OPERATING COST ESTIMATE</h2>
+[HTML table with columns: Cost Centre | Unit Cost | Annual Cost (USD) | % of OPEX.
+Mining: USD {round(_opex_t*0.45):.0f}/t | {int(_annual_oc*0.45):,} | 45%
+Processing (CIL): USD {round(_opex_t*0.35):.0f}/t | {int(_annual_oc*0.35):,} | 35%
+G&A: USD {round(_opex_t*0.10):.0f}/t | {int(_annual_oc*0.10):,} | 10%
+Refining & Transport: USD {round(_opex_t*0.10):.0f}/t | {int(_annual_oc*0.10):,} | 10%
+TOTAL OPEX: USD {_opex_t:.0f}/t | {int(_annual_oc):,} | 100%
+AISC (All-In Sustaining Cost): USD {int(_aisc_f):,}/oz.]
+
+<h2>SECTION 19 — ECONOMIC ANALYSIS (PRE-FEASIBILITY CLASS)</h2>
+<p><b>Model: {int(_tpd):,} tpd | {int(_mine_life_f)}-year life | {_g_best:.2f} g/t | {_rec*100:.0f}% recovery | USD {_gp:,.0f}/oz</b></p>
+
+[HTML table — use EXACTLY these values:
+Annual Metric | Value
+Annual Ore Processed | {_annual_t:,.0f} t
+Annual Au Production | {int(_annual_oz):,} troy oz
+Annual Revenue | USD {int(_annual_rev):,}
+Annual OPEX | USD {int(_annual_oc):,}
+Royalty (5%) | USD {int(_annual_roy):,}
+EBITDA | USD {int(_ebitda_f):,}
+Income Tax (35%) | USD {int(_annual_tax):,}
+Annual Net Cash Flow | USD {int(_annual_ncf):,}
+]
+
+[Investment KPI table — use EXACTLY these values:
+KPI | This Project | Industry Benchmark
+NPV at {_disc*100:.0f}% | USD {int(_npv_f):,} | > USD 0 required
+IRR | {_irr_f:.1f}% | > 20% (acceptable)
+Payback Period | {_pb_f:.1f} years | < 4 years preferred
+AISC | USD {int(_aisc_f):,}/oz | < USD 1,400/oz (competitive)
+Mine Life | {int(_mine_life_f)} years | 8–15 years typical
+Total Revenue (life-of-mine) | USD {int(_total_rev_f):,} | —
+Total Au Production | {int(_total_oz_f):,} oz | —
+]
+
+<h2>SECTION 20 — SENSITIVITY ANALYSIS</h2>
+[Sensitivity to gold price. Show HTML table: Gold Price (USD/oz) | Annual Revenue | NPV at 8% | Decision.
+Compute NPV ≈ (annual_ncf_at_price × annuity_factor) − capex.
+annuity_factor = {_ann_f:.2f}.
+Use prices: $2,000 | $2,500 | $2,800 | $3,000 | $3,300 (base) | $3,600 | $4,000.
+For each price: revenue = price × {int(_annual_oz):,} oz, ncf = (revenue × 0.60), npv = ncf × {_ann_f:.2f} − {int(_cap_total):,}.
+Mark Go if NPV > 0, No-Go if NPV < 0. Also show grade sensitivity at base gold price: grades 0.8, 1.2, 1.5, 2.0 (base), 2.5, 3.0 g/t.]
+
+<h2>SECTION 21 — INVESTMENT DECISION SUMMARY</h2>
+[Clear recommendation paragraph based on ECI {eci:.1f}/5.0, NPV {int(_npv_f):,}, IRR {_irr_f:.1f}%.
+Investment Highlights bullet list:
+• In-situ resource value (best case): USD {int(_total_rev_f * 0.7):,} (conceptual)
+• Jurisdiction: Ghana — MINCOM licensing, stable mining code, 100% profit repatriation
+• Entry stage: Exploration — lowest-cost entry point
+• Time to resource definition: 18 months from drilling start
+• Exit options: JV with major miner, private placement, TSX-V or ASX listing
+• Key risk: Undrilled — all figures are conceptual class 5 estimates
+Investor Warning: Do not make investment decisions solely on this pre-drill assessment.]"""
 
     try:
         report_html = _call_ai(prompt)
@@ -505,23 +718,37 @@ Stage 4: Prefeasibility & QP Sign-off | 6 months | $500,000+ | Full NI 43-101 co
         return jsonify({"error": str(exc)}), 500
 
     return jsonify({
-        "status":          "success",
-        "standard":        "NI 43-101 Form 43-101F1",
+        "status":           "success",
+        "standard":         "NI 43-101 Form 43-101F1",
         "qualified_person": QP_NAME,
-        "organization":    QP_ORGANIZATION,
-        "report_date":     report_date,
-        "effective_date":  effective_date,
-        "property":        property_name,
-        "location":        {"lat": lat, "lng": lng, "region": region, "country": country},
-        "ni43101_html":    report_html,
+        "organization":     QP_ORGANIZATION,
+        "report_date":      report_date,
+        "effective_date":   effective_date,
+        "property":         property_name,
+        "location":         {"lat": lat, "lng": lng, "region": region, "country": country},
+        "ni43101_html":     report_html,
+        "financial_model": {
+            "gold_price_usd":     _gp,
+            "annual_oz":          int(_annual_oz),
+            "annual_revenue_usd": int(_annual_rev),
+            "annual_ncf_usd":     int(_annual_ncf),
+            "capex_usd":          int(_cap_total),
+            "npv_8pct_usd":       int(_npv_f),
+            "irr_pct":            _irr_f,
+            "payback_years":      _pb_f,
+            "mine_life_years":    int(_mine_life_f),
+            "aisc_per_oz":        int(_aisc_f),
+            "total_revenue_usd":  int(_total_rev_f),
+            "total_oz":           int(_total_oz_f),
+        },
         "metadata": {
-            "mineral":         mineral,
-            "resource_class":  resource_class,
-            "tonnage":         tonnage,
-            "grade":           grade,
-            "grade_unit":      grade_unit,
-            "npv_usd":         npv,
-            "irr_pct":         irr,
-            "capex_usd":       capex,
+            "mineral":        mineral,
+            "resource_class": resource_class,
+            "tonnage":        tonnage,
+            "grade":          grade,
+            "grade_unit":     grade_unit,
+            "npv_usd":        _npv_f,
+            "irr_pct":        _irr_f,
+            "capex_usd":      _cap_total,
         },
     })

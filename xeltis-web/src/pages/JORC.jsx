@@ -5,7 +5,7 @@ import {
   BrainCircuit, Landmark, FileKey 
 } from 'lucide-react';
 
-export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country, analysisData }) {
+export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country, propertyName = '', analysisData, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
@@ -26,7 +26,22 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
     const el = reportPageRef.current;
     if (!el || !window.html2canvas) return;
     setPdfLoading(true);
+
+    // Inject temporary styles so tables expand fully (no overflow clipping) during capture
+    const pdfStyle = document.createElement('style');
+    pdfStyle.id = '__pdf_fix';
+    pdfStyle.textContent = `
+      .table-responsive { overflow: visible !important; }
+      .report-content table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; }
+      .report-content th { white-space: normal !important; font-size: 0.68rem !important; padding: 0.45rem 0.5rem !important; letter-spacing: 0 !important; }
+      .report-content td { font-size: 0.72rem !important; padding: 0.45rem 0.5rem !important; word-break: break-word !important; white-space: normal !important; }
+    `;
+    document.head.appendChild(pdfStyle);
+
     try {
+      // Measure actual rendered content height (trim blank tail)
+      const contentH = el.scrollHeight;
+
       const canvas = await window.html2canvas(el, {
         scale: 1.5,
         useCORS: true,
@@ -35,8 +50,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         logging: false,
         scrollX: 0,
         scrollY: -window.scrollY,
-        windowWidth: el.scrollWidth,
-        windowHeight: el.scrollHeight,
+        windowWidth: Math.max(el.scrollWidth, 1200),
+        windowHeight: contentH,
+        height: contentH,
       });
 
       const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -58,11 +74,13 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         yOffset += pageHeightPx;
         page++;
       }
-      pdf.save(`JORC_${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}.pdf`);
+      const safeName = (propertyName || `${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}`).replace(/[^a-zA-Z0-9_\-. ]/g, '_');
+      pdf.save(`JORC_${safeName}.pdf`);
     } catch (err) {
       console.error('PDF error:', err);
       alert('PDF capture failed. Try File → Print → Save as PDF in your browser.');
     } finally {
+      document.getElementById('__pdf_fix')?.remove();
       setPdfLoading(false);
     }
   };
@@ -75,7 +93,16 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         fetch('https://nova7-backend-382117221028.us-central1.run.app/api/generate_jorc_report', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lat, lng, mineral })
+          body: JSON.stringify({
+            lat, lng, mineral,
+            confidence: analysisData?.Confidence || 0,
+            depth_m: analysisData?.Depth_Estimate?.Depth_m || 0,
+            estimated_tonnes: analysisData?.Depth_Estimate?.Estimated_Tonnes || 0,
+            iron_index: analysisData?.Indicators?.Iron ?? 0,
+            silica_index: analysisData?.Indicators?.Silica ?? 0,
+            structure_index: analysisData?.Indicators?.Structure ?? 0,
+            deposit_type: analysisData?.Indicators?.Deposit_Type || 'Primary Hard Rock',
+          })
         }),
         fetch('https://nova7-backend-382117221028.us-central1.run.app/api/cadastre', {
           method: 'POST',
@@ -172,7 +199,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
       if (mapRef.current && window.L && !jorcMapInstance.current) {
         jorcMapInstance.current = window.L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView([lat, lng], 13);
         
-        window.L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(jorcMapInstance.current);
+        window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }).addTo(jorcMapInstance.current);
         
         // Tenement Bounds
         window.L.rectangle([[lat - 0.02, lng - 0.02], [lat + 0.02, lng + 0.02]], { color: "#eab308", weight: 3, fillOpacity: 0.05, dashArray: "10, 5" }).addTo(jorcMapInstance.current);
@@ -233,7 +260,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
   const block1_ExecLoc = parts[0] || "";
   const block2_RemoteSources = parts[1] || "";
   const block3_GeologyStruct = parts[2] || "";
-  const block4_DetailedTables = parts.slice(3).join('<hr>') || "";
+  const block4 = parts[3] || "";
+  const block5 = parts[4] || "";
+  const block6 = parts.slice(5).join('<hr>') || "";
 
   return (
     <div className="fixed inset-0 z-[9999] bg-[#0b0f19] overflow-y-auto font-sans text-white custom-scrollbar">
@@ -254,9 +283,9 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         
         /* Table Fixes */
         .table-responsive { width: 100%; overflow-x: auto; margin-top: 1rem; margin-bottom: 2.5rem; border-radius: 12px; background: rgba(255,255,255,0.02); }
-        .report-content table { width: 100%; border-collapse: collapse; min-width: 600px; }
-        .report-content th { background: rgba(255,255,255,0.05); color: #3b82f6; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em; padding: 1rem; text-align: left; border-bottom: 2px solid rgba(59, 130, 246, 0.3); white-space: nowrap; }
-        .report-content td { padding: 1rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.9rem; }
+        .report-content table { width: 100%; border-collapse: collapse; min-width: 0; table-layout: auto; }
+        .report-content th { background: rgba(255,255,255,0.05); color: #3b82f6; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.06em; padding: 0.75rem; text-align: left; border-bottom: 2px solid rgba(59, 130, 246, 0.3); white-space: normal; word-break: break-word; }
+        .report-content td { padding: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.85rem; word-break: break-word; }
         .report-content tr:hover td { background: rgba(255,255,255,0.04); }
 
         @media print {
@@ -325,11 +354,15 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
               <div>
                 <p className="text-blue-400 font-mono text-sm tracking-widest mb-2 border border-blue-500/30 bg-blue-500/10 inline-block px-3 py-1 rounded">AI EXPLORATION TARGET REPORT</p>
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white leading-none">Pre-JORC Stage<br/>Assessment</h1>
+                {propertyName && (
+                  <p className="text-2xl font-black text-amber-400 mt-3 tracking-tight">{propertyName}</p>
+                )}
               </div>
               <div className="text-right mt-6 md:mt-0">
                 <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Target Mineral</p>
                 <p className="text-3xl font-black text-white capitalize">{mineral}</p>
                 <p className="text-gray-400 font-mono text-sm mt-2">{lat.toFixed(6)}°, {lng.toFixed(6)}°</p>
+                {country && <p className="text-gray-500 font-mono text-xs mt-1">{country}</p>}
               </div>
             </div>
 
@@ -455,8 +488,47 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
 
             {/* FULL DETAILED TABLES (Proxy Data, Drill Holes, Resource block, ESG) */}
             <div className="bg-[#111827] border border-white/10 rounded-3xl p-10 shadow-2xl">
-              <div dangerouslySetInnerHTML={{ __html: block4_DetailedTables.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              <div dangerouslySetInnerHTML={{ __html: block4.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
             </div>
+
+            {/* FINANCIAL KPI DASHBOARD */}
+            {reportData?.financial_model && (
+              <div className="bg-[#111827] border border-emerald-500/30 rounded-3xl p-8 shadow-2xl">
+                <h3 className="text-emerald-400 border-b border-emerald-500/20 pb-3 mt-0" style={{color:'#34d399'}}>Pre-Feasibility Financial Overview</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  {[
+                    { label: 'NPV @ 8%', value: `$${(reportData.financial_model.npv_8pct_usd/1e6).toFixed(1)}M`, color: reportData.financial_model.npv_8pct_usd > 0 ? '#34d399' : '#ef4444' },
+                    { label: 'IRR', value: `${reportData.financial_model.irr_pct}%`, color: reportData.financial_model.irr_pct >= 20 ? '#34d399' : '#f59e0b' },
+                    { label: 'Payback', value: `${reportData.financial_model.payback_years}y`, color: '#60a5fa' },
+                    { label: 'CAPEX', value: `$${(reportData.financial_model.capex_usd/1e6).toFixed(0)}M`, color: '#f59e0b' },
+                    { label: 'Annual Revenue', value: `$${(reportData.financial_model.annual_revenue_usd/1e6).toFixed(1)}M`, color: '#a78bfa' },
+                    { label: 'Annual NCF', value: `$${(reportData.financial_model.annual_ncf_usd/1e6).toFixed(1)}M`, color: '#34d399' },
+                    { label: 'AISC/oz', value: `$${reportData.financial_model.aisc_per_oz}`, color: '#94a3b8' },
+                    { label: 'Mine Life', value: `${reportData.financial_model.mine_life_years}y`, color: '#60a5fa' },
+                  ].map((kpi, i) => (
+                    <div key={i} className="bg-black/40 rounded-xl p-4 text-center border border-white/5">
+                      <div className="text-[10px] uppercase tracking-widest text-gray-500 mb-1">{kpi.label}</div>
+                      <div className="text-xl font-black" style={{color: kpi.color}}>{kpi.value}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-600 mt-2">⚠️ Class 5 (±50%) order-of-magnitude estimate. Based on {reportData.financial_model.annual_oz?.toLocaleString()} oz/yr at ${reportData.financial_model.gold_price_usd?.toLocaleString()}/oz. Not a feasibility study.</p>
+              </div>
+            )}
+
+            {/* BLOCK 5: Metallurgy, Mining, Infrastructure, Market */}
+            {block5 && (
+              <div className="bg-[#111827] border border-white/10 rounded-3xl p-10 shadow-2xl">
+                <div dangerouslySetInnerHTML={{ __html: block5.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+            )}
+
+            {/* BLOCK 6: Financial Model, Sensitivity, Investment Highlights */}
+            {block6 && (
+              <div className="bg-[#111827] border border-emerald-500/20 rounded-3xl p-10 shadow-2xl">
+                <div dangerouslySetInnerHTML={{ __html: block6.replace(/<table>/g, '<div class="table-responsive"><table>').replace(/<\/table>/g, '</table></div>') }} />
+              </div>
+            )}
 
             {/* 12. COMPETENT PERSON SIGNATURE BLOCK */}
             <div className="mt-16 pt-12 border-t border-white/10 flex flex-col lg:flex-row justify-between items-start lg:items-center page-break-inside-avoid gap-10">
@@ -493,6 +565,71 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
               </div>
 
             </div>
+
+            {/* ── Blockchain & Signature Stamp ── */}
+            {(blockchainHash || signatures.length > 0) && (
+              <div className="mt-10 border border-blue-500/30 rounded-2xl overflow-hidden" style={{background:'rgba(59,130,246,0.04)'}}>
+                <div className="flex items-center justify-between px-6 py-4 border-b border-blue-500/20" style={{background:'rgba(59,130,246,0.08)'}}>
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck size={22} className="text-blue-400"/>
+                    <span className="font-black uppercase tracking-widest text-blue-400 text-sm">Xeltis Blockchain Verification</span>
+                  </div>
+                  <div className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                    reportStatus === 'signed' ? 'bg-green-500/20 text-green-400 border-green-500/40'
+                    : reportStatus === 'pending_signatures' ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                    : 'bg-gray-500/20 text-gray-400 border-gray-500/40'
+                  }`}>
+                    {reportStatus === 'signed' ? '✓ SIGNED & VERIFIED' : reportStatus === 'pending_signatures' ? '⏳ PENDING SIGNATURES' : 'DRAFT'}
+                  </div>
+                </div>
+                <div className="p-6 space-y-4">
+                  {blockchainHash && (
+                    <div className="flex items-start gap-3">
+                      <div className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0 mt-1.5"></div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-0.5">SHA-256 Blockchain Fingerprint</p>
+                        <p className="font-mono text-xs text-blue-300 break-all">{blockchainHash}</p>
+                        {scanId && <p className="font-mono text-[10px] text-gray-600 mt-0.5">Scan Record ID: #{scanId}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {signatures.length > 0 ? (
+                    <div className="space-y-3 mt-2">
+                      <p className="text-[10px] uppercase tracking-widest text-gray-500">Authorized Signatures ({signatures.length})</p>
+                      {signatures.map((sig, idx) => (
+                        <div key={idx} className="flex items-center gap-4 border border-white/10 rounded-xl px-4 py-3" style={{background:'rgba(255,255,255,0.02)'}}>
+                          <div className="w-9 h-9 rounded-full bg-blue-500/20 border border-blue-500/30 flex items-center justify-center flex-shrink-0">
+                            <span className="text-blue-400 font-black text-sm">{(sig.signer_name || sig.signer_email || '?')[0].toUpperCase()}</span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-white text-sm truncate">{sig.signer_name || sig.signer_email}</p>
+                            <p className="text-gray-500 text-[10px] truncate">{sig.signer_email}</p>
+                            {sig.note && <p className="text-gray-400 text-[10px] italic mt-0.5 truncate">"{sig.note}"</p>}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-green-400 font-bold text-[10px]">✓ SIGNED</p>
+                            <p className="text-gray-600 font-mono text-[9px] mt-0.5">{sig.signed_at ? new Date(sig.signed_at).toLocaleDateString() : ''}</p>
+                            {sig.sig_hash && <p className="text-blue-400 font-mono text-[9px] mt-0.5">{sig.sig_hash.slice(0,12)}…</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-600 text-xs italic">No peer signatures attached to this report.</p>
+                  )}
+                  <div className="mt-4 pt-4 border-t border-blue-500/10 flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full border-2 border-blue-500/40 flex items-center justify-center flex-shrink-0" style={{background:'rgba(59,130,246,0.08)'}}>
+                      <ShieldCheck size={24} className="text-blue-400"/>
+                    </div>
+                    <div>
+                      <p className="font-black text-blue-300 text-xs uppercase tracking-widest">Xeltis Intelligence S.A.S.</p>
+                      <p className="text-gray-500 font-mono text-[10px]">Blockchain-Anchored Geological Intelligence Report</p>
+                      <p className="text-gray-600 font-mono text-[9px]">Issued {new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
           </div>
           </div>{/* end reportPageRef */}

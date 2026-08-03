@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { MINERALS_LIST, MINERAL_COLORS, MINERAL_EMOJIS } from '../services/marketplace';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { MINERALS_LIST, MINERAL_COLORS, MINERAL_EMOJIS, PRODUCT_CATEGORIES } from '../services/marketplace';
 import AppSidebar from '../components/AppSidebar';
 
-const UNITS = ['kg', 'ton', 'gram', 'oz'];
-const CURRENCIES = ['USD', 'EUR', 'CDF'];
-const STEPS = ['Basic Info', 'Location', 'Photos & Submit'];
+const UNITS = ['kg', 'tonne', 'gram', 'oz', 'carats', 'lb', 'lbs U₃O₈', 'sample', 'batch', 'unit', 'day', 'km²'];
+const CURRENCIES = ['USD', 'EUR', 'CDF', 'GHS', 'ZAR'];
+const STEPS = ['Basic Info', 'Location & Delivery', 'Photos & Submit'];
+const LISTING_CATEGORIES = PRODUCT_CATEGORIES.filter(c => c !== 'All');
 
 export default function MarketplaceCreate() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = location.state?.prefill || {};
   const supabase = window.supabaseClient;
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -16,9 +19,21 @@ export default function MarketplaceCreate() {
   const [locating, setLocating] = useState(false);
 
   const [form, setForm] = useState({
-    title: '', description: '', mineral_type: 'Gold', quantity: '',
-    unit: 'kg', price_per_unit: '', currency: 'USD',
-    location_name: '', lat: '', lng: '', images: [],
+    title:          prefill.name || '',
+    description:    prefill.description || '',
+    mineral_type:   prefill.mineral_type || 'Gold',
+    category:       prefill.category || 'Minerals',
+    quantity:       '',
+    unit:           prefill.unit || 'kg',
+    price_per_unit: prefill.typical_price ? String(prefill.typical_price) : '',
+    currency:       'USD',
+    min_order_qty:  '',
+    condition:      'New',
+    certification:  '',
+    location_name:  '',
+    seller_location:'',
+    lat: '', lng: '',
+    images: [],
   });
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -52,13 +67,24 @@ export default function MarketplaceCreate() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       const { error: err } = await supabase.from('marketplace_listings').insert({
-        seller_id: user.id,
-        title: form.title, description: form.description,
-        mineral_type: form.mineral_type, quantity: parseFloat(form.quantity),
-        unit: form.unit, price_per_unit: parseFloat(form.price_per_unit),
-        currency: form.currency, location_name: form.location_name,
-        lat: parseFloat(form.lat) || null, lng: parseFloat(form.lng) || null,
-        images: form.images, status: 'active',
+        seller_id:      user.id,
+        title:          form.title,
+        description:    form.description,
+        mineral_type:   form.mineral_type,
+        category:       form.category,
+        quantity:       parseFloat(form.quantity) || 1,
+        unit:           form.unit,
+        price_per_unit: parseFloat(form.price_per_unit),
+        currency:       form.currency,
+        min_order_qty:  parseFloat(form.min_order_qty) || null,
+        condition:      form.condition,
+        certification:  form.certification || null,
+        location_name:  form.location_name,
+        seller_location:form.seller_location || form.location_name,
+        lat:            parseFloat(form.lat) || null,
+        lng:            parseFloat(form.lng) || null,
+        images:         form.images,
+        status:         'active',
       });
       if (err) throw err;
       navigate('/marketplace');
@@ -97,9 +123,27 @@ export default function MarketplaceCreate() {
             <div className="space-y-6">
               <h2 className="text-lg font-bold text-white">Basic Information</h2>
 
+              {prefill.name && (
+                <div className="flex items-center gap-3 p-3 bg-yellow-400/10 border border-yellow-400/30 rounded-xl text-sm text-yellow-300 font-medium">
+                  ⚡ Pre-filled from catalog: <b>{prefill.name}</b>. Adjust any fields as needed.
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Mineral Type</label>
+                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Category</label>
                 <div className="flex flex-wrap gap-2">
+                  {LISTING_CATEGORIES.map(cat => (
+                    <button key={cat} onClick={() => set('category', cat)}
+                      className={`px-3 py-1.5 rounded-full text-sm font-bold border transition-all ${form.category === cat ? 'bg-yellow-400 text-black border-yellow-400' : 'border-white/20 text-gray-400 hover:border-yellow-400/40'}`}>
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Mineral / Product Type</label>
+                <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                   {MINERALS_LIST.map(m => (
                     <button key={m} onClick={() => set('mineral_type', m)}
                       className="px-3 py-1.5 rounded-full text-sm font-bold border transition-all"
@@ -155,6 +199,29 @@ export default function MarketplaceCreate() {
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" />
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Condition</label>
+                  <div className="flex gap-2">
+                    {['New', 'Used', 'Refurbished', 'As-Is'].map(c => (
+                      <button key={c} onClick={() => set('condition', c)}
+                        className={`px-3 py-2 rounded-lg text-xs font-bold border transition-all ${form.condition === c ? 'bg-yellow-400 text-black border-yellow-400' : 'border-white/20 text-gray-400'}`}>{c}</button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Min Order Qty</label>
+                  <input type="number" value={form.min_order_qty} onChange={e => set('min_order_qty', e.target.value)} placeholder={`e.g. 5 ${form.unit}`}
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Certifications / Standards (optional)</label>
+                <input value={form.certification} onChange={e => set('certification', e.target.value)} placeholder="e.g. LBMA, KP, ISO 17025, ISMC, fire assay certified..."
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+              </div>
+
               {/* Live preview card */}
               {form.title && (
                 <div className="mt-4 p-4 rounded-xl border-2" style={{ borderColor: mineralColor + '44', backgroundColor: mineralColor + '11' }}>
@@ -171,14 +238,20 @@ export default function MarketplaceCreate() {
             </div>
           )}
 
-          {/* Step 1: Location */}
+          {/* Step 1: Location & Delivery */}
           {step === 1 && (
             <div className="space-y-6">
-              <h2 className="text-lg font-bold text-white">Location</h2>
+              <h2 className="text-lg font-bold text-white">Location & Delivery</h2>
               <div>
-                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Location Name</label>
-                <input value={form.location_name} onChange={e => set('location_name', e.target.value)} placeholder="e.g. Kibali, Haut-Uélé, DRC"
+                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Location Name (public)</label>
+                <input value={form.location_name} onChange={e => set('location_name', e.target.value)} placeholder="e.g. Accra, Greater Accra, Ghana"
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-widest">Full Dispatch Address (used for delivery)</label>
+                <input value={form.seller_location} onChange={e => set('seller_location', e.target.value)} placeholder="Street address, city, country — shared only with carrier"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+                <p className="text-xs text-gray-600 mt-1">Used by Skyhol delivery to pick up your package. Not shown publicly.</p>
               </div>
               <button onClick={useGPS} disabled={locating}
                 className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-3 rounded-xl transition-all disabled:opacity-50">

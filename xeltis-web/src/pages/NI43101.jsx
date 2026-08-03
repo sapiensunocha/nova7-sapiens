@@ -7,7 +7,7 @@ import {
 
 const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
 
-export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, analysisData }) {
+export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, propertyName = '', analysisData, resourceEstimate, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');
   const [reportDate] = useState(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }));
   const [reportHash] = useState(() => Math.random().toString(16).slice(2, 12).toUpperCase());
@@ -28,7 +28,21 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
     const el = reportPageRef.current;
     if (!el || !window.html2canvas) return;
     setPdfLoading(true);
+
+    // Inject temporary styles so tables expand fully (no overflow clipping) during capture
+    const pdfStyle = document.createElement('style');
+    pdfStyle.id = '__pdf_fix';
+    pdfStyle.textContent = `
+      .table-responsive { overflow: visible !important; }
+      .report-content table { min-width: 0 !important; width: 100% !important; table-layout: fixed !important; }
+      .report-content th { white-space: normal !important; font-size: 0.68rem !important; padding: 0.45rem 0.5rem !important; letter-spacing: 0 !important; }
+      .report-content td { font-size: 0.72rem !important; padding: 0.45rem 0.5rem !important; word-break: break-word !important; white-space: normal !important; }
+    `;
+    document.head.appendChild(pdfStyle);
+
     try {
+      const contentH = el.scrollHeight;
+
       const canvas = await window.html2canvas(el, {
         scale: 1.5,
         useCORS: true,
@@ -37,8 +51,9 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
         logging: false,
         scrollX: 0,
         scrollY: -window.scrollY,
-        windowWidth: el.scrollWidth,
-        windowHeight: el.scrollHeight,
+        windowWidth: Math.max(el.scrollWidth, 1200),
+        windowHeight: contentH,
+        height: contentH,
       });
 
       const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -60,11 +75,13 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
         yOffset += pageHeightPx;
         page++;
       }
-      pdf.save(`NI43101_${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}.pdf`);
+      const safeName = (propertyName || `${mineral}_${lat.toFixed(4)}_${lng.toFixed(4)}`).replace(/[^a-zA-Z0-9_\-. ]/g, '_');
+      pdf.save(`NI43101_${safeName}.pdf`);
     } catch (err) {
       console.error('PDF error:', err);
       alert('PDF capture failed. Try File → Print → Save as PDF in your browser.');
     } finally {
+      document.getElementById('__pdf_fix')?.remove();
       setPdfLoading(false);
     }
   };
@@ -85,7 +102,8 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
             silica_index: analysisData?.Indicators?.Silica ?? analysisData?.Silica ?? 0,
             structure_index: analysisData?.Indicators?.Structure ?? analysisData?.Structure ?? 0,
             deposit_type: analysisData?.Indicators?.Deposit_Type || analysisData?.Deposit_Type || 'Primary Hard Rock / Lode Gold',
-            active_profile: analysisData?.Indicators?.Active_Tuning_Profile || analysisData?.Active_Tuning_Profile || `${mineral.toUpperCase()} (PRIMARY)`
+            active_profile: analysisData?.Indicators?.Active_Tuning_Profile || analysisData?.Active_Tuning_Profile || `${mineral.toUpperCase()} (PRIMARY)`,
+            resource_estimate: resourceEstimate || null
           })
         }),
         fetch(`${API_URL}/cadastre`, {
@@ -152,14 +170,22 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
       });
     }
 
-    // Line chart (grade-tonnage) — use backend data or generate conceptual curve
-    const gtCurve = reportData.charts?.grade_tonnage_curve || [
-      { cutoff_grade: 0.5, tonnage: 3200000, average_grade: 1.8 },
-      { cutoff_grade: 1.0, tonnage: 1800000, average_grade: 2.4 },
-      { cutoff_grade: 1.5, tonnage: 950000,  average_grade: 3.2 },
-      { cutoff_grade: 2.0, tonnage: 480000,  average_grade: 4.1 },
-      { cutoff_grade: 2.5, tonnage: 210000,  average_grade: 5.3 },
-    ];
+    // Line chart (grade-tonnage) — use LLM resource estimate, then backend charts, then hardcoded fallback
+    const rawCurve = reportData.resource_estimate?.grade_tonnage_curve
+      || reportData.charts?.grade_tonnage_curve;
+    const gtCurve = rawCurve
+      ? rawCurve.map(d => ({
+          cutoff_grade: d.cutoff_grade,
+          tonnage: d.tonnage_t ?? d.tonnage,
+          average_grade: d.avg_grade ?? d.average_grade
+        }))
+      : [
+          { cutoff_grade: 0.5, tonnage: 3200000, average_grade: 1.8 },
+          { cutoff_grade: 1.0, tonnage: 1800000, average_grade: 2.4 },
+          { cutoff_grade: 1.5, tonnage: 950000,  average_grade: 3.2 },
+          { cutoff_grade: 2.0, tonnage: 480000,  average_grade: 4.1 },
+          { cutoff_grade: 2.5, tonnage: 210000,  average_grade: 5.3 },
+        ];
     if (lineChartRef.current && window.Chart) {
       new window.Chart(lineChartRef.current.getContext('2d'), {
         type: 'line',
@@ -189,7 +215,7 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
     // Regional satellite map
     if (mapRef.current && window.L && !niMapInstance.current) {
       niMapInstance.current = window.L.map(mapRef.current, { zoomControl: false, attributionControl: false }).setView([lat, lng], 13);
-      window.L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(niMapInstance.current);
+      window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' }).addTo(niMapInstance.current);
       window.L.rectangle([[lat - 0.02, lng - 0.02], [lat + 0.02, lng + 0.02]], { color: '#ea580c', weight: 3, fillOpacity: 0.05, dashArray: '10, 5' }).addTo(niMapInstance.current);
       window.L.circle([lat, lng], { radius: 1000, color: '#f97316', weight: 1, fill: false, dashArray: '4,4' }).addTo(niMapInstance.current);
       window.L.circle([lat, lng], { radius: 3000, color: '#f97316', weight: 1, fill: false, dashArray: '4,4' }).addTo(niMapInstance.current);
@@ -254,9 +280,9 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
         .report-content li { color: #cbd5e1; margin-bottom: 0.75rem; padding-left: 1.5rem; position: relative; line-height: 1.6; }
         .report-content li::before { content: "▹"; position: absolute; left: 0; color: #ea580c; font-size: 1rem; top: 0; }
         .table-responsive { width: 100%; overflow-x: auto; margin-top: 1rem; margin-bottom: 2.5rem; border-radius: 12px; background: rgba(255,255,255,0.02); }
-        .report-content table { width: 100%; border-collapse: collapse; min-width: 600px; }
-        .report-content th { background: rgba(255,255,255,0.05); color: #ea580c; text-transform: uppercase; font-size: 0.8rem; letter-spacing: 0.1em; padding: 1rem; text-align: left; border-bottom: 2px solid rgba(234,88,12,0.3); white-space: nowrap; }
-        .report-content td { padding: 1rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.9rem; }
+        .report-content table { width: 100%; border-collapse: collapse; min-width: 0; table-layout: auto; }
+        .report-content th { background: rgba(255,255,255,0.05); color: #ea580c; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.06em; padding: 0.75rem; text-align: left; border-bottom: 2px solid rgba(234,88,12,0.3); white-space: normal; word-break: break-word; }
+        .report-content td { padding: 0.75rem; border-top: 1px solid rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.85rem; word-break: break-word; }
         .report-content tr:hover td { background: rgba(255,255,255,0.04); }
 
         @media print {
@@ -315,6 +341,9 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
               <div>
                 <p className="text-orange-400 font-mono text-sm tracking-widest mb-2 border border-orange-500/30 bg-orange-500/10 inline-block px-3 py-1 rounded">PRE-DRILL TECHNICAL ASSESSMENT — XELTIS STANDARD</p>
                 <h1 className="text-5xl font-black uppercase tracking-tighter text-white leading-none">Pre-Drill<br/><span className="text-orange-500">Assessment</span></h1>
+                {propertyName && (
+                  <p className="text-2xl font-black text-amber-400 mt-3 tracking-tight">{propertyName}</p>
+                )}
                 <p className="text-gray-500 font-mono text-xs mt-3">NOT NI 43-101 Compliant — Exploration Targeting &amp; Investment Support Only</p>
               </div>
               <div className="text-right mt-6 md:mt-0">
@@ -423,6 +452,36 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
               <div dangerouslySetInnerHTML={{ __html: wrapTables(block4) }} />
             </div>
 
+            {/* FINANCIAL KPI DASHBOARD */}
+            {reportData?.financial_model && (
+              <div className="bg-[#0c150e] border border-emerald-500/40 rounded-3xl p-8 shadow-2xl mt-8">
+                <h3 style={{color:'#34d399', borderBottomColor:'rgba(52,211,153,0.2)'}} className="border-b pb-3 mt-0 font-black uppercase tracking-wide">Pre-Feasibility Economic Model</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  {[
+                    { label: 'NPV @ 8%', value: `$${(reportData.financial_model.npv_8pct_usd/1e6).toFixed(1)}M`, color: reportData.financial_model.npv_8pct_usd > 0 ? '#34d399' : '#ef4444', sub: 'discounted cash flow' },
+                    { label: 'IRR', value: `${reportData.financial_model.irr_pct}%`, color: reportData.financial_model.irr_pct >= 20 ? '#34d399' : '#f59e0b', sub: '>20% target' },
+                    { label: 'Payback', value: `${reportData.financial_model.payback_years}y`, color: '#60a5fa', sub: 'from production start' },
+                    { label: 'CAPEX', value: `$${(reportData.financial_model.capex_usd/1e6).toFixed(0)}M`, color: '#f59e0b', sub: 'order of magnitude' },
+                    { label: 'Annual Revenue', value: `$${(reportData.financial_model.annual_revenue_usd/1e6).toFixed(1)}M`, color: '#a78bfa', sub: `at $${reportData.financial_model.gold_price_usd?.toLocaleString()}/oz` },
+                    { label: 'Annual Net CF', value: `$${(reportData.financial_model.annual_ncf_usd/1e6).toFixed(1)}M`, color: '#34d399', sub: 'after tax & royalty' },
+                    { label: 'AISC/oz', value: `$${reportData.financial_model.aisc_per_oz?.toLocaleString()}`, color: '#94a3b8', sub: 'all-in sustaining' },
+                    { label: 'Mine Life', value: `${reportData.financial_model.mine_life_years}y`, color: '#60a5fa', sub: 'at 2,500 tpd' },
+                    { label: 'Total Revenue', value: `$${(reportData.financial_model.total_revenue_usd/1e9).toFixed(2)}B`, color: '#a78bfa', sub: 'life-of-mine' },
+                    { label: 'Total Au', value: `${(reportData.financial_model.total_oz/1000).toFixed(0)}k oz`, color: '#fbbf24', sub: 'life-of-mine' },
+                    { label: 'Au Price', value: `$${reportData.financial_model.gold_price_usd?.toLocaleString()}/oz`, color: '#fbbf24', sub: 'July 2026 spot' },
+                    { label: 'Annual Production', value: `${reportData.financial_model.annual_oz?.toLocaleString()} oz`, color: '#60a5fa', sub: 'at 88% recovery' },
+                  ].map((kpi, i) => (
+                    <div key={i} className="bg-black/50 rounded-xl p-4 text-center border border-white/5">
+                      <div className="text-[9px] uppercase tracking-widest text-gray-500 mb-1">{kpi.label}</div>
+                      <div className="text-lg font-black" style={{color: kpi.color}}>{kpi.value}</div>
+                      <div className="text-[9px] text-gray-600 mt-1">{kpi.sub}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-gray-600">⚠️ AACE Class 5 estimate (±50% accuracy). Pre-drill conceptual. Not a NI 43-101 compliant economic analysis.</p>
+              </div>
+            )}
+
             {/* QP Signature Block */}
             <div className="mt-16 pt-12 border-t border-orange-500/20 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-10">
               <div className="flex items-center gap-6">
@@ -454,6 +513,71 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
                 <p className="text-blue-400 font-bold text-xs mt-1">With blockchain certification + AI model training</p>
               </div>
             </div>
+
+            {/* ── Blockchain & Signature Stamp ── */}
+            {(blockchainHash || signatures.length > 0) && (
+              <div className="mt-10 border border-orange-500/30 rounded-2xl overflow-hidden" style={{background:'rgba(234,88,12,0.04)'}}>
+                <div className="flex items-center justify-between px-6 py-4 border-b border-orange-500/20" style={{background:'rgba(234,88,12,0.08)'}}>
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck size={22} className="text-orange-400"/>
+                    <span className="font-black uppercase tracking-widest text-orange-400 text-sm">Xeltis Blockchain Verification</span>
+                  </div>
+                  <div className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                    reportStatus === 'signed' ? 'bg-green-500/20 text-green-400 border-green-500/40'
+                    : reportStatus === 'pending_signatures' ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                    : 'bg-gray-500/20 text-gray-400 border-gray-500/40'
+                  }`}>
+                    {reportStatus === 'signed' ? '✓ SIGNED & VERIFIED' : reportStatus === 'pending_signatures' ? '⏳ PENDING SIGNATURES' : 'DRAFT'}
+                  </div>
+                </div>
+                <div className="p-6 space-y-4">
+                  {blockchainHash && (
+                    <div className="flex items-start gap-3">
+                      <div className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0 mt-1.5"></div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-0.5">SHA-256 Blockchain Fingerprint</p>
+                        <p className="font-mono text-xs text-orange-300 break-all">{blockchainHash}</p>
+                        {scanId && <p className="font-mono text-[10px] text-gray-600 mt-0.5">Scan Record ID: #{scanId}</p>}
+                      </div>
+                    </div>
+                  )}
+                  {signatures.length > 0 ? (
+                    <div className="space-y-3 mt-2">
+                      <p className="text-[10px] uppercase tracking-widest text-gray-500">Authorized Signatures ({signatures.length})</p>
+                      {signatures.map((sig, idx) => (
+                        <div key={idx} className="flex items-center gap-4 border border-white/10 rounded-xl px-4 py-3" style={{background:'rgba(255,255,255,0.02)'}}>
+                          <div className="w-9 h-9 rounded-full bg-orange-500/20 border border-orange-500/30 flex items-center justify-center flex-shrink-0">
+                            <span className="text-orange-400 font-black text-sm">{(sig.signer_name || sig.signer_email || '?')[0].toUpperCase()}</span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-white text-sm truncate">{sig.signer_name || sig.signer_email}</p>
+                            <p className="text-gray-500 text-[10px] truncate">{sig.signer_email}</p>
+                            {sig.note && <p className="text-gray-400 text-[10px] italic mt-0.5 truncate">"{sig.note}"</p>}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <p className="text-green-400 font-bold text-[10px]">✓ SIGNED</p>
+                            <p className="text-gray-600 font-mono text-[9px] mt-0.5">{sig.signed_at ? new Date(sig.signed_at).toLocaleDateString() : ''}</p>
+                            {sig.sig_hash && <p className="text-orange-400 font-mono text-[9px] mt-0.5">{sig.sig_hash.slice(0,12)}…</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-600 text-xs italic">No peer signatures attached to this report.</p>
+                  )}
+                  <div className="mt-4 pt-4 border-t border-orange-500/10 flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full border-2 border-orange-500/40 flex items-center justify-center flex-shrink-0" style={{background:'rgba(234,88,12,0.08)'}}>
+                      <ShieldCheck size={24} className="text-orange-400"/>
+                    </div>
+                    <div>
+                      <p className="font-black text-orange-300 text-xs uppercase tracking-widest">Xeltis Intelligence S.A.S.</p>
+                      <p className="text-gray-500 font-mono text-[10px]">Blockchain-Anchored Geological Intelligence Report</p>
+                      <p className="text-gray-600 font-mono text-[9px]">Issued {new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
           </div>
         </div>

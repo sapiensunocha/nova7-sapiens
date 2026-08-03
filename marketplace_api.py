@@ -2,12 +2,17 @@ import os
 import hashlib
 import json
 import logging
+import requests as _http
 from datetime import datetime, timedelta, timezone
 from flask import Flask, jsonify, request
 
 logger = logging.getLogger("XELTIS_MARKETPLACE")
 
 app = Flask(__name__)
+
+# ── Skyhol Delivery Integration ───────────────────────────────────────────────
+SKYHOL_API_URL = "https://nfztdpyygfrpbjbhidxe.supabase.co/functions/v1/partner-api"
+SKYHOL_API_KEY = os.environ.get("SKYHOL_API_KEY", "XLTMKT-94AFAB79-A33C-47D0-8141-90A0AC089CC6")
 
 # ── Stripe setup (lazy import so engine loads even without stripe installed) ──
 def get_stripe():
@@ -76,6 +81,82 @@ def calculate_transport_allocation(total_value: float) -> float:
         return 0.0
     max_transport = min(total_value * 0.12, total_value - 500)
     return max(0.0, round(max_transport, 2))
+
+
+def _dispatch_skyhol(order_id: str, title: str, from_address: str, to_address: str,
+                     reward: float, mineral: str, quantity: float, unit: str) -> dict:
+    """Post a delivery package to Skyhol's partner API. Returns {package_id, tracking_url} or {}."""
+    try:
+        body = {
+            "title":        f"{quantity} {unit} of {mineral} — Xeltis Order #{order_id[:8]}",
+            "from_address": from_address or "Seller location — to be confirmed",
+            "to_address":   to_address   or "Buyer location — to be confirmed",
+            "reward":       round(min(max(reward, 4.0), reward), 2),
+            "description":  f"Mining commodity: {title}. Qty: {quantity} {unit}. Mineral: {mineral}. Order: {order_id}",
+            "size":         "large" if quantity > 100 else "medium",
+            "partner_ref":  order_id,
+            "is_international": True,
+            "customs_category": "Raw Minerals / Mining Commodities",
+        }
+        res = _http.post(
+            f"{SKYHOL_API_URL}/packages",
+            json=body,
+            headers={"x-api-key": SKYHOL_API_KEY, "Content-Type": "application/json"},
+            timeout=15,
+        )
+        if res.status_code == 200:
+            data = res.json()
+            logger.info(f"✅ Skyhol dispatch OK: {data.get('package_id')}")
+            return {"package_id": data.get("package_id", ""), "tracking_url": data.get("tracking_url", "")}
+        logger.warning(f"⚠️ Skyhol dispatch HTTP {res.status_code}: {res.text[:200]}")
+        return {}
+    except Exception as exc:
+        logger.error(f"❌ Skyhol dispatch error: {exc}")
+        return {}
+
+
+# ── Pre-built product catalog ─────────────────────────────────────────────────
+PRODUCT_CATALOG = [
+    # Minerals
+    {"category": "Minerals", "name": "Gold Dore Bar", "mineral_type": "Gold", "unit": "oz", "typical_price": 3300, "description": "Investment-grade gold dore bars, fire-assayed, 85–92% Au purity. LBMA-eligible after refining."},
+    {"category": "Minerals", "name": "Copper Concentrate", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 8200, "description": "High-grade copper concentrate, 28–35% Cu. Suitable for smelting. Certificates of analysis available."},
+    {"category": "Minerals", "name": "LME Grade A Copper Cathode", "mineral_type": "Cathode", "unit": "tonnes", "typical_price": 9400, "description": "99.99% pure electrolytic copper cathode conforming to BS EN 1978:1998. LME registered brand available."},
+    {"category": "Minerals", "name": "Cobalt Hydroxide", "mineral_type": "Cobalt", "unit": "tonnes", "typical_price": 26000, "description": "Battery-grade cobalt hydroxide, 38–42% Co. ICP-MS certified. Suitable for EV battery precursor."},
+    {"category": "Minerals", "name": "Coltan (Tantalite-Columbite)", "mineral_type": "Coltan", "unit": "kg", "typical_price": 85, "description": "Mixed tantalite-columbite ore, 30%+ Ta₂O₅+Nb₂O₅ combined. Conflict-free certification available."},
+    {"category": "Minerals", "name": "Spodumene Lithium Concentrate", "mineral_type": "Lithium", "unit": "tonnes", "typical_price": 1800, "description": "SC6 spodumene concentrate, 6% Li₂O. Battery-grade. Suitable for conversion to lithium hydroxide."},
+    {"category": "Minerals", "name": "Rough Diamond Parcel", "mineral_type": "Diamond", "unit": "carats", "typical_price": 420, "description": "Rough gem-quality diamonds, 1–5ct range. KP-certified conflict-free. Graded by accredited gemologist."},
+    {"category": "Minerals", "name": "Tin Concentrate", "mineral_type": "Tin", "unit": "tonnes", "typical_price": 31000, "description": "Tin concentrate, 60–72% Sn. LME-trackable. Full assay report and chain-of-custody documentation."},
+    {"category": "Minerals", "name": "Iron Ore (DSO Fines)", "mineral_type": "Iron", "unit": "tonnes", "typical_price": 110, "description": "Direct Shipping Ore fines, 62–65% Fe. Low impurities. SGS-certified. FOB port pricing available."},
+    {"category": "Minerals", "name": "Zinc Concentrate", "mineral_type": "Zinc", "unit": "tonnes", "typical_price": 2900, "description": "Zinc concentrate, 50–55% Zn. Penalty-free below benchmark. TC/RC negotiable. Assay split available."},
+    {"category": "Minerals", "name": "Uranium Oxide (U₃O₈)", "mineral_type": "Uranium", "unit": "lbs", "typical_price": 90, "description": "Uranium oxide, nuclear-grade. IAEA safeguards documentation. NRC/export license required from buyer."},
+    {"category": "Minerals", "name": "Mixed Rare Earth Carbonate", "mineral_type": "REE", "unit": "tonnes", "typical_price": 12000, "description": "Mixed rare earth carbonate, TREO 46–52%. Includes La, Ce, Nd, Pr. Suitable for separation plant feed."},
+    {"category": "Minerals", "name": "Silver Grain", "mineral_type": "Other", "unit": "oz", "typical_price": 31, "description": "99.9% pure silver grain, London Good Delivery standard. Ideal for industrial buyers and investors."},
+    {"category": "Minerals", "name": "Manganese Ore", "mineral_type": "Other", "unit": "tonnes", "typical_price": 340, "description": "Manganese ore, 42–48% Mn. Low Fe, Si. Suitable for ferroalloy production and steelmaking."},
+    {"category": "Minerals", "name": "Nickel Sulphide Concentrate", "mineral_type": "Other", "unit": "tonnes", "typical_price": 14500, "description": "Pentlandite-rich nickel sulphide concentrate, 8–12% Ni. Battery-grade pathway available."},
+    {"category": "Minerals", "name": "Bauxite Ore", "mineral_type": "Other", "unit": "tonnes", "typical_price": 55, "description": "Gibbsite bauxite, 45–50% Al₂O₃, <5% SiO₂. Suitable for alumina refinery direct feed."},
+    # Equipment
+    {"category": "Equipment", "name": "Portable XRF Analyser (Rental)", "mineral_type": "Other", "unit": "day", "typical_price": 380, "description": "Olympus Vanta handheld XRF for on-site elemental analysis. 2-second readings, 40+ element detection. Includes operator training."},
+    {"category": "Equipment", "name": "Diamond Core Drill Rig (Rental)", "mineral_type": "Other", "unit": "day", "typical_price": 2400, "description": "Mobile diamond core drill rig, 300m depth capacity. HQ/NQ/PQ core sizes. Includes driller and helpers."},
+    {"category": "Equipment", "name": "Gold Centrifugal Concentrator", "mineral_type": "Gold", "unit": "unit", "typical_price": 18500, "description": "Knelson-type centrifugal concentrator, 30 tph feed capacity. Recovers fine gold to 50 microns. CE certified."},
+    {"category": "Equipment", "name": "Ball Mill (Used, 50 tpd)", "mineral_type": "Other", "unit": "unit", "typical_price": 42000, "description": "2.4m × 3.0m ball mill, overhauled 2024. 50 tpd grinding capacity. Girth gear inspected. FAT available."},
+    {"category": "Equipment", "name": "Magnetic Separator (Wet LIMS)", "mineral_type": "Iron", "unit": "unit", "typical_price": 28000, "description": "Wet low-intensity magnetic separator for magnetite recovery. 100 tph capacity. Eriez-equivalent spec."},
+    {"category": "Equipment", "name": "Drone Survey Package (LiDAR + Multispectral)", "mineral_type": "Other", "unit": "km²", "typical_price": 850, "description": "Full drone survey service: LiDAR DEM + multispectral imagery. Deliverables: DSM, orthomosaic, GeoTIFF, shapefile."},
+    # Chemicals & Reagents
+    {"category": "Chemicals", "name": "Sodium Cyanide (NaCN) Briquettes", "mineral_type": "Gold", "unit": "tonnes", "typical_price": 2800, "description": "98% purity NaCN, ISMC-certified. UN1689. ADR transport documentation included. Min order 5t."},
+    {"category": "Chemicals", "name": "Lime (CaO) Quicklime for CIL", "mineral_type": "Gold", "unit": "tonnes", "typical_price": 180, "description": "High-calcium quicklime, 92% CaO. pH regulation for cyanide leach circuits. ISO 9001 supplier."},
+    {"category": "Chemicals", "name": "Activated Carbon (Virgin, 2×4 mesh)", "mineral_type": "Gold", "unit": "kg", "typical_price": 4.2, "description": "Coconut shell activated carbon, 1100+ iodine number, 2×4 mesh. Carbon-in-leach and CIP circuits."},
+    {"category": "Chemicals", "name": "Froth Flotation Reagent Kit", "mineral_type": "Copper", "unit": "kg", "typical_price": 12, "description": "PAX collector + MIBC frother + pH modifier kit for sulphide flotation. Technical datasheets included."},
+    {"category": "Chemicals", "name": "Sulfuric Acid (H₂SO₄, 96%)", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 240, "description": "96% technical-grade sulfuric acid for SX-EW copper leaching. UN1830. Min order 5t IBC."},
+    # Lab Services
+    {"category": "Lab Services", "name": "Gold Fire Assay (per sample)", "mineral_type": "Gold", "unit": "sample", "typical_price": 28, "description": "Gold fire assay by gravimetric finish, ±0.01 g/t LOD. Includes sample prep. 5-day turnaround. ISO 17025."},
+    {"category": "Lab Services", "name": "ICP-MS Multi-Element Package (48 elements)", "mineral_type": "Other", "unit": "sample", "typical_price": 55, "description": "48-element ICP-MS scan, 4-acid digest. Li, Co, Ni, Cu, Zn, As, Mo, Ag, Sn, Sb, Ba, REE, Pb, Bi, U + more."},
+    {"category": "Lab Services", "name": "XRD Mineralogy Analysis", "mineral_type": "Other", "unit": "sample", "typical_price": 120, "description": "Quantitative XRD mineralogy by Rietveld refinement. Phase ID and wt% for 10+ minerals. 7-day turnaround."},
+    {"category": "Lab Services", "name": "Metallurgical Testwork (Gravity + CIL Bottle Roll)", "mineral_type": "Gold", "unit": "batch", "typical_price": 4500, "description": "Gravity recovery (Knelson) + 48h CIL bottle roll on composite sample. Full recovery curve, residue assays."},
+    # Transport Services
+    {"category": "Transport", "name": "Minerals Logistics (Road, Africa)", "mineral_type": "Other", "unit": "tonne", "typical_price": 85, "description": "Bonded road transport for minerals, DRC–port of Mombasa or Durban. Customs brokerage included. GPS tracked."},
+    {"category": "Transport", "name": "Bulk Ore Charter (Handymax vessel)", "mineral_type": "Other", "unit": "tonne", "typical_price": 22, "description": "Spot bulk carrier charter, 20,000–35,000 DWT Handymax. West Africa–Asia or Europe. B/L and phytosanitary."},
+]
+
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
@@ -231,17 +312,49 @@ def confirm_payment():
         )
 
         # Reduce listing quantity
-        order_resp = supabase.table("marketplace_orders").select("listing_id,quantity").eq("id", order_id).single().execute()
+        order_resp = supabase.table("marketplace_orders").select("listing_id,quantity,total_price,transport_allocation,buyer_location,seller_location,marketplace_listings(title,mineral_type,unit)").eq("id", order_id).single().execute()
+        skyhol_result = {}
         if order_resp.data:
-            lid = order_resp.data["listing_id"]
-            qty = order_resp.data["quantity"]
-            listing = supabase.table("marketplace_listings").select("quantity").eq("id", lid).single().execute()
-            if listing.data:
-                new_qty = max(0, listing.data["quantity"] - qty)
+            o2     = order_resp.data
+            lid    = o2["listing_id"]
+            qty    = o2["quantity"]
+            listing_info = o2.get("marketplace_listings") or {}
+            cur_listing = supabase.table("marketplace_listings").select("quantity").eq("id", lid).single().execute()
+            if cur_listing.data:
+                new_qty = max(0, cur_listing.data["quantity"] - qty)
                 new_status = "sold" if new_qty == 0 else "active"
                 supabase.table("marketplace_listings").update({"quantity": new_qty, "status": new_status}).eq("id", lid).execute()
 
-        return jsonify({"success": True, "status": intent.status, "order_id": order_id})
+            # Auto-dispatch delivery to Skyhol
+            reward = calculate_transport_allocation(float(o2.get("total_price", 0)))
+            skyhol_result = _dispatch_skyhol(
+                order_id=order_id,
+                title=listing_info.get("title", "Mining Commodity"),
+                from_address=o2.get("seller_location") or "Seller — TBC",
+                to_address=o2.get("buyer_location")   or "Buyer — TBC",
+                reward=max(reward, 4.0),
+                mineral=listing_info.get("mineral_type", "Mineral"),
+                quantity=qty,
+                unit=listing_info.get("unit", "unit"),
+            )
+            if skyhol_result.get("package_id"):
+                supabase.table("marketplace_orders").update({
+                    "skyhol_package_id":   skyhol_result["package_id"],
+                    "skyhol_tracking_url": skyhol_result["tracking_url"],
+                }).eq("id", order_id).execute()
+                create_blockchain_block(
+                    supabase, "DELIVERY_DISPATCHED", order_id, "order",
+                    {"provider": "Skyhol", "package_id": skyhol_result["package_id"],
+                     "tracking_url": skyhol_result["tracking_url"], "order_id": order_id}
+                )
+
+        return jsonify({
+            "success": True,
+            "status": intent.status,
+            "order_id": order_id,
+            "skyhol_dispatched": bool(skyhol_result.get("package_id")),
+            "skyhol_tracking_url": skyhol_result.get("tracking_url", ""),
+        })
     except Exception as e:
         logger.error(f"Confirm payment error: {e}")
         return jsonify({"error": str(e)}), 500
@@ -512,6 +625,59 @@ def verify_chain(entity_id):
                         "message": "Chain integrity verified ✓"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/marketplace/skyhol-tracking/<order_id>", methods=["GET"])
+def skyhol_tracking(order_id):
+    """Proxy Skyhol live tracking data for an order."""
+    supabase = get_supabase()
+    try:
+        order = supabase.table("marketplace_orders").select("skyhol_package_id,skyhol_tracking_url,status").eq("id", order_id).single().execute()
+        if not order.data or not order.data.get("skyhol_package_id"):
+            return jsonify({"dispatched": False, "message": "No Skyhol delivery linked to this order"})
+
+        pkg_id = order.data["skyhol_package_id"]
+        res = _http.get(
+            f"{SKYHOL_API_URL}/package/{pkg_id}/track",
+            headers={"x-api-key": SKYHOL_API_KEY},
+            timeout=10,
+        )
+        if res.status_code == 200:
+            tracking = res.json()
+            return jsonify({
+                "dispatched":    True,
+                "tracking_url":  order.data.get("skyhol_tracking_url", ""),
+                "package_id":    pkg_id,
+                "skyhol_status": tracking.get("status"),
+                "carrier":       tracking.get("carrier"),
+                "checkpoints":   tracking.get("checkpoints", []),
+                "delivery":      tracking.get("delivery", {}),
+            })
+        return jsonify({"dispatched": True, "tracking_url": order.data.get("skyhol_tracking_url", ""), "package_id": pkg_id, "skyhol_status": "pending"})
+    except Exception as exc:
+        logger.error(f"Skyhol tracking error: {exc}")
+        return jsonify({"dispatched": False, "error": str(exc)}), 500
+
+
+@app.route("/api/marketplace/catalog", methods=["GET"])
+def get_catalog():
+    """Return pre-built product catalog grouped by category."""
+    category = request.args.get("category")
+    if category:
+        filtered = [p for p in PRODUCT_CATALOG if p["category"].lower() == category.lower()]
+    else:
+        filtered = PRODUCT_CATALOG
+
+    by_category = {}
+    for p in filtered:
+        by_category.setdefault(p["category"], []).append(p)
+
+    return jsonify({
+        "catalog":    filtered,
+        "categories": list(by_category.keys()),
+        "by_category": by_category,
+        "total":      len(filtered),
+    })
 
 
 @app.route("/api/marketplace/stripe-webhook", methods=["POST"])
