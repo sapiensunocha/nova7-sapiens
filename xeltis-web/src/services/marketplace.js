@@ -272,9 +272,14 @@ export async function fetchSkyholTracking(orderId) {
 
 export async function fetchCatalog(category = null) {
   const url = category
-    ? `${API_BASE}/api/marketplace/catalog?category=${encodeURIComponent(category)}`
-    : `${API_BASE}/api/marketplace/catalog`;
+    ? `${API_BASE}/api/marketplace/catalog?category=${encodeURIComponent(category)}&live=false`
+    : `${API_BASE}/api/marketplace/catalog?live=false`;
   const res = await fetch(url);
+  return res.json();
+}
+
+export async function fetchLivePrices() {
+  const res = await fetch(`${API_BASE}/api/marketplace/live-prices`);
   return res.json();
 }
 
