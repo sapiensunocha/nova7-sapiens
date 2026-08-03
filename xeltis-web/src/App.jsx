@@ -33,6 +33,10 @@ import RockScannerEngine from './pages/RockScannerEngine';
 import LandIntel from './pages/LandIntel';
 import Agriculture from './pages/Agriculture';
 
+// Commodity Deals Engine
+import Deals from './pages/Deals';
+import AdminDeals from './pages/AdminDeals';
+
 // Marketplace & Projects
 import Marketplace from './pages/Marketplace';
 import MarketplaceListing from './pages/MarketplaceListing';
@@ -157,6 +161,10 @@ export default function App() {
             </ProtectedRoute>
           } 
         /> 
+
+        {/* COMMODITY DEALS ROUTES */}
+        <Route path="/deals" element={<ProtectedRoute session={session}><Deals session={session} /></ProtectedRoute>} />
+        <Route path="/admin/deals" element={<ProtectedRoute session={session}><AdminDeals session={session} /></ProtectedRoute>} />
 
         {/* MARKETPLACE ROUTES */}
         <Route path="/marketplace" element={<ProtectedRoute session={session}><Marketplace /></ProtectedRoute>} />

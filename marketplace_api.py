@@ -15,9 +15,21 @@ except ImportError:
     def _get_live_prices(**kwargs):
         return {}
 
+# Commodity deals engine (RFQ → Quote → Deal → IFB → Skyhol)
+try:
+    from deals_api import deals_bp
+    _DEALS_AVAILABLE = True
+except ImportError:
+    deals_bp = None
+    _DEALS_AVAILABLE = False
+
 logger = logging.getLogger("XELTIS_MARKETPLACE")
 
 app = Flask(__name__)
+
+# Register deals blueprint
+if deals_bp is not None:
+    app.register_blueprint(deals_bp)
 
 # ── Skyhol Delivery Integration ───────────────────────────────────────────────
 SKYHOL_API_URL = "https://nfztdpyygfrpbjbhidxe.supabase.co/functions/v1/partner-api"

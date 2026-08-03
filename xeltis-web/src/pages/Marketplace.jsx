@@ -418,13 +418,14 @@ const CatalogDetailPanel = ({ item, onClose, livePrices }) => {
 
           {/* CTAs */}
           <div className="flex gap-3 pt-2">
-            <Link to="/marketplace/create" state={{ prefill: item }}
+            <Link
+              to={`/deals?mineral=${encodeURIComponent(item.mineral_type)}`}
               className="flex-1 bg-yellow-400 text-black font-bold text-sm py-3 rounded-xl text-center hover:bg-yellow-300 transition-colors flex items-center justify-center gap-2">
-              <Plus size={16} /> List This Product
+              <ShoppingCart size={16} /> Request Quote
             </Link>
-            <Link to="/marketplace"
+            <Link to="/marketplace/create" state={{ prefill: item }}
               className="flex-1 bg-white/10 text-white font-bold text-sm py-3 rounded-xl text-center hover:bg-white/20 transition-colors border border-white/10 flex items-center justify-center gap-2">
-              <ShoppingCart size={16} /> Browse Listings
+              <Plus size={16} /> List This Product
             </Link>
           </div>
           <p className="text-center text-xs text-gray-600">
