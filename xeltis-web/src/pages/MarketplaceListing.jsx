@@ -6,15 +6,9 @@ import {
   CheckCircle, Loader2, Store, ChevronLeft, ExternalLink, Plus, Minus,
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
+import { MINERAL_COLORS, MINERAL_EMOJIS } from '../services/marketplace';
 
 const API = 'https://nova7-backend-382117221028.us-central1.run.app';
-
-// ─── CONSTANTS ────────────────────────────────────────────────────────────────
-const MINERAL_COLORS = {
-  Gold:'#F59E0B', Copper:'#B45309', Cobalt:'#6366F1', Coltan:'#8B5CF6',
-  Lithium:'#10B981', Diamond:'#E0F2FE', Tin:'#6B7280', Iron:'#DC2626',
-  Zinc:'#059669', Uranium:'#84CC16', REE:'#EC4899',
-};
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 const StarRating = ({ rating = 0, size = 14, showCount, count }) => (
@@ -254,7 +248,7 @@ export default function MarketplaceListing() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ listing_id: id, quantity, buyer_id: session.user.id }),
+        body: JSON.stringify({ listing_id: id, quantity, buyer_id: session.user.id, seller_id: listing.seller_id }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to create order');
