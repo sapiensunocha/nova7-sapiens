@@ -6,6 +6,15 @@ import requests as _http
 from datetime import datetime, timedelta, timezone
 from flask import Flask, jsonify, request
 
+# Live commodity price fetcher (Tier 1 + Tier 2)
+try:
+    from commodity_prices import get_all_prices as _get_live_prices
+    _PRICES_AVAILABLE = True
+except ImportError:
+    _PRICES_AVAILABLE = False
+    def _get_live_prices(**kwargs):
+        return {}
+
 logger = logging.getLogger("XELTIS_MARKETPLACE")
 
 app = Flask(__name__)
@@ -121,7 +130,7 @@ PRODUCT_CATALOG = [
     {
         "id": "gold-dore-bar",
         "category": "Minerals", "name": "Gold Dore Bar", "mineral_type": "Gold", "unit": "oz", "typical_price": 3300,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ae/Gold_Bars.jpg/480px-Gold_Bars.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d7/Gold-crystals.jpg/330px-Gold-crystals.jpg",
         "description": "Investment-grade gold dore bars, fire-assayed, 85–92% Au purity. LBMA-eligible after refining.",
         "origin_regions": ["Ghana", "Mali", "DRC", "Ivory Coast", "Burkina Faso", "Tanzania"],
         "specifications": {
@@ -151,8 +160,8 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "copper-concentrate",
-        "category": "Minerals", "name": "Copper Concentrate", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 8200,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/NatCopper.jpg/480px-NatCopper.jpg",
+        "category": "Minerals", "name": "Copper Concentrate", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 2600,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Chino_copper_mine.jpg/330px-Chino_copper_mine.jpg",
         "description": "High-grade copper concentrate, 28–35% Cu. Suitable for smelting. SGS certificates of analysis available.",
         "origin_regions": ["DRC", "Zambia", "Peru", "Chile", "Kazakhstan"],
         "specifications": {
@@ -182,7 +191,7 @@ PRODUCT_CATALOG = [
     {
         "id": "copper-cathode",
         "category": "Minerals", "name": "LME Grade A Copper Cathode", "mineral_type": "Cathode", "unit": "tonnes", "typical_price": 9400,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Copper_electrolytic_and_1cm3_cube.jpg/480px-Copper_electrolytic_and_1cm3_cube.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/f/f0/NatCopper.jpg",
         "description": "99.99% pure electrolytic copper cathode conforming to BS EN 1978:1998. LME registered brand available.",
         "origin_regions": ["Zambia", "DRC", "Chile", "Poland"],
         "specifications": {
@@ -211,8 +220,8 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "cobalt-hydroxide",
-        "category": "Minerals", "name": "Cobalt Hydroxide", "mineral_type": "Cobalt", "unit": "tonnes", "typical_price": 26000,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Cobalt_electrolytic_and_1cm3_cube.jpg/480px-Cobalt_electrolytic_and_1cm3_cube.jpg",
+        "category": "Minerals", "name": "Cobalt Hydroxide", "mineral_type": "Cobalt", "unit": "tonnes", "typical_price": 11500,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Kobalt_electrolytic_and_1cm3_cube.jpg/330px-Kobalt_electrolytic_and_1cm3_cube.jpg",
         "description": "Battery-grade cobalt hydroxide, 38–42% Co. ICP-MS certified. Suitable for EV battery precursor (pCAM/CAM).",
         "origin_regions": ["DRC", "Zambia", "Morocco", "Philippines"],
         "specifications": {
@@ -243,7 +252,7 @@ PRODUCT_CATALOG = [
     {
         "id": "coltan",
         "category": "Minerals", "name": "Coltan (Tantalite-Columbite)", "mineral_type": "Coltan", "unit": "kg", "typical_price": 85,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Koltan.jpg/480px-Koltan.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/a/af/Ferrocolumbite-Manganotantalite-rh3-36a.jpg",
         "description": "Mixed tantalite-columbite ore, 30%+ Ta₂O₅+Nb₂O₅. ITRI iTSCi conflict-free certification available.",
         "origin_regions": ["DRC", "Rwanda", "Nigeria", "Mozambique", "Brazil"],
         "specifications": {
@@ -274,7 +283,7 @@ PRODUCT_CATALOG = [
     {
         "id": "spodumene",
         "category": "Minerals", "name": "Spodumene Lithium Concentrate (SC6)", "mineral_type": "Lithium", "unit": "tonnes", "typical_price": 1800,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Spodumene_quartz.jpg/480px-Spodumene_quartz.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Spodumene-usa59abg.jpg/330px-Spodumene-usa59abg.jpg",
         "description": "SC6 spodumene concentrate, 6% Li₂O. Battery-grade pathway to lithium hydroxide conversion.",
         "origin_regions": ["Zimbabwe", "Mali", "Ghana", "Australia", "Brazil", "DRC"],
         "specifications": {
@@ -305,7 +314,7 @@ PRODUCT_CATALOG = [
     {
         "id": "rough-diamond",
         "category": "Minerals", "name": "Rough Diamond Parcel", "mineral_type": "Diamond", "unit": "carats", "typical_price": 420,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Diamond_and_graphite2.jpg/480px-Diamond_and_graphite2.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Rough_Diamond.jpg/330px-Rough_Diamond.jpg",
         "description": "Rough gem-quality diamonds, 1–5ct range. Kimberley Process certified. Graded by accredited gemologist.",
         "origin_regions": ["Botswana", "Angola", "Zimbabwe", "Sierra Leone", "DRC"],
         "specifications": {
@@ -335,8 +344,8 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "tin-concentrate",
-        "category": "Minerals", "name": "Tin Concentrate", "mineral_type": "Tin", "unit": "tonnes", "typical_price": 31000,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Sn-alpha.jpg/480px-Sn-alpha.jpg",
+        "category": "Minerals", "name": "Tin Concentrate", "mineral_type": "Tin", "unit": "tonnes", "typical_price": 17500,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Sn-Alpha-Beta.jpg/330px-Sn-Alpha-Beta.jpg",
         "description": "Tin concentrate, 60–72% Sn. LME-trackable via registered smelter. Full assay + ITRI chain-of-custody.",
         "origin_regions": ["DRC", "Rwanda", "Nigeria", "Bolivia", "Myanmar"],
         "specifications": {
@@ -367,7 +376,7 @@ PRODUCT_CATALOG = [
     {
         "id": "iron-ore-fines",
         "category": "Minerals", "name": "Iron Ore (DSO Fines)", "mineral_type": "Iron", "unit": "tonnes", "typical_price": 110,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Iron_oxide_2.jpg/480px-Iron_oxide_2.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/HematitaEZ.jpg/330px-HematitaEZ.jpg",
         "description": "Direct Shipping Ore fines, 62–65% Fe. Low impurities. SGS-certified. Platts IODEX-referenced.",
         "origin_regions": ["Guinea", "Liberia", "Sierra Leone", "South Africa", "Mauritania"],
         "specifications": {
@@ -397,8 +406,8 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "zinc-concentrate",
-        "category": "Minerals", "name": "Zinc Concentrate", "mineral_type": "Zinc", "unit": "tonnes", "typical_price": 2900,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Zinc_fragment_sublimed_and_1cm3_cube.jpg/480px-Zinc_fragment_sublimed_and_1cm3_cube.jpg",
+        "category": "Minerals", "name": "Zinc Concentrate", "mineral_type": "Zinc", "unit": "tonnes", "typical_price": 1100,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Zinc_fragment_sublimed_and_1cm3_cube.jpg/330px-Zinc_fragment_sublimed_and_1cm3_cube.jpg",
         "description": "Zinc concentrate, 50–55% Zn. Penalty-free below benchmark. TC/RC negotiable. Assay split available.",
         "origin_regions": ["DRC", "Namibia", "South Africa", "Peru", "Kazakhstan"],
         "specifications": {
@@ -428,7 +437,7 @@ PRODUCT_CATALOG = [
     {
         "id": "uranium-oxide",
         "category": "Minerals", "name": "Uranium Oxide (U₃O₈)", "mineral_type": "Uranium", "unit": "lbs", "typical_price": 90,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/Uranium_denitration_cake.jpg/480px-Uranium_denitration_cake.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/HEUraniumC.jpg/330px-HEUraniumC.jpg",
         "description": "Nuclear-grade U₃O₈ (yellowcake). IAEA safeguards documentation. NRC/Euratom export/import licence required.",
         "origin_regions": ["Namibia", "Niger", "Kazakhstan", "Uzbekistan", "Canada"],
         "specifications": {
@@ -457,7 +466,7 @@ PRODUCT_CATALOG = [
     {
         "id": "rare-earth-carbonate",
         "category": "Minerals", "name": "Mixed Rare Earth Carbonate", "mineral_type": "REE", "unit": "tonnes", "typical_price": 12000,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Rare_earth_oxides.jpg/480px-Rare_earth_oxides.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/RareEarthOreUSGOV.jpg/330px-RareEarthOreUSGOV.jpg",
         "description": "Mixed REE carbonate, TREO 46–52% (La, Ce, Nd, Pr). Suitable for separation plant feed.",
         "origin_regions": ["Malawi", "Tanzania", "South Africa", "Burundi", "Madagascar"],
         "specifications": {
@@ -488,7 +497,7 @@ PRODUCT_CATALOG = [
     {
         "id": "silver-grain",
         "category": "Minerals", "name": "Silver Grain", "mineral_type": "Silver", "unit": "oz", "typical_price": 31,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Silver_crystal.jpg/480px-Silver_crystal.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Silver_crystal.jpg/330px-Silver_crystal.jpg",
         "description": "99.9% pure silver grain, London Good Delivery standard. Ideal for industrial buyers and investors.",
         "origin_regions": ["Mexico", "Peru", "Bolivia", "South Africa", "DRC"],
         "specifications": {
@@ -516,8 +525,8 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "manganese-ore",
-        "category": "Minerals", "name": "Manganese Ore", "mineral_type": "Manganese", "unit": "tonnes", "typical_price": 340,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Electrolytic_manganese_chunk.jpg/480px-Electrolytic_manganese_chunk.jpg",
+        "category": "Minerals", "name": "Manganese Ore", "mineral_type": "Manganese", "unit": "tonnes", "typical_price": 220,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Manganese_electrolytic_and_1cm3_cube.jpg/330px-Manganese_electrolytic_and_1cm3_cube.jpg",
         "description": "Manganese ore, 42–48% Mn. Low Fe and Si. Suitable for ferroalloy production and steelmaking.",
         "origin_regions": ["South Africa", "Gabon", "Ghana", "Australia", "Ivory Coast"],
         "specifications": {
@@ -546,8 +555,8 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "nickel-sulphide",
-        "category": "Minerals", "name": "Nickel Sulphide Concentrate", "mineral_type": "Nickel", "unit": "tonnes", "typical_price": 14500,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/Nickel_chunk.jpg/480px-Nickel_chunk.jpg",
+        "category": "Minerals", "name": "Nickel Sulphide Concentrate", "mineral_type": "Nickel", "unit": "tonnes", "typical_price": 1200,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Nickel_electrolytic_and_1cm3_cube.jpg/330px-Nickel_electrolytic_and_1cm3_cube.jpg",
         "description": "Pentlandite-rich nickel sulphide concentrate, 8–12% Ni. Battery-grade pathway available.",
         "origin_regions": ["Zimbabwe", "South Africa", "Botswana", "Tanzania", "Finland"],
         "specifications": {
@@ -578,7 +587,7 @@ PRODUCT_CATALOG = [
     {
         "id": "bauxite-ore",
         "category": "Minerals", "name": "Bauxite Ore", "mineral_type": "Bauxite", "unit": "tonnes", "typical_price": 55,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Bauxite_with_unweathered_rock_core.jpg/480px-Bauxite_with_unweathered_rock_core.jpg",
+        "image_url": None,
         "description": "Gibbsite bauxite, 45–50% Al₂O₃, <5% reactive SiO₂. Suitable for alumina refinery direct feed.",
         "origin_regions": ["Guinea", "Sierra Leone", "Ghana", "Mozambique", "Tanzania"],
         "specifications": {
@@ -608,7 +617,7 @@ PRODUCT_CATALOG = [
     {
         "id": "elemental-sulfur",
         "category": "Minerals", "name": "Elemental Sulfur (Granular / Prilled)", "mineral_type": "Sulfur", "unit": "tonnes", "typical_price": 185,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Sulfur_-_El_Desierto_mine%2C_San_Pablo_de_Napa%2C_Daniel_Campos_Province%2C_Potos%C3%AD%2C_Bolivia.jpg/480px-Sulfur_-_El_Desierto_mine%2C_San_Pablo_de_Napa%2C_Daniel_Campos_Province%2C_Potos%C3%AD%2C_Bolivia.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Sulfur_-_El_Desierto_mine%2C_San_Pablo_de_Napa%2C_Daniel_Campos_Province%2C_Potos%C3%AD%2C_Bolivia.jpg/330px-Sulfur_-_El_Desierto_mine%2C_San_Pablo_de_Napa%2C_Daniel_Campos_Province%2C_Potos%C3%AD%2C_Bolivia.jpg",
         "description": "High-purity elemental sulfur from sour gas processing. Standard grade: 99.5% S. Minimum accepted: 95.0% S. Granular and prilled forms. Key applications: H₂SO₄ production (phosphate fertilizers), copper leaching (SX-EW), rubber vulcanization.",
         "origin_regions": ["Saudi Arabia", "UAE", "Egypt", "Kazakhstan", "Poland", "Canada"],
         "specifications": {
@@ -645,7 +654,7 @@ PRODUCT_CATALOG = [
     {
         "id": "xrf-analyser-rental",
         "category": "Equipment", "name": "Portable XRF Analyser (Rental)", "mineral_type": "Other", "unit": "day", "typical_price": 380,
-        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Bruker-tracer-III-SD.jpg/480px-Bruker-tracer-III-SD.jpg",
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/LDAutoXRFPic.jpg/330px-LDAutoXRFPic.jpg",
         "description": "Olympus Vanta M-series / Bruker Tracer handheld XRF. 40+ elements, 2-second readings. Operator and calibration standards included.",
         "origin_regions": ["South Africa", "Ghana", "Kenya", "Nigeria"],
         "specifications": {
@@ -707,7 +716,7 @@ PRODUCT_CATALOG = [
     {
         "id": "gold-centrifugal-concentrator",
         "category": "Equipment", "name": "Gold Centrifugal Concentrator", "mineral_type": "Gold", "unit": "unit", "typical_price": 18500,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Processing_gold.jpg/330px-Processing_gold.jpg",
         "description": "Knelson-type centrifugal concentrator, 30 tph feed. Recovers free gold to 50 microns. CE certified.",
         "origin_regions": ["China", "Canada", "South Africa"],
         "specifications": {
@@ -893,7 +902,7 @@ PRODUCT_CATALOG = [
     {
         "id": "activated-carbon",
         "category": "Chemicals", "name": "Activated Carbon (Virgin, 2×4 mesh)", "mineral_type": "Gold", "unit": "kg", "typical_price": 4.2,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Activated_Carbon.jpg/330px-Activated_Carbon.jpg",
         "description": "Coconut shell activated carbon, 1100+ iodine number, 2×4 mesh. For CIL and CIP gold circuits.",
         "origin_regions": ["Sri Lanka", "Philippines", "Indonesia", "China", "South Africa"],
         "specifications": {
@@ -925,7 +934,7 @@ PRODUCT_CATALOG = [
     {
         "id": "flotation-reagent",
         "category": "Chemicals", "name": "Froth Flotation Reagent Kit", "mineral_type": "Copper", "unit": "kg", "typical_price": 12,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Flotation_cell.jpg/330px-Flotation_cell.jpg",
         "description": "PAX collector + MIBC frother + pH modifier kit for sulphide flotation. Technical datasheets included.",
         "origin_regions": ["South Africa", "Australia", "China", "USA"],
         "specifications": {
@@ -1671,24 +1680,65 @@ def skyhol_tracking(order_id):
         return jsonify({"dispatched": False, "error": str(exc)}), 500
 
 
+@app.route("/api/marketplace/live-prices", methods=["GET"])
+def get_live_prices():
+    """
+    Live commodity prices — Tier 1 (free APIs) + Tier 2 (ScraperAPI scraping).
+    Returns {mineral: {price, unit, source, source_type, updated_at}}.
+    source_type: 'live' | 'monthly' | 'static'
+    """
+    use_scraper = request.args.get("scraper", "true").lower() != "false"
+    try:
+        prices = _get_live_prices(use_scraper=use_scraper)
+        return jsonify({"prices": prices, "count": len(prices), "ok": True})
+    except Exception as exc:
+        logger.error(f"live-prices error: {exc}")
+        return jsonify({"prices": {}, "count": 0, "ok": False, "error": str(exc)}), 200
+
+
 @app.route("/api/marketplace/catalog", methods=["GET"])
 def get_catalog():
-    """Return pre-built product catalog grouped by category."""
+    """Return product catalog enriched with live prices where available."""
     category = request.args.get("category")
+    live     = request.args.get("live", "true").lower() != "false"
+
     if category:
         filtered = [p for p in PRODUCT_CATALOG if p["category"].lower() == category.lower()]
     else:
         filtered = PRODUCT_CATALOG
 
-    by_category = {}
+    # Enrich with live prices
+    if live:
+        try:
+            live_prices = _get_live_prices(use_scraper=True)
+        except Exception:
+            live_prices = {}
+    else:
+        live_prices = {}
+
+    enriched = []
     for p in filtered:
+        item = dict(p)
+        mineral = item.get("mineral_type")
+        if mineral and mineral in live_prices:
+            lp = live_prices[mineral]
+            item["live_price"]       = lp["price"]
+            item["live_price_unit"]  = lp["unit"]
+            item["live_price_source"]= lp["source"]
+            item["live_source_type"] = lp["source_type"]
+            item["live_updated_at"]  = lp["updated_at"]
+        enriched.append(item)
+
+    by_category = {}
+    for p in enriched:
         by_category.setdefault(p["category"], []).append(p)
 
     return jsonify({
-        "catalog":    filtered,
-        "categories": list(by_category.keys()),
+        "catalog":     enriched,
+        "categories":  list(by_category.keys()),
         "by_category": by_category,
-        "total":      len(filtered),
+        "total":       len(enriched),
+        "live_prices": live_prices,
     })
 
 

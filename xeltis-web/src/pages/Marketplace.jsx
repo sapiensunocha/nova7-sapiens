@@ -8,7 +8,7 @@ import {
   ExternalLink, ChevronDown, ChevronUp, Globe, Award
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
-import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog } from '../services/marketplace';
+import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog, fetchLivePrices } from '../services/marketplace';
 
 const MINERAL_TYPES = MINERALS_LIST;
 const UNITS = ['kg', 'ton', 'gram', 'oz'];
@@ -152,8 +152,21 @@ const ListingCard = ({ listing }) => {
 
 // ─── CATALOG CARD (compact) ────────────────────────────────────────────────────
 
-const CatalogCard = ({ item, onClick }) => {
+const LivePriceBadge = ({ sourceType }) => {
+  if (sourceType === 'live')    return <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold">LIVE</span>;
+  if (sourceType === 'monthly') return <span className="text-xs px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 font-bold">IMF</span>;
+  return null;
+};
+
+const CatalogCard = ({ item, onClick, livePrices }) => {
   const color = MINERAL_COLORS[item.mineral_type] || '#9CA3AF';
+  const lp = livePrices?.[item.mineral_type];
+  const displayPrice = lp?.price ?? item.typical_price;
+  const displayUnit  = lp?.unit  ?? `/${item.unit}`;
+  const priceDiff    = lp && item.typical_price
+    ? ((lp.price - item.typical_price) / item.typical_price * 100).toFixed(1)
+    : null;
+
   return (
     <div onClick={() => onClick(item)}
       className="group bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/40 hover:bg-white/8 transition-all cursor-pointer flex flex-col shadow-lg">
@@ -167,11 +180,12 @@ const CatalogCard = ({ item, onClick }) => {
             {CAT_ICONS[item.category]} {item.category}
           </span>
         </div>
-        {item.specifications?.['S purity (standard)'] && (
-          <div className="absolute top-2 right-2 bg-yellow-400/20 border border-yellow-400/40 rounded-full px-2 py-0.5">
-            <span className="text-yellow-300 text-xs font-bold">95%+ purity</span>
-          </div>
-        )}
+        <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
+          {item.specifications?.['S purity (standard)'] && (
+            <span className="bg-yellow-400/20 border border-yellow-400/40 rounded-full px-2 py-0.5 text-yellow-300 text-xs font-bold">95%+ purity</span>
+          )}
+          <LivePriceBadge sourceType={lp?.source_type} />
+        </div>
       </div>
       <div className="p-4 flex flex-col flex-1">
         <h3 className="font-bold text-white text-sm leading-snug mb-1 line-clamp-2">{item.name}</h3>
@@ -179,7 +193,6 @@ const CatalogCard = ({ item, onClick }) => {
           <Globe size={10} />
           <span className="truncate">{item.origin_regions?.slice(0,3).join(' · ')}</span>
         </div>
-        {/* Key spec pill */}
         {item.specifications && (
           <div className="text-xs text-gray-400 mb-3 line-clamp-1">
             {Object.entries(item.specifications)[0]?.join(': ')}
@@ -187,8 +200,15 @@ const CatalogCard = ({ item, onClick }) => {
         )}
         <div className="mt-auto flex items-center justify-between">
           <div>
-            <span className="text-yellow-400 font-black text-base">${item.typical_price?.toLocaleString()}</span>
-            <span className="text-gray-500 text-xs"> / {item.unit}</span>
+            <div className="flex items-baseline gap-1">
+              <span className="text-yellow-400 font-black text-base">${Number(displayPrice).toLocaleString()}</span>
+              <span className="text-gray-500 text-xs">{displayUnit}</span>
+            </div>
+            {priceDiff !== null && (
+              <div className={`text-xs font-semibold ${parseFloat(priceDiff) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                {parseFloat(priceDiff) >= 0 ? '+' : ''}{priceDiff}% vs estimate
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-gray-400 flex items-center gap-1">
@@ -207,10 +227,11 @@ const CatalogCard = ({ item, onClick }) => {
 
 // ─── CATALOG DETAIL PANEL ─────────────────────────────────────────────────────
 
-const CatalogDetailPanel = ({ item, onClose }) => {
+const CatalogDetailPanel = ({ item, onClose, livePrices }) => {
   const [openSection, setOpenSection] = useState('specs');
   if (!item) return null;
   const color = MINERAL_COLORS[item.mineral_type] || '#6B7280';
+  const lp = livePrices?.[item.mineral_type];
 
   const toggle = (s) => setOpenSection(openSection === s ? null : s);
 
@@ -267,10 +288,22 @@ const CatalogDetailPanel = ({ item, onClose }) => {
         <div className="flex-1 p-5 space-y-4">
           {/* Price + qty strip */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white/5 border border-white/10 rounded-xl p-3 text-center">
-              <p className="text-xs text-gray-500 mb-1">Indicative Price</p>
-              <p className="text-yellow-400 font-black text-lg">${item.typical_price?.toLocaleString()}</p>
-              <p className="text-xs text-gray-500">/ {item.unit}</p>
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 text-center relative">
+              {lp ? (
+                <>
+                  <div className="absolute top-1.5 right-1.5"><LivePriceBadge sourceType={lp.source_type} /></div>
+                  <p className="text-xs text-gray-500 mb-1">Live Market Price</p>
+                  <p className="text-yellow-400 font-black text-lg">${Number(lp.price).toLocaleString()}</p>
+                  <p className="text-xs text-gray-500 truncate">{lp.unit}</p>
+                  <p className="text-xs text-gray-600 mt-1 truncate">{lp.source}</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-gray-500 mb-1">Indicative Price</p>
+                  <p className="text-yellow-400 font-black text-lg">${item.typical_price?.toLocaleString()}</p>
+                  <p className="text-xs text-gray-500">/ {item.unit}</p>
+                </>
+              )}
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3 text-center">
               <p className="text-xs text-gray-500 mb-1">Min Order</p>
@@ -513,6 +546,9 @@ export default function Marketplace() {
   const [catalogCategory, setCatalogCategory] = useState('All');
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [livePrices, setLivePrices] = useState({});
+  const [pricesLoading, setPricesLoading] = useState(false);
+  const [pricesLastUpdated, setPricesLastUpdated] = useState(null);
 
   const PER_PAGE = 12;
 
@@ -524,6 +560,25 @@ export default function Marketplace() {
       .catch(() => setCatalog([]))
       .finally(() => setCatalogLoading(false));
   }, [catalogCategory]);
+
+  // Load live prices asynchronously — does not block catalog display
+  useEffect(() => {
+    setPricesLoading(true);
+    fetchLivePrices()
+      .then(d => {
+        if (d?.prices) {
+          setLivePrices(d.prices);
+          setPricesLastUpdated(new Date());
+        }
+      })
+      .catch(() => {})
+      .finally(() => setPricesLoading(false));
+  }, []);
+
+  const filteredCatalog = catalog.filter(item =>
+    filters.selectedMinerals.length === 0 ||
+    filters.selectedMinerals.includes(item.mineral_type)
+  );
 
   const fetchListings = useCallback(async () => {
     if (!supabase) return;
@@ -576,7 +631,7 @@ export default function Marketplace() {
             <div>
               <h1 className="text-2xl font-black tracking-tight text-white">Xeltis Marketplace</h1>
               <p className="text-xs text-gray-500 mt-0.5">
-                {loading ? 'Loading…' : `${totalCount.toLocaleString()} active listing${totalCount !== 1 ? 's' : ''} · ${catalog.length} catalog products`}
+                {loading ? 'Loading…' : `${totalCount.toLocaleString()} active listing${totalCount !== 1 ? 's' : ''} · ${filteredCatalog.length} catalog product${filteredCatalog.length !== 1 ? 's' : ''}`}
               </p>
             </div>
             <div className="flex-1 max-w-lg ml-6 relative">
@@ -641,7 +696,17 @@ export default function Marketplace() {
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <h2 className="text-base font-black text-white">Available Products</h2>
-                      <p className="text-xs text-gray-500">{catalog.length} standard products · click for full supplier + logistics details</p>
+                      <p className="text-xs text-gray-500 flex items-center gap-2 flex-wrap">
+                        <span>{filteredCatalog.length} product{filteredCatalog.length !== 1 ? 's' : ''}
+                        {filters.selectedMinerals.length > 0 ? ` matching ${filters.selectedMinerals.join(', ')}` : ' · all types'}</span>
+                        {pricesLoading && <span className="flex items-center gap-1 text-yellow-400"><Loader2 size={10} className="animate-spin" /> fetching live prices…</span>}
+                        {!pricesLoading && Object.keys(livePrices).length > 0 && (
+                          <span className="flex items-center gap-1 text-emerald-400">
+                            <CheckCircle size={10} /> {Object.keys(livePrices).length} live prices
+                            {pricesLastUpdated && ` · ${pricesLastUpdated.toLocaleTimeString()}`}
+                          </span>
+                        )}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2">
                       {/* Category quick filter */}
@@ -667,8 +732,8 @@ export default function Marketplace() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
-                      {catalog.map((item, i) => (
-                        <CatalogCard key={i} item={item} onClick={setSelectedItem} />
+                      {filteredCatalog.map((item, i) => (
+                        <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />
                       ))}
                     </div>
                   )}
@@ -752,7 +817,10 @@ export default function Marketplace() {
               <div className="flex items-center justify-between mb-6">
                 <div>
                   <h2 className="text-base font-black text-white">Product Catalog</h2>
-                  <p className="text-xs text-gray-500">{catalog.length} products · suppliers · logistics · specs · verifiable data</p>
+                  <p className="text-xs text-gray-500">
+                    {filteredCatalog.length} product{filteredCatalog.length !== 1 ? 's' : ''}
+                    {filters.selectedMinerals.length > 0 ? ` · filtered: ${filters.selectedMinerals.join(', ')}` : ' · suppliers · logistics · specs · verifiable data'}
+                  </p>
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   {PRODUCT_CATEGORIES.map(cat => (
@@ -771,7 +839,7 @@ export default function Marketplace() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {catalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} />)}
+                  {filteredCatalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />)}
                 </div>
               )}
               <p className="text-center text-xs text-gray-600 mt-8">
@@ -783,7 +851,7 @@ export default function Marketplace() {
       </div>
 
       {/* Detail panel */}
-      {selectedItem && <CatalogDetailPanel item={selectedItem} onClose={() => setSelectedItem(null)} />}
+      {selectedItem && <CatalogDetailPanel item={selectedItem} onClose={() => setSelectedItem(null)} livePrices={livePrices} />}
     </div>
   );
 }
