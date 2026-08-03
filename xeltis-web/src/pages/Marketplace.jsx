@@ -525,6 +525,11 @@ export default function Marketplace() {
       .finally(() => setCatalogLoading(false));
   }, [catalogCategory]);
 
+  const filteredCatalog = catalog.filter(item =>
+    filters.selectedMinerals.length === 0 ||
+    filters.selectedMinerals.includes(item.mineral_type)
+  );
+
   const fetchListings = useCallback(async () => {
     if (!supabase) return;
     setLoading(true); setError(null);
@@ -576,7 +581,7 @@ export default function Marketplace() {
             <div>
               <h1 className="text-2xl font-black tracking-tight text-white">Xeltis Marketplace</h1>
               <p className="text-xs text-gray-500 mt-0.5">
-                {loading ? 'Loading…' : `${totalCount.toLocaleString()} active listing${totalCount !== 1 ? 's' : ''} · ${catalog.length} catalog products`}
+                {loading ? 'Loading…' : `${totalCount.toLocaleString()} active listing${totalCount !== 1 ? 's' : ''} · ${filteredCatalog.length} catalog product${filteredCatalog.length !== 1 ? 's' : ''}`}
               </p>
             </div>
             <div className="flex-1 max-w-lg ml-6 relative">
@@ -641,7 +646,11 @@ export default function Marketplace() {
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <h2 className="text-base font-black text-white">Available Products</h2>
-                      <p className="text-xs text-gray-500">{catalog.length} standard products · click for full supplier + logistics details</p>
+                      <p className="text-xs text-gray-500">
+                      {filteredCatalog.length} product{filteredCatalog.length !== 1 ? 's' : ''}
+                      {filters.selectedMinerals.length > 0 ? ` matching ${filters.selectedMinerals.join(', ')}` : ' · all types'}
+                      {' · click for supplier & logistics details'}
+                    </p>
                     </div>
                     <div className="flex items-center gap-2">
                       {/* Category quick filter */}
@@ -667,7 +676,7 @@ export default function Marketplace() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
-                      {catalog.map((item, i) => (
+                      {filteredCatalog.map((item, i) => (
                         <CatalogCard key={i} item={item} onClick={setSelectedItem} />
                       ))}
                     </div>
@@ -752,7 +761,10 @@ export default function Marketplace() {
               <div className="flex items-center justify-between mb-6">
                 <div>
                   <h2 className="text-base font-black text-white">Product Catalog</h2>
-                  <p className="text-xs text-gray-500">{catalog.length} products · suppliers · logistics · specs · verifiable data</p>
+                  <p className="text-xs text-gray-500">
+                    {filteredCatalog.length} product{filteredCatalog.length !== 1 ? 's' : ''}
+                    {filters.selectedMinerals.length > 0 ? ` · filtered: ${filters.selectedMinerals.join(', ')}` : ' · suppliers · logistics · specs · verifiable data'}
+                  </p>
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   {PRODUCT_CATEGORIES.map(cat => (
@@ -771,7 +783,7 @@ export default function Marketplace() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {catalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} />)}
+                  {filteredCatalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} />)}
                 </div>
               )}
               <p className="text-center text-xs text-gray-600 mt-8">
