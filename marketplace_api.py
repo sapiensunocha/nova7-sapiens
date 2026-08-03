@@ -6,6 +6,15 @@ import requests as _http
 from datetime import datetime, timedelta, timezone
 from flask import Flask, jsonify, request
 
+# Live commodity price fetcher (Tier 1 + Tier 2)
+try:
+    from commodity_prices import get_all_prices as _get_live_prices
+    _PRICES_AVAILABLE = True
+except ImportError:
+    _PRICES_AVAILABLE = False
+    def _get_live_prices(**kwargs):
+        return {}
+
 logger = logging.getLogger("XELTIS_MARKETPLACE")
 
 app = Flask(__name__)
@@ -1671,24 +1680,65 @@ def skyhol_tracking(order_id):
         return jsonify({"dispatched": False, "error": str(exc)}), 500
 
 
+@app.route("/api/marketplace/live-prices", methods=["GET"])
+def get_live_prices():
+    """
+    Live commodity prices — Tier 1 (free APIs) + Tier 2 (ScraperAPI scraping).
+    Returns {mineral: {price, unit, source, source_type, updated_at}}.
+    source_type: 'live' | 'monthly' | 'static'
+    """
+    use_scraper = request.args.get("scraper", "true").lower() != "false"
+    try:
+        prices = _get_live_prices(use_scraper=use_scraper)
+        return jsonify({"prices": prices, "count": len(prices), "ok": True})
+    except Exception as exc:
+        logger.error(f"live-prices error: {exc}")
+        return jsonify({"prices": {}, "count": 0, "ok": False, "error": str(exc)}), 200
+
+
 @app.route("/api/marketplace/catalog", methods=["GET"])
 def get_catalog():
-    """Return pre-built product catalog grouped by category."""
+    """Return product catalog enriched with live prices where available."""
     category = request.args.get("category")
+    live     = request.args.get("live", "true").lower() != "false"
+
     if category:
         filtered = [p for p in PRODUCT_CATALOG if p["category"].lower() == category.lower()]
     else:
         filtered = PRODUCT_CATALOG
 
-    by_category = {}
+    # Enrich with live prices
+    if live:
+        try:
+            live_prices = _get_live_prices(use_scraper=True)
+        except Exception:
+            live_prices = {}
+    else:
+        live_prices = {}
+
+    enriched = []
     for p in filtered:
+        item = dict(p)
+        mineral = item.get("mineral_type")
+        if mineral and mineral in live_prices:
+            lp = live_prices[mineral]
+            item["live_price"]       = lp["price"]
+            item["live_price_unit"]  = lp["unit"]
+            item["live_price_source"]= lp["source"]
+            item["live_source_type"] = lp["source_type"]
+            item["live_updated_at"]  = lp["updated_at"]
+        enriched.append(item)
+
+    by_category = {}
+    for p in enriched:
         by_category.setdefault(p["category"], []).append(p)
 
     return jsonify({
-        "catalog":    filtered,
-        "categories": list(by_category.keys()),
+        "catalog":     enriched,
+        "categories":  list(by_category.keys()),
         "by_category": by_category,
-        "total":      len(filtered),
+        "total":       len(enriched),
+        "live_prices": live_prices,
     })
 
 
