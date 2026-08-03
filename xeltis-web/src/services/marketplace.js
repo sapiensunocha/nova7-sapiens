@@ -315,6 +315,8 @@ export const MINERAL_COLORS = {
   Potash:    '#CA8A04',
   // Gems
   Diamond:   '#60A5FA',
+  // Industrial
+  Sulfur:    '#EAB308',
   // Other
   Other:     '#9CA3AF',
 };
@@ -324,7 +326,7 @@ export const MINERAL_EMOJIS = {
   Zinc: '🔘', Tin: '⬜', Nickel: '⚙️', Manganese: '🪨', Lead: '🧱', Chromium: '🔵',
   Bauxite: '🏔️', Cobalt: '💙', Coltan: '⚫', Lithium: '⚡', Graphite: '✏️',
   Vanadium: '🔋', Niobium: '🔬', Tantalum: '🔋', Uranium: '☢️', Coal: '⬛',
-  REE: '🌟', Phosphate: '🌱', Potash: '🌾', Diamond: '💎', Other: '🪨',
+  REE: '🌟', Phosphate: '🌱', Potash: '🌾', Diamond: '💎', Sulfur: '🟡', Other: '🪨',
 };
 
 export const MINERALS_LIST = Object.keys(MINERAL_COLORS);
