@@ -151,7 +151,7 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "copper-concentrate",
-        "category": "Minerals", "name": "Copper Concentrate", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 8200,
+        "category": "Minerals", "name": "Copper Concentrate", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 2600,
         "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Chino_copper_mine.jpg/330px-Chino_copper_mine.jpg",
         "description": "High-grade copper concentrate, 28–35% Cu. Suitable for smelting. SGS certificates of analysis available.",
         "origin_regions": ["DRC", "Zambia", "Peru", "Chile", "Kazakhstan"],
@@ -211,7 +211,7 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "cobalt-hydroxide",
-        "category": "Minerals", "name": "Cobalt Hydroxide", "mineral_type": "Cobalt", "unit": "tonnes", "typical_price": 26000,
+        "category": "Minerals", "name": "Cobalt Hydroxide", "mineral_type": "Cobalt", "unit": "tonnes", "typical_price": 11500,
         "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Kobalt_electrolytic_and_1cm3_cube.jpg/330px-Kobalt_electrolytic_and_1cm3_cube.jpg",
         "description": "Battery-grade cobalt hydroxide, 38–42% Co. ICP-MS certified. Suitable for EV battery precursor (pCAM/CAM).",
         "origin_regions": ["DRC", "Zambia", "Morocco", "Philippines"],
@@ -335,7 +335,7 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "tin-concentrate",
-        "category": "Minerals", "name": "Tin Concentrate", "mineral_type": "Tin", "unit": "tonnes", "typical_price": 31000,
+        "category": "Minerals", "name": "Tin Concentrate", "mineral_type": "Tin", "unit": "tonnes", "typical_price": 17500,
         "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Sn-Alpha-Beta.jpg/330px-Sn-Alpha-Beta.jpg",
         "description": "Tin concentrate, 60–72% Sn. LME-trackable via registered smelter. Full assay + ITRI chain-of-custody.",
         "origin_regions": ["DRC", "Rwanda", "Nigeria", "Bolivia", "Myanmar"],
@@ -397,7 +397,7 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "zinc-concentrate",
-        "category": "Minerals", "name": "Zinc Concentrate", "mineral_type": "Zinc", "unit": "tonnes", "typical_price": 2900,
+        "category": "Minerals", "name": "Zinc Concentrate", "mineral_type": "Zinc", "unit": "tonnes", "typical_price": 1100,
         "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Zinc_fragment_sublimed_and_1cm3_cube.jpg/330px-Zinc_fragment_sublimed_and_1cm3_cube.jpg",
         "description": "Zinc concentrate, 50–55% Zn. Penalty-free below benchmark. TC/RC negotiable. Assay split available.",
         "origin_regions": ["DRC", "Namibia", "South Africa", "Peru", "Kazakhstan"],
@@ -516,7 +516,7 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "manganese-ore",
-        "category": "Minerals", "name": "Manganese Ore", "mineral_type": "Manganese", "unit": "tonnes", "typical_price": 340,
+        "category": "Minerals", "name": "Manganese Ore", "mineral_type": "Manganese", "unit": "tonnes", "typical_price": 220,
         "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Manganese_electrolytic_and_1cm3_cube.jpg/330px-Manganese_electrolytic_and_1cm3_cube.jpg",
         "description": "Manganese ore, 42–48% Mn. Low Fe and Si. Suitable for ferroalloy production and steelmaking.",
         "origin_regions": ["South Africa", "Gabon", "Ghana", "Australia", "Ivory Coast"],
@@ -546,7 +546,7 @@ PRODUCT_CATALOG = [
     },
     {
         "id": "nickel-sulphide",
-        "category": "Minerals", "name": "Nickel Sulphide Concentrate", "mineral_type": "Nickel", "unit": "tonnes", "typical_price": 14500,
+        "category": "Minerals", "name": "Nickel Sulphide Concentrate", "mineral_type": "Nickel", "unit": "tonnes", "typical_price": 1200,
         "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Nickel_electrolytic_and_1cm3_cube.jpg/330px-Nickel_electrolytic_and_1cm3_cube.jpg",
         "description": "Pentlandite-rich nickel sulphide concentrate, 8–12% Ni. Battery-grade pathway available.",
         "origin_regions": ["Zimbabwe", "South Africa", "Botswana", "Tanzania", "Finland"],
