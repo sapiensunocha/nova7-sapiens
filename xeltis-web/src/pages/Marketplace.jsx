@@ -606,13 +606,120 @@ const API_BASE = 'https://nova7-backend-382117221028.us-central1.run.app';
 
 // ─── DEAL TRACKING (localStorage) ────────────────────────────────────────────
 const DEALS_KEY = 'xeltis_deals';
-const saveDeal = (mineral, itemName, type, refNum, recipient, loaRef = null, subject = '') => {
+const saveDeal = (mineral, itemName, type, refNum, recipient, loaRef = null, subject = '', blockHash = '') => {
   const all = JSON.parse(localStorage.getItem(DEALS_KEY) || '[]');
-  all.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type, mineral, itemName, refNum, loaRef, recipient: { ...recipient }, sentAt: new Date().toISOString(), subject });
+  all.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type, mineral, itemName, refNum, loaRef, recipient: { ...recipient }, sentAt: new Date().toISOString(), subject, blockHash });
   localStorage.setItem(DEALS_KEY, JSON.stringify(all.slice(0, 300)));
 };
 const getDeals = (mineral, itemName) =>
   JSON.parse(localStorage.getItem(DEALS_KEY) || '[]').filter(d => d.mineral === mineral && d.itemName === itemName);
+
+// ─── SUPPLIER CONTACTS MODAL ─────────────────────────────────────────────────
+const SupplierContactsModal = ({ item, onClose }) => {
+  const [code, setCode] = useState('');
+  const [suppliers, setSuppliers] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const unlock = async () => {
+    setLoading(true); setError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/supplier-contacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, mineral: item.mineral_type }),
+      });
+      const data = await res.json();
+      if (data.ok) setSuppliers(data.suppliers);
+      else setError(data.error || 'Access denied');
+    } catch { setError('Network error'); }
+    finally { setLoading(false); }
+  };
+
+  const copy = (text) => navigator.clipboard?.writeText(text).catch(() => {});
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-blue-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-blue-400/15 border border-blue-400/30 rounded-lg flex items-center justify-center">
+              <Shield size={15} className="text-blue-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">Supplier Contacts — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">Code-protected · For verification calls only</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        {!suppliers ? (
+          <div className="p-6 space-y-4">
+            <div className="bg-blue-400/5 border border-blue-400/20 rounded-xl p-4">
+              <p className="text-xs text-blue-300 leading-relaxed">Enter your Xeltis verification code to access supplier contact details. Use these contacts to confirm stock availability and pricing before issuing documents to buyers.</p>
+            </div>
+            <div>
+              <label className="text-xs text-gray-400 mb-1.5 block">Verification Code</label>
+              <input
+                type="password"
+                className="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-blue-400/60 transition-colors font-mono tracking-widest"
+                placeholder="XLTIS-VFY-****"
+                value={code}
+                onChange={e => setCode(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && code && unlock()}
+              />
+            </div>
+            {error && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <AlertCircle size={13} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{error}</p>
+              </div>
+            )}
+            <button onClick={unlock} disabled={!code || loading}
+              className="w-full bg-blue-500 hover:bg-blue-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              {loading ? <><Loader2 size={15} className="animate-spin" /> Verifying…</> : <><Shield size={15} /> Unlock Contacts</>}
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            <p className="text-xs text-green-400 flex items-center gap-1.5"><CheckCircle size={11} /> {suppliers.length} supplier{suppliers.length !== 1 ? 's' : ''} found — call to confirm availability before quoting</p>
+            {suppliers.map((s, i) => (
+              <div key={i} className={`border rounded-xl p-4 space-y-2 ${s.verified ? 'bg-white/5 border-white/10' : 'bg-amber-400/5 border-amber-400/20'}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-white leading-tight">{s.name}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">{s.region}</p>
+                  </div>
+                  {s.verified
+                    ? <span className="text-xs bg-green-400/15 text-green-400 border border-green-400/25 px-2 py-0.5 rounded-full font-bold shrink-0">Verified</span>
+                    : <span className="text-xs bg-amber-400/15 text-amber-400 border border-amber-400/25 px-2 py-0.5 rounded-full font-bold shrink-0">Unverified</span>
+                  }
+                </div>
+                <p className="text-xs text-gray-500">{s.contact_person}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => copy(s.email)}
+                    className="flex items-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-gray-300 transition-colors text-left">
+                    <Mail size={11} className="text-blue-400 shrink-0" />
+                    <span className="truncate">{s.email}</span>
+                  </button>
+                  <button onClick={() => copy(s.whatsapp)}
+                    className="flex items-center gap-1.5 bg-green-400/5 hover:bg-green-400/10 border border-green-400/20 rounded-lg px-2.5 py-2 text-xs text-green-300 transition-colors text-left">
+                    <span className="shrink-0 text-green-400 font-bold text-xs">WA</span>
+                    <span className="truncate">{s.whatsapp}</span>
+                  </button>
+                </div>
+                {s.notes && <p className="text-xs text-gray-600 bg-white/3 rounded-lg px-2.5 py-1.5 leading-relaxed">{s.notes}</p>}
+              </div>
+            ))}
+            <p className="text-xs text-gray-700 text-center pt-1">Tap email or WhatsApp to copy · Update contacts after each call</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 // ─── PROJECTS PANEL ───────────────────────────────────────────────────────────
 const ProjectsPanel = ({ item, onClose, onSendCoaFromDeal }) => {
@@ -661,6 +768,12 @@ const ProjectsPanel = ({ item, onClose, onSendCoaFromDeal }) => {
                   <Microscope size={12} /> Send Certificate of Analysis
                 </button>
               )}
+              {deal.blockHash && (
+                <div className="mt-2 flex items-center gap-1.5 bg-green-950/40 border border-green-900/40 rounded-lg px-2 py-1.5">
+                  <span className="text-xs text-green-600 font-bold shrink-0">⛓</span>
+                  <span className="text-xs text-green-700 font-mono truncate">{deal.blockHash.slice(0,16)}…{deal.blockHash.slice(-6)}</span>
+                </div>
+              )}
               {deal.type === 'CoA' && (
                 <div className="mt-2 flex items-center gap-1.5 text-xs text-green-400/60">
                   <CheckCircle size={11} /> CoA sent for LOA {deal.loaRef}
@@ -688,6 +801,7 @@ const CoAModal = ({ item, lp, prefillRecipient, loaRef, onClose, onCoaSent }) =>
   const [emailSending, setEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [emailError, setEmailError] = useState(null);
+  const [blockHash, setBlockHash] = useState('');
   const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
 
   const goToEmail = async () => {
@@ -699,7 +813,7 @@ const CoAModal = ({ item, lp, prefillRecipient, loaRef, onClose, onCoaSent }) =>
         body: JSON.stringify({ item, recipient, loa_ref: loaRef, ref_num: refNum }),
       });
       const data = await res.json();
-      if (data.ok) setEmailHtml(data.email_html);
+      if (data.ok) { setEmailHtml(data.email_html); setBlockHash(data.block_hash || ''); }
       else setEmailError(data.error || 'Could not generate CoA preview');
     } catch { setEmailError('Network error — please try again'); }
   };
@@ -715,7 +829,7 @@ const CoAModal = ({ item, lp, prefillRecipient, loaRef, onClose, onCoaSent }) =>
       });
       const data = await res.json();
       if (data.ok) {
-        saveDeal(item.mineral_type, item.name, 'CoA', refNum, recipient, loaRef, subject);
+        saveDeal(item.mineral_type, item.name, 'CoA', refNum, recipient, loaRef, subject, blockHash);
         setEmailSent(true);
         onCoaSent?.();
       } else {
@@ -840,6 +954,7 @@ const LOAModal = ({ item, lp, onClose, onLoaSent }) => {
   const [emailSending, setEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [emailError, setEmailError] = useState(null);
+  const [blockHash, setBlockHash] = useState('');
 
   // All commercial terms derived automatically from the catalog item — user sets nothing
   const autoTerms = React.useMemo(() => {
@@ -878,7 +993,7 @@ const LOAModal = ({ item, lp, onClose, onLoaSent }) => {
         body: JSON.stringify({ item, lp, recipient, terms: autoTerms, ref_num: refNum }),
       });
       const data = await res.json();
-      if (data.ok) setEmailHtml(data.email_html);
+      if (data.ok) { setEmailHtml(data.email_html); setBlockHash(data.block_hash || ''); }
       else setEmailError(data.error || 'Could not generate email preview');
     } catch {
       setEmailError('Network error — please try again');
@@ -897,7 +1012,7 @@ const LOAModal = ({ item, lp, onClose, onLoaSent }) => {
       });
       const data = await res.json();
       if (data.ok) {
-        saveDeal(item.mineral_type, item.name, 'LOA', refNum, recipient, null, subject);
+        saveDeal(item.mineral_type, item.name, 'LOA', refNum, recipient, null, subject, blockHash);
         setEmailSent(true);
       } else {
         setEmailError(data.error || 'Send failed — please try again');
@@ -1069,6 +1184,7 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [showLOA, setShowLOA] = useState(false);
   const [showCoA, setShowCoA] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
+  const [showContacts, setShowContacts] = useState(false);
   const [coaInitRecipient, setCoaInitRecipient] = useState(null);
   const [coaLoaRef, setCoaLoaRef] = useState(null);
   const [dealCount, setDealCount] = useState(() => item ? getDeals(item.mineral_type, item.name).length : 0);
@@ -1305,6 +1421,12 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
             </button>
           </div>
 
+          {/* Verify supplier contacts (code-protected) */}
+          <button onClick={() => setShowContacts(true)}
+            className="w-full flex items-center justify-center gap-2 border border-blue-400/25 text-blue-400 hover:bg-blue-400/8 font-semibold text-sm py-2.5 rounded-xl transition-colors">
+            <Shield size={14} /> Verify Supplier — Get Contacts
+          </button>
+
           <p className="text-center text-xs text-gray-600">
             Prices are indicative market references. Final price set by seller. Source: {item.source}
           </p>
@@ -1321,6 +1443,9 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
       )}
       {showProjects && (
         <ProjectsPanel item={item} onClose={() => setShowProjects(false)} onSendCoaFromDeal={handleSendCoaFromDeal} />
+      )}
+      {showContacts && (
+        <SupplierContactsModal item={item} onClose={() => setShowContacts(false)} />
       )}
     </div>
   );

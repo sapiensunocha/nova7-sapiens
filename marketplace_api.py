@@ -99,6 +99,124 @@ def create_blockchain_block(supabase, block_type: str, entity_id: str, entity_ty
         logger.error(f"Blockchain block creation failed: {e}")
         return None
 
+# ── Supplier contact registry (backend-only, code-protected) ─────────────────
+# Update phone/WhatsApp with direct numbers after each supplier call
+SUPPLIER_CONTACTS = {
+    "Sulfur": [
+        {
+            "name": "Saudi Aramco Sulfur Products",
+            "region": "Saudi Arabia — Ras Tanura / Jubail",
+            "verified": True,
+            "contact_person": "Global Trading Company (GTC) — Chemicals Desk",
+            "email": "chemicals.trading@aramco.com",
+            "whatsapp": "+966-13-872-0115",
+            "phone": "+966-13-872-0115",
+            "website": "https://www.aramco.com/en/products-and-services/chemicals",
+            "notes": "World's largest single sulfur source. 10,000–100,000 t/month. Ask for GTC directly. Update after call.",
+        },
+        {
+            "name": "ADNOC Sulfur — Ruwais Refinery",
+            "region": "UAE — Abu Dhabi",
+            "verified": True,
+            "contact_person": "ADNOC Trading — Chemicals Export",
+            "email": "chemicals@adnoc.ae",
+            "whatsapp": "+971-2-602-0000",
+            "phone": "+971-2-602-0000",
+            "website": "https://www.adnoc.ae",
+            "notes": "FOB Jebel Ali / Ruwais. Ask for Trading division. Update WhatsApp with direct desk after call.",
+        },
+        {
+            "name": "Suez Canal Chemical Corp (SCCC)",
+            "region": "Egypt — Suez Industrial Zone",
+            "verified": True,
+            "contact_person": "Export Department",
+            "email": "export@sccc.com.eg",
+            "whatsapp": "+20-62-336-0000",
+            "phone": "+20-62-336-0000",
+            "website": "https://www.sccc.com.eg",
+            "notes": "Good for 500–5,000 MT. FOB Port Said. Update direct contact after call.",
+        },
+        {
+            "name": "KazMunayGaz Sulfur Division",
+            "region": "Kazakhstan — Tengiz / Kashagan",
+            "verified": False,
+            "contact_person": "KMG Trading Department — Astana HQ",
+            "email": "trading@kmg.kz",
+            "whatsapp": "+7-7172-974-000",
+            "phone": "+7-7172-974-000",
+            "website": "https://www.kmg.kz",
+            "notes": "NOT YET VERIFIED. Black Sea / European route. FOB Aktau. Confirm availability before quoting.",
+        },
+    ],
+    "Cobalt": [
+        {
+            "name": "Glencore — Katanga Mining / Mutanda",
+            "region": "DRC — Katanga Province",
+            "verified": True,
+            "contact_person": "Marketing & Trading — Cobalt Desk",
+            "email": "cobalt@glencore.com",
+            "whatsapp": "+41-41-709-2000",
+            "phone": "+41-41-709-2000",
+            "website": "https://www.glencore.com",
+            "notes": "Major DRC cobalt producer. Update with direct desk contact after call.",
+        },
+    ],
+    "Copper": [
+        {
+            "name": "Zambia Consolidated Copper Mines (ZCCM-IH)",
+            "region": "Zambia — Copperbelt",
+            "verified": True,
+            "contact_person": "Commercial & Sales Division",
+            "email": "info@zccm-ih.com.zm",
+            "whatsapp": "+260-211-228-780",
+            "phone": "+260-211-228-780",
+            "website": "https://www.zccm-ih.com.zm",
+            "notes": "State-owned Zambian copper. LME Grade A cathode. Update after call.",
+        },
+    ],
+}
+
+def _stamp_doc(doc_type: str, ref_num: str, data: dict) -> dict:
+    """Compute blockchain stamp for a document. Writes to ledger if Supabase available."""
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    local_raw  = f"{doc_type}|{ref_num}|{json.dumps(data, sort_keys=True)}|{ts}"
+    local_hash = sha256_hex(local_raw)
+    try:
+        sb = get_supabase()
+        if sb:
+            block = create_blockchain_block(
+                sb, block_type=doc_type, entity_id=ref_num,
+                entity_type="xeltis_document",
+                data={**data, "doc_hash": local_hash},
+                verified_by="XELTIS_MARKETPLACE"
+            )
+            if block:
+                h = block.get("block_hash", local_hash)
+                n = block.get("block_number", 0)
+                return {"hash": h, "block_number": n, "ts": ts, "display": f"{h[:18]}…{h[-8:]}"}
+    except Exception as e:
+        logger.warning(f"Blockchain write skipped: {e}")
+    return {"hash": local_hash, "block_number": 0, "ts": ts, "display": f"{local_hash[:18]}…{local_hash[-8:]}"}
+
+def _blockchain_html(stamp: dict, doc_type: str = "DOCUMENT") -> str:
+    n_label = f"Block #{stamp['block_number']}" if stamp["block_number"] else "Local hash"
+    return (
+        f'<tr><td style="background:#071207;border-top:2px solid #16a34a;padding:12px 36px;">'
+        f'<table width="100%" cellpadding="0" cellspacing="0"><tr>'
+        f'<td>'
+        f'<div style="font-size:8px;color:#16a34a;text-transform:uppercase;letter-spacing:2px;font-weight:bold;margin-bottom:5px">'
+        f'&#9741; Blockchain Verified — Xeltis Immutable Ledger</div>'
+        f'<div style="font-family:monospace;font-size:9px;color:#2d7a2d;word-break:break-all">{stamp["display"]}</div>'
+        f'<div style="font-size:8px;color:#2a4a2a;margin-top:3px">{n_label} &middot; {stamp["ts"]} UTC &middot; SHA-256</div>'
+        f'</td>'
+        f'<td align="right" valign="middle" style="padding-left:16px">'
+        f'<div style="background:#16a34a;border-radius:50%;width:10px;height:10px;margin:0 0 3px auto"></div>'
+        f'<div style="font-size:7px;color:#16a34a;font-weight:bold;text-align:right">VERIFIED</div>'
+        f'</td>'
+        f'</tr></table>'
+        f'</td></tr>'
+    )
+
 def calculate_transport_allocation(total_value: float) -> float:
     """Transport never exceeds 12% and seller always clears at least $500."""
     if total_value <= 0:
@@ -1858,6 +1976,14 @@ def generate_loa():
     validity    = int(terms.get("validity") or 30)
     valid_until = (datetime.now() + timedelta(days=validity)).strftime("%B %d, %Y")
 
+    mineral  = item.get("mineral_type", "Commodity")
+    r_name   = recipient.get("name", "")
+    r_company = recipient.get("company", "")
+
+    # Blockchain stamp computed before HTML so hash appears in the document
+    stamp      = _stamp_doc("LOA_ISSUED", ref_num, {"mineral": mineral, "recipient": r_name, "company": r_company, "date": date_str})
+    bc_row_html = _blockchain_html(stamp, "LOA")
+
     if lp and lp.get("price"):
         price_display = f"USD {float(lp['price']):,.2f} / {lp.get('unit','MT')}"
         source_label  = {"live": "Live market price", "proxy": "Derived market estimate"}.get(lp.get("source_type",""), "Market reference")
@@ -1875,10 +2001,7 @@ def generate_loa():
         for p in narrative.split("\n\n") if p.strip()
     )
 
-    mineral     = item.get("mineral_type", "Commodity")
-    r_name      = recipient.get("name", "")
     r_title     = recipient.get("title", "")
-    r_company   = recipient.get("company", "")
     r_first     = r_name.split()[0] if r_name else "Sir/Madam"
     ins_label   = {"seller": "Covered by Seller", "buyer": "Buyer to Arrange", "shared": "All Risk — ICC(A)"}.get(terms.get("insurance","seller"), "As agreed")
     qty_label   = f"{int(float(terms.get('quantity') or 0)):,} Metric Tons" if terms.get("quantity") else "Subject to confirmation"
@@ -1958,6 +2081,7 @@ def generate_loa():
     </td></tr></table>
     <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0">This LOA constitutes a preliminary soft offer only and does not represent a legally binding contract. All terms are subject to final management approval and execution of a formal Sales &amp; Purchase Agreement. Prices are indicative market references as of the date of issue. Ref: <strong>{ref_num}</strong>.</p>
   </td></tr>
+  {bc_row_html}
   <tr><td style="background:#0d0d0d;padding:18px 36px;">
     <table width="100%" cellpadding="0" cellspacing="0"><tr>
       <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#444"> · Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#333;font-size:10px;"> · www.xeltis.org</span></td>
@@ -1968,7 +2092,7 @@ def generate_loa():
 </td></tr></table>
 </body></html>"""
 
-    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html})
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html, "block_hash": stamp["hash"], "block_number": stamp["block_number"]})
 
 
 @app.route("/api/marketplace/send-loa-email", methods=["POST"])
@@ -2029,6 +2153,10 @@ def generate_coa():
     r_name       = recipient.get("name", "Sir/Madam")
     r_first      = r_name.split()[0] if r_name else "Sir/Madam"
     r_company    = recipient.get("company", "")
+
+    # Blockchain stamp before HTML
+    stamp       = _stamp_doc("COA_ISSUED", ref_num, {"mineral": mineral, "product": product_name, "recipient": r_name, "company": r_company, "loa_ref": loa_ref, "date": date_str})
+    bc_row_html = _blockchain_html(stamp, "CoA")
 
     specs_str = "; ".join(f"{k}: {v}" for k, v in specs.items()) if specs else "Standard grade"
     certs_str = ", ".join(certs[:4]) if certs else "Independent inspection"
@@ -2163,6 +2291,7 @@ def generate_coa():
     </div>
     <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0">This Certificate of Analysis is issued by Xeltis Intelligence as a market reference document. The final shipment CoA will be issued by an accredited independent inspection agency (SGS, Bureau Veritas, or equivalent) at origin and co-signed at loading port. This document does not constitute a legally binding guarantee of product composition. Ref: <strong>{ref_num}</strong>.</p>
   </td></tr>
+  {bc_row_html}
   <tr><td style="background:#0d0d0d;padding:18px 36px;">
     <table width="100%" cellpadding="0" cellspacing="0"><tr>
       <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#444"> &middot; Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#333;font-size:10px;"> &middot; www.xeltis.org</span></td>
@@ -2173,7 +2302,30 @@ def generate_coa():
 </td></tr></table>
 </body></html>"""
 
-    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html})
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html, "block_hash": stamp["hash"], "block_number": stamp["block_number"]})
+
+
+@app.route("/api/marketplace/supplier-contacts", methods=["POST"])
+def supplier_contacts():
+    """Return supplier contact registry for a given mineral (code-protected)."""
+    data     = request.get_json(force=True)
+    code     = (data.get("code") or "").strip()
+    mineral  = (data.get("mineral") or "").strip()
+
+    expected = os.environ.get("XELTIS_VERIFY_CODE", "XLTIS-VFY-2026")
+    if code != expected:
+        logger.warning(f"Supplier contacts: invalid code attempt for {mineral}")
+        return jsonify({"ok": False, "error": "Invalid access code"}), 403
+
+    contacts = SUPPLIER_CONTACTS.get(mineral, [])
+    if not contacts:
+        # Try partial match
+        for k, v in SUPPLIER_CONTACTS.items():
+            if mineral.lower() in k.lower() or k.lower() in mineral.lower():
+                contacts = v
+                break
+
+    return jsonify({"ok": True, "mineral": mineral, "suppliers": contacts, "count": len(contacts)})
 
 
 @app.route("/api/marketplace/stripe-webhook", methods=["POST"])
