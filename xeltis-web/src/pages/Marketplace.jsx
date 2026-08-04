@@ -785,7 +785,7 @@ const LOAModal = ({ item, lp, onClose }) => {
 
             <div className="border border-white/10 rounded-xl overflow-hidden mb-4 bg-white/5" style={{ height: 300 }}>
               {emailHtml ? (
-                <iframe srcDoc={emailHtml} title="Email Preview" sandbox="allow-same-origin allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
+                <iframe srcDoc={emailHtml} title="Email Preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
               ) : !emailError ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-3">
                   <Loader2 size={22} className="text-yellow-400 animate-spin" />
