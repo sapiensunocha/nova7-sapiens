@@ -2,8 +2,11 @@ import os
 import hashlib
 import json
 import logging
+import smtplib
 import requests as _http
 from datetime import datetime, timedelta, timezone
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from flask import Flask, jsonify, request
 
 # Live commodity price fetcher (Tier 1 + Tier 2)
@@ -1765,6 +1768,52 @@ def get_catalog():
         "total":       len(enriched),
         "live_prices": live_prices,
     })
+
+
+@app.route("/api/marketplace/send-loa-email", methods=["POST"])
+def send_loa_email():
+    """Send LOA email to recipient with CC to sapiens@xeltis.org."""
+    data = request.get_json(force=True)
+    to_email   = (data.get("recipient_email") or "").strip()
+    to_name    = (data.get("recipient_name") or "").strip()
+    subject    = (data.get("subject") or "Letter of Availability — Xeltis").strip()
+    html_body  = data.get("html_body", "")
+    ref_num    = data.get("ref_num", "")
+
+    if not to_email:
+        return jsonify({"ok": False, "error": "recipient_email is required"}), 400
+
+    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_user = os.environ.get("SMTP_USER", "")
+    smtp_pass = os.environ.get("SMTP_PASS", "")
+
+    if not smtp_user or not smtp_pass:
+        return jsonify({"ok": False, "error": "Email not configured on server"}), 503
+
+    CC_ADDRESS = "sapiens@xeltis.org"
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"]    = f"Xeltis Intelligence <{smtp_user}>"
+    msg["To"]      = f"{to_name} <{to_email}>" if to_name else to_email
+    msg["Cc"]      = CC_ADDRESS
+    msg["Reply-To"] = CC_ADDRESS
+    msg.attach(MIMEText(html_body, "html"))
+
+    try:
+        with smtplib.SMTP(smtp_host, smtp_port) as server:
+            server.ehlo()
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.sendmail(smtp_user, [to_email, CC_ADDRESS], msg.as_string())
+        logger.info(f"LOA email sent: {ref_num} → {to_email}")
+        return jsonify({"ok": True, "ref": ref_num})
+    except smtplib.SMTPAuthenticationError:
+        return jsonify({"ok": False, "error": "SMTP authentication failed — check SMTP_USER / SMTP_PASS"}), 503
+    except Exception as exc:
+        logger.error(f"LOA email error: {exc}")
+        return jsonify({"ok": False, "error": str(exc)}), 500
 
 
 @app.route("/api/marketplace/stripe-webhook", methods=["POST"])

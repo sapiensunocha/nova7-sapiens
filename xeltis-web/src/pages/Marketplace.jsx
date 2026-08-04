@@ -5,7 +5,7 @@ import {
   ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus,
   Filter, X, Loader2, Store, TrendingUp, Shield, AlertCircle,
   CheckCircle, Truck, FlaskConical, Wrench, Gem, BarChart3,
-  ExternalLink, ChevronDown, ChevronUp, Globe, Award, FileText
+  ExternalLink, ChevronDown, ChevronUp, Globe, Award, FileText, Mail, Send
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
 import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog, fetchLivePrices } from '../services/marketplace';
@@ -230,8 +230,8 @@ const CatalogCard = ({ item, onClick, livePrices, formatPrice, currency }) => {
 
 // ─── LOA DOCUMENT GENERATOR ──────────────────────────────────────────────────
 
-function generateLOAHtml({ item, lp, recipient, terms }) {
-  const refNum = `XLT-LOA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+function generateLOAHtml({ item, lp, recipient, terms, refNum: providedRef }) {
+  const refNum = providedRef || `XLT-LOA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
   const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const validUntil = new Date(Date.now() + parseInt(terms.validity) * 86400000)
     .toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -469,19 +469,183 @@ function generateLOAHtml({ item, lp, recipient, terms }) {
 </body></html>`;
 }
 
+function generateLOAEmail({ item, lp, recipient, terms, refNum }) {
+  const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const validUntil = new Date(Date.now() + parseInt(terms.validity) * 86400000)
+    .toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const priceDisplay = lp
+    ? `USD ${Number(lp.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / ${lp.unit}`
+    : item.typical_price
+      ? `USD ${Number(item.typical_price).toLocaleString(undefined, { minimumFractionDigits: 2 })} / ${item.unit}`
+      : 'Price on Application (POA)';
+  const sourceLabel = lp ? (lp.source_type === 'live' ? 'Live market price' : lp.source_type === 'proxy' ? 'Derived market estimate' : 'Market reference') : '';
+  const insuranceLabel = terms.insurance === 'seller' ? 'Covered by Seller' : terms.insurance === 'buyer' ? 'Buyer to Arrange' : 'Shared — ICC(A)';
+  const rows = [
+    ['Reference No.', refNum],
+    ['Product', item.name],
+    ['Quantity', terms.quantity ? `${Number(terms.quantity).toLocaleString()} Metric Tons` : 'Subject to confirmation'],
+    ['Incoterms', `${terms.incoterms}${terms.port ? ' — ' + terms.port : ''}`],
+    ['Payment Terms', terms.payment],
+    ['Insurance', insuranceLabel],
+    ['Origin', (item.origin_regions || []).join(', ') || '—'],
+    ['Offer Valid Until', validUntil],
+  ];
+
+  return `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width"/></head>
+<body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border-radius:8px;overflow:hidden;">
+
+  <!-- Header -->
+  <tr><td style="background:#111111;padding:28px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:44px;height:44px;text-align:center;line-height:44px;font-size:20px;font-weight:900;color:#000;vertical-align:middle;margin-right:12px">X</div>
+        <span style="font-size:22px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:10px;color:#666;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:4px;margin-left:56px">Mining Intelligence · Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#F5C842;border-radius:5px;padding:5px 12px;font-size:9px;font-weight:bold;color:#000;letter-spacing:2px;text-transform:uppercase">LETTER OF AVAILABILITY</span>
+      </td>
+    </tr></table>
+  </td></tr>
+
+  <!-- Gold stripe -->
+  <tr><td style="background:#B8960C;height:3px;font-size:0;line-height:0;">&nbsp;</td></tr>
+
+  <!-- Body -->
+  <tr><td style="padding:32px 36px;">
+
+    <p style="font-size:14px;color:#333;margin:0 0 6px">Dear ${recipient.name ? recipient.name.split(' ')[0] : 'Sir/Madam'},</p>
+    <p style="font-size:13px;color:#555;line-height:1.8;margin:0 0 28px">
+      Xeltis is pleased to present you with the following <strong>Letter of Availability</strong> for the commodity listed below.
+      Please review the terms and reply to this email to indicate your intention.
+    </p>
+
+    <!-- Price box -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fffbe6;border:1.5px solid #B8960C;border-radius:6px;margin-bottom:28px;">
+    <tr><td style="padding:18px 24px;">
+      <table width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td valign="top">
+          <div style="font-size:10px;color:#7a5c00;text-transform:uppercase;letter-spacing:1.5px;font-weight:bold;margin-bottom:4px">Indicative Unit Price</div>
+          <div style="font-size:22px;font-weight:900;color:#7a5c00;line-height:1.2">${priceDisplay}</div>
+          ${sourceLabel ? `<div style="font-size:10px;color:#a07800;margin-top:4px">${sourceLabel}</div>` : ''}
+        </td>
+        <td align="right" valign="top">
+          <div style="font-size:10px;color:#7a5c00;text-transform:uppercase;letter-spacing:1.5px;font-weight:bold;margin-bottom:4px">Commodity</div>
+          <div style="font-size:20px;font-weight:900;color:#7a5c00">${item.mineral_type}</div>
+          <div style="font-size:10px;color:#a07800;margin-top:2px">${item.category || 'Mineral'}</div>
+        </td>
+      </tr></table>
+    </td></tr></table>
+
+    <!-- Terms table -->
+    <div style="font-size:10px;font-weight:bold;color:#B8960C;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid #B8960C">Key Commercial Terms</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+    ${rows.map(([k, v], idx) => `<tr style="background:${idx % 2 === 0 ? '#fafafa' : '#fff'}">
+      <td style="font-size:12px;color:#888;padding:9px 12px 9px 0;border-bottom:1px solid #f0f0f0;width:36%">${k}</td>
+      <td style="font-size:12px;color:#222;font-weight:bold;padding:9px 0 9px 12px;border-bottom:1px solid #f0f0f0">${v}</td>
+    </tr>`).join('')}
+    </table>
+
+    ${terms.notes ? `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-left:3px solid #B8960C;background:#f9f9f9;margin-bottom:28px;"><tr><td style="padding:14px 18px;font-size:12px;color:#555;line-height:1.7"><strong style="color:#333">Additional Notes:</strong><br/>${terms.notes}</td></tr></table>` : ''}
+
+    <!-- CTA box -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#111;border-radius:8px;margin-bottom:28px;">
+    <tr><td style="padding:28px;text-align:center;">
+      <div style="font-size:12px;color:#F5C842;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px">Please Reply to This Email</div>
+      <div style="font-size:12px;color:#888;margin-bottom:20px">Indicate your intention regarding this offer:</div>
+      <table align="center" cellpadding="0" cellspacing="0"><tr>
+        <td style="padding:0 8px">
+          <div style="background:#16a34a;border-radius:6px;padding:11px 24px;">
+            <span style="color:#fff;font-weight:bold;font-size:13px">✅ Good to Move</span>
+          </div>
+        </td>
+        <td style="padding:0 8px">
+          <div style="background:#dc2626;border-radius:6px;padding:11px 24px;">
+            <span style="color:#fff;font-weight:bold;font-size:13px">❌ Not at this time</span>
+          </div>
+        </td>
+      </tr></table>
+      <div style="font-size:10px;color:#555;margin-top:16px">Simply reply with your choice — our team will follow up within 24 hours.</div>
+    </td></tr></table>
+
+    <!-- Disclaimer -->
+    <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0 0 4px">
+      This Letter of Availability constitutes a preliminary soft offer only and does not represent a legally binding contract.
+      All terms are subject to final management approval and execution of a formal Sales &amp; Purchase Agreement.
+      Prices are indicative market references as of the date of issue. Ref: <strong>${refNum}</strong>.
+    </p>
+  </td></tr>
+
+  <!-- Footer -->
+  <tr><td style="background:#0d0d0d;padding:20px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span>
+        <span style="font-size:11px;color:#444"> · Mining Intelligence</span><br/>
+        <a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a>
+        <span style="color:#333;font-size:10px;"> · www.xeltis.org</span>
+      </td>
+      <td align="right">
+        <span style="color:#333;font-size:10px;line-height:1.6">Ref: ${refNum}<br/>${dateStr}<br/>CONFIDENTIAL</span>
+      </td>
+    </tr></table>
+  </td></tr>
+
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
+const API_BASE = 'https://nova7-backend-382117221028.us-central1.run.app';
+
 const LOAModal = ({ item, lp, onClose }) => {
-  const [step, setStep] = useState(1); // 1=recipient, 2=terms, 3=generating
+  const [step, setStep] = useState(1);
+  const [refNum] = useState(`XLT-LOA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
   const [recipient, setRecipient] = useState({ name: '', title: '', company: '', address: '', city: '', country: '', email: '' });
   const [terms, setTerms] = useState({ quantity: '', incoterms: 'CIF', port: '', payment: 'Irrevocable LC at Sight', insurance: 'seller', validity: '30', notes: '' });
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState(null);
 
   const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
   const setT = (k, v) => setTerms(p => ({ ...p, [k]: v }));
 
   const openDoc = () => {
-    const html = generateLOAHtml({ item, lp, recipient, terms });
+    const html = generateLOAHtml({ item, lp, recipient, terms, refNum });
     const win = window.open('', '_blank');
     if (win) { win.document.write(html); win.document.close(); win.focus(); }
-    onClose();
+  };
+
+  const goToEmail = () => {
+    setEmailHtml(generateLOAEmail({ item, lp, recipient, terms, refNum }));
+    setEmailSent(false);
+    setEmailError(null);
+    setStep(3);
+  };
+
+  const sendEmail = async () => {
+    setEmailSending(true);
+    setEmailError(null);
+    try {
+      const subject = `Letter of Availability — ${item.mineral_type} — Ref: ${refNum} | ${recipient.company}`;
+      const res = await fetch(`${API_BASE}/api/marketplace/send-loa-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) setEmailSent(true);
+      else setEmailError(data.error || 'Send failed — please try again');
+    } catch {
+      setEmailError('Network error — please try again');
+    } finally {
+      setEmailSending(false);
+    }
   };
 
   const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-yellow-400/60 focus:bg-white/8 transition-colors';
@@ -500,20 +664,22 @@ const LOAModal = ({ item, lp, onClose }) => {
             </div>
             <div>
               <p className="text-sm font-bold text-white">Generate Letter of Availability</p>
-              <p className="text-xs text-gray-500">{item.mineral_type} · Step {step} of 2</p>
+              <p className="text-xs text-gray-500">{item.mineral_type} · Step {step} of 3</p>
             </div>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
         </div>
 
         {/* Step indicator */}
-        <div className="flex gap-2 px-5 pt-4">
-          {['Recipient Details', 'Deal Terms'].map((label, i) => (
-            <div key={i} className="flex items-center gap-2 flex-1">
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step > i + 1 ? 'bg-yellow-400 text-black' : step === i + 1 ? 'bg-yellow-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
-              <span className={`text-xs ${step === i + 1 ? 'text-yellow-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
-              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
-            </div>
+        <div className="flex items-center gap-1 px-5 pt-4">
+          {['Recipient', 'Terms', 'Email'].map((label, i) => (
+            <React.Fragment key={i}>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step > i + 1 ? 'bg-yellow-400 text-black' : step === i + 1 ? 'bg-yellow-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+                <span className={`text-xs ${step === i + 1 ? 'text-yellow-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              </div>
+              {i < 2 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </React.Fragment>
           ))}
         </div>
 
@@ -608,11 +774,83 @@ const LOAModal = ({ item, lp, onClose }) => {
               <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">
                 ← Back
               </button>
-              <button onClick={openDoc} className="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
-                <FileText size={15} /> Generate Document
+              <button onClick={openDoc} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors border border-yellow-400/30 flex items-center gap-1.5">
+                <FileText size={14} className="text-yellow-400" /> PDF
+              </button>
+              <button onClick={goToEmail} className="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                <Mail size={15} /> Preview &amp; Send Email →
               </button>
             </div>
-            <p className="text-center text-xs text-gray-600">Opens in a new tab — use your browser's Save as PDF</p>
+            <p className="text-center text-xs text-gray-600">PDF opens a new tab · Email goes to Step 3</p>
+          </div>
+        )}
+
+        {/* Step 3: Email preview + send */}
+        {step === 3 && (
+          <div className="p-5">
+            {/* To / CC / Subject */}
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-2 text-xs">
+              <div className="flex gap-2">
+                <span className="text-gray-500 w-12 shrink-0">To</span>
+                <span className="text-white font-medium">{recipient.name ? `${recipient.name} ` : ''}&lt;{recipient.email || 'no email entered'}&gt;</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="text-gray-500 w-12 shrink-0">CC</span>
+                <span className="text-gray-400">sapiens@xeltis.org</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="text-gray-500 w-12 shrink-0">Subject</span>
+                <span className="text-gray-300 leading-relaxed">Letter of Availability — {item.mineral_type} — Ref: {refNum} | {recipient.company}</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="text-gray-500 w-12 shrink-0">Reply-To</span>
+                <span className="text-gray-400">sapiens@xeltis.org</span>
+              </div>
+            </div>
+
+            {/* Email preview iframe */}
+            <div className="border border-white/10 rounded-xl overflow-hidden mb-4" style={{ height: 300 }}>
+              <iframe
+                srcDoc={emailHtml}
+                title="Email Preview"
+                sandbox="allow-same-origin"
+                style={{ width: '100%', height: '100%', border: 'none' }}
+              />
+            </div>
+
+            {/* Feedback */}
+            {emailError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
+                <AlertCircle size={13} className="text-red-400 shrink-0" />
+                <p className="text-xs text-red-400">{emailError}</p>
+              </div>
+            )}
+            {emailSent && (
+              <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2 mb-3">
+                <CheckCircle size={13} className="text-green-400 shrink-0" />
+                <p className="text-xs text-green-400">Email sent! CC'd to sapiens@xeltis.org · Recipient can reply "Good to Move" or "Not at this time".</p>
+              </div>
+            )}
+
+            {/* Buttons */}
+            <div className="flex gap-2">
+              <button onClick={() => setStep(2)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">
+                ← Back
+              </button>
+              <button
+                onClick={sendEmail}
+                disabled={!recipient.email || emailSending || emailSent}
+                className="flex-1 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {emailSending
+                  ? <><Loader2 size={15} className="animate-spin" /> Sending…</>
+                  : emailSent
+                  ? <><CheckCircle size={15} /> Email Sent</>
+                  : <><Send size={15} /> Send Email</>}
+              </button>
+            </div>
+            {!recipient.email && (
+              <p className="text-center text-xs text-yellow-500/80 mt-2">No email address — go back to Step 1 to add one.</p>
+            )}
           </div>
         )}
       </div>
