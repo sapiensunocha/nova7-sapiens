@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://app.xeltis.org/</loc><priority>1.0</priority></url>
-  <url><loc>https://app.xeltis.org/dashboard</loc><priority>0.8</priority></url>
-  <url><loc>https://app.xeltis.org/carbon</loc><priority>0.8</priority></url>
-  <url><loc>https://app.xeltis.org/defense</loc><priority>0.8</priority></url>
-  <url><loc>https://app.xeltis.org/operations</loc><priority>0.8</priority></url>
-  <url><loc>https://app.xeltis.org/disaster</loc><priority>0.8</priority></url>
+  <url><loc>https://app.xeltis.org/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://app.xeltis.org/marketplace</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://app.xeltis.org/dashboard</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.xeltis.org/scan</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.xeltis.org/jorc</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.xeltis.org/ni43101</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.xeltis.org/carbon</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.xeltis.org/operations</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
 </urlset>
