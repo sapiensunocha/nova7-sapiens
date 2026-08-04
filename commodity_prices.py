@@ -69,7 +69,7 @@ def _fetch_gold_api() -> dict:
     if cached:
         return cached
     result = {}
-    symbols = {"XAU": "Gold", "XAG": "Silver", "XPT": "Platinum", "XPD": "Palladium", "XRH": "Rhodium", "XIR": "Iridium"}
+    symbols = {"XAU": "Gold", "XAG": "Silver", "XPT": "Platinum", "XPD": "Palladium"}
     for sym, mineral in symbols.items():
         try:
             r = requests.get(f"https://api.gold-api.com/price/{sym}", timeout=10)
@@ -148,7 +148,7 @@ def _fetch_imf_indicator(indicator: str) -> Optional[float]:
 
 def _fetch_all_imf() -> dict:
     result = {}
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:  # 4 threads avoids IMF rate limiting
         futures = {
             ex.submit(_fetch_imf_indicator, ind): mineral
             for mineral, ind in IMF_INDICATORS.items()
@@ -231,6 +231,8 @@ TE_SLUGS = {
     "Coltan":    "tantalum",    # USD $/kg
     "Platinum":  "platinum",    # USD — fallback if gold-api fails
     "Copper":    "copper",      # USD — fallback if IMF fails
+    "Rhodium":     "rhodium",         # USD $/oz  (PGM)
+    "Iridium":     "iridium",         # USD $/oz  (PGM)
     "Molybdenum":  "molybdenum",      # USD $/t
     "Tungsten":    "tungsten",        # USD $/mtu
     "Antimony":    "antimony",        # USD $/t
@@ -299,15 +301,18 @@ def _scrape_te_mineral(mineral: str, cny_rate: float = 7.27) -> Optional[float]:
         return cached.get("price")
 
     url = f"https://tradingeconomics.com/commodity/{slug}"
-    for js in (False, True):
-        html = _scrape(url, js_render=js)
-        if html:
-            price = _parse_te_price(html)
-            if price:
-                if slug in TE_CNY_SLUGS:
-                    price = price / cny_rate  # CNY → USD
-                _store(cache_key, {"price": price})
-                return price
+    # Try without JS first (8s), then JS render as fallback (12s max).
+    # Keeping timeouts tight so Cloud Run doesn't wait forever per mineral.
+    html = _scrape(url, js_render=False, timeout=8)
+    if not html:
+        html = _scrape(url, js_render=True, timeout=12)
+    if html:
+        price = _parse_te_price(html)
+        if price:
+            if slug in TE_CNY_SLUGS:
+                price = price / cny_rate  # CNY → USD
+            _store(cache_key, {"price": price})
+            return price
     return None
 
 def _scrape_all_te(minerals: list, cny_rate: float = 7.27) -> dict:

@@ -131,6 +131,20 @@ def health_check():
         "cloud_ready": True,
     }
 
+# ─── Startup: warm commodity price cache in background ───────────────────────
+# First Cloud Run request is otherwise very slow while IMF + ScraperAPI load.
+import threading as _threading
+def _warm_commodity_cache():
+    try:
+        from commodity_prices import get_all_prices
+        get_all_prices(use_scraper=True)
+        logger.info("Commodity price cache warmed")
+    except Exception as _e:
+        logger.warning(f"Price warm-up skipped: {_e}")
+
+_threading.Thread(target=_warm_commodity_cache, daemon=True).start()
+
+
 if __name__ == '__main__':
     target_port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=target_port, debug=False, use_reloader=False)
