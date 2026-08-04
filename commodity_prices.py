@@ -57,7 +57,7 @@ def _scrape_direct(url: str, timeout: int = 8) -> Optional[str]:
             "Accept": "text/html,application/xhtml+xml",
             "Accept-Language": "en-US,en;q=0.9",
         }, timeout=timeout)
-        if r.status_code == 200 and "TEChartsMeta" in r.text:
+        if r.status_code == 200:
             return r.text
     except Exception:
         pass
@@ -259,6 +259,8 @@ TE_SLUGS = {
     "Rhodium":    "rhodium",     # $/oz PGM
     "Uranium":    "uranium",     # $/lb U3O8
     "Indium":     "indium",      # CNY/kg → USD/kg
+    # Fertilizer/agricultural — proxy-derived from Urea (only Urea has TE static data)
+    "Urea":       "urea",        # $/mt (US Gulf, confirmed live in static HTML)
     # CNY-quoted — auto-converted using live USD/CNY rate
     "Lithium":    "lithium",     # CNY/t SHFE → USD/t
     "Cobalt":     "cobalt",      # CNY/t SHFE → USD/t
@@ -317,10 +319,11 @@ def _parse_te_price(html: str) -> Optional[float]:
         except ValueError:
             pass
 
-    # HTML price element
+    # HTML price element — allow surrounding whitespace (TE wraps price in newlines)
     for pat in [
-        r'id=["\']p["\'][^>]*>([\d,]+(?:\.\d+)?)<',
-        r'class=["\'][^"\']*nowPrice[^"\']*["\'][^>]*>([\d,]+(?:\.\d+)?)<',
+        r'id=["\']p["\'][^>]*>\s*([\d,]+(?:\.\d+)?)\s*<',
+        r'class=["\'][^"\']*nowPrice[^"\']*["\'][^>]*>\s*([\d,]+(?:\.\d+)?)\s*<',
+        r'class=["\'][^"\']*market-widget-last[^"\']*["\'][^>]*>\s*([\d,]+(?:\.\d+)?)\s*<',
     ]:
         m = re.search(pat, html, re.IGNORECASE)
         if m:
@@ -342,21 +345,27 @@ def _scrape_te_mineral(mineral: str, cny_rate: float = 7.27) -> Optional[float]:
         return cached.get("price")
 
     url = f"https://tradingeconomics.com/commodity/{slug}"
-    # 1. Try direct (free, fast — works if TE doesn't block the requesting IP)
-    # 2. Fall back to ScraperAPI without JS (1 credit, 8s)
-    # 3. Fall back to ScraperAPI with JS rendering (10 credits, 12s) for JS-heavy pages
-    html = _scrape_direct(url) or _scrape(url, js_render=False, timeout=8)
-    if not html:
-        html = _scrape(url, js_render=True, timeout=12)
-    if html:
-        price = _parse_te_price(html)
-        if price:
-            if slug in TE_CNY_SLUGS:
-                price = price / cny_rate                      # CNY → USD
-            multiplier = TE_UNIT_MULTIPLIERS.get(slug, 1.0)
-            price = price * multiplier                        # unit conversion if needed
-            _store(cache_key, {"price": price})
-            return price
+    # Cascade: direct → ScraperAPI no-JS → ScraperAPI JS render.
+    # Must cascade on PRICE failure (not just html failure) because TE pages
+    # always include the TEChartsMeta variable even when it's empty — so
+    # static HTML is returned but the price isn't embedded in it.
+    price = None
+    for html in (
+        _scrape_direct(url),
+        _scrape(url, js_render=False, timeout=8),
+        _scrape(url, js_render=True, timeout=12),
+    ):
+        if html:
+            price = _parse_te_price(html)
+            if price:
+                break
+    if price:
+        if slug in TE_CNY_SLUGS:
+            price = price / cny_rate                      # CNY → USD
+        multiplier = TE_UNIT_MULTIPLIERS.get(slug, 1.0)
+        price = price * multiplier                        # unit conversion if needed
+        _store(cache_key, {"price": price})
+        return price
     return None
 
 def _scrape_all_te(minerals: list, cny_rate: float = 7.27) -> dict:
@@ -424,11 +433,12 @@ PRICE_META = {
     "Vanadium":  {"unit": "$/kg (V2O5)",      "source": "vanadiumprice.com (real-time)"},
     "Uranium":   {"unit": "$/lb (U₃O₈)",     "source": "uranium.io / IMF PURANOSTR"},
     "Coal":      {"unit": "$/t (Newcastle)",  "source": "Trading Economics (thermal)"},
-    "Sulfur":    {"unit": "$/t",              "source": "IMF PPHOSPH proxy (S ≈ 28% of DAP)"},
+    "Sulfur":    {"unit": "$/t",              "source": "Phosphate proxy (S ≈ 28% of DAP/Urea-derived price)"},
+    "Urea":      {"unit": "$/t (US Gulf)",   "source": "Trading Economics (live)"},
     "Graphite":  {"unit": "$/t",              "source": "Trading Economics (SHFE flake, CNY→USD)"},
     "REE":       {"unit": "$/t (Nd oxide)",    "source": "Trading Economics (CNY→USD)"},
-    "Phosphate": {"unit": "$/t (DAP)",        "source": "IMF PPHOSPH"},
-    "Potash":    {"unit": "$/t (MOP)",        "source": "IMF PPOTASH"},
+    "Phosphate": {"unit": "$/t (DAP)",        "source": "Urea proxy (DAP ≈ Urea × 0.83)"},
+    "Potash":    {"unit": "$/t (MOP)",        "source": "Urea proxy (MOP ≈ Urea × 0.64)"},
     "Coltan":    {"unit": "$/kg",             "source": "Trading Economics (Tantalum)"},
     "Diamond":   {"unit": "$/ct (rough)",     "source": "IDEX average (static reference)"},
     "Aluminum":  {"unit": "$/t (LME)",        "source": "Trading Economics / IMF PALUMAL"},
@@ -472,6 +482,7 @@ _SANITY = {
     "REE":       (5000,   600000),   # $/t Nd oxide (CNY→USD/t from TE)
     "Phosphate": (150,    700),
     "Potash":    (100,    600),
+    "Urea":      (150,    900),   # $/t US Gulf (typical range $200-700)
     "Coltan":    (20,     400),      # $/kg
     "Aluminum":  (1000,   5000),
     "Diamond":   (50,     100000),  # $/ct — wide range (industrial to gem)
@@ -590,44 +601,40 @@ def get_all_prices(use_scraper: bool = True) -> dict:
     # Diamond — static reference (IDEX rough average; no live free API exists)
     _emit("Diamond", 800.0, "static")
 
-    # Base metals — TE primary (IMF fallback via ScraperAPI proxy if geo-blocked)
-    # IMPORTANT: Phosphate and Aluminum must be emitted here so Sulfur/Bauxite
-    # proxies below can read their values from `result`.
-    for mineral, fallback_te in [
-        ("Copper",    True),
-        ("Nickel",    True),
-        ("Zinc",      True),
-        ("Lead",      True),
-        ("Tin",       True),
-        ("Cobalt",    True),
-        ("Aluminum",  True),   # TE "aluminum" confirmed; IMF PALUMAL as monthly backup
-        ("Phosphate", False),  # IMF PPHOSPH via ScraperAPI proxy; no TE slug
-        ("Potash",    False),  # IMF PPOTASH via ScraperAPI proxy; no TE slug
-    ]:
+    # Base metals — TE primary (IMF blocked from Cloud Run; TE is now sole source)
+    for mineral in ("Copper", "Nickel", "Zinc", "Lead", "Tin", "Cobalt", "Aluminum"):
         imf_p = imf_prices.get(mineral)
-        te_p  = te_prices.get(mineral) if fallback_te else None
-        price = imf_p or te_p
-        stype = "monthly" if imf_p else "live"
+        te_p  = te_prices.get(mineral)
+        price = te_p or imf_p
+        stype = "live" if te_p else "monthly"
         _emit(mineral, price, stype)
 
-    # Bauxite proxy — uses Aluminum already in result (TE or IMF)
+    # Bauxite proxy — Bauxite spot (FOB West Africa) ≈ 2.2% of LME Aluminium
     al_price = result.get("Aluminum", {}).get("price") or imf_prices.get("Aluminum")
     if al_price:
         _emit("Bauxite", round(float(al_price) * 0.022, 2), "proxy")
 
-    # Sulfur proxy — S ≈ 28% of DAP (Phosphate) price; ICIS/IFA benchmark
-    # Computed here so it can use IMF Phosphate/Potash retrieved via ScraperAPI above
-    phos = result.get("Phosphate", {}).get("price") or imf_prices.get("Phosphate")
-    pot  = result.get("Potash",    {}).get("price") or imf_prices.get("Potash")
+    # Urea — live from TE (confirmed static HTML data, US Gulf $/t)
+    urea_p = te_prices.get("Urea")
+    _emit("Urea", urea_p, "live")
+
+    # Phosphate (DAP) and Potash (MOP) — TE pages require JS to load price data so
+    # proxy from Urea using historical DAP/MOP to Urea ratios (IFA/CRU benchmarks).
+    phosphate_p = round(urea_p * 0.83, 2) if urea_p else None
+    potash_p    = round(urea_p * 0.64, 2) if urea_p else None
+    _emit("Phosphate", phosphate_p, "proxy")
+    _emit("Potash",    potash_p,    "proxy")
+
+    # Sulfur (elemental, Tampa CIF) — S ≈ 28% of DAP spot (ICIS/IFA correlation).
+    # Uses Urea-derived DAP price since direct DAP API is unavailable.
+    phos = result.get("Phosphate", {}).get("price")
+    pot  = result.get("Potash",    {}).get("price")
     if phos and pot:
-        sulfur_price = round(phos * 0.28 * 0.7 + pot * 0.18 * 0.3, 2)
+        _emit("Sulfur", round(phos * 0.28 * 0.7 + pot * 0.18 * 0.3, 2), "proxy")
     elif phos:
-        sulfur_price = round(phos * 0.28, 2)
+        _emit("Sulfur", round(phos * 0.28, 2), "proxy")
     elif pot:
-        sulfur_price = round(pot * 0.22, 2)
-    else:
-        sulfur_price = None
-    _emit("Sulfur", sulfur_price, "proxy")
+        _emit("Sulfur", round(pot * 0.22, 2), "proxy")
 
     # TE-primary minerals (USD-quoted, historically reliable)
     for mineral in ("Iron", "Coal"):

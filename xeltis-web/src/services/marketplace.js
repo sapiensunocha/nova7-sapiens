@@ -343,6 +343,7 @@ export const MINERAL_COLORS = {
   Germanium:   '#8B5CF6',
   Indium:      '#0EA5E9',
   Fluorspar:   '#67E8F9',
+  Urea:        '#84CC16',
 };
 
 export const MINERAL_EMOJIS = {
@@ -356,6 +357,7 @@ export const MINERAL_EMOJIS = {
   Antimony: '🔥', Titanium: '✈️', Magnesium: '💡',
   Silicon: '💻', Gallium: '📱', Germanium: '🔬',
   Indium: '📺', Fluorspar: '💎',
+  Urea: '🌿',
 };
 
 export const MINERALS_LIST = Object.keys(MINERAL_COLORS);
