@@ -620,6 +620,11 @@ const SupplierContactsModal = ({ item, onClose }) => {
   const [suppliers, setSuppliers] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [sendingIdx, setSendingIdx] = useState(null);
+  const [sentIdx, setSentIdx] = useState(new Set());
+  const [sentError, setSentError] = useState(null);
+  const [previewHtml, setPreviewHtml] = useState(null);
+  const [previewFor, setPreviewFor] = useState(null);
 
   const unlock = async () => {
     setLoading(true); setError(null);
@@ -638,10 +643,41 @@ const SupplierContactsModal = ({ item, onClose }) => {
 
   const copy = (text) => navigator.clipboard?.writeText(text).catch(() => {});
 
+  const sendVerification = async (s, idx) => {
+    setSendingIdx(idx); setSentError(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/send-supplier-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          supplier_name: s.name,
+          supplier_email: s.email,
+          contact_person: s.contact_person || 'Trading Desk',
+          mineral: item.mineral_type,
+          item_name: item.name,
+          quantity: '30,000 MT',
+          incoterms: item.logistics?.incoterms?.split(';')[0]?.trim() || 'CIF',
+          destination: 'buyer\'s designated port',
+          specs: Object.entries(item.specifications || {}).slice(0, 4).map(([k, v]) => `${k}: ${v}`).join(', '),
+          certifications: (item.certifications || []).slice(0, 3).join(', ') || 'SGS / Saybolt CoA',
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setSentIdx(prev => new Set([...prev, idx]));
+        setPreviewHtml(data.email_html);
+        setPreviewFor(idx);
+      } else {
+        setSentError(`${s.name}: ${data.error || 'Send failed'}`);
+      }
+    } catch { setSentError('Network error — please retry'); }
+    finally { setSendingIdx(null); }
+  };
+
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
-      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
 
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-blue-400/10 to-transparent">
           <div className="flex items-center gap-3">
@@ -650,7 +686,7 @@ const SupplierContactsModal = ({ item, onClose }) => {
             </div>
             <div>
               <p className="text-sm font-bold text-white">Supplier Contacts — {item.mineral_type}</p>
-              <p className="text-xs text-gray-500">Code-protected · For verification calls only</p>
+              <p className="text-xs text-gray-500">Code-protected · Verify availability before quoting</p>
             </div>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
@@ -659,7 +695,7 @@ const SupplierContactsModal = ({ item, onClose }) => {
         {!suppliers ? (
           <div className="p-6 space-y-4">
             <div className="bg-blue-400/5 border border-blue-400/20 rounded-xl p-4">
-              <p className="text-xs text-blue-300 leading-relaxed">Enter your Xeltis verification code to access supplier contact details. Use these contacts to confirm stock availability and pricing before issuing documents to buyers.</p>
+              <p className="text-xs text-blue-300 leading-relaxed">Enter your Xeltis verification code to access supplier contact details and send verification emails directly from sapiens@xeltis.org.</p>
             </div>
             <div>
               <label className="text-xs text-gray-400 mb-1.5 block">Verification Code</label>
@@ -682,22 +718,56 @@ const SupplierContactsModal = ({ item, onClose }) => {
               {loading ? <><Loader2 size={15} className="animate-spin" /> Verifying…</> : <><Shield size={15} /> Unlock Contacts</>}
             </button>
           </div>
+        ) : previewHtml ? (
+          /* Email preview after send */
+          <div className="flex-1 flex flex-col p-4 gap-3">
+            <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2">
+              <CheckCircle size={13} className="text-green-400 shrink-0" />
+              <p className="text-xs text-green-400 font-semibold">Verification email sent from sapiens@xeltis.org</p>
+            </div>
+            <div className="border border-white/10 rounded-xl overflow-hidden flex-1 min-h-[300px]">
+              <iframe srcDoc={previewHtml} title="Sent email preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', minHeight: 300, border: 'none', background: '#fff' }} />
+            </div>
+            <button onClick={() => { setPreviewHtml(null); setPreviewFor(null); }}
+              className="w-full border border-white/15 text-gray-400 hover:text-white text-sm py-2.5 rounded-xl transition-colors">
+              ← Back to contacts
+            </button>
+          </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            <p className="text-xs text-green-400 flex items-center gap-1.5"><CheckCircle size={11} /> {suppliers.length} supplier{suppliers.length !== 1 ? 's' : ''} found — call to confirm availability before quoting</p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-green-400 flex items-center gap-1.5">
+                <CheckCircle size={11} /> {suppliers.length} supplier{suppliers.length !== 1 ? 's' : ''} unlocked
+              </p>
+              <span className="text-xs text-gray-600">From: sapiens@xeltis.org</span>
+            </div>
+
+            {sentError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <AlertCircle size={12} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{sentError}</p>
+              </div>
+            )}
+
             {suppliers.map((s, i) => (
-              <div key={i} className={`border rounded-xl p-4 space-y-2 ${s.verified ? 'bg-white/5 border-white/10' : 'bg-amber-400/5 border-amber-400/20'}`}>
+              <div key={i} className={`border rounded-xl p-4 space-y-3 ${s.verified ? 'bg-white/5 border-white/10' : 'bg-amber-400/5 border-amber-400/20'}`}>
+                {/* Header */}
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-white leading-tight">{s.name}</p>
                     <p className="text-xs text-gray-400 mt-0.5">{s.region}</p>
+                    {s.annual_capacity_mt && (
+                      <p className="text-xs text-yellow-400/70 mt-0.5">Capacity: {s.annual_capacity_mt} MT/yr</p>
+                    )}
                   </div>
                   {s.verified
                     ? <span className="text-xs bg-green-400/15 text-green-400 border border-green-400/25 px-2 py-0.5 rounded-full font-bold shrink-0">Verified</span>
                     : <span className="text-xs bg-amber-400/15 text-amber-400 border border-amber-400/25 px-2 py-0.5 rounded-full font-bold shrink-0">Unverified</span>
                   }
                 </div>
-                <p className="text-xs text-gray-500">{s.contact_person}</p>
+
+                <p className="text-xs text-gray-500 font-medium">{s.contact_person}</p>
+
+                {/* Contact copy buttons */}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => copy(s.email)}
                     className="flex items-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-gray-300 transition-colors text-left">
@@ -710,10 +780,29 @@ const SupplierContactsModal = ({ item, onClose }) => {
                     <span className="truncate">{s.whatsapp}</span>
                   </button>
                 </div>
+
                 {s.notes && <p className="text-xs text-gray-600 bg-white/3 rounded-lg px-2.5 py-1.5 leading-relaxed">{s.notes}</p>}
+
+                {/* Send verification email button */}
+                {sentIdx.has(i) ? (
+                  <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/25 rounded-lg px-3 py-2">
+                    <CheckCircle size={12} className="text-green-400 shrink-0" />
+                    <p className="text-xs text-green-400 font-semibold">Verification email sent to {s.email}</p>
+                    <button onClick={() => { setPreviewFor(i); setPreviewHtml(null); setSentIdx(prev => { const n = new Set(prev); n.delete(i); return n; }); }}
+                      className="ml-auto text-xs text-green-400/60 hover:text-green-300 underline shrink-0">resend</button>
+                  </div>
+                ) : (
+                  <button onClick={() => sendVerification(s, i)} disabled={sendingIdx !== null}
+                    className="w-full flex items-center justify-center gap-2 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-400/30 text-blue-300 font-bold text-xs py-2.5 rounded-lg transition-colors disabled:opacity-40">
+                    {sendingIdx === i
+                      ? <><Loader2 size={13} className="animate-spin" /> AI writing verification email…</>
+                      : <><Send size={13} /> Send Verification Email from sapiens@xeltis.org</>
+                    }
+                  </button>
+                )}
               </div>
             ))}
-            <p className="text-xs text-gray-700 text-center pt-1">Tap email or WhatsApp to copy · Update contacts after each call</p>
+            <p className="text-xs text-gray-700 text-center pt-1">Tap email or WhatsApp to copy to clipboard</p>
           </div>
         )}
       </div>

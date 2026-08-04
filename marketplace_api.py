@@ -2360,6 +2360,135 @@ def supplier_contacts():
     return jsonify({"ok": True, "mineral": mineral, "suppliers": contacts, "count": len(contacts)})
 
 
+@app.route("/api/marketplace/send-supplier-verification", methods=["POST"])
+def send_supplier_verification():
+    """
+    Send a professional supplier verification inquiry FROM sapiens@xeltis.org
+    TO the supplier's email address. Groq writes the email body.
+    """
+    data            = request.get_json(force=True)
+    supplier_name   = data.get("supplier_name", "")
+    supplier_email  = data.get("supplier_email", "")
+    contact_person  = data.get("contact_person", "Trading Desk")
+    mineral         = data.get("mineral", "Commodity")
+    item_name       = data.get("item_name", mineral)
+    quantity        = data.get("quantity", "30,000 MT")
+    incoterms       = data.get("incoterms", "CIF")
+    destination     = data.get("destination", "buyer's port")
+    specs           = data.get("specs", "")
+    certifications  = data.get("certifications", "SGS / Saybolt CoA")
+    ref_num         = data.get("ref_num") or f"XLT-VFY-{datetime.now().year}-{random.randint(100000, 999999)}"
+    date_str        = datetime.now().strftime("%B %d, %Y")
+
+    if not supplier_email:
+        return jsonify({"ok": False, "error": "Supplier email is required"}), 400
+
+    # AI-generated inquiry body
+    groq_prompt = (
+        f"Write a professional supplier inquiry email (3 short paragraphs, no subject line, no headers) "
+        f"FROM Sapiens Ndatabaye, Director at Xeltis International Ltd, TO the trading desk at {supplier_name}. "
+        f"Purpose: verify current availability and pricing for {item_name} ({mineral}), quantity {quantity}, "
+        f"terms {incoterms} to {destination}. "
+        f"Paragraphs: "
+        f"(1) Brief introduction — Xeltis International Ltd is a verified commodity trading platform and we have "
+        f"a confirmed buyer inquiry for {quantity} of {item_name}. We are contacting {supplier_name} as a known "
+        f"verified producer to request a formal offer. "
+        f"(2) Specific questions: (a) current availability of {quantity} {item_name}, "
+        f"(b) FOB/CIF unit price in USD per MT, (c) loading port and earliest vessel nomination date, "
+        f"(d) standard specifications and purity (grades available), "
+        f"(e) required inspection: {certifications}. "
+        f"(3) Professional close: request they respond to this email or contact us directly. "
+        f"Mention Xeltis reference {ref_num}. Warm but professional commodity trading tone. No formatting tokens."
+    )
+    body_text = ""
+    try:
+        from groq import Groq as _Groq
+        gc = _Groq(api_key=os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2"))
+        res = gc.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": groq_prompt}],
+            temperature=0.5, max_tokens=450,
+        )
+        body_text = res.choices[0].message.content.strip()
+    except Exception as exc:
+        logger.warning(f"Groq supplier verification skipped: {exc}")
+        body_text = (
+            f"Dear {contact_person},\n\n"
+            f"My name is Sapiens Ndatabaye, Director of Xeltis International Ltd, a verified mineral intelligence "
+            f"and commodity trading platform. We currently have a confirmed buyer inquiry for {quantity} of "
+            f"{item_name} and are reaching out to {supplier_name} as a known verified producer to request "
+            f"a formal offer.\n\n"
+            f"We kindly request confirmation on the following: (a) current availability of {quantity} {item_name}, "
+            f"(b) FOB/CIF unit price per MT in USD, (c) loading port and earliest vessel nomination date, "
+            f"(d) standard product specifications and available grades, and (e) inspection requirements — "
+            f"we require {certifications}. Delivery terms: {incoterms} to {destination}.\n\n"
+            f"Please respond to this email at your earliest convenience. Our reference for this inquiry is "
+            f"{ref_num}. We look forward to establishing a commercial relationship and are prepared to move "
+            f"quickly upon receipt of your offer.\n\n"
+            f"Best regards,\nSapiens Ndatabaye\nDirector, Xeltis International Ltd\n"
+            f"sapiens@xeltis.org | www.xeltis.org"
+        )
+
+    # Build HTML email (clean plain-text style so it reaches trading desks)
+    body_html_paras = "".join(
+        f'<p style="margin:0 0 14px;font-size:14px;color:#1a1a1a;line-height:1.75">{p.strip()}</p>'
+        for p in body_text.split("\n\n") if p.strip()
+    )
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#f8f8f8;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f8f8f8;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:6px;border:1px solid #e0e0e0;overflow:hidden;">
+  <tr><td style="background:#0a0a0a;padding:20px 32px;">
+    <span style="font-size:18px;font-weight:900;color:#F5C842;letter-spacing:3px">XELTIS</span>
+    <span style="font-size:11px;color:#555;margin-left:10px;letter-spacing:1px">Mining Intelligence · Commodity Markets</span>
+  </td></tr>
+  <tr><td style="background:#F5C842;height:3px;font-size:0">&nbsp;</td></tr>
+  <tr><td style="padding:28px 32px 8px">
+    <table style="background:#f4f4f4;border:1px solid #e0e0e0;border-radius:4px;width:100%;margin-bottom:20px;">
+    <tr><td style="padding:12px 16px">
+      <table width="100%">
+        <tr><td style="font-size:11px;color:#888;width:80px;padding:3px 0">From</td><td style="font-size:12px;color:#333;font-weight:bold">Sapiens Ndatabaye — Xeltis International Ltd &lt;sapiens@xeltis.org&gt;</td></tr>
+        <tr><td style="font-size:11px;color:#888;padding:3px 0">To</td><td style="font-size:12px;color:#333">{contact_person} — {supplier_name} &lt;{supplier_email}&gt;</td></tr>
+        <tr><td style="font-size:11px;color:#888;padding:3px 0">Re</td><td style="font-size:12px;color:#333;font-weight:bold">Supplier Availability Inquiry — {item_name} — {quantity} — Ref: {ref_num}</td></tr>
+        <tr><td style="font-size:11px;color:#888;padding:3px 0">Date</td><td style="font-size:12px;color:#333">{date_str}</td></tr>
+      </table>
+    </td></tr></table>
+    {body_html_paras}
+    <table style="border-top:1px solid #e0e0e0;margin-top:20px;width:100%"><tr><td style="padding:16px 0 0">
+      <p style="font-size:13px;color:#333;margin:0;font-weight:bold">Sapiens Ndatabaye</p>
+      <p style="font-size:12px;color:#666;margin:2px 0">Director, Xeltis International Ltd</p>
+      <p style="font-size:12px;color:#888;margin:2px 0">sapiens@xeltis.org &nbsp;|&nbsp; www.xeltis.org</p>
+      <p style="font-size:11px;color:#aaa;margin:4px 0">Ref: {ref_num}</p>
+    </td></tr></table>
+  </td></tr>
+  <tr><td style="background:#f4f4f4;padding:12px 32px;border-top:1px solid #e0e0e0">
+    <p style="font-size:10px;color:#aaa;margin:0">This inquiry is sent on behalf of Xeltis International Ltd. All information is strictly confidential.</p>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    # Send via Resend FROM sapiens@xeltis.org
+    try:
+        import resend as _resend
+        _resend.api_key = os.environ.get("RESEND_API_KEY", "")
+        subject = f"Supplier Availability Inquiry — {item_name} — {quantity} — Ref: {ref_num}"
+        _resend.Emails.send({
+            "from": "Sapiens Ndatabaye — Xeltis <sapiens@xeltis.org>",
+            "to": [supplier_email],
+            "reply_to": "sapiens@xeltis.org",
+            "subject": subject,
+            "html": email_html,
+        })
+        logger.info(f"Supplier verification sent to {supplier_email} ref {ref_num}")
+        return jsonify({"ok": True, "ref_num": ref_num, "sent_to": supplier_email, "email_html": email_html})
+    except Exception as exc:
+        logger.error(f"Resend supplier verification failed: {exc}")
+        return jsonify({"ok": False, "error": str(exc), "email_html": email_html}), 500
+
+
 @app.route("/api/marketplace/generate-spc", methods=["POST"])
 def generate_spc():
     """Generate Supplier Confirmation Letter (SPC) email HTML using Groq."""
