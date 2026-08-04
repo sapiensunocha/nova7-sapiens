@@ -8,7 +8,7 @@ Tier 1:
 Tier 2:
   - Trading Economics → Remaining minerals via ScraperAPI
     CNY-quoted slugs are auto-converted using live USD/CNY rate
-  - IMF PPHOSPH proxy → Sulfur (S ~ 28% of DAP price, ICIS Tampa correlation)
+  - Trading Economics / IndexMundi → Sulfur (live USD/t; proxy fallback to IMF PPHOSPH × 0.28)
 
 Source priority per mineral is explicit — not a generic stack —
 so CNY prices from Chinese exchanges never silently replace USD benchmarks.
@@ -243,7 +243,7 @@ def _fetch_vanadium() -> Optional[float]:
 #   manganese→ TE Mn ore         (CNY/dmtu)
 #   graphite → SHFE Flake        (CNY/t)
 #
-# Sulfur is removed from TE entirely — IMF PPHOSPH proxy is used instead.
+# Sulfur uses its own _fetch_sulfur_live() which tries TE sulphur → IndexMundi → proxy.
 
 TE_SLUGS = {
     # USD-quoted — confirmed working via direct HTML
@@ -383,17 +383,71 @@ def _scrape_all_te(minerals: list, cny_rate: float = 7.27) -> dict:
     return result
 
 
-# ─── Sulfur proxy: IMF PPHOSPH × 0.28 ───────────────────────────────────────
+# ─── Sulfur live feed: TE sulphur → IndexMundi (World Bank) → proxy ──────────
 #
-# Elemental Sulfur CFR Tampa is historically ~25–32% of DAP (PPHOSPH) price.
-# PPOTASH used as secondary check/average if PPHOSPH unavailable.
-# Sources: ICIS, IFA, CRU commodity sulphur supply & demand reports.
+# Source priority:
+#   1. Trading Economics /commodity/sulphur  (USD/t, CFR Tampa/Middle East)
+#   2. IndexMundi /commodities/?commodity=sulphur  (World Bank sourced, monthly)
+#   3. IMF PPHOSPH proxy (S ≈ 28% of DAP price, ICIS Tampa correlation)
+#
+# Market range 2024-2026: $80–$450/t (avg ~$120-180 CFR Tampa, $300-400 Middle
+# East export). Sanity bounds (50, 500) already cover the full range.
+
+def _fetch_sulfur_live() -> Optional[float]:
+    """Try TE sulphur slug then IndexMundi; return None so caller falls back to proxy."""
+    cached = _cached("sulfur_live")
+    if cached:
+        return cached.get("price")
+
+    # — Source 1: Trading Economics /commodity/sulphur —
+    te_url = "https://tradingeconomics.com/commodity/sulphur"
+    for html in (
+        _scrape_direct(te_url),
+        _scrape(te_url, js_render=False, timeout=10),
+        _scrape(te_url, js_render=True, timeout=20),
+    ):
+        if html:
+            price = _parse_te_price(html)
+            if price and 50 < price < 500:
+                logger.info(f"Sulfur live from TE: {price}")
+                _store("sulfur_live", {"price": price, "src": "Trading Economics"})
+                return price
+
+    # — Source 2: IndexMundi (World Bank sourced, updated monthly) —
+    im_url = "https://www.indexmundi.com/commodities/?commodity=sulphur&months=6"
+    for html in (
+        _scrape_direct(im_url),
+        _scrape(im_url, js_render=False, timeout=15),
+    ):
+        if not html:
+            continue
+        # IndexMundi table: most-recent row has a price like "125.00" after a month label
+        # Pattern matches cells in the price column: Month | Price | Change
+        patterns = [
+            r'<td[^>]*>\s*([\d]+(?:\.\d+)?)\s*</td>\s*<td[^>]*>[+-]',   # price cell before change cell
+            r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}\s+([\d]+(?:\.\d+)?)',
+            r'"price"\s*:\s*([\d.]+)',
+        ]
+        for pat in patterns:
+            matches = re.findall(pat, html, re.IGNORECASE)
+            if matches:
+                try:
+                    price = float(matches[-1])   # last = most recent row
+                    if 50 < price < 500:
+                        logger.info(f"Sulfur live from IndexMundi: {price}")
+                        _store("sulfur_live", {"price": price, "src": "IndexMundi (World Bank)"})
+                        return price
+                except ValueError:
+                    pass
+
+    return None
+
 
 def _sulfur_from_imf(imf_prices: dict) -> Optional[float]:
+    """Fallback: elemental Sulfur CFR Tampa ≈ 28% of DAP (PPHOSPH) price (ICIS/IFA)."""
     pphosph = imf_prices.get("Phosphate")
     ppotash = imf_prices.get("Potash")
     if pphosph and ppotash:
-        # Weighted average: DAP correlation (70%) + Potash secondary (30%)
         return round(pphosph * 0.28 * 0.7 + ppotash * 0.18 * 0.3, 2)
     if pphosph:
         return round(pphosph * 0.28, 2)
@@ -433,7 +487,7 @@ PRICE_META = {
     "Vanadium":  {"unit": "$/kg (V2O5)",      "source": "vanadiumprice.com (real-time)"},
     "Uranium":   {"unit": "$/lb (U₃O₈)",     "source": "uranium.io / IMF PURANOSTR"},
     "Coal":      {"unit": "$/t (Newcastle)",  "source": "Trading Economics (thermal)"},
-    "Sulfur":    {"unit": "$/t",              "source": "Phosphate proxy (S ≈ 28% of DAP/Urea-derived price)"},
+    "Sulfur":    {"unit": "$/t",              "source": "Trading Economics (sulphur) → IndexMundi (World Bank) → Phosphate proxy fallback"},
     "Urea":      {"unit": "$/t (US Gulf)",   "source": "Trading Economics (live)"},
     "Graphite":  {"unit": "$/t",              "source": "Trading Economics (SHFE flake, CNY→USD)"},
     "REE":       {"unit": "$/t (Nd oxide)",    "source": "Trading Economics (CNY→USD)"},
@@ -625,16 +679,15 @@ def get_all_prices(use_scraper: bool = True) -> dict:
     _emit("Phosphate", phosphate_p, "proxy")
     _emit("Potash",    potash_p,    "proxy")
 
-    # Sulfur (elemental, Tampa CIF) — S ≈ 28% of DAP spot (ICIS/IFA correlation).
-    # Uses Urea-derived DAP price since direct DAP API is unavailable.
-    phos = result.get("Phosphate", {}).get("price")
-    pot  = result.get("Potash",    {}).get("price")
-    if phos and pot:
-        _emit("Sulfur", round(phos * 0.28 * 0.7 + pot * 0.18 * 0.3, 2), "proxy")
-    elif phos:
-        _emit("Sulfur", round(phos * 0.28, 2), "proxy")
-    elif pot:
-        _emit("Sulfur", round(pot * 0.22, 2), "proxy")
+    # Sulfur — try live feed (TE sulphur → IndexMundi) then fall back to proxy.
+    sulfur_live = _fetch_sulfur_live()
+    if sulfur_live:
+        _emit("Sulfur", sulfur_live, "live")
+    else:
+        phos = result.get("Phosphate", {}).get("price")
+        pot  = result.get("Potash",    {}).get("price")
+        sulfur_proxy = _sulfur_from_imf({"Phosphate": phos, "Potash": pot})
+        _emit("Sulfur", sulfur_proxy, "proxy")
 
     # TE-primary minerals (USD-quoted, historically reliable)
     for mineral in ("Iron", "Coal"):
