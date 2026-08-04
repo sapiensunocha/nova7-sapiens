@@ -5,7 +5,7 @@ import {
   ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus,
   Filter, X, Loader2, Store, TrendingUp, Shield, AlertCircle,
   CheckCircle, Truck, FlaskConical, Wrench, Gem, BarChart3,
-  ExternalLink, ChevronDown, ChevronUp, Globe, Award
+  ExternalLink, ChevronDown, ChevronUp, Globe, Award, FileText
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
 import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog, fetchLivePrices } from '../services/marketplace';
@@ -228,8 +228,403 @@ const CatalogCard = ({ item, onClick, livePrices, formatPrice, currency }) => {
 
 // ─── CATALOG DETAIL PANEL ─────────────────────────────────────────────────────
 
+// ─── LOA DOCUMENT GENERATOR ──────────────────────────────────────────────────
+
+function generateLOAHtml({ item, lp, recipient, terms }) {
+  const refNum = `XLT-LOA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+  const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const validUntil = new Date(Date.now() + parseInt(terms.validity) * 86400000)
+    .toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const priceDisplay = lp
+    ? `USD ${Number(lp.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${lp.unit}`
+    : item.typical_price
+      ? `USD ${Number(item.typical_price).toLocaleString(undefined, { minimumFractionDigits: 2 })} / ${item.unit}`
+      : 'Price on Application (POA)';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Xeltis LOA — ${item.mineral_type} — ${refNum}</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Georgia', serif; font-size: 11pt; color: #1a1a1a; background: #fff; }
+  @page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+  @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+  .page { max-width: 794px; margin: 0 auto; padding: 40px 48px; min-height: 100vh; position: relative; }
+
+  /* Header */
+  .header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 18px; border-bottom: 3px solid #B8960C; margin-bottom: 22px; }
+  .logo-block { display: flex; align-items: center; gap: 14px; }
+  .logo-hex { width: 54px; height: 54px; background: linear-gradient(135deg, #B8960C, #F5C842); border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .logo-hex span { font-size: 22px; font-weight: 900; color: #fff; font-family: Arial, sans-serif; letter-spacing: -1px; }
+  .logo-text h1 { font-size: 22pt; font-weight: 900; color: #B8960C; font-family: Arial, sans-serif; letter-spacing: 2px; }
+  .logo-text p { font-size: 8pt; color: #555; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+  .ref-block { text-align: right; }
+  .ref-block .ref-num { font-size: 9pt; font-weight: bold; color: #B8960C; font-family: Arial, sans-serif; letter-spacing: 1px; }
+  .ref-block .ref-date { font-size: 8.5pt; color: #555; margin-top: 3px; }
+
+  /* Doc title */
+  .doc-title { text-align: center; margin-bottom: 22px; }
+  .doc-title h2 { font-size: 16pt; font-weight: bold; color: #1a1a1a; font-family: Arial, sans-serif; text-transform: uppercase; letter-spacing: 3px; }
+  .doc-title p { font-size: 9pt; color: #777; margin-top: 5px; text-transform: uppercase; letter-spacing: 1.5px; }
+  .title-rule { height: 1px; background: #ddd; margin: 10px 0; }
+
+  /* Address block */
+  .address-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 22px; }
+  .address-card { padding: 14px 16px; background: #f9f9f9; border-left: 3px solid #B8960C; }
+  .address-card .label { font-size: 7.5pt; color: #999; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; font-family: Arial, sans-serif; }
+  .address-card p { font-size: 9.5pt; color: #222; line-height: 1.7; }
+  .address-card strong { color: #000; }
+
+  /* Section */
+  .section { margin-bottom: 16px; }
+  .section-title { font-size: 9pt; font-weight: bold; color: #B8960C; text-transform: uppercase; letter-spacing: 2px; font-family: Arial, sans-serif; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #e8e8e8; }
+  .row-grid { display: grid; grid-template-columns: 38% 62%; gap: 0; }
+  .row-grid .r { display: flex; border-bottom: 1px solid #f0f0f0; }
+  .row-grid .r .k { flex: 0 0 38%; font-size: 9.5pt; color: #555; padding: 6px 8px 6px 0; }
+  .row-grid .r .v { flex: 1; font-size: 9.5pt; color: #111; font-weight: bold; padding: 6px 0; }
+
+  /* Highlight box */
+  .price-box { background: linear-gradient(135deg, #fffbe6, #fef3c7); border: 1.5px solid #B8960C; border-radius: 6px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .price-box .label { font-size: 9pt; color: #7a5c00; text-transform: uppercase; letter-spacing: 1px; font-family: Arial, sans-serif; }
+  .price-box .price { font-size: 18pt; font-weight: 900; color: #7a5c00; font-family: Arial, sans-serif; }
+  .price-box .unit { font-size: 8pt; color: #a07800; margin-top: 2px; }
+
+  /* Disclaimer */
+  .disclaimer { background: #f8f8f8; border: 1px solid #ddd; border-radius: 4px; padding: 10px 14px; margin-bottom: 16px; }
+  .disclaimer p { font-size: 7.5pt; color: #777; line-height: 1.6; }
+
+  /* Signature */
+  .sig-block { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 24px; padding-top: 16px; border-top: 1px solid #ddd; }
+  .sig-col .sig-line { border-bottom: 1.5px solid #1a1a1a; height: 40px; margin-bottom: 6px; }
+  .sig-col .sig-name { font-size: 9.5pt; font-weight: bold; color: #1a1a1a; }
+  .sig-col .sig-title { font-size: 8pt; color: #555; margin-top: 2px; }
+  .sig-col .sig-date { font-size: 8pt; color: #777; margin-top: 1px; }
+
+  .seal { width: 80px; height: 80px; border: 3px solid #B8960C; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: absolute; right: 48px; bottom: 120px; opacity: 0.35; }
+  .seal span { font-size: 7.5pt; color: #B8960C; text-transform: uppercase; letter-spacing: 0.5px; text-align: center; line-height: 1.4; font-family: Arial, sans-serif; font-weight: bold; }
+
+  /* Footer */
+  .footer { margin-top: 30px; padding-top: 10px; border-top: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+  .footer p { font-size: 7pt; color: #aaa; }
+
+  .print-btn { display: block; text-align: center; margin: 20px auto; padding: 10px 30px; background: #B8960C; color: #fff; border: none; border-radius: 6px; font-size: 12pt; font-family: Arial, sans-serif; cursor: pointer; }
+  @media print { .print-btn { display: none; } .seal { opacity: 0.25; } }
+</style>
+</head>
+<body>
+<button class="print-btn" onclick="window.print()">⬇ Save as PDF / Print</button>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo-block">
+      <div class="logo-hex"><span>X</span></div>
+      <div class="logo-text">
+        <h1>XELTIS</h1>
+        <p>Mining Intelligence · Commodity Markets</p>
+      </div>
+    </div>
+    <div class="ref-block">
+      <div class="ref-num">Ref: ${refNum}</div>
+      <div class="ref-date">Date: ${dateStr}</div>
+      <div class="ref-date" style="margin-top:2px">Valid until: ${validUntil}</div>
+    </div>
+  </div>
+
+  <!-- Title -->
+  <div class="doc-title">
+    <div class="title-rule"></div>
+    <h2>Letter of Availability &amp; Commodity Offer</h2>
+    <p>${item.mineral_type} — Preliminary Soft Offer (PSO)</p>
+    <div class="title-rule"></div>
+  </div>
+
+  <!-- Address grid -->
+  <div class="address-grid">
+    <div class="address-card">
+      <div class="label">Addressed To</div>
+      <p><strong>${recipient.name || '—'}</strong><br/>
+      ${recipient.title ? recipient.title + '<br/>' : ''}
+      ${recipient.company || '—'}<br/>
+      ${recipient.address || ''}<br/>
+      ${recipient.city ? recipient.city + ', ' : ''}${recipient.country || ''}</p>
+      ${recipient.email ? `<p style="margin-top:6px;font-size:8.5pt;color:#555">${recipient.email}</p>` : ''}
+    </div>
+    <div class="address-card">
+      <div class="label">Issued By</div>
+      <p><strong>Xeltis International Ltd</strong><br/>
+      Mining Intelligence Division<br/>
+      World Disaster Center Network<br/>
+      contact@xeltis.org<br/>
+      www.xeltis.org</p>
+    </div>
+  </div>
+
+  <!-- Opening -->
+  <div class="section">
+    <p style="font-size:10pt;line-height:1.8;color:#333;margin-bottom:14px">
+      Dear ${recipient.name ? recipient.name.split(' ')[0] : 'Sir/Madam'},<br/><br/>
+      We are pleased to present this Letter of Availability for the commodity listed below.
+      Xeltis confirms availability of the specified material through its verified supply network
+      and invites you to proceed with further commercial engagement on the terms herein.
+    </p>
+  </div>
+
+  <!-- Price highlight -->
+  <div class="price-box">
+    <div>
+      <div class="label">Indicative Unit Price</div>
+      <div class="price">${priceDisplay.split(' ').slice(0,2).join(' ')}</div>
+      <div class="unit">${priceDisplay.split(' ').slice(2).join(' ')} ${lp ? '· ' + (lp.source_type === 'live' ? 'Live market' : lp.source_type === 'proxy' ? 'Derived estimate' : 'Reference') : ''}</div>
+    </div>
+    <div style="text-align:right">
+      <div class="label">Commodity</div>
+      <div style="font-size:16pt;font-weight:900;color:#7a5c00;font-family:Arial">${item.mineral_type}</div>
+      <div class="unit">${item.category || 'Mineral'}</div>
+    </div>
+  </div>
+
+  <!-- Commodity Details -->
+  <div class="section">
+    <div class="section-title">Commodity Details</div>
+    <div class="row-grid">
+      <div class="r"><span class="k">Product</span><span class="v">${item.name}</span></div>
+      <div class="r"><span class="k">Mineral Type</span><span class="v">${item.mineral_type}</span></div>
+      <div class="r"><span class="k">Category</span><span class="v">${item.category || '—'}</span></div>
+      <div class="r"><span class="k">Origin Regions</span><span class="v">${(item.origin_regions || []).join(', ') || '—'}</span></div>
+      <div class="r"><span class="k">Quantity Available</span><span class="v">${terms.quantity ? Number(terms.quantity).toLocaleString() + ' Metric Tons' : 'Subject to Confirmation'}</span></div>
+      <div class="r"><span class="k">Specifications</span><span class="v">${item.price_reference || '—'}</span></div>
+    </div>
+  </div>
+
+  <!-- Commercial Terms -->
+  <div class="section">
+    <div class="section-title">Commercial &amp; Delivery Terms</div>
+    <div class="row-grid">
+      <div class="r"><span class="k">Incoterms</span><span class="v">${terms.incoterms} — ${terms.port || 'Port TBD'}</span></div>
+      <div class="r"><span class="k">Payment Terms</span><span class="v">${terms.payment}</span></div>
+      <div class="r"><span class="k">Currency</span><span class="v">United States Dollars (USD)</span></div>
+      <div class="r"><span class="k">Lead Time</span><span class="v">${item.logistics?.lead_time_days ? item.logistics.lead_time_days + ' business days after contract' : '30–60 days after contract execution'}</span></div>
+      <div class="r"><span class="k">Transport</span><span class="v">${(item.logistics?.transport_modes || ['Sea Freight']).join(', ')}</span></div>
+      <div class="r"><span class="k">Loading Port</span><span class="v">${(item.logistics?.key_ports || []).slice(0,2).join(', ') || terms.port || 'As agreed'}</span></div>
+    </div>
+  </div>
+
+  <!-- Insurance & Quality -->
+  <div class="section">
+    <div class="section-title">Insurance &amp; Quality Assurance</div>
+    <div class="row-grid">
+      <div class="r"><span class="k">Insurance</span><span class="v">${terms.insurance === 'seller' ? 'Covered by Seller (included in price)' : terms.insurance === 'buyer' ? 'Buyer to Arrange Own Coverage' : 'All Risk Marine Insurance, ICC(A)'}</span></div>
+      <div class="r"><span class="k">Inspection</span><span class="v">SGS / Intertek at load port — certificate required</span></div>
+      <div class="r"><span class="k">Certifications</span><span class="v">${(item.certifications || ['ISO 9001']).slice(0,3).join(', ')}</span></div>
+      <div class="r"><span class="k">Packaging</span><span class="v">As per commodity standard / buyer specification</span></div>
+    </div>
+  </div>
+
+  ${terms.notes ? `<div class="section">
+    <div class="section-title">Additional Terms &amp; Notes</div>
+    <p style="font-size:9.5pt;color:#333;line-height:1.7;padding:8px 0">${terms.notes}</p>
+  </div>` : ''}
+
+  <!-- Disclaimer -->
+  <div class="disclaimer">
+    <p><strong>DISCLAIMER:</strong> This document constitutes a preliminary soft offer only and does not represent
+    a legally binding contract. All quantities, pricing and terms are subject to final management approval,
+    satisfactory completion of buyer KYC/AML verification, and execution of a formal Sales &amp; Purchase Agreement.
+    Xeltis reserves the right to modify or withdraw this offer without prior notice. This offer is subject to prior sale.
+    Prices are indicative market references as of the date of issue.</p>
+  </div>
+
+  <!-- Signature -->
+  <div class="sig-block">
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <div class="sig-name">Michael Sapiensndatabaye</div>
+      <div class="sig-title">Chief Executive Officer</div>
+      <div class="sig-title">Xeltis International Ltd</div>
+      <div class="sig-date">${dateStr}</div>
+    </div>
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <div class="sig-name">${recipient.name || '_______________________'}</div>
+      <div class="sig-title">Recipient Acknowledgement</div>
+      <div class="sig-title">${recipient.company || ''}</div>
+      <div class="sig-date">Date: _________________</div>
+    </div>
+  </div>
+
+  <!-- Seal -->
+  <div class="seal"><span>XELTIS<br/>MINING<br/>INTELLIGENCE<br/>VERIFIED</span></div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <p>Xeltis International Ltd · Mining Intelligence Division · contact@xeltis.org</p>
+    <p>Ref: ${refNum} · ${dateStr} · CONFIDENTIAL</p>
+  </div>
+</div>
+<button class="print-btn" onclick="window.print()">⬇ Save as PDF / Print</button>
+</body></html>`;
+}
+
+const LOAModal = ({ item, lp, onClose }) => {
+  const [step, setStep] = useState(1); // 1=recipient, 2=terms, 3=generating
+  const [recipient, setRecipient] = useState({ name: '', title: '', company: '', address: '', city: '', country: '', email: '' });
+  const [terms, setTerms] = useState({ quantity: '', incoterms: 'CIF', port: '', payment: 'Irrevocable LC at Sight', insurance: 'seller', validity: '30', notes: '' });
+
+  const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
+  const setT = (k, v) => setTerms(p => ({ ...p, [k]: v }));
+
+  const openDoc = () => {
+    const html = generateLOAHtml({ item, lp, recipient, terms });
+    const win = window.open('', '_blank');
+    if (win) { win.document.write(html); win.document.close(); win.focus(); }
+    onClose();
+  };
+
+  const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-yellow-400/60 focus:bg-white/8 transition-colors';
+  const labelCls = 'text-xs text-gray-400 mb-1 block';
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+
+        {/* Modal header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-yellow-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-yellow-400/15 border border-yellow-400/30 rounded-lg flex items-center justify-center">
+              <FileText size={16} className="text-yellow-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">Generate Letter of Availability</p>
+              <p className="text-xs text-gray-500">{item.mineral_type} · Step {step} of 2</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        {/* Step indicator */}
+        <div className="flex gap-2 px-5 pt-4">
+          {['Recipient Details', 'Deal Terms'].map((label, i) => (
+            <div key={i} className="flex items-center gap-2 flex-1">
+              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step > i + 1 ? 'bg-yellow-400 text-black' : step === i + 1 ? 'bg-yellow-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+              <span className={`text-xs ${step === i + 1 ? 'text-yellow-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </div>
+          ))}
+        </div>
+
+        {/* Step 1: Recipient */}
+        {step === 1 && (
+          <div className="p-5 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2">
+                <label className={labelCls}>Full Name *</label>
+                <input className={inputCls} placeholder="e.g. Jean-Pierre Mbeki" value={recipient.name} onChange={e => setR('name', e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls}>Job Title</label>
+                <input className={inputCls} placeholder="CEO / Director / etc." value={recipient.title} onChange={e => setR('title', e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls}>Company *</label>
+                <input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>Address</label>
+                <input className={inputCls} placeholder="Street / P.O. Box" value={recipient.address} onChange={e => setR('address', e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls}>City</label>
+                <input className={inputCls} placeholder="City" value={recipient.city} onChange={e => setR('city', e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls}>Country *</label>
+                <input className={inputCls} placeholder="Country" value={recipient.country} onChange={e => setR('country', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>Email</label>
+                <input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} />
+              </div>
+            </div>
+            <button
+              onClick={() => setStep(2)}
+              disabled={!recipient.name || !recipient.company || !recipient.country}
+              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors mt-2">
+              Next: Deal Terms →
+            </button>
+          </div>
+        )}
+
+        {/* Step 2: Terms */}
+        {step === 2 && (
+          <div className="p-5 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Quantity (MT)</label>
+                <input className={inputCls} type="number" placeholder="e.g. 5000" value={terms.quantity} onChange={e => setT('quantity', e.target.value)} />
+              </div>
+              <div>
+                <label className={labelCls}>Incoterms</label>
+                <select className={inputCls} value={terms.incoterms} onChange={e => setT('incoterms', e.target.value)}>
+                  {['FOB', 'CIF', 'CFR', 'EXW', 'DAP', 'DDP', 'FAS', 'CPT'].map(t => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>Loading / Delivery Port</label>
+                <input className={inputCls} placeholder="e.g. Port of Durban, South Africa" value={terms.port} onChange={e => setT('port', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>Payment Terms</label>
+                <select className={inputCls} value={terms.payment} onChange={e => setT('payment', e.target.value)}>
+                  {['Irrevocable LC at Sight', 'SWIFT TT in Advance', 'LC 30 Days', 'LC 60 Days', 'LC 90 Days', 'SWIFT TT 30% Advance + 70% BL', 'Cash Against Documents (CAD)', 'Open Account (agreed terms)'].map(t => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Insurance</label>
+                <select className={inputCls} value={terms.insurance} onChange={e => setT('insurance', e.target.value)}>
+                  <option value="seller">Covered by Seller</option>
+                  <option value="buyer">Buyer Arranges</option>
+                  <option value="shared">Shared / ICC(A)</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Offer Validity</label>
+                <select className={inputCls} value={terms.validity} onChange={e => setT('validity', e.target.value)}>
+                  <option value="30">30 Days</option>
+                  <option value="60">60 Days</option>
+                  <option value="90">90 Days</option>
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>Additional Notes (optional)</label>
+                <textarea className={`${inputCls} resize-none`} rows={2} placeholder="Special conditions, grades, certifications required..." value={terms.notes} onChange={e => setT('notes', e.target.value)} />
+              </div>
+            </div>
+            <div className="flex gap-2 mt-2">
+              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">
+                ← Back
+              </button>
+              <button onClick={openDoc} className="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                <FileText size={15} /> Generate Document
+              </button>
+            </div>
+            <p className="text-center text-xs text-gray-600">Opens in a new tab — use your browser's Save as PDF</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── CATALOG DETAIL PANEL ─────────────────────────────────────────────────────
+
 const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [openSection, setOpenSection] = useState('specs');
+  const [showLOA, setShowLOA] = useState(false);
   if (!item) return null;
   const color = MINERAL_COLORS[item.mineral_type] || '#6B7280';
   const lp = livePrices?.[item.mineral_type];
@@ -429,11 +824,28 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
               <Plus size={16} /> List This Product
             </Link>
           </div>
+
+          {/* LOA Button */}
+          <button
+            onClick={() => setShowLOA(true)}
+            className="w-full flex items-center justify-center gap-2 border border-yellow-400/30 text-yellow-400 hover:bg-yellow-400/10 font-bold text-sm py-2.5 rounded-xl transition-colors">
+            <FileText size={15} /> Generate Letter of Availability (LOA)
+          </button>
+
           <p className="text-center text-xs text-gray-600">
             Prices are indicative market references. Final price set by seller. Source: {item.source}
           </p>
         </div>
       </div>
+
+      {/* LOA Modal */}
+      {showLOA && (
+        <LOAModal
+          item={item}
+          lp={lp}
+          onClose={() => setShowLOA(false)}
+        />
+      )}
     </div>
   );
 };
