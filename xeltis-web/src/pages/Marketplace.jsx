@@ -6,7 +6,7 @@ import {
   Filter, X, Loader2, Store, TrendingUp, Shield, AlertCircle,
   CheckCircle, Truck, FlaskConical, Wrench, Gem, BarChart3,
   ExternalLink, ChevronDown, ChevronUp, Globe, Award, FileText, Mail, Send,
-  FolderOpen, Microscope
+  FolderOpen, Microscope, DollarSign
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
 import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog, fetchLivePrices } from '../services/marketplace';
@@ -1267,6 +1267,242 @@ const ICPORequestModal = ({ item, lp, prefillRecipient, loaRef, onClose, onICPOS
   );
 };
 
+// ─── SCO MODAL — Soft Corporate Offer with Xeltis commission breakdown ────────
+const SCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onSCOSent }) => {
+  const [refNum] = useState(`XLT-SCO-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
+  const [supplierPrice, setSupplierPrice] = useState(lp?.price ? String(Math.round(lp.price)) : '');
+  const [commissionPct, setCommissionPct] = useState('5');
+  const [quantity, setQuantity] = useState('5,000 MT');
+  const [incoterms, setIncoterms] = useState('CIF Rotterdam');
+  const [validityDays, setValidityDays] = useState('5');
+  const [paymentTerms, setPaymentTerms] = useState('Irrevocable LC at Sight');
+  const [leadTime, setLeadTime] = useState('21–28 days from contract execution');
+  const [step, setStep] = useState(1);
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState(null);
+  const [blockHash, setBlockHash] = useState('');
+  const [calcResult, setCalcResult] = useState(null);
+  const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
+
+  const sp = parseFloat(supplierPrice) || 0;
+  const cp = parseFloat(commissionPct) || 0;
+  const commissionAmt = Math.round(sp * cp / 100 * 100) / 100;
+  const buyerPrice = Math.round((sp + commissionAmt) * 100) / 100;
+
+  const expiryDate = new Date(Date.now() + parseInt(validityDays || '5') * 86400000)
+    .toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const goToEmail = async () => {
+    setEmailSent(false); setEmailError(null); setEmailHtml(''); setStep(2);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/generate-sco`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          item, recipient,
+          supplier_price: sp, commission_pct: cp,
+          quantity, incoterms, validity_days: validityDays,
+          payment_terms: paymentTerms, lead_time: leadTime,
+          ref_num: refNum,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setEmailHtml(data.email_html);
+        setBlockHash(data.block_hash || '');
+        setCalcResult({ supplierPrice: data.supplier_price, commission: data.commission_per_unit, buyerPrice: data.buyer_price });
+      } else setEmailError(data.error || 'Could not generate SCO preview');
+    } catch { setEmailError('Network error — please try again'); }
+  };
+
+  const sendEmail = async () => {
+    setEmailSending(true); setEmailError(null);
+    try {
+      const subject = `Soft Corporate Offer — ${item.mineral_type} — Ref: ${refNum} | ${recipient.company}`;
+      const res = await fetch(`${API_BASE}/api/marketplace/send-loa-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveDeal(item.mineral_type, item.name, 'SCO', refNum, recipient, loaRef, subject, blockHash);
+        setEmailSent(true);
+        onSCOSent?.();
+      } else {
+        setEmailError(data.error || 'Send failed — please try again');
+      }
+    } catch { setEmailError('Network error — please try again'); }
+    finally { setEmailSending(false); }
+  };
+
+  const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-yellow-400/60 focus:bg-white/8 transition-colors';
+  const labelCls = 'text-xs text-gray-400 mb-1 block';
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-yellow-400/20 rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-yellow-400/20 bg-gradient-to-r from-yellow-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-yellow-400/20 border border-yellow-400/40 rounded-lg flex items-center justify-center">
+              <DollarSign size={15} className="text-yellow-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-yellow-300">Soft Corporate Offer — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{step === 1 ? 'Price + commission' : 'Review & Send'}
+                {loaRef && <span className="ml-2 text-yellow-400/60 font-mono">{loaRef}</span>}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        {/* Steps */}
+        <div className="flex items-center gap-1 px-5 pt-4">
+          {['Pricing & Terms', 'Send SCO'].map((label, i) => (
+            <React.Fragment key={i}>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step >= i + 1 ? 'bg-yellow-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+                <span className={`text-xs ${step === i + 1 ? 'text-yellow-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              </div>
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {step === 1 && (
+          <div className="p-5 space-y-3 overflow-y-auto flex-1">
+            {/* Recipient */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className={labelCls}>Recipient Name *</label><input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} /></div>
+              <div><label className={labelCls}>Job Title</label><input className={inputCls} placeholder="Broker / Director" value={recipient.title} onChange={e => setR('title', e.target.value)} /></div>
+              <div><label className={labelCls}>Company *</label><input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Email *</label><input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} /></div>
+            </div>
+
+            {/* Commission calculator — the key section */}
+            <div className="bg-yellow-400/5 border border-yellow-400/30 rounded-xl p-4 space-y-3">
+              <p className="text-xs text-yellow-400 font-bold uppercase tracking-wider mb-1">Commission Breakdown</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Supplier Base Price (USD/{item.unit || 'MT'}) *</label>
+                  <input className={inputCls} type="number" placeholder="e.g. 120" value={supplierPrice} onChange={e => setSupplierPrice(e.target.value)} />
+                </div>
+                <div>
+                  <label className={labelCls}>Xeltis Commission (%)</label>
+                  <input className={inputCls} type="number" step="0.5" min="1" max="30" placeholder="5" value={commissionPct} onChange={e => setCommissionPct(e.target.value)} />
+                </div>
+              </div>
+              {sp > 0 && (
+                <div className="rounded-lg overflow-hidden border border-yellow-400/20 text-xs">
+                  <div className="flex justify-between px-3 py-2 bg-white/3">
+                    <span className="text-gray-400">Supplier price (FOB source)</span>
+                    <span className="text-gray-200 font-mono">USD {sp.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between px-3 py-2 bg-white/2">
+                    <span className="text-gray-400">Xeltis commission ({cp}%)</span>
+                    <span className="text-blue-300 font-mono">+ USD {commissionAmt.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between px-3 py-2.5 bg-yellow-400/10 border-t border-yellow-400/20">
+                    <span className="text-yellow-400 font-bold">Buyer price ({item.unit || 'MT'})</span>
+                    <span className="text-yellow-300 font-black font-mono text-sm">USD {buyerPrice.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Deal terms */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className={labelCls}>Quantity</label><input className={inputCls} placeholder="e.g. 5,000 MT" value={quantity} onChange={e => setQuantity(e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Incoterms / Destination Port</label><input className={inputCls} placeholder="CIF Rotterdam" value={incoterms} onChange={e => setIncoterms(e.target.value)} /></div>
+              <div><label className={labelCls}>Validity (banking days)</label><input className={inputCls} placeholder="5" value={validityDays} onChange={e => setValidityDays(e.target.value)} /></div>
+              <div><label className={labelCls}>Payment Terms</label><input className={inputCls} placeholder="Irrevocable LC at Sight" value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Lead Time</label><input className={inputCls} placeholder="21–28 days from contract" value={leadTime} onChange={e => setLeadTime(e.target.value)} /></div>
+            </div>
+
+            <div className="bg-white/3 border border-white/8 rounded-xl p-3 space-y-1">
+              <p className="text-xs text-gray-500 font-semibold mb-1.5">SCO will include</p>
+              {[
+                ['Offer expires', expiryDate],
+                ['Inspection', 'SGS / Saybolt at origin'],
+                ['Commission', `${cp}% Xeltis service fee (disclosed)`],
+                ['Next step', 'Buyer issues ICPO → Xeltis sends FCO within 48h'],
+                ['Blockchain', 'SHA-256 verified stamp embedded'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-xs">
+                  <span className="text-gray-600">{k}</span>
+                  <span className="text-gray-400 text-right max-w-[60%]">{v}</span>
+                </div>
+              ))}
+            </div>
+
+            <button onClick={goToEmail}
+              disabled={!recipient.name || !recipient.email || !supplierPrice || sp <= 0}
+              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <DollarSign size={15} /> Generate SCO with Commission Breakdown →
+            </button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="p-5 flex-1 overflow-y-auto">
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">To</span><span className="text-white font-medium">{recipient.name} &lt;{recipient.email}&gt;</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">CC</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Subject</span><span className="text-gray-300">Soft Corporate Offer — {item.mineral_type} — Ref: {refNum}</span></div>
+              {calcResult && (
+                <div className="pt-1 border-t border-white/8 flex gap-4 flex-wrap">
+                  <span className="text-gray-500">Supplier: <span className="text-white">USD {calcResult.supplierPrice?.toFixed(2)}</span></span>
+                  <span className="text-gray-500">Commission: <span className="text-blue-300">+USD {calcResult.commission?.toFixed(2)}</span></span>
+                  <span className="text-gray-500">Buyer pays: <span className="text-yellow-400 font-bold">USD {calcResult.buyerPrice?.toFixed(2)}</span></span>
+                </div>
+              )}
+            </div>
+            <div className="border border-yellow-400/20 rounded-xl overflow-hidden mb-4 bg-black/40" style={{ height: 320 }}>
+              {emailHtml ? (
+                <iframe srcDoc={emailHtml} title="SCO Preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
+              ) : !emailError ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                  <Loader2 size={22} className="text-yellow-400 animate-spin" />
+                  <p className="text-xs text-gray-500">AI is writing your Soft Corporate Offer…</p>
+                </div>
+              ) : null}
+            </div>
+            {emailError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
+                <AlertCircle size={13} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{emailError}</p>
+              </div>
+            )}
+            {emailSent ? (
+              <div className="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2 mb-3">
+                <CheckCircle size={13} className="text-yellow-400 shrink-0" />
+                <p className="text-xs text-yellow-400">SCO sent to {recipient.name} · CC sapiens@xeltis.org</p>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <button onClick={() => setStep(1)} className="flex-1 border border-white/15 text-gray-400 hover:text-white text-sm py-2.5 rounded-xl transition-colors">← Back</button>
+                <button onClick={sendEmail} disabled={emailSending || !emailHtml}
+                  className="flex-2 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 text-black font-bold text-sm py-2.5 px-6 rounded-xl transition-colors flex items-center justify-center gap-2">
+                  {emailSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                  {emailSending ? 'Sending…' : 'Send SCO'}
+                </button>
+              </div>
+            )}
+            {emailSent && (
+              <button onClick={onClose} className="w-full mt-2 border border-white/15 text-gray-400 hover:text-white text-sm py-2.5 rounded-xl transition-colors">Close</button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 // ─── FCO MODAL ────────────────────────────────────────────────────────────────
 const FCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onFCOSent }) => {
   const [refNum] = useState(`XLT-FCO-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
@@ -1672,6 +1908,7 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [showSPC, setShowSPC] = useState(false);
   const [showICPO, setShowICPO] = useState(false);
   const [showFCO, setShowFCO] = useState(false);
+  const [showSCO, setShowSCO] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
   const [coaInitRecipient, setCoaInitRecipient] = useState(null);
@@ -1914,6 +2151,12 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
             </button>
           </div>
 
+          {/* SCO — Soft Corporate Offer with commission (primary next step for Mahir) */}
+          <button onClick={() => setShowSCO(true)}
+            className="w-full flex items-center justify-center gap-2 bg-yellow-400/10 border border-yellow-400/40 text-yellow-300 hover:bg-yellow-400/20 font-bold text-sm py-3 rounded-xl transition-colors">
+            <DollarSign size={16} /> Soft Offer + Commission (SCO) — Send to Broker
+          </button>
+
           {/* Trade document row 2: SPC / ICPO / FCO */}
           <div className="flex gap-2">
             <button onClick={() => setShowSPC(true)}
@@ -1955,6 +2198,10 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
       )}
       {showContacts && (
         <SupplierContactsModal item={item} onClose={() => setShowContacts(false)} />
+      )}
+      {showSCO && (
+        <SCOModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}
+          onClose={() => setShowSCO(false)} onSCOSent={() => { refreshDealCount(); setShowSCO(false); }} />
       )}
       {showSPC && (
         <SPCModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}

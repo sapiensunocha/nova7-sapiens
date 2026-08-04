@@ -2770,6 +2770,237 @@ def generate_fco():
     return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html, "block_hash": stamp["hash"], "block_number": stamp["block_number"]})
 
 
+@app.route("/api/marketplace/generate-sco", methods=["POST"])
+def generate_sco():
+    """
+    Generate Soft Corporate Offer (SCO) with explicit Xeltis commission breakdown.
+    Shows: Supplier Base Price + Xeltis Commission % = Total Buyer Price.
+    This goes to the broker/buyer BEFORE they send an ICPO.
+    """
+    data             = request.get_json(force=True)
+    item             = data.get("item", {})
+    recipient        = data.get("recipient", {})
+    supplier_price   = float(data.get("supplier_price") or 0)
+    commission_pct   = float(data.get("commission_pct") or 5)
+    quantity         = data.get("quantity", "Subject to ICPO")
+    incoterms        = data.get("incoterms", "CIF Rotterdam")
+    validity_days    = int(data.get("validity_days") or 5)
+    payment_terms    = data.get("payment_terms", "Irrevocable LC at Sight")
+    lead_time        = data.get("lead_time", "21–28 days from contract execution")
+    ref_num          = data.get("ref_num") or f"XLT-SCO-{datetime.now().year}-{random.randint(100000, 999999)}"
+    date_str         = datetime.now().strftime("%B %d, %Y")
+    expiry_date      = (datetime.now() + timedelta(days=validity_days)).strftime("%B %d, %Y")
+
+    mineral   = item.get("mineral_type", "Commodity")
+    unit      = item.get("unit", "MT")
+    r_name    = recipient.get("name", "Sir/Madam")
+    r_first   = r_name.split()[0] if r_name else "Sir/Madam"
+    r_company = recipient.get("company", "")
+    origin    = ", ".join(item.get("origin_regions") or []) or "Verified origin"
+
+    # Commission calculations
+    commission_per_unit = round(supplier_price * commission_pct / 100, 2)
+    buyer_price         = round(supplier_price + commission_per_unit, 2)
+
+    # Try to parse qty for total value
+    try:
+        qty_num = float(str(quantity).replace(",", "").split()[0])
+        total_value = f"USD {qty_num * buyer_price:,.2f}"
+    except Exception:
+        total_value = "As per contract"
+
+    price_fmt = lambda p: f"USD {p:,.2f} / {unit}" if p else "On application"
+
+    # Blockchain stamp
+    stamp       = _stamp_doc("SCO_ISSUED", ref_num, {
+        "mineral": mineral, "recipient": r_name, "company": r_company,
+        "supplier_price": supplier_price, "commission_pct": commission_pct,
+        "buyer_price": buyer_price, "quantity": quantity, "date": date_str,
+    })
+    bc_row_html = _blockchain_html(stamp, "SCO")
+
+    groq_prompt = (
+        f"Write a professional Soft Corporate Offer (SCO) cover letter (3 short paragraphs, no headers or bullets) "
+        f"from Xeltis International Ltd to {r_company or 'the buyer'} (attn: {r_first}) for {mineral}. "
+        f"Xeltis acts as an authorised trading intermediary. The buyer price is {price_fmt(buyer_price)} ({incoterms}), "
+        f"which includes a {commission_pct}% Xeltis service commission on top of the verified supplier base price. "
+        f"Paragraphs: (1) introduce this SCO as a non-binding preliminary offer prior to receiving the buyer's ICPO, "
+        f"(2) highlight that the price is fully transparent with commission disclosed, supply is confirmed from a verified "
+        f"producing partner, and SGS/Saybolt inspection applies at origin, "
+        f"(3) call to action — buyer should issue their ICPO to receive the binding FCO within 48h. "
+        f"Offer expires {expiry_date}. Professional commodity trade tone. No formatting tokens."
+    )
+    narrative = ""
+    try:
+        from groq import Groq as _Groq
+        groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
+        gc = _Groq(api_key=groq_key)
+        res = gc.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": groq_prompt}],
+            temperature=0.6, max_tokens=380,
+        )
+        narrative = res.choices[0].message.content.strip()
+    except Exception as exc:
+        logger.warning(f"Groq SCO narrative skipped: {exc}")
+        narrative = (
+            f"Xeltis International Ltd is pleased to present this Soft Corporate Offer (SCO) for {mineral} on behalf "
+            f"of our verified producing partner. This is a non-binding preliminary offer issued ahead of receipt of the "
+            f"buyer's Irrevocable Corporate Purchase Order (ICPO). All commercial terms stated herein are indicative and "
+            f"shall be formalised in the binding Full Corporate Offer (FCO) issued within 48 hours of ICPO receipt.\n\n"
+            f"In the interest of full transparency, the offer price of {price_fmt(buyer_price)} ({incoterms}) "
+            f"is structured as follows: the verified supplier base price (FOB origin) plus a {commission_pct}% Xeltis "
+            f"intermediary service commission, as detailed in the commission breakdown table below. "
+            f"Supply availability has been confirmed with our producing partner. All shipments are subject to "
+            f"independent quality and weight inspection by SGS or Saybolt at origin prior to vessel nomination.\n\n"
+            f"To proceed, please issue your Irrevocable Corporate Purchase Order (ICPO) addressed to Xeltis International Ltd, "
+            f"referencing this SCO number {ref_num}. Upon receipt of your ICPO, Xeltis shall issue the binding Full Corporate "
+            f"Offer (FCO) within 48 working hours. This soft offer expires on {expiry_date}. "
+            f"We look forward to a successful and transparent commercial relationship."
+        )
+
+    narrative_html = "".join(
+        f'<p style="font-size:13px;color:#e0c060;line-height:1.85;margin:0 0 14px">{p.strip()}</p>'
+        for p in narrative.split("\n\n") if p.strip()
+    )
+
+    # Commission breakdown table (the core value of this document)
+    commission_rows = [
+        ("Supplier Base Price (FOB origin)", price_fmt(supplier_price), "#e0e0e0", "normal"),
+        (f"Xeltis Service Commission ({commission_pct}%)", f"+ {price_fmt(commission_per_unit)}", "#a0c0ff", "normal"),
+        ("TOTAL OFFER PRICE (CIF Buyer)", price_fmt(buyer_price), "#F5C842", "bold"),
+    ]
+    commission_html = ""
+    for label, val, color, weight in commission_rows:
+        is_total = weight == "bold"
+        bg = "#1a1200" if is_total else "#111"
+        border = "#F5C842" if is_total else "#2a2a2a"
+        commission_html += (
+            f'<tr style="background:{bg};border-bottom:1px solid {border}">'
+            f'<td style="font-size:{"13" if is_total else "12"}px;color:#888;padding:{"12" if is_total else "10"}px 12px;width:55%;{"font-weight:bold" if is_total else ""}">{label}</td>'
+            f'<td style="font-size:{"15" if is_total else "13"}px;color:{color};font-weight:{"900" if is_total else "600"};padding:{"12" if is_total else "10"}px 12px;text-align:right">{val}</td>'
+            f'</tr>'
+        )
+
+    # Terms table
+    terms_rows = [
+        ("Commodity",       item.get("name", mineral)),
+        ("Quantity",        quantity),
+        ("Origin",          origin),
+        ("Incoterms / Port", incoterms),
+        ("Payment Terms",   payment_terms),
+        ("Inspection",      "SGS / Saybolt at origin — CoA, weight cert, SGS report"),
+        ("Lead Time",       lead_time),
+        ("Shipment",        "Bulk vessel Handysize/Supramax or ISO tank (where applicable)"),
+        ("Validity",        f"Offer expires: {expiry_date}"),
+    ]
+    terms_html = ""
+    for i, (k, v) in enumerate(terms_rows):
+        bg = "#1a1a1a" if i % 2 == 0 else "#111"
+        terms_html += (
+            f'<tr style="background:{bg}">'
+            f'<td style="font-size:11px;color:#888;padding:9px 12px 9px 0;border-bottom:1px solid #1e1e1e;width:38%">{k}</td>'
+            f'<td style="font-size:12px;color:#e0e0e0;font-weight:600;padding:9px 0 9px 12px;border-bottom:1px solid #1e1e1e">{v}</td>'
+            f'</tr>'
+        )
+
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#111;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#111;padding:24px 0;">
+<tr><td align="center">
+<table width="620" cellpadding="0" cellspacing="0" border="0" style="background:#0a0a0a;border-radius:8px;overflow:hidden;border:1px solid #2a2a2a;">
+  <!-- Header -->
+  <tr><td style="background:#0a0a0a;padding:28px 36px;border-bottom:1px solid #1a1a1a;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:40px;height:40px;text-align:center;line-height:40px;font-size:18px;font-weight:900;color:#000;vertical-align:middle;margin-right:10px">X</div>
+        <span style="font-size:20px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:3px;padding-left:50px">Mining Intelligence &middot; Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#1a1200;border:1.5px solid #F5C842;border-radius:4px;padding:5px 12px;font-size:8px;font-weight:bold;color:#F5C842;letter-spacing:2px;text-transform:uppercase">SOFT CORPORATE OFFER</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:#F5C842;height:3px;font-size:0;">&nbsp;</td></tr>
+
+  <!-- Document meta -->
+  <tr><td style="padding:24px 36px 0;background:#0a0a0a;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#141414;border:1px solid #2a2a2a;border-radius:6px;margin-bottom:20px;">
+    <tr><td style="padding:14px 20px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="font-size:11px;color:#666;padding:5px 12px 5px 0;width:38%">SCO Reference</td><td style="font-size:12px;color:#F5C842;font-weight:bold;padding:5px 0 5px 12px">{ref_num}</td></tr>
+        <tr><td style="font-size:11px;color:#666;padding:5px 12px 5px 0">Commodity</td><td style="font-size:12px;color:#e0e0e0;font-weight:bold;padding:5px 0 5px 12px">{item.get("name", mineral)}</td></tr>
+        <tr><td style="font-size:11px;color:#666;padding:5px 12px 5px 0">Issued To</td><td style="font-size:12px;color:#e0e0e0;font-weight:bold;padding:5px 0 5px 12px">{r_name}{(" &mdash; " + r_company) if r_company else ""}</td></tr>
+        <tr><td style="font-size:11px;color:#666;padding:5px 12px 5px 0">Date</td><td style="font-size:12px;color:#e0e0e0;padding:5px 0 5px 12px">{date_str}</td></tr>
+        <tr><td style="font-size:11px;color:#666;padding:5px 12px 5px 0">Expires</td><td style="font-size:12px;color:#ef4444;font-weight:bold;padding:5px 0 5px 12px">{expiry_date}</td></tr>
+        <tr><td style="font-size:11px;color:#666;padding:5px 12px 5px 0">Total Contract Value</td><td style="font-size:12px;color:#F5C842;font-weight:bold;padding:5px 0 5px 12px">{total_value}</td></tr>
+      </table>
+    </td></tr></table>
+  </td></tr>
+
+  <!-- Narrative -->
+  <tr><td style="padding:0 36px 20px;background:#0a0a0a;">
+    <p style="font-size:14px;color:#aaa;margin:0 0 12px">Dear {r_first},</p>
+    {narrative_html}
+  </td></tr>
+
+  <!-- Commission Breakdown (highlighted section) -->
+  <tr><td style="padding:0 36px 20px;background:#0a0a0a;">
+    <div style="font-size:10px;font-weight:bold;color:#F5C842;text-transform:uppercase;letter-spacing:2px;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #F5C842">Price &amp; Commission Breakdown</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#111;border:1.5px solid #2a2a2a;border-radius:6px;overflow:hidden;margin-bottom:8px;">
+      {commission_html}
+    </table>
+    <p style="font-size:10px;color:#555;margin:6px 0 0">Commission of {commission_pct}% is Xeltis International Ltd's service fee for sourcing, verification, document handling, and trade facilitation. This fee is earned only upon deal completion.</p>
+  </td></tr>
+
+  <!-- Commercial Terms -->
+  <tr><td style="padding:0 36px 24px;background:#0a0a0a;">
+    <div style="font-size:10px;font-weight:bold;color:#F5C842;text-transform:uppercase;letter-spacing:2px;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #F5C842">Commercial Terms</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#111;border:1px solid #2a2a2a;border-radius:6px;overflow:hidden;margin-bottom:20px;">
+      {terms_html}
+    </table>
+
+    <!-- Next step call-to-action -->
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0d1a0d;border:1.5px solid #22c55e;border-radius:8px;margin-bottom:20px;">
+    <tr><td style="padding:18px 22px">
+      <div style="font-size:10px;color:#16a34a;text-transform:uppercase;letter-spacing:2px;font-weight:bold;margin-bottom:6px">&#9654; Next Step — Buyer</div>
+      <div style="font-size:13px;color:#86efac;font-weight:bold;margin-bottom:4px">Issue your ICPO to receive the binding FCO within 48h</div>
+      <div style="font-size:11px;color:#555;line-height:1.6">Address your Irrevocable Corporate Purchase Order to:<br/>
+        <strong style="color:#888">Xeltis International Ltd</strong> &mdash; contact@xeltis.org<br/>
+        Reference: <strong style="color:#F5C842">{ref_num}</strong>
+      </div>
+    </td></tr></table>
+
+    <p style="font-size:10px;color:#444;line-height:1.7;margin:0">This Soft Corporate Offer is issued by Xeltis International Ltd in good faith on behalf of our verified producing partner and is subject to supplier confirmation and final contract execution. It is non-binding until countersigned by both parties as a Full Corporate Offer (FCO). This document is strictly confidential and intended solely for the named recipient. Ref: <strong style="color:#666">{ref_num}</strong>.</p>
+  </td></tr>
+
+  {bc_row_html}
+
+  <!-- Footer -->
+  <tr><td style="background:#050505;padding:18px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#333"> &middot; Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#444;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#222;font-size:10px;"> &middot; www.xeltis.org</span></td>
+      <td align="right"><span style="color:#333;font-size:10px;line-height:1.6">Ref: {ref_num}<br/>{date_str}<br/>STRICTLY CONFIDENTIAL</span></td>
+    </tr></table>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    return jsonify({
+        "ok": True,
+        "ref_num": ref_num,
+        "email_html": email_html,
+        "block_hash": stamp["hash"],
+        "block_number": stamp["block_number"],
+        "buyer_price": buyer_price,
+        "commission_per_unit": commission_per_unit,
+        "supplier_price": supplier_price,
+    })
+
+
 @app.route("/api/marketplace/stripe-webhook", methods=["POST"])
 def stripe_webhook():
     """Stripe webhook endpoint for async payment events."""
