@@ -599,7 +599,7 @@ PRODUCT_CATALOG = [
     {
         "id": "bauxite-ore",
         "category": "Minerals", "name": "Bauxite Ore", "mineral_type": "Bauxite", "unit": "tonnes", "typical_price": 55,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Bauxite_h%C3%A9rault.JPG/330px-Bauxite_h%C3%A9rault.JPG",
         "description": "Gibbsite bauxite, 45–50% Al₂O₃, <5% reactive SiO₂. Suitable for alumina refinery direct feed.",
         "origin_regions": ["Guinea", "Sierra Leone", "Ghana", "Mozambique", "Tanzania"],
         "specifications": {
@@ -697,7 +697,7 @@ PRODUCT_CATALOG = [
     {
         "id": "core-drill-rig",
         "category": "Equipment", "name": "Diamond Core Drill Rig (Rental)", "mineral_type": "Other", "unit": "day", "typical_price": 2400,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/en/thumb/c/c3/Layne_Rig57.jpg/330px-Layne_Rig57.jpg",
         "description": "Mobile diamond core drill rig, 300m depth capacity. HQ/NQ/PQ core sizes. Day rate includes driller + 2 helpers.",
         "origin_regions": ["South Africa", "Ghana", "DRC", "Tanzania"],
         "specifications": {
@@ -760,7 +760,7 @@ PRODUCT_CATALOG = [
     {
         "id": "ball-mill",
         "category": "Equipment", "name": "Ball Mill (Used, 50 tpd)", "mineral_type": "Other", "unit": "unit", "typical_price": 42000,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Marcy_Ball_Mill_-_Shenandoah-Dives_Mill%2C_135_County_Road_2%2C_Silverton%2C_San_Juan_County%2C_CO_HAER_CO-91_%28sheet_21_of_27%29_%28cropped%29.png/330px-Marcy_Ball_Mill_-_Shenandoah-Dives_Mill%2C_135_County_Road_2%2C_Silverton%2C_San_Juan_County%2C_CO_HAER_CO-91_%28sheet_21_of_27%29_%28cropped%29.png",
         "description": "2.4m × 3.0m ball mill, overhauled 2024. 50 tpd grinding capacity. Girth gear NDT-inspected. FAT available.",
         "origin_regions": ["South Africa", "Ghana", "Australia"],
         "specifications": {
@@ -790,7 +790,7 @@ PRODUCT_CATALOG = [
     {
         "id": "magnetic-separator",
         "category": "Equipment", "name": "Magnetic Separator (Wet LIMS)", "mineral_type": "Iron", "unit": "unit", "typical_price": 28000,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Magnetite-118736.jpg/330px-Magnetite-118736.jpg",
         "description": "Wet drum low-intensity magnetic separator for magnetite recovery. 100 tph capacity. Eriez-equivalent specification.",
         "origin_regions": ["China", "Sweden", "South Africa"],
         "specifications": {
@@ -821,7 +821,7 @@ PRODUCT_CATALOG = [
     {
         "id": "drone-survey",
         "category": "Equipment", "name": "Drone Survey Package (LiDAR + Multispectral)", "mineral_type": "Other", "unit": "km²", "typical_price": 850,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/MQ-9_Reaper_UAV_%28cropped%29.jpg/330px-MQ-9_Reaper_UAV_%28cropped%29.jpg",
         "description": "Full drone survey service: LiDAR DEM + 5-band multispectral. Deliverables: DSM, DTM, orthomosaic, GeoTIFF, shapefile.",
         "origin_regions": ["Ghana", "South Africa", "Kenya", "Rwanda"],
         "specifications": {
@@ -853,7 +853,7 @@ PRODUCT_CATALOG = [
     {
         "id": "sodium-cyanide",
         "category": "Chemicals", "name": "Sodium Cyanide (NaCN) Briquettes", "mineral_type": "Gold", "unit": "tonnes", "typical_price": 2800,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Gold_heap_leaching.jpeg/330px-Gold_heap_leaching.jpeg",
         "description": "98% purity NaCN, ICMC-certified. UN1689 Class 6.1. ADR transport documentation included. Min order 5t.",
         "origin_regions": ["South Africa", "Germany", "Australia", "China"],
         "specifications": {
@@ -883,7 +883,7 @@ PRODUCT_CATALOG = [
     {
         "id": "quicklime",
         "category": "Chemicals", "name": "Quicklime (CaO) for CIL/CIP", "mineral_type": "Gold", "unit": "tonnes", "typical_price": 180,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Limestone_quarry.jpg/330px-Limestone_quarry.jpg",
         "description": "High-calcium quicklime, 92% CaO. pH regulation for cyanide leach circuits. ISO 9001 certified supplier.",
         "origin_regions": ["South Africa", "Zimbabwe", "Zambia", "Kenya", "Nigeria"],
         "specifications": {
@@ -976,7 +976,7 @@ PRODUCT_CATALOG = [
     {
         "id": "sulfuric-acid",
         "category": "Chemicals", "name": "Sulfuric Acid (H₂SO₄, 96–98%)", "mineral_type": "Copper", "unit": "tonnes", "typical_price": 240,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Paolo_Monti_-_Servizio_fotografico_%28Legnano%2C_1958%29_-_BEIC_6361475.jpg/330px-Paolo_Monti_-_Servizio_fotografico_%28Legnano%2C_1958%29_-_BEIC_6361475.jpg",
         "description": "96–98% technical-grade H₂SO₄ for SX-EW copper leaching, phosphate fertilizer, acid mine drainage. UN1830. Min 5t IBC.",
         "origin_regions": ["South Africa", "Zambia", "Namibia", "Morocco", "Germany"],
         "specifications": {
@@ -1007,7 +1007,7 @@ PRODUCT_CATALOG = [
     {
         "id": "fire-assay",
         "category": "Lab Services", "name": "Gold Fire Assay (per sample)", "mineral_type": "Gold", "unit": "sample", "typical_price": 28,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Tombstone_courthouse_assay_lab.jpg/330px-Tombstone_courthouse_assay_lab.jpg",
         "description": "Fire assay by gravimetric finish. LOD ±0.01 g/t. Sample prep included. 5-day standard TAT. ISO/IEC 17025 accredited.",
         "origin_regions": ["South Africa", "Ghana", "Tanzania", "Kenya", "Australia"],
         "specifications": {
@@ -1038,7 +1038,7 @@ PRODUCT_CATALOG = [
     {
         "id": "icp-ms-package",
         "category": "Lab Services", "name": "ICP-MS Multi-Element Package (48 elements)", "mineral_type": "Other", "unit": "sample", "typical_price": 55,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/PerkinElmerICP-768x576.jpg/330px-PerkinElmerICP-768x576.jpg",
         "description": "48-element ICP-MS scan, 4-acid digest. Covers Li, Co, Ni, Cu, Zn, As, REE suite, Pb, Bi, U + more. ISO/IEC 17025.",
         "origin_regions": ["South Africa", "Ghana", "Australia", "Canada"],
         "specifications": {
@@ -1067,7 +1067,7 @@ PRODUCT_CATALOG = [
     {
         "id": "xrd-analysis",
         "category": "Lab Services", "name": "XRD Mineralogy Analysis", "mineral_type": "Other", "unit": "sample", "typical_price": 120,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Freezed_XRD.jpg/330px-Freezed_XRD.jpg",
         "description": "Quantitative XRD by Rietveld refinement. Phase ID + wt% for 10+ minerals. 7-day turnaround. ISO/IEC 17025.",
         "origin_regions": ["South Africa", "Australia", "Canada"],
         "specifications": {
@@ -1098,7 +1098,7 @@ PRODUCT_CATALOG = [
     {
         "id": "metallurgical-testwork",
         "category": "Lab Services", "name": "Metallurgical Testwork (Gravity + CIL Bottle Roll)", "mineral_type": "Gold", "unit": "batch", "typical_price": 4500,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Processing_gold.jpg/330px-Processing_gold.jpg",
         "description": "Knelson gravity GRG test + 48h CIL bottle roll on composite sample. Full recovery curve, residue assays, mass balance report.",
         "origin_regions": ["South Africa", "Australia", "Ghana", "Canada"],
         "specifications": {
@@ -1129,7 +1129,7 @@ PRODUCT_CATALOG = [
     {
         "id": "road-minerals-logistics",
         "category": "Transport", "name": "Minerals Logistics (Road, Africa)", "mineral_type": "Other", "unit": "tonne", "typical_price": 85,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Liebherr_t282_1.jpg/330px-Liebherr_t282_1.jpg",
         "description": "Bonded road transport for minerals — DRC–Mombasa / DRC–Durban corridors. Customs brokerage, GPS tracking, Skyhol delivery network integrated.",
         "origin_regions": ["DRC", "Zambia", "Zimbabwe", "Tanzania", "Rwanda"],
         "specifications": {
@@ -1160,7 +1160,7 @@ PRODUCT_CATALOG = [
     {
         "id": "bulk-ore-charter",
         "category": "Transport", "name": "Bulk Ore Charter (Handymax vessel)", "mineral_type": "Other", "unit": "tonne", "typical_price": 22,
-        "image_url": None,
+        "image_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Sabrina_I_cropped.jpg/330px-Sabrina_I_cropped.jpg",
         "description": "Spot bulk carrier charter, 20,000–60,000 DWT Handymax/Supramax. West Africa–Asia or Europe routes. B/L included.",
         "origin_regions": ["Guinea", "Sierra Leone", "Ghana", "South Africa", "Mozambique"],
         "specifications": {

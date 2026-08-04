@@ -543,9 +543,12 @@ export default function Marketplace() {
   const [filters, setFilters] = useState({ selectedMinerals: [], priceMin: '', priceMax: '', unit: '', location: '', verifiedOnly: false });
 
   const [activeTab, setActiveTab] = useState('listings');
-  const [catalog, setCatalog] = useState([]);
+  const [catalog, setCatalog] = useState(() => {
+    // Catalog is static — load synchronously, no spinner needed
+    const d = fetchCatalog(null);
+    return d instanceof Promise ? [] : (d.catalog || []);
+  });
   const [catalogCategory, setCatalogCategory] = useState('All');
-  const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [livePrices, setLivePrices] = useState({});
   const [pricesLoading, setPricesLoading] = useState(false);
@@ -553,13 +556,10 @@ export default function Marketplace() {
 
   const PER_PAGE = 12;
 
-  // Always load catalog (used in both tabs)
+  // Catalog is synchronous — filter client-side when category changes
   useEffect(() => {
-    setCatalogLoading(true);
     fetchCatalog(catalogCategory === 'All' ? null : catalogCategory)
-      .then(d => setCatalog(d.catalog || []))
-      .catch(() => setCatalog([]))
-      .finally(() => setCatalogLoading(false));
+      .then(d => setCatalog(d.catalog || []));
   }, [catalogCategory]);
 
   // Load live prices asynchronously — does not block catalog display
@@ -727,17 +727,11 @@ export default function Marketplace() {
                       </button>
                     </div>
                   </div>
-                  {catalogLoading ? (
-                    <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
-                      {Array.from({length: 6}).map((_,i) => <SkeletonCard key={i} />)}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
-                      {filteredCatalog.map((item, i) => (
-                        <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />
-                      ))}
-                    </div>
-                  )}
+                  <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+                    {filteredCatalog.map((item, i) => (
+                      <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -834,15 +828,9 @@ export default function Marketplace() {
                   ))}
                 </div>
               </div>
-              {catalogLoading ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {Array.from({length: 6}).map((_,i) => <SkeletonCard key={i}/>)}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {filteredCatalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />)}
-                </div>
-              )}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {filteredCatalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />)}
+              </div>
               <p className="text-center text-xs text-gray-600 mt-8">
                 Standard catalog prices are indicative market references. Final price set by seller.
               </p>

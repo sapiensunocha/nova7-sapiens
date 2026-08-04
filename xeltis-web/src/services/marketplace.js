@@ -269,13 +269,16 @@ export async function fetchSkyholTracking(orderId) {
 }
 
 // ── Product catalog ───────────────────────────────────────────────────────────
+// Catalog is embedded in the bundle — zero API call, renders instantly.
+// Live prices still fetch from the backend in the background.
 
-export async function fetchCatalog(category = null) {
-  const url = category
-    ? `${API_BASE}/api/marketplace/catalog?category=${encodeURIComponent(category)}&live=false`
-    : `${API_BASE}/api/marketplace/catalog?live=false`;
-  const res = await fetch(url);
-  return res.json();
+import { CATALOG_DATA } from './catalog_data.js';
+
+export function fetchCatalog(category = null) {
+  const data = (!category || category === 'All')
+    ? CATALOG_DATA
+    : CATALOG_DATA.filter(p => p.category === category);
+  return Promise.resolve({ catalog: data });
 }
 
 export async function fetchLivePrices() {
