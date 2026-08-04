@@ -2328,6 +2328,416 @@ def supplier_contacts():
     return jsonify({"ok": True, "mineral": mineral, "suppliers": contacts, "count": len(contacts)})
 
 
+@app.route("/api/marketplace/generate-spc", methods=["POST"])
+def generate_spc():
+    """Generate Supplier Confirmation Letter (SPC) email HTML using Groq."""
+    data            = request.get_json(force=True)
+    item            = data.get("item", {})
+    recipient       = data.get("recipient", {})
+    confirmed_price = data.get("confirmed_price", "Price on Application")
+    available_qty   = data.get("available_qty", "Subject to confirmation")
+    loading_port    = data.get("loading_port", "As agreed")
+    lead_time       = data.get("lead_time", "21–28 days from contract")
+    ref_num         = data.get("ref_num") or f"XLT-SPC-{datetime.now().year}-{random.randint(100000, 999999)}"
+    date_str        = datetime.now().strftime("%B %d, %Y")
+
+    mineral   = item.get("mineral_type", "Commodity")
+    r_name    = recipient.get("name", "Sir/Madam")
+    r_first   = r_name.split()[0] if r_name else "Sir/Madam"
+    r_company = recipient.get("company", "")
+    origin    = ", ".join(item.get("origin_regions") or []) or "verified origin"
+
+    # Blockchain stamp
+    stamp       = _stamp_doc("SPC_ISSUED", ref_num, {"mineral": mineral, "recipient": r_name, "company": r_company, "confirmed_price": confirmed_price, "date": date_str})
+    bc_row_html = _blockchain_html(stamp, "SPC")
+
+    groq_prompt = (
+        f"Write a professional Supplier Confirmation Letter (3 concise paragraphs, no headers or bullets) "
+        f"from Xeltis International Ltd to {r_company} (attn: {r_first}). "
+        f"Confirm that Xeltis has conducted due diligence and confirmed with a verified {mineral} producer "
+        f"based in {origin} that the product is available at the specified commercial terms: "
+        f"price {confirmed_price}, quantity {available_qty}, loading port {loading_port}, lead time {lead_time}. "
+        f"Paragraphs: (1) purpose of letter and that supply has been verified with a certified producer, "
+        f"(2) confirmed commercial terms and next steps, "
+        f"(3) professional close inviting ICPO submission. Professional commodity trade tone. No formatting tokens."
+    )
+    narrative = ""
+    try:
+        from groq import Groq as _Groq
+        groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
+        gc = _Groq(api_key=groq_key)
+        res = gc.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": groq_prompt}],
+            temperature=0.6, max_tokens=400,
+        )
+        narrative = res.choices[0].message.content.strip()
+    except Exception as exc:
+        logger.warning(f"Groq SPC narrative skipped: {exc}")
+        narrative = (
+            f"Following our due diligence process and direct engagement with our certified supply network, "
+            f"Xeltis International Ltd is pleased to confirm that {mineral} is available for supply to {r_company} "
+            f"on the terms outlined herein. Our verification process included direct contact with the producing facility "
+            f"and confirmation of stock availability at the origin.\n\n"
+            f"The confirmed commercial terms are as follows: price at {confirmed_price}, available quantity of {available_qty}, "
+            f"loading port at {loading_port}, with an estimated lead time of {lead_time}. All material is subject to "
+            f"independent inspection at origin by SGS or Bureau Veritas prior to shipment, with full chain-of-custody "
+            f"documentation provided at each stage of the transaction.\n\n"
+            f"We now invite {r_first} to submit your buyer's Irrevocable Corporate Purchase Order (ICPO) "
+            f"to allow us to proceed to the issuance of our Full Corporate Offer (FCO). "
+            f"Our team remains available at your convenience to address any further clarifications."
+        )
+
+    narrative_html = "".join(
+        f'<p style="font-size:13px;color:#333;line-height:1.85;margin:0 0 14px">{p.strip()}</p>'
+        for p in narrative.split("\n\n") if p.strip()
+    )
+
+    confirmed_rows = [
+        ("Confirmed Price",    confirmed_price),
+        ("Available Quantity", available_qty),
+        ("Loading Port",       loading_port),
+        ("Lead Time",          lead_time),
+        ("Origin",             origin),
+        ("Inspection",         "SGS / Bureau Veritas at origin"),
+        ("Next Step",          "Awaiting your buyer's ICPO to proceed to FCO issuance"),
+    ]
+    confirmed_rows_html = "".join(
+        f'<tr style="background:{"#fffbe6" if i%2==0 else "#fff"}">'
+        f'<td style="font-size:12px;color:#7a5c00;padding:9px 12px 9px 0;border-bottom:1px solid #f0e8c0;width:36%">{k}</td>'
+        f'<td style="font-size:12px;color:#222;font-weight:bold;padding:9px 0 9px 12px;border-bottom:1px solid #f0e8c0">{v}</td></tr>'
+        for i, (k, v) in enumerate(confirmed_rows)
+    )
+
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border-radius:8px;overflow:hidden;">
+  <tr><td style="background:#111;padding:28px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:40px;height:40px;text-align:center;line-height:40px;font-size:18px;font-weight:900;color:#000;vertical-align:middle;margin-right:10px">X</div>
+        <span style="font-size:20px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:3px;padding-left:50px">Mining Intelligence &middot; Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#B8960C;border-radius:4px;padding:4px 10px;font-size:8px;font-weight:bold;color:#fff;letter-spacing:2px;text-transform:uppercase">SUPPLIER CONFIRMATION</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:#B8960C;height:3px;font-size:0;">&nbsp;</td></tr>
+  <tr><td style="padding:32px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border:1px solid #eee;border-radius:6px;margin-bottom:24px;">
+    <tr><td style="padding:16px 20px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0;width:36%">SPC Reference</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{ref_num}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Product</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{item.get("name", mineral)}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Issued To</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{r_name}{(" &mdash; " + r_company) if r_company else ""}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Date of Issue</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{date_str}</td></tr>
+      </table>
+    </td></tr></table>
+    <p style="font-size:14px;color:#333;margin:0 0 6px">Dear {r_first},</p>
+    {narrative_html}
+    <div style="font-size:10px;font-weight:bold;color:#B8960C;text-transform:uppercase;letter-spacing:2px;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid #B8960C">Confirmed Terms</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:24px;background:#fffdf5;border:1px solid #e8d890;border-radius:6px;">
+      {confirmed_rows_html}
+    </table>
+    <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0">This Supplier Confirmation Letter is issued by Xeltis International Ltd following direct verification with the producing facility. All terms remain subject to formal contract execution. This document is confidential and intended solely for the named recipient. Ref: <strong>{ref_num}</strong>.</p>
+  </td></tr>
+  {bc_row_html}
+  <tr><td style="background:#0d0d0d;padding:18px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#444"> &middot; Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#333;font-size:10px;"> &middot; www.xeltis.org</span></td>
+      <td align="right"><span style="color:#333;font-size:10px;line-height:1.6">Ref: {ref_num}<br/>{date_str}<br/>CONFIDENTIAL</span></td>
+    </tr></table>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html, "block_hash": stamp["hash"], "block_number": stamp["block_number"]})
+
+
+@app.route("/api/marketplace/generate-icpo-request", methods=["POST"])
+def generate_icpo_request():
+    """Generate ICPO Request email HTML using Groq."""
+    data      = request.get_json(force=True)
+    item      = data.get("item", {})
+    recipient = data.get("recipient", {})
+    deadline  = data.get("deadline", "48 hours")
+    ref_num   = data.get("ref_num") or f"XLT-ICPO-REQ-{datetime.now().year}-{random.randint(100000, 999999)}"
+    date_str  = datetime.now().strftime("%B %d, %Y")
+
+    mineral   = item.get("mineral_type", "Commodity")
+    r_name    = recipient.get("name", "Sir/Madam")
+    r_first   = r_name.split()[0] if r_name else "Sir/Madam"
+    r_company = recipient.get("company", "")
+
+    # Blockchain stamp
+    stamp       = _stamp_doc("ICPO_REQUEST_ISSUED", ref_num, {"mineral": mineral, "recipient": r_name, "company": r_company, "deadline": deadline, "date": date_str})
+    bc_row_html = _blockchain_html(stamp, "ICPO")
+
+    groq_prompt = (
+        f"Write a professional ICPO Request letter (3 concise paragraphs, no headers or bullets) "
+        f"from Xeltis International Ltd to {r_company} (attn: {r_first}). "
+        f"Request the buyer's Irrevocable Corporate Purchase Order (ICPO) to proceed to FCO stage for {mineral}. "
+        f"Tone: firm but professional. Paragraphs: (1) explain purpose and that supply has been confirmed, "
+        f"(2) explain why ICPO is required in international commodity trading (FCO issuance, bank verification, SPA), "
+        f"(3) firm call to action — submit ICPO within {deadline} to proceed. No formatting tokens."
+    )
+    narrative = ""
+    try:
+        from groq import Groq as _Groq
+        groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
+        gc = _Groq(api_key=groq_key)
+        res = gc.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": groq_prompt}],
+            temperature=0.6, max_tokens=400,
+        )
+        narrative = res.choices[0].message.content.strip()
+    except Exception as exc:
+        logger.warning(f"Groq ICPO narrative skipped: {exc}")
+        narrative = (
+            f"Further to our Supplier Confirmation Letter and the confirmed availability of {mineral} through our "
+            f"verified supply network, Xeltis International Ltd hereby formally requests the submission of your buyer's "
+            f"Irrevocable Corporate Purchase Order (ICPO) in order to proceed to the next stage of this transaction.\n\n"
+            f"In accordance with standard international commodity trading procedures, the ICPO is a prerequisite for "
+            f"the issuance of our Full Corporate Offer (FCO). The FCO constitutes a binding commercial offer and forms "
+            f"the basis upon which both parties may execute a formal Sales and Purchase Agreement. Without a duly "
+            f"executed ICPO bearing authorised signatory, we are unable to issue the FCO or engage our banking instruments.\n\n"
+            f"We respectfully request that {r_first} arrange for your buyer to submit the required ICPO within "
+            f"{deadline} of receipt of this communication. Failure to do so may result in the reallocation of the "
+            f"confirmed supply. Please do not hesitate to contact us should you require a template or further guidance."
+        )
+
+    narrative_html = "".join(
+        f'<p style="font-size:13px;color:#333;line-height:1.85;margin:0 0 14px">{p.strip()}</p>'
+        for p in narrative.split("\n\n") if p.strip()
+    )
+
+    icpo_rows = [
+        ("Buyer Company",         "Full legal name + registration number"),
+        ("Authorized Signatory",  "Name + title + wet signature"),
+        ("Quantity Required",     "MT/month + total contract quantity"),
+        ("Destination Port",      "CIF / CFR — full port name"),
+        ("Target Price Range",    "USD per MT (indicative)"),
+        ("Intended Use",          "End use / sector"),
+        ("Payment Instrument",    "LC / SBLC — issuing bank name"),
+        ("Bank Coordinates",      "Bank name + address + SWIFT"),
+    ]
+    icpo_rows_html = "".join(
+        f'<tr style="background:{"#eff6ff" if i%2==0 else "#fff"}">'
+        f'<td style="font-size:12px;color:#1e40af;padding:9px 12px 9px 0;border-bottom:1px solid #dbeafe;width:42%">{k}</td>'
+        f'<td style="font-size:12px;color:#444;padding:9px 0 9px 12px;border-bottom:1px solid #dbeafe">{v}</td></tr>'
+        for i, (k, v) in enumerate(icpo_rows)
+    )
+
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border-radius:8px;overflow:hidden;">
+  <tr><td style="background:#111;padding:28px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:40px;height:40px;text-align:center;line-height:40px;font-size:18px;font-weight:900;color:#000;vertical-align:middle;margin-right:10px">X</div>
+        <span style="font-size:20px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:3px;padding-left:50px">Mining Intelligence &middot; Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#3B82F6;border-radius:4px;padding:4px 10px;font-size:8px;font-weight:bold;color:#fff;letter-spacing:2px;text-transform:uppercase">ICPO REQUEST</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:#3B82F6;height:3px;font-size:0;">&nbsp;</td></tr>
+  <tr><td style="padding:32px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border:1px solid #eee;border-radius:6px;margin-bottom:24px;">
+    <tr><td style="padding:16px 20px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0;width:36%">ICPO Request Ref</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{ref_num}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Commodity</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{item.get("name", mineral)}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Requested From</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{r_name}{(" &mdash; " + r_company) if r_company else ""}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Date of Issue</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{date_str}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Deadline</td><td style="font-size:12px;color:#1d4ed8;font-weight:bold;padding:6px 0 6px 12px">Within {deadline} of receipt</td></tr>
+      </table>
+    </td></tr></table>
+    <p style="font-size:14px;color:#333;margin:0 0 6px">Dear {r_first},</p>
+    {narrative_html}
+    <div style="font-size:10px;font-weight:bold;color:#3B82F6;text-transform:uppercase;letter-spacing:2px;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid #3B82F6">Required ICPO Contents</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:24px;background:#f8faff;border:1px solid #bfdbfe;border-radius:6px;">
+      {icpo_rows_html}
+    </table>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1e3a5f;border-radius:8px;margin-bottom:24px;">
+    <tr><td style="padding:20px 24px;text-align:center;">
+      <div style="font-size:12px;color:#93c5fd;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px">Action Required</div>
+      <div style="font-size:14px;color:#fff;font-weight:bold;">Please submit your buyer's ICPO within <span style="color:#F5C842">{deadline}</span> to proceed.</div>
+      <div style="font-size:11px;color:#60a5fa;margin-top:8px">Reply to this email with the signed ICPO attached</div>
+    </td></tr></table>
+    <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0">This ICPO Request is issued by Xeltis International Ltd as part of the standard international commodity trading procedure. The ICPO must be issued on official company letterhead, signed by an authorised representative, and submitted within the stated deadline. This document is confidential. Ref: <strong>{ref_num}</strong>.</p>
+  </td></tr>
+  {bc_row_html}
+  <tr><td style="background:#0d0d0d;padding:18px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#444"> &middot; Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#333;font-size:10px;"> &middot; www.xeltis.org</span></td>
+      <td align="right"><span style="color:#333;font-size:10px;line-height:1.6">Ref: {ref_num}<br/>{date_str}<br/>CONFIDENTIAL</span></td>
+    </tr></table>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html, "block_hash": stamp["hash"], "block_number": stamp["block_number"]})
+
+
+@app.route("/api/marketplace/generate-fco", methods=["POST"])
+def generate_fco():
+    """Generate Full Corporate Offer (FCO) email HTML using Groq."""
+    data            = request.get_json(force=True)
+    item            = data.get("item", {})
+    recipient       = data.get("recipient", {})
+    unit_price      = data.get("unit_price", "Price on Application")
+    total_quantity  = data.get("total_quantity", "Subject to ICPO")
+    destination_port = data.get("destination_port", "CIF — As agreed")
+    validity_days   = int(data.get("validity_days") or 7)
+    payment_terms   = data.get("payment_terms", "Irrevocable LC at Sight")
+    ref_num         = data.get("ref_num") or f"XLT-FCO-{datetime.now().year}-{random.randint(100000, 999999)}"
+    date_str        = datetime.now().strftime("%B %d, %Y")
+    expiry_date     = (datetime.now() + timedelta(days=validity_days)).strftime("%B %d, %Y")
+
+    mineral   = item.get("mineral_type", "Commodity")
+    r_name    = recipient.get("name", "Sir/Madam")
+    r_first   = r_name.split()[0] if r_name else "Sir/Madam"
+    r_company = recipient.get("company", "")
+    origin    = ", ".join(item.get("origin_regions") or []) or "verified origin"
+
+    # Blockchain stamp
+    stamp       = _stamp_doc("FCO_ISSUED", ref_num, {"mineral": mineral, "recipient": r_name, "company": r_company, "unit_price": unit_price, "total_quantity": total_quantity, "date": date_str})
+    bc_row_html = _blockchain_html(stamp, "FCO")
+
+    groq_prompt = (
+        f"Write a professional Full Corporate Offer (FCO) cover letter (3 concise paragraphs, no headers or bullets) "
+        f"from Xeltis International Ltd to {r_company} (attn: {r_first}) for {mineral}. "
+        f"This is a firm, binding offer valid until {expiry_date}. "
+        f"Unit price: {unit_price}. Total quantity: {total_quantity}. Terms: {destination_port}, {payment_terms}. "
+        f"Paragraphs: (1) state this is a firm binding FCO issued following receipt of ICPO, "
+        f"(2) summarise key commercial terms and inspection (SGS/Saybolt at origin), "
+        f"(3) urgency — offer expires {expiry_date}, instruct to countersign and return to proceed to SPA. "
+        f"Professional commodity trade tone. No formatting tokens."
+    )
+    narrative = ""
+    try:
+        from groq import Groq as _Groq
+        groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
+        gc = _Groq(api_key=groq_key)
+        res = gc.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": groq_prompt}],
+            temperature=0.6, max_tokens=400,
+        )
+        narrative = res.choices[0].message.content.strip()
+    except Exception as exc:
+        logger.warning(f"Groq FCO narrative skipped: {exc}")
+        narrative = (
+            f"Following receipt of your buyer's Irrevocable Corporate Purchase Order, Xeltis International Ltd "
+            f"hereby issues this Full Corporate Offer (FCO) for {mineral} on behalf of our verified producing partner. "
+            f"This FCO constitutes a firm and binding commercial offer, issued in good faith and subject to the terms and "
+            f"conditions set forth herein. All representations made are duly authorised by Xeltis International Ltd.\n\n"
+            f"The commercial terms are as follows: unit price at {unit_price} for a total quantity of {total_quantity}, "
+            f"delivered on {destination_port} terms, with payment by {payment_terms}. "
+            f"All shipments are subject to independent inspection by SGS or Saybolt at origin, with full quality "
+            f"certificates, weight certificates, and phytosanitary documentation provided prior to vessel nomination.\n\n"
+            f"This FCO expires on {expiry_date}. To proceed, please countersign this offer and return it to "
+            f"Xeltis International Ltd, after which we shall issue the draft Sales and Purchase Agreement "
+            f"for your legal review and execution. Time is of the essence — please act promptly to secure these terms."
+        )
+
+    narrative_html = "".join(
+        f'<p style="font-size:13px;color:#e0c060;line-height:1.85;margin:0 0 14px">{p.strip()}</p>'
+        for p in narrative.split("\n\n") if p.strip()
+    )
+
+    fco_rows = [
+        ("Product",         item.get("name", mineral)),
+        ("Unit Price",      unit_price),
+        ("Total Quantity",  total_quantity),
+        ("Incoterms / Port", destination_port),
+        ("Payment",         payment_terms),
+        ("Inspection",      "SGS / Saybolt at origin"),
+        ("Validity",        f"Expires {expiry_date}"),
+        ("Authorization",   "Duly authorised representative of Xeltis International Ltd"),
+    ]
+    fco_rows_html = ""
+    for i, (k, v) in enumerate(fco_rows):
+        bg = "#1a1a1a" if i % 2 == 0 else "#111"
+        price_style = ' style="font-size:16px;color:#F5C842;font-weight:900"' if k == "Unit Price" else ' style="font-size:12px;color:#e0e0e0;font-weight:bold"'
+        fco_rows_html += (
+            f'<tr style="background:{bg}">'
+            f'<td style="font-size:12px;color:#888;padding:10px 12px 10px 0;border-bottom:1px solid #2a2a2a;width:36%">{k}</td>'
+            f'<td{price_style};padding:10px 0 10px 12px;border-bottom:1px solid #2a2a2a">{v}</td></tr>'
+        )
+
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#111;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#111;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#0a0a0a;border-radius:8px;overflow:hidden;border:1px solid #2a2a2a;">
+  <tr><td style="background:#0a0a0a;padding:28px 36px;border-bottom:1px solid #1a1a1a;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:40px;height:40px;text-align:center;line-height:40px;font-size:18px;font-weight:900;color:#000;vertical-align:middle;margin-right:10px">X</div>
+        <span style="font-size:20px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:3px;padding-left:50px">Mining Intelligence &middot; Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#F5C842;border-radius:4px;padding:4px 10px;font-size:8px;font-weight:bold;color:#000;letter-spacing:2px;text-transform:uppercase">FULL CORPORATE OFFER</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:#F5C842;height:3px;font-size:0;">&nbsp;</td></tr>
+  <tr><td style="padding:32px 36px;background:#0a0a0a;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#141414;border:1px solid #2a2a2a;border-radius:6px;margin-bottom:24px;">
+    <tr><td style="padding:16px 20px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="font-size:12px;color:#666;padding:6px 12px 6px 0;width:36%">FCO Reference</td><td style="font-size:12px;color:#F5C842;font-weight:bold;padding:6px 0 6px 12px">{ref_num}</td></tr>
+        <tr><td style="font-size:12px;color:#666;padding:6px 12px 6px 0">Commodity</td><td style="font-size:12px;color:#e0e0e0;font-weight:bold;padding:6px 0 6px 12px">{item.get("name", mineral)}</td></tr>
+        <tr><td style="font-size:12px;color:#666;padding:6px 12px 6px 0">Issued To</td><td style="font-size:12px;color:#e0e0e0;font-weight:bold;padding:6px 0 6px 12px">{r_name}{(" &mdash; " + r_company) if r_company else ""}</td></tr>
+        <tr><td style="font-size:12px;color:#666;padding:6px 12px 6px 0">Date of Issue</td><td style="font-size:12px;color:#e0e0e0;font-weight:bold;padding:6px 0 6px 12px">{date_str}</td></tr>
+        <tr><td style="font-size:12px;color:#666;padding:6px 12px 6px 0">Offer Expires</td><td style="font-size:12px;color:#ef4444;font-weight:bold;padding:6px 0 6px 12px">{expiry_date}</td></tr>
+      </table>
+    </td></tr></table>
+    <p style="font-size:14px;color:#aaa;margin:0 0 6px">Dear {r_first},</p>
+    {narrative_html}
+    <div style="font-size:10px;font-weight:bold;color:#F5C842;text-transform:uppercase;letter-spacing:2px;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid #F5C842">Offer Terms</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:24px;background:#111;border:1px solid #2a2a2a;border-radius:6px;">
+      {fco_rows_html}
+    </table>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1a0a00;border:1.5px solid #F5C842;border-radius:8px;margin-bottom:24px;">
+    <tr><td style="padding:20px 24px;text-align:center;">
+      <div style="font-size:10px;color:#a07800;text-transform:uppercase;letter-spacing:2px;font-weight:bold;margin-bottom:6px">Urgent — Binding Offer</div>
+      <div style="font-size:14px;color:#F5C842;font-weight:bold;">This FCO expires on <span style="color:#ef4444">{expiry_date}</span>.</div>
+      <div style="font-size:12px;color:#888;margin-top:8px">Please countersign and return to proceed to SPA.</div>
+    </td></tr></table>
+    <p style="font-size:10px;color:#555;line-height:1.7;margin:0">This Full Corporate Offer is issued by Xeltis International Ltd and constitutes a firm, binding commercial offer valid until the expiry date stated above. Countersignature by an authorised representative of the Buyer shall constitute acceptance of all terms herein. This document is strictly confidential. Ref: <strong style="color:#888">{ref_num}</strong>.</p>
+  </td></tr>
+  {bc_row_html}
+  <tr><td style="background:#050505;padding:18px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#333"> &middot; Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#444;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#222;font-size:10px;"> &middot; www.xeltis.org</span></td>
+      <td align="right"><span style="color:#333;font-size:10px;line-height:1.6">Ref: {ref_num}<br/>{date_str}<br/>STRICTLY CONFIDENTIAL</span></td>
+    </tr></table>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html, "block_hash": stamp["hash"], "block_number": stamp["block_number"]})
+
+
 @app.route("/api/marketplace/stripe-webhook", methods=["POST"])
 def stripe_webhook():
     """Stripe webhook endpoint for async payment events."""

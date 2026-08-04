@@ -752,7 +752,14 @@ const ProjectsPanel = ({ item, onClose, onSendCoaFromDeal }) => {
             <div key={deal.id} className="bg-white/5 border border-white/10 rounded-xl p-3">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${deal.type === 'LOA' ? 'bg-yellow-400/15 text-yellow-400 border border-yellow-400/25' : 'bg-green-400/15 text-green-400 border border-green-400/25'}`}>
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                    deal.type === 'LOA'  ? 'bg-yellow-400/15 text-yellow-400 border border-yellow-400/25' :
+                    deal.type === 'CoA'  ? 'bg-green-400/15 text-green-400 border border-green-400/25' :
+                    deal.type === 'SPC'  ? 'bg-amber-400/15 text-amber-400 border border-amber-400/25' :
+                    deal.type === 'ICPO' ? 'bg-blue-400/15 text-blue-400 border border-blue-400/25' :
+                    deal.type === 'FCO'  ? 'bg-yellow-300/15 text-yellow-300 border border-yellow-300/30 font-black' :
+                    'bg-white/10 text-white border border-white/20'
+                  }`}>
                     {deal.type}
                   </span>
                   <span className="text-xs text-gray-500 font-mono">{deal.refNum}</span>
@@ -937,6 +944,485 @@ const CoAModal = ({ item, lp, prefillRecipient, loaRef, onClose, onCoaSent }) =>
               <button onClick={sendEmail} disabled={!emailHtml || emailSending || emailSent}
                 className="flex-1 bg-green-500 hover:bg-green-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
                 {emailSending ? <><Loader2 size={15} className="animate-spin" /> Sending…</> : emailSent ? <><CheckCircle size={15} /> Sent</> : <><Send size={15} /> Send CoA from Xeltis</>}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── SPC MODAL ────────────────────────────────────────────────────────────────
+const SPCModal = ({ item, lp, prefillRecipient, loaRef, onClose, onSPCSent }) => {
+  const [refNum] = useState(`XLT-SPC-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
+  const [confirmedPrice, setConfirmedPrice] = useState('');
+  const [availableQty, setAvailableQty] = useState('');
+  const [loadingPort, setLoadingPort] = useState('');
+  const [leadTime, setLeadTime] = useState('21–28 days from contract');
+  const [step, setStep] = useState(1);
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState(null);
+  const [blockHash, setBlockHash] = useState('');
+  const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
+
+  const goToEmail = async () => {
+    setEmailSent(false); setEmailError(null); setEmailHtml(''); setStep(2);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/generate-spc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item, recipient, confirmed_price: confirmedPrice, available_qty: availableQty, loading_port: loadingPort, lead_time: leadTime, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) { setEmailHtml(data.email_html); setBlockHash(data.block_hash || ''); }
+      else setEmailError(data.error || 'Could not generate SPC preview');
+    } catch { setEmailError('Network error — please try again'); }
+  };
+
+  const sendEmail = async () => {
+    setEmailSending(true); setEmailError(null);
+    try {
+      const subject = `Supplier Confirmation — ${item.mineral_type} — Ref: ${refNum} | ${recipient.company}`;
+      const res = await fetch(`${API_BASE}/api/marketplace/send-loa-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveDeal(item.mineral_type, item.name, 'SPC', refNum, recipient, loaRef, subject, blockHash);
+        setEmailSent(true);
+        onSPCSent?.();
+      } else {
+        setEmailError(data.error || 'Send failed — please try again');
+      }
+    } catch { setEmailError('Network error — please try again'); }
+    finally { setEmailSending(false); }
+  };
+
+  const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-amber-400/60 focus:bg-white/8 transition-colors';
+  const labelCls = 'text-xs text-gray-400 mb-1 block';
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-amber-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-amber-400/15 border border-amber-400/30 rounded-lg flex items-center justify-center">
+              <Award size={15} className="text-amber-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">Supplier Confirmation — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{step === 1 ? 'Confirmed terms' : 'Review & Send'}
+                {loaRef && <span className="ml-2 text-yellow-400/60 font-mono">{loaRef}</span>}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        <div className="flex items-center gap-1 px-5 pt-4">
+          {['Terms', 'Send SPC'].map((label, i) => (
+            <React.Fragment key={i}>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step >= i + 1 ? 'bg-amber-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+                <span className={`text-xs ${step === i + 1 ? 'text-amber-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              </div>
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {step === 1 && (
+          <div className="p-5 space-y-3 overflow-y-auto flex-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className={labelCls}>Recipient Name *</label><input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} /></div>
+              <div><label className={labelCls}>Job Title</label><input className={inputCls} placeholder="CEO / Director" value={recipient.title} onChange={e => setR('title', e.target.value)} /></div>
+              <div><label className={labelCls}>Company *</label><input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Email *</label><input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Confirmed Price *</label><input className={inputCls} placeholder="e.g. USD 340/MT FOB Jubail" value={confirmedPrice} onChange={e => setConfirmedPrice(e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Available Quantity *</label><input className={inputCls} placeholder="e.g. 50,000 MT/month" value={availableQty} onChange={e => setAvailableQty(e.target.value)} /></div>
+              <div><label className={labelCls}>Loading Port *</label><input className={inputCls} placeholder="e.g. Jubail, Saudi Arabia" value={loadingPort} onChange={e => setLoadingPort(e.target.value)} /></div>
+              <div><label className={labelCls}>Lead Time</label><input className={inputCls} placeholder="e.g. 21–28 days" value={leadTime} onChange={e => setLeadTime(e.target.value)} /></div>
+            </div>
+            <div className="bg-amber-400/5 border border-amber-400/15 rounded-xl p-3 space-y-1.5">
+              <p className="text-xs text-amber-400/80 font-semibold mb-2">SPC will include</p>
+              {[
+                ['Product', item.name],
+                ['Origin', (item.origin_regions || []).join(', ') || '—'],
+                ['Inspection', 'SGS / Bureau Veritas at origin'],
+                ['Next Step', 'Awaiting ICPO to proceed to FCO'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-xs">
+                  <span className="text-gray-500">{k}</span>
+                  <span className="text-gray-300 font-medium text-right max-w-[60%] truncate">{v}</span>
+                </div>
+              ))}
+            </div>
+            <button onClick={goToEmail} disabled={!recipient.name || !recipient.company || !recipient.email || !confirmedPrice || !availableQty || !loadingPort}
+              className="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <Award size={15} /> Generate &amp; Preview SPC →
+            </button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="p-5">
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">To</span><span className="text-white font-medium">{recipient.name} &lt;{recipient.email}&gt;</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">CC</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Subject</span><span className="text-gray-300">Supplier Confirmation — {item.mineral_type} — Ref: {refNum}</span></div>
+            </div>
+            <div className="border border-white/10 rounded-xl overflow-hidden mb-4 bg-white/5" style={{ height: 300 }}>
+              {emailHtml ? (
+                <iframe srcDoc={emailHtml} title="SPC Preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
+              ) : !emailError ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                  <Loader2 size={22} className="text-amber-400 animate-spin" />
+                  <p className="text-xs text-gray-500">AI is writing your Supplier Confirmation…</p>
+                </div>
+              ) : null}
+            </div>
+            {emailError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
+                <AlertCircle size={13} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{emailError}</p>
+              </div>
+            )}
+            {emailSent && (
+              <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2 mb-3">
+                <CheckCircle size={13} className="text-amber-400 shrink-0" />
+                <p className="text-xs text-amber-400">SPC sent to {recipient.name} · CC sapiens@xeltis.org</p>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">← Back</button>
+              <button onClick={sendEmail} disabled={!emailHtml || emailSending || emailSent}
+                className="flex-1 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {emailSending ? <><Loader2 size={15} className="animate-spin" /> Sending…</> : emailSent ? <><CheckCircle size={15} /> Sent</> : <><Send size={15} /> Send SPC from Xeltis</>}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── ICPO REQUEST MODAL ───────────────────────────────────────────────────────
+const ICPORequestModal = ({ item, lp, prefillRecipient, loaRef, onClose, onICPOSent }) => {
+  const [refNum] = useState(`XLT-ICPO-REQ-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
+  const [deadline, setDeadline] = useState('48 hours');
+  const [step, setStep] = useState(1);
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState(null);
+  const [blockHash, setBlockHash] = useState('');
+  const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
+
+  const goToEmail = async () => {
+    setEmailSent(false); setEmailError(null); setEmailHtml(''); setStep(2);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/generate-icpo-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item, recipient, deadline, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) { setEmailHtml(data.email_html); setBlockHash(data.block_hash || ''); }
+      else setEmailError(data.error || 'Could not generate ICPO request preview');
+    } catch { setEmailError('Network error — please try again'); }
+  };
+
+  const sendEmail = async () => {
+    setEmailSending(true); setEmailError(null);
+    try {
+      const subject = `ICPO Request — ${item.mineral_type} — Ref: ${refNum} | ${recipient.company}`;
+      const res = await fetch(`${API_BASE}/api/marketplace/send-loa-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveDeal(item.mineral_type, item.name, 'ICPO', refNum, recipient, loaRef, subject, blockHash);
+        setEmailSent(true);
+        onICPOSent?.();
+      } else {
+        setEmailError(data.error || 'Send failed — please try again');
+      }
+    } catch { setEmailError('Network error — please try again'); }
+    finally { setEmailSending(false); }
+  };
+
+  const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-blue-400/60 focus:bg-white/8 transition-colors';
+  const labelCls = 'text-xs text-gray-400 mb-1 block';
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-blue-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-blue-400/15 border border-blue-400/30 rounded-lg flex items-center justify-center">
+              <FileText size={15} className="text-blue-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">ICPO Request — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{step === 1 ? 'Recipient & deadline' : 'Review & Send'}
+                {loaRef && <span className="ml-2 text-yellow-400/60 font-mono">{loaRef}</span>}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        <div className="flex items-center gap-1 px-5 pt-4">
+          {['Recipient', 'Send ICPO'].map((label, i) => (
+            <React.Fragment key={i}>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step >= i + 1 ? 'bg-blue-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+                <span className={`text-xs ${step === i + 1 ? 'text-blue-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              </div>
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {step === 1 && (
+          <div className="p-5 space-y-3 overflow-y-auto flex-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className={labelCls}>Recipient Name *</label><input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} /></div>
+              <div><label className={labelCls}>Job Title</label><input className={inputCls} placeholder="CEO / Director" value={recipient.title} onChange={e => setR('title', e.target.value)} /></div>
+              <div><label className={labelCls}>Company *</label><input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Email *</label><input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Deadline for ICPO submission</label><input className={inputCls} placeholder="e.g. 48 hours" value={deadline} onChange={e => setDeadline(e.target.value)} /></div>
+            </div>
+            <div className="bg-blue-400/5 border border-blue-400/15 rounded-xl p-3 space-y-1.5">
+              <p className="text-xs text-blue-400/80 font-semibold mb-2">ICPO Request will include</p>
+              {[
+                ['Required Items', 'Buyer Company, Signatory, Quantity, Port, Price, Payment'],
+                ['Deadline', deadline || '48 hours'],
+                ['Purpose', 'To proceed to FCO issuance'],
+                ['Next Step', 'FCO → SPA → Execution'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-xs">
+                  <span className="text-gray-500">{k}</span>
+                  <span className="text-gray-300 font-medium text-right max-w-[60%] truncate">{v}</span>
+                </div>
+              ))}
+            </div>
+            <button onClick={goToEmail} disabled={!recipient.name || !recipient.company || !recipient.email}
+              className="w-full bg-blue-500 hover:bg-blue-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <FileText size={15} /> Generate &amp; Preview ICPO Request →
+            </button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="p-5">
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">To</span><span className="text-white font-medium">{recipient.name} &lt;{recipient.email}&gt;</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">CC</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Subject</span><span className="text-gray-300">ICPO Request — {item.mineral_type} — Ref: {refNum}</span></div>
+            </div>
+            <div className="border border-white/10 rounded-xl overflow-hidden mb-4 bg-white/5" style={{ height: 300 }}>
+              {emailHtml ? (
+                <iframe srcDoc={emailHtml} title="ICPO Request Preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
+              ) : !emailError ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                  <Loader2 size={22} className="text-blue-400 animate-spin" />
+                  <p className="text-xs text-gray-500">AI is writing your ICPO Request…</p>
+                </div>
+              ) : null}
+            </div>
+            {emailError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
+                <AlertCircle size={13} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{emailError}</p>
+              </div>
+            )}
+            {emailSent && (
+              <div className="flex items-center gap-2 bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2 mb-3">
+                <CheckCircle size={13} className="text-blue-400 shrink-0" />
+                <p className="text-xs text-blue-400">ICPO Request sent to {recipient.name} · CC sapiens@xeltis.org</p>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">← Back</button>
+              <button onClick={sendEmail} disabled={!emailHtml || emailSending || emailSent}
+                className="flex-1 bg-blue-500 hover:bg-blue-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {emailSending ? <><Loader2 size={15} className="animate-spin" /> Sending…</> : emailSent ? <><CheckCircle size={15} /> Sent</> : <><Send size={15} /> Send ICPO Request from Xeltis</>}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── FCO MODAL ────────────────────────────────────────────────────────────────
+const FCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onFCOSent }) => {
+  const [refNum] = useState(`XLT-FCO-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
+  const [unitPrice, setUnitPrice] = useState('');
+  const [totalQuantity, setTotalQuantity] = useState('');
+  const [destinationPort, setDestinationPort] = useState('CIF Rotterdam');
+  const [validityDays, setValidityDays] = useState('7');
+  const [paymentTerms, setPaymentTerms] = useState('Irrevocable LC at Sight');
+  const [step, setStep] = useState(1);
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState(null);
+  const [blockHash, setBlockHash] = useState('');
+  const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
+
+  const expiryDate = new Date(Date.now() + parseInt(validityDays || '7') * 86400000)
+    .toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const goToEmail = async () => {
+    setEmailSent(false); setEmailError(null); setEmailHtml(''); setStep(2);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/generate-fco`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item, recipient, unit_price: unitPrice, total_quantity: totalQuantity, destination_port: destinationPort, validity_days: validityDays, payment_terms: paymentTerms, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) { setEmailHtml(data.email_html); setBlockHash(data.block_hash || ''); }
+      else setEmailError(data.error || 'Could not generate FCO preview');
+    } catch { setEmailError('Network error — please try again'); }
+  };
+
+  const sendEmail = async () => {
+    setEmailSending(true); setEmailError(null);
+    try {
+      const subject = `Full Corporate Offer — ${item.mineral_type} — Ref: ${refNum} | ${recipient.company}`;
+      const res = await fetch(`${API_BASE}/api/marketplace/send-loa-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveDeal(item.mineral_type, item.name, 'FCO', refNum, recipient, loaRef, subject, blockHash);
+        setEmailSent(true);
+        onFCOSent?.();
+      } else {
+        setEmailError(data.error || 'Send failed — please try again');
+      }
+    } catch { setEmailError('Network error — please try again'); }
+    finally { setEmailSending(false); }
+  };
+
+  const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-yellow-400/60 focus:bg-white/8 transition-colors';
+  const labelCls = 'text-xs text-gray-400 mb-1 block';
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-yellow-400/20 rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-yellow-400/20 bg-gradient-to-r from-yellow-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-yellow-400/20 border border-yellow-400/40 rounded-lg flex items-center justify-center">
+              <TrendingUp size={15} className="text-yellow-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-yellow-300">Full Corporate Offer — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{step === 1 ? 'Offer terms' : 'Review & Send'}
+                {loaRef && <span className="ml-2 text-yellow-400/60 font-mono">{loaRef}</span>}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        <div className="flex items-center gap-1 px-5 pt-4">
+          {['Terms', 'Send FCO'].map((label, i) => (
+            <React.Fragment key={i}>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step >= i + 1 ? 'bg-yellow-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+                <span className={`text-xs ${step === i + 1 ? 'text-yellow-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              </div>
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {step === 1 && (
+          <div className="p-5 space-y-3 overflow-y-auto flex-1">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className={labelCls}>Recipient Name *</label><input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} /></div>
+              <div><label className={labelCls}>Job Title</label><input className={inputCls} placeholder="CEO / Director" value={recipient.title} onChange={e => setR('title', e.target.value)} /></div>
+              <div><label className={labelCls}>Company *</label><input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Email *</label><input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Unit Price *</label><input className={inputCls} placeholder="e.g. USD 345/MT" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Total Quantity *</label><input className={inputCls} placeholder="e.g. 5,000 MT" value={totalQuantity} onChange={e => setTotalQuantity(e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Destination Port / Incoterms</label><input className={inputCls} placeholder="e.g. CIF Rotterdam" value={destinationPort} onChange={e => setDestinationPort(e.target.value)} /></div>
+              <div><label className={labelCls}>Validity (days)</label><input className={inputCls} placeholder="7" value={validityDays} onChange={e => setValidityDays(e.target.value)} /></div>
+              <div><label className={labelCls}>Payment Terms</label><input className={inputCls} placeholder="Irrevocable LC at Sight" value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} /></div>
+            </div>
+            <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-3 space-y-1.5">
+              <p className="text-xs text-yellow-400/80 font-semibold mb-2">FCO will include</p>
+              {[
+                ['Offer Expires', expiryDate],
+                ['Inspection', 'SGS / Saybolt at origin'],
+                ['Authorization', 'Duly authorised — Xeltis International Ltd'],
+                ['Next Step', 'Countersign → SPA'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-xs">
+                  <span className="text-gray-500">{k}</span>
+                  <span className="text-yellow-300/80 font-medium text-right max-w-[60%] truncate">{v}</span>
+                </div>
+              ))}
+            </div>
+            <button onClick={goToEmail} disabled={!recipient.name || !recipient.company || !recipient.email || !unitPrice || !totalQuantity}
+              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <TrendingUp size={15} /> Generate &amp; Preview FCO →
+            </button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="p-5">
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">To</span><span className="text-white font-medium">{recipient.name} &lt;{recipient.email}&gt;</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">CC</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Subject</span><span className="text-gray-300">Full Corporate Offer — {item.mineral_type} — Ref: {refNum}</span></div>
+            </div>
+            <div className="border border-yellow-400/20 rounded-xl overflow-hidden mb-4 bg-black/40" style={{ height: 300 }}>
+              {emailHtml ? (
+                <iframe srcDoc={emailHtml} title="FCO Preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
+              ) : !emailError ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                  <Loader2 size={22} className="text-yellow-400 animate-spin" />
+                  <p className="text-xs text-gray-500">AI is writing your Full Corporate Offer…</p>
+                </div>
+              ) : null}
+            </div>
+            {emailError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
+                <AlertCircle size={13} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{emailError}</p>
+              </div>
+            )}
+            {emailSent && (
+              <div className="flex items-center gap-2 bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2 mb-3">
+                <CheckCircle size={13} className="text-yellow-400 shrink-0" />
+                <p className="text-xs text-yellow-400">FCO sent to {recipient.name} · CC sapiens@xeltis.org</p>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">← Back</button>
+              <button onClick={sendEmail} disabled={!emailHtml || emailSending || emailSent}
+                className="flex-1 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {emailSending ? <><Loader2 size={15} className="animate-spin" /> Sending…</> : emailSent ? <><CheckCircle size={15} /> Sent</> : <><Send size={15} /> Send FCO from Xeltis</>}
               </button>
             </div>
           </div>
@@ -1183,6 +1669,9 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [openSection, setOpenSection] = useState('specs');
   const [showLOA, setShowLOA] = useState(false);
   const [showCoA, setShowCoA] = useState(false);
+  const [showSPC, setShowSPC] = useState(false);
+  const [showICPO, setShowICPO] = useState(false);
+  const [showFCO, setShowFCO] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
   const [coaInitRecipient, setCoaInitRecipient] = useState(null);
@@ -1209,6 +1698,10 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
     setCoaLoaRef(deal.refNum);
     setShowCoA(true);
   };
+
+  const handleSPCSent = () => { refreshDealCount(); setShowSPC(false); };
+  const handleICPOSent = () => { refreshDealCount(); setShowICPO(false); };
+  const handleFCOSent = () => { refreshDealCount(); setShowFCO(false); };
 
   const Section = ({ id, title, icon, children }) => (
     <div className="border border-white/10 rounded-xl overflow-hidden">
@@ -1421,6 +1914,22 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
             </button>
           </div>
 
+          {/* Trade document row 2: SPC / ICPO / FCO */}
+          <div className="flex gap-2">
+            <button onClick={() => setShowSPC(true)}
+              className="flex-1 flex items-center justify-center gap-1.5 border border-amber-400/30 text-amber-400 hover:bg-amber-400/10 font-bold text-xs py-2.5 rounded-xl transition-colors">
+              <Award size={14} /> Supplier Confirmation
+            </button>
+            <button onClick={() => setShowICPO(true)}
+              className="flex-1 flex items-center justify-center gap-1.5 border border-blue-400/30 text-blue-400 hover:bg-blue-400/10 font-bold text-xs py-2.5 rounded-xl transition-colors">
+              <FileText size={14} /> ICPO Request
+            </button>
+            <button onClick={() => setShowFCO(true)}
+              className="flex-1 flex items-center justify-center gap-1.5 border border-yellow-400/40 text-yellow-400 hover:bg-yellow-400/10 font-black text-xs py-2.5 rounded-xl transition-colors">
+              <TrendingUp size={14} /> FCO
+            </button>
+          </div>
+
           {/* Verify supplier contacts (code-protected) */}
           <button onClick={() => setShowContacts(true)}
             className="w-full flex items-center justify-center gap-2 border border-blue-400/25 text-blue-400 hover:bg-blue-400/8 font-semibold text-sm py-2.5 rounded-xl transition-colors">
@@ -1446,6 +1955,18 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
       )}
       {showContacts && (
         <SupplierContactsModal item={item} onClose={() => setShowContacts(false)} />
+      )}
+      {showSPC && (
+        <SPCModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}
+          onClose={() => setShowSPC(false)} onSPCSent={handleSPCSent} />
+      )}
+      {showICPO && (
+        <ICPORequestModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}
+          onClose={() => setShowICPO(false)} onICPOSent={handleICPOSent} />
+      )}
+      {showFCO && (
+        <FCOModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}
+          onClose={() => setShowFCO(false)} onFCOSent={handleFCOSent} />
       )}
     </div>
   );
