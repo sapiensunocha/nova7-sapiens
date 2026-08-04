@@ -46,7 +46,21 @@ def _store(key: str, data: dict):
         _cache[key] = {"data": data, "ts": time.time()}
 
 
-# ─── ScraperAPI helper ────────────────────────────────────────────────────────
+# ─── Scraping helpers ─────────────────────────────────────────────────────────
+
+def _scrape_direct(url: str, timeout: int = 8) -> Optional[str]:
+    """Try direct HTTP access (no ScraperAPI). Free and fast — fails if Cloudflare blocks."""
+    try:
+        r = requests.get(url, headers={
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "en-US,en;q=0.9",
+        }, timeout=timeout)
+        if r.status_code == 200 and "TEChartsMeta" in r.text:
+            return r.text
+    except Exception:
+        pass
+    return None
 
 def _scrape(url: str, js_render: bool = False, timeout: int = 25) -> Optional[str]:
     try:
@@ -216,37 +230,48 @@ def _fetch_vanadium() -> Optional[float]:
 # Sulfur is removed from TE entirely — IMF PPHOSPH proxy is used instead.
 
 TE_SLUGS = {
-    "Iron":      "iron-ore",    # USD — IODEX CFR China $/dmt
-    "Coal":      "coal",        # USD — Newcastle $/mt
-    "Zinc":      "zinc",        # USD — LME $/mt
-    "Nickel":    "nickel",      # USD — LME $/mt
-    "Lead":      "lead",        # USD — LME $/mt
-    "Tin":       "tin",         # USD — LME $/mt  (fallback; IMF preferred)
-    "Lithium":   "lithium",     # CNY → USD
-    "Cobalt":    "cobalt",      # CNY → USD       (fallback; IMF preferred)
-    "Manganese": "manganese",   # CNY/dmtu → USD/dmtu
-    "Graphite":  "graphite",    # CNY → USD
-    "REE":       "neodymium",   # USD or CNY/kg — check range
-    "Chromium":  "chromium-ore",# USD $/t (variable data quality)
-    "Coltan":    "tantalum",    # USD $/kg
-    "Platinum":  "platinum",    # USD — fallback if gold-api fails
-    "Copper":    "copper",      # USD — fallback if IMF fails
-    "Rhodium":     "rhodium",         # USD $/oz  (PGM)
-    "Iridium":     "iridium",         # USD $/oz  (PGM)
-    "Molybdenum":  "molybdenum",      # USD $/t
-    "Tungsten":    "tungsten",        # USD $/mtu
-    "Antimony":    "antimony",        # USD $/t
-    "Titanium":    "titanium-dioxide",# USD $/t (TiO2 pigment)
-    "Indium":      "indium",          # USD $/kg
-    "Fluorspar":   "fluorspar",       # USD $/t
-    "Gallium":     "gallium",         # CNY → USD $/kg
-    "Germanium":   "germanium",       # CNY → USD $/kg
-    "Magnesium":   "magnesium",       # CNY → USD $/t
-    "Silicon":     "silicon",         # CNY → USD $/t
+    # USD-quoted — confirmed working via direct HTML
+    "Iron":       "iron-ore",    # $/dmt CFR China
+    "Coal":       "coal",        # $/mt Newcastle
+    "Zinc":       "zinc",        # $/mt LME
+    "Nickel":     "nickel",      # $/mt LME
+    "Lead":       "lead",        # $/mt LME
+    "Tin":        "tin",         # $/mt LME
+    "Aluminum":   "aluminum",    # $/mt LME
+    "Platinum":   "platinum",    # $/oz — fallback if gold-api fails
+    "Copper":     "copper",      # $/lb COMEX → convert ×2204.62 to get $/mt
+    "Rhodium":    "rhodium",     # $/oz PGM
+    "Uranium":    "uranium",     # $/lb U3O8
+    "Indium":     "indium",      # CNY/kg → USD/kg
+    # CNY-quoted — auto-converted using live USD/CNY rate
+    "Lithium":    "lithium",     # CNY/t SHFE → USD/t
+    "Cobalt":     "cobalt",      # CNY/t SHFE → USD/t
+    "Manganese":  "manganese",   # CNY/dmtu → USD/dmtu
+    "REE":        "neodymium",   # CNY/t → USD/t (Nd oxide)
+    "Gallium":    "gallium",     # CNY/kg → USD/kg
+    "Germanium":  "germanium",   # CNY/kg → USD/kg
+    "Magnesium":  "magnesium",   # CNY/t → USD/t
+    "Silicon":    "silicon",     # CNY/t → USD/t
+    # May need ScraperAPI JS rendering — kept but lower priority
+    "Graphite":   "graphite",    # CNY → USD (JS-rendered page)
+    "Chromium":   "chromium-ore",# USD $/t (JS-rendered page)
+    "Coltan":     "tantalum",    # USD $/kg (JS-rendered page)
+    "Molybdenum": "molybdenum",  # USD $/t (JS-rendered page)
 }
 
-# These slugs return CNY-denominated prices on Trading Economics
-TE_CNY_SLUGS = {"lithium", "cobalt", "manganese", "graphite", "gallium", "germanium", "magnesium", "silicon"}
+# Slugs returning CNY-denominated prices on TE — auto-converted to USD
+TE_CNY_SLUGS = {
+    "lithium", "cobalt", "manganese", "graphite",
+    "gallium", "germanium", "magnesium", "silicon",
+    "neodymium",  # REE Nd oxide in CNY/t
+    "indium",     # CNY/kg
+}
+
+# Per-slug multipliers applied AFTER CNY conversion (or directly for USD slugs).
+# Used when TE quotes a non-standard unit that differs from what we store.
+TE_UNIT_MULTIPLIERS = {
+    "copper": 2204.62,  # COMEX HG in $/lb → convert to $/mt (×2204.62 lb/mt)
+}
 
 def _parse_te_price(html: str) -> Optional[float]:
     """Extract the main commodity price from TE HTML."""
@@ -301,16 +326,19 @@ def _scrape_te_mineral(mineral: str, cny_rate: float = 7.27) -> Optional[float]:
         return cached.get("price")
 
     url = f"https://tradingeconomics.com/commodity/{slug}"
-    # Try without JS first (8s), then JS render as fallback (12s max).
-    # Keeping timeouts tight so Cloud Run doesn't wait forever per mineral.
-    html = _scrape(url, js_render=False, timeout=8)
+    # 1. Try direct (free, fast — works if TE doesn't block the requesting IP)
+    # 2. Fall back to ScraperAPI without JS (1 credit, 8s)
+    # 3. Fall back to ScraperAPI with JS rendering (10 credits, 12s) for JS-heavy pages
+    html = _scrape_direct(url) or _scrape(url, js_render=False, timeout=8)
     if not html:
         html = _scrape(url, js_render=True, timeout=12)
     if html:
         price = _parse_te_price(html)
         if price:
             if slug in TE_CNY_SLUGS:
-                price = price / cny_rate  # CNY → USD
+                price = price / cny_rate                      # CNY → USD
+            multiplier = TE_UNIT_MULTIPLIERS.get(slug, 1.0)
+            price = price * multiplier                        # unit conversion if needed
             _store(cache_key, {"price": price})
             return price
     return None
@@ -382,12 +410,12 @@ PRICE_META = {
     "Coal":      {"unit": "$/t (Newcastle)",  "source": "Trading Economics (thermal)"},
     "Sulfur":    {"unit": "$/t",              "source": "IMF PPHOSPH proxy (S ≈ 28% of DAP)"},
     "Graphite":  {"unit": "$/t",              "source": "Trading Economics (SHFE flake, CNY→USD)"},
-    "REE":       {"unit": "$/kg (Nd)",        "source": "Trading Economics (Neodymium)"},
+    "REE":       {"unit": "$/t (Nd oxide)",    "source": "Trading Economics (CNY→USD)"},
     "Phosphate": {"unit": "$/t (DAP)",        "source": "IMF PPHOSPH"},
     "Potash":    {"unit": "$/t (MOP)",        "source": "IMF PPOTASH"},
     "Coltan":    {"unit": "$/kg",             "source": "Trading Economics (Tantalum)"},
     "Diamond":   {"unit": "$/ct (rough)",     "source": "IDEX (static reference)"},
-    "Aluminum":  {"unit": "$/t (LME)",        "source": "IMF PALUMAL"},
+    "Aluminum":  {"unit": "$/t (LME)",        "source": "Trading Economics / IMF PALUMAL"},
     "Rhodium":    {"unit": "$/troy oz",    "source": "gold-api.com (real-time)"},
     "Iridium":    {"unit": "$/troy oz",    "source": "gold-api.com (real-time)"},
     "Molybdenum": {"unit": "$/t",          "source": "Trading Economics"},
@@ -410,7 +438,7 @@ _SANITY = {
     "Platinum":  (600,    3000),
     "Palladium": (500,    3000),
     "Copper":    (4000,   18000),
-    "Cobalt":    (10000,  80000),
+    "Cobalt":    (2000,   80000),   # post-2024 crash; was $30k, now ~$8k
     "Lithium":   (4000,   60000),
     "Iron":      (50,     220),
     "Zinc":      (1500,   6000),
@@ -425,7 +453,7 @@ _SANITY = {
     "Coal":      (50,     400),
     "Sulfur":    (50,     500),
     "Graphite":  (200,    4000),
-    "REE":       (20,     500),      # $/kg Nd
+    "REE":       (5000,   600000),   # $/t Nd oxide (CNY→USD/t from TE)
     "Phosphate": (150,    700),
     "Potash":    (100,    600),
     "Coltan":    (20,     400),      # $/kg
@@ -436,7 +464,7 @@ _SANITY = {
     "Tungsten":   (100,   700),     # $/mtu (APT)
     "Antimony":   (5000,  60000),   # $/t
     "Titanium":   (150,   800),     # $/t (TiO2 pigment)
-    "Indium":     (80,    600),     # $/kg
+    "Indium":     (50,    2000),    # $/kg (CNY→USD; volatile due to China supply)
     "Fluorspar":  (100,   800),     # $/t
     "Gallium":    (50,    2000),    # $/kg (post-2023 export controls)
     "Germanium":  (300,   4000),    # $/kg (post-2023 export controls)
@@ -533,16 +561,13 @@ def get_all_prices(use_scraper: bool = True) -> dict:
         stype = "live" if gold_prices.get(mineral) else "monthly"
         _emit(mineral, p, stype)
 
-    # Rhodium + Iridium — gold-api.com
-    for mineral in ("Rhodium", "Iridium"):
-        p = gold_prices.get(mineral)
-        if p:
-            _emit(mineral, p, "live")
+    # Rhodium — TE (gold-api doesn't support XRH)
+    _emit("Rhodium", te_prices.get("Rhodium"), "live")
 
-    # Uranium — uranium.io → IMF fallback
+    # Uranium — uranium.io → TE fallback → IMF fallback
     _emit("Uranium",
-          uranium_price or imf_prices.get("Uranium") or te_prices.get("Uranium"),
-          "live" if uranium_price else "monthly")
+          uranium_price or te_prices.get("Uranium") or imf_prices.get("Uranium"),
+          "live" if (uranium_price or te_prices.get("Uranium")) else "monthly")
 
     # Vanadium — vanadiumprice.com → TE fallback
     _emit("Vanadium",
@@ -555,7 +580,7 @@ def get_all_prices(use_scraper: bool = True) -> dict:
     # Bauxite — IMF PALUMAL proxy
     _emit("Bauxite", bauxite_price, "proxy")
 
-    # IMF-primary base metals (verified USD benchmarks > TE CNY risk)
+    # Base metals — TE primary (IMF often geo-blocked from Cloud Run), IMF as monthly fallback
     for mineral, fallback_te in [
         ("Copper",    True),
         ("Nickel",    True),
@@ -563,9 +588,9 @@ def get_all_prices(use_scraper: bool = True) -> dict:
         ("Lead",      True),
         ("Tin",       True),
         ("Cobalt",    True),
-        ("Phosphate", False),
-        ("Potash",    False),
-        ("Aluminum",  False),
+        ("Aluminum",  True),   # TE "aluminum" slug now confirmed working
+        ("Phosphate", False),  # IMF only (no working TE slug)
+        ("Potash",    False),  # IMF only (no working TE slug)
     ]:
         imf_p = imf_prices.get(mineral)
         te_p  = te_prices.get(mineral) if fallback_te else None
@@ -585,16 +610,13 @@ def get_all_prices(use_scraper: bool = True) -> dict:
     for mineral in ("Lithium", "Manganese", "Graphite"):
         _emit(mineral, te_prices.get(mineral), "live")
 
-    # TE USD-quoted, lower reliability — use if available
-    for mineral in ("REE", "Chromium", "Coltan"):
-        _emit(mineral, te_prices.get(mineral), "live")
-
-    # New TE USD-quoted minerals
-    for mineral in ("Molybdenum", "Tungsten", "Antimony", "Titanium", "Indium", "Fluorspar"):
-        _emit(mineral, te_prices.get(mineral), "live")
-
-    # New CNY-converted TE minerals
-    for mineral in ("Gallium", "Germanium", "Magnesium", "Silicon"):
+    # TE-sourced minerals (CNY-converted where needed, unit-multiplied where needed)
+    for mineral in (
+        "REE", "Chromium", "Coltan",          # may need ScraperAPI JS
+        "Indium", "Gallium", "Germanium",      # CNY→USD confirmed working
+        "Magnesium", "Silicon",                # CNY→USD confirmed working
+        "Molybdenum",                          # may need ScraperAPI JS
+    ):
         _emit(mineral, te_prices.get(mineral), "live")
 
     return result
