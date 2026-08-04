@@ -155,10 +155,11 @@ const ListingCard = ({ listing }) => {
 const LivePriceBadge = ({ sourceType }) => {
   if (sourceType === 'live')    return <span className="text-xs px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold">LIVE</span>;
   if (sourceType === 'monthly') return <span className="text-xs px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 font-bold">IMF</span>;
+  if (sourceType === 'proxy')   return <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-bold">EST</span>;
   return null;
 };
 
-const CatalogCard = ({ item, onClick, livePrices }) => {
+const CatalogCard = ({ item, onClick, livePrices, formatPrice, currency }) => {
   const color = MINERAL_COLORS[item.mineral_type] || '#9CA3AF';
   const lp = livePrices?.[item.mineral_type];
   const displayPrice = lp?.price ?? item.typical_price;
@@ -201,7 +202,7 @@ const CatalogCard = ({ item, onClick, livePrices }) => {
         <div className="mt-auto flex items-center justify-between">
           <div>
             <div className="flex items-baseline gap-1">
-              <span className="text-yellow-400 font-black text-base">${Number(displayPrice).toLocaleString()}</span>
+              <span className="text-yellow-400 font-black text-base">{formatPrice ? formatPrice(displayPrice) : `$${Number(displayPrice).toLocaleString()}`}</span>
               <span className="text-gray-500 text-xs">{displayUnit}</span>
             </div>
             {priceDiff !== null && (
@@ -227,7 +228,7 @@ const CatalogCard = ({ item, onClick, livePrices }) => {
 
 // ─── CATALOG DETAIL PANEL ─────────────────────────────────────────────────────
 
-const CatalogDetailPanel = ({ item, onClose, livePrices }) => {
+const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [openSection, setOpenSection] = useState('specs');
   if (!item) return null;
   const color = MINERAL_COLORS[item.mineral_type] || '#6B7280';
@@ -293,14 +294,14 @@ const CatalogDetailPanel = ({ item, onClose, livePrices }) => {
                 <>
                   <div className="absolute top-1.5 right-1.5"><LivePriceBadge sourceType={lp.source_type} /></div>
                   <p className="text-xs text-gray-500 mb-1">Live Market Price</p>
-                  <p className="text-yellow-400 font-black text-lg">${Number(lp.price).toLocaleString()}</p>
+                  <p className="text-yellow-400 font-black text-lg">{formatPrice ? formatPrice(lp.price) : `$${Number(lp.price).toLocaleString()}`}</p>
                   <p className="text-xs text-gray-500 truncate">{lp.unit}</p>
                   <p className="text-xs text-gray-600 mt-1 truncate">{lp.source}</p>
                 </>
               ) : (
                 <>
                   <p className="text-xs text-gray-500 mb-1">Indicative Price</p>
-                  <p className="text-yellow-400 font-black text-lg">${item.typical_price?.toLocaleString()}</p>
+                  <p className="text-yellow-400 font-black text-lg">{formatPrice ? formatPrice(item.typical_price) : `$${item.typical_price?.toLocaleString()}`}</p>
                   <p className="text-xs text-gray-500">/ {item.unit}</p>
                 </>
               )}
@@ -553,6 +554,8 @@ export default function Marketplace() {
   const [livePrices, setLivePrices] = useState({});
   const [pricesLoading, setPricesLoading] = useState(false);
   const [pricesLastUpdated, setPricesLastUpdated] = useState(null);
+  const [currency, setCurrency] = useState('USD');
+  const [currencyRates, setCurrencyRates] = useState({});
 
   const PER_PAGE = 12;
 
@@ -575,6 +578,30 @@ export default function Marketplace() {
       .catch(() => {})
       .finally(() => setPricesLoading(false));
   }, []);
+
+  // Load currency rates from CDN (no key, cached 6h on CDN)
+  useEffect(() => {
+    fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json')
+      .then(r => r.json())
+      .then(d => { if (d?.usd) setCurrencyRates(d.usd); })
+      .catch(() => {});
+  }, []);
+
+  const CURRENCY_SYMBOLS = {
+    USD: '$', EUR: '€', GBP: '£', JPY: '¥', CNY: '¥',
+    AED: 'AED ', ZAR: 'R', AUD: 'A$', CAD: 'C$', CHF: 'CHF ',
+    SGD: 'S$', BRL: 'R$', INR: '₹', NGN: '₦', ZAR: 'R',
+  };
+  const CURRENCIES = ['USD', 'EUR', 'GBP', 'CNY', 'AED', 'ZAR', 'AUD', 'CAD', 'CHF', 'JPY'];
+
+  const formatPrice = (usdPrice) => {
+    if (!usdPrice && usdPrice !== 0) return '—';
+    const rate = currency !== 'USD' && currencyRates[currency.toLowerCase()] ? currencyRates[currency.toLowerCase()] : 1;
+    const converted = Number(usdPrice) * rate;
+    const sym = CURRENCY_SYMBOLS[currency] || currency + ' ';
+    const decimals = converted >= 100 ? 0 : converted >= 1 ? 2 : 4;
+    return `${sym}${converted.toLocaleString(undefined, { maximumFractionDigits: decimals, minimumFractionDigits: 0 })}`;
+  };
 
   const filteredCatalog = catalog.filter(item =>
     filters.selectedMinerals.length === 0 ||
@@ -707,6 +734,18 @@ export default function Marketplace() {
                             {pricesLastUpdated && ` · ${pricesLastUpdated.toLocaleTimeString()}`}
                           </span>
                         )}
+                        <span className="flex items-center gap-1">
+                          <Globe size={10} className="text-gray-500" />
+                          <select
+                            value={currency}
+                            onChange={e => setCurrency(e.target.value)}
+                            className="bg-white/5 border border-white/10 rounded-md text-xs text-gray-300 px-1.5 py-0.5 cursor-pointer hover:border-yellow-400/40 focus:outline-none focus:border-yellow-400/60"
+                          >
+                            {['USD', 'EUR', 'GBP', 'CNY', 'AED', 'ZAR', 'AUD', 'CAD', 'CHF', 'JPY'].map(c => (
+                              <option key={c} value={c} className="bg-gray-900">{c}</option>
+                            ))}
+                          </select>
+                        </span>
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -729,7 +768,7 @@ export default function Marketplace() {
                   </div>
                   <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
                     {filteredCatalog.map((item, i) => (
-                      <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />
+                      <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} formatPrice={formatPrice} currency={currency} />
                     ))}
                   </div>
                 </div>
@@ -829,7 +868,7 @@ export default function Marketplace() {
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {filteredCatalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} />)}
+                {filteredCatalog.map((item, i) => <CatalogCard key={i} item={item} onClick={setSelectedItem} livePrices={livePrices} formatPrice={formatPrice} currency={currency} />)}
               </div>
               <p className="text-center text-xs text-gray-600 mt-8">
                 Standard catalog prices are indicative market references. Final price set by seller.
@@ -840,7 +879,7 @@ export default function Marketplace() {
       </div>
 
       {/* Detail panel */}
-      {selectedItem && <CatalogDetailPanel item={selectedItem} onClose={() => setSelectedItem(null)} livePrices={livePrices} />}
+      {selectedItem && <CatalogDetailPanel item={selectedItem} onClose={() => setSelectedItem(null)} livePrices={livePrices} formatPrice={formatPrice} />}
     </div>
   );
 }

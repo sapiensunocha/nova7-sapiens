@@ -327,6 +327,22 @@ export const MINERAL_COLORS = {
   Sulfur:    '#EAB308',
   // Other
   Other:     '#9CA3AF',
+  // Precious (additional)
+  Palladium:   '#D1D5DB',
+  Rhodium:     '#F8FAFC',
+  Iridium:     '#E2E8F0',
+  // Industrial metals (new)
+  Aluminum:    '#94A3B8',
+  Molybdenum:  '#64748B',
+  Tungsten:    '#1E293B',
+  Antimony:    '#7C3AED',
+  Titanium:    '#BAE6FD',
+  Magnesium:   '#86EFAC',
+  Silicon:     '#3B82F6',
+  Gallium:     '#06B6D4',
+  Germanium:   '#8B5CF6',
+  Indium:      '#0EA5E9',
+  Fluorspar:   '#67E8F9',
 };
 
 export const MINERAL_EMOJIS = {
@@ -335,6 +351,11 @@ export const MINERAL_EMOJIS = {
   Bauxite: '🏔️', Cobalt: '💙', Coltan: '⚫', Lithium: '⚡', Graphite: '✏️',
   Vanadium: '🔋', Niobium: '🔬', Tantalum: '🔋', Uranium: '☢️', Coal: '⬛',
   REE: '🌟', Phosphate: '🌱', Potash: '🌾', Diamond: '💎', Sulfur: '🟡', Other: '🪨',
+  Palladium: '🪙', Rhodium: '⚪', Iridium: '🔮',
+  Aluminum: '🔩', Molybdenum: '⚙️', Tungsten: '🪨',
+  Antimony: '🔥', Titanium: '✈️', Magnesium: '💡',
+  Silicon: '💻', Gallium: '📱', Germanium: '🔬',
+  Indium: '📺', Fluorspar: '💎',
 };
 
 export const MINERALS_LIST = Object.keys(MINERAL_COLORS);

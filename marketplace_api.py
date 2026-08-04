@@ -8,11 +8,13 @@ from flask import Flask, jsonify, request
 
 # Live commodity price fetcher (Tier 1 + Tier 2)
 try:
-    from commodity_prices import get_all_prices as _get_live_prices
+    from commodity_prices import get_all_prices as _get_live_prices, get_currency_rates as _get_currency_rates
     _PRICES_AVAILABLE = True
 except ImportError:
     _PRICES_AVAILABLE = False
     def _get_live_prices(**kwargs):
+        return {}
+    def _get_currency_rates():
         return {}
 
 # Commodity deals engine (RFQ → Quote → Deal → IFB → Skyhol)
@@ -1706,6 +1708,17 @@ def get_live_prices():
     except Exception as exc:
         logger.error(f"live-prices error: {exc}")
         return jsonify({"prices": {}, "count": 0, "ok": False, "error": str(exc)}), 200
+
+
+@app.route("/api/currency/rates", methods=["GET"])
+def currency_rates():
+    """Live currency exchange rates vs USD. Cached 6h. Source: fawazahmed0."""
+    try:
+        rates = _get_currency_rates()
+        return jsonify({"rates": rates, "base": "USD", "ok": True, "count": len(rates)})
+    except Exception as exc:
+        logger.error(f"currency-rates error: {exc}")
+        return jsonify({"rates": {}, "base": "USD", "ok": False}), 200
 
 
 @app.route("/api/marketplace/catalog", methods=["GET"])

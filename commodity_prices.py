@@ -1,17 +1,18 @@
 """
 commodity_prices.py — Live commodity price fetcher
-Tier 1: Free APIs (no key needed or free tier)
-  - uranium.io            → Uranium spot (free, no key)
-  - IMF DataMapper API    → 14 minerals (free, no key, monthly)
-  - Kitco live widget     → Precious + base metals (direct JSON, no scraping)
-Tier 2: ScraperAPI scraping (existing key in codebase)
-  - Trading Economics     → Sulfur, Manganese, Cobalt, Lithium, Chromium,
-                            Vanadium, Graphite, REE, Bauxite, Coltan, Coal + all others
-  - vanadiumprice.com     → Vanadium V2O5 direct
+Tier 1:
+  - gold-api.com      → Gold, Silver, Platinum, Palladium (real-time, no key)
+  - uranium.io        → Uranium spot (real-time, no key)
+  - IMF DataMapper    → 15 minerals (monthly, no key, verified USD benchmarks)
+  - vanadiumprice.com → Vanadium V2O5 (real-time, no key)
+Tier 2:
+  - Trading Economics → Remaining minerals via ScraperAPI
+    CNY-quoted slugs are auto-converted using live USD/CNY rate
+  - IMF PPHOSPH proxy → Sulfur (S ~ 28% of DAP price, ICIS Tampa correlation)
 
-Prices cached in-memory for 60 min. All calls are parallel via ThreadPoolExecutor.
+Source priority per mineral is explicit — not a generic stack —
+so CNY prices from Chinese exchanges never silently replace USD benchmarks.
 """
-import os
 import re
 import json
 import time
@@ -19,6 +20,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, Optional
 from threading import Lock
+import os
 
 import requests
 
@@ -43,12 +45,6 @@ def _store(key: str, data: dict):
     with _lock:
         _cache[key] = {"data": data, "ts": time.time()}
 
-def _stale(key: str) -> Optional[dict]:
-    """Return stale cache entry even if expired (for graceful degradation)."""
-    with _lock:
-        entry = _cache.get(key)
-        return entry["data"] if entry else None
-
 
 # ─── ScraperAPI helper ────────────────────────────────────────────────────────
 
@@ -66,70 +62,30 @@ def _scrape(url: str, js_render: bool = False, timeout: int = 25) -> Optional[st
     return None
 
 
-# ─── Tier 1A: Kitco live JSON ─────────────────────────────────────────────────
+# ─── Tier 1A: gold-api.com (real-time, no key, confirmed USD) ────────────────
 
-def _fetch_kitco() -> dict:
-    cached = _cached("kitco")
+def _fetch_gold_api() -> dict:
+    cached = _cached("gold_api")
     if cached:
         return cached
-
     result = {}
-    try:
-        # Kitco publishes live spot data as JSON used by their widgets
-        r = requests.get(
-            "https://www.kitco.com/LFgif/am1.gif",
-            headers={"Referer": "https://www.kitco.com/"},
-            timeout=10,
-        )
-        # Also try their main market page for embedded JSON
-        r2 = requests.get("https://www.kitco.com/market/", timeout=12)
-        html = r2.text
-
-        # Patterns for Kitco embedded JSON: {\"symbol\":\"GOLD\",\"bid\":\"3250.00\",...}
-        # or older format: Gold 3250.00
-        symbol_map = {
-            "GOLD":    "Gold",
-            "SILVER":  "Silver",
-            "PLATINUM":"Platinum",
-            "PALLADIUM":"Palladium",
-            "COPPER":  "Copper",
-        }
-        # Try JSON pattern first
-        for sym, mineral in symbol_map.items():
-            m = re.search(
-                rf'["\']?{sym}["\']?\s*[,{{].*?["\']?(?:bid|price|last)["\']?\s*:\s*["\']?([\d.]+)',
-                html, re.IGNORECASE | re.DOTALL
-            )
-            if m:
-                try:
-                    result[mineral] = float(m.group(1))
-                except ValueError:
-                    pass
-
-        # Fallback: simpler number-after-name patterns
-        fallback_patterns = {
-            "Gold":    r"Gold\s*\|?\s*\$?\s*([\d,]+\.?\d*)",
-            "Silver":  r"Silver\s*\|?\s*\$?\s*([\d,]+\.?\d*)",
-            "Copper":  r"Copper\s*\|?\s*\$?\s*([\d,]+\.?\d*)",
-        }
-        for mineral, pattern in fallback_patterns.items():
-            if mineral not in result:
-                m = re.search(pattern, html, re.IGNORECASE)
-                if m:
-                    try:
-                        result[mineral] = float(m.group(1).replace(",", ""))
-                    except ValueError:
-                        pass
-
-    except Exception as e:
-        logger.warning(f"Kitco fetch error: {e}")
-
+    symbols = {"XAU": "Gold", "XAG": "Silver", "XPT": "Platinum", "XPD": "Palladium", "XRH": "Rhodium", "XIR": "Iridium"}
+    for sym, mineral in symbols.items():
+        try:
+            r = requests.get(f"https://api.gold-api.com/price/{sym}", timeout=10)
+            d = r.json()
+            price = d.get("price")
+            if price and float(price) > 0:
+                result[mineral] = float(price)
+        except Exception as e:
+            logger.warning(f"gold-api {sym}: {e}")
+        time.sleep(0.1)
     if result:
-        _store("kitco", result)
+        _store("gold_api", result)
     return result
 
 
-# ─── Tier 1B: uranium.io (free, no key) ──────────────────────────────────────
+# ─── Tier 1B: uranium.io (real-time, no key, USD/lb U3O8) ───────────────────
 
 def _fetch_uranium() -> Optional[float]:
     cached = _cached("uranium_io")
@@ -139,41 +95,36 @@ def _fetch_uranium() -> Optional[float]:
         r = requests.get("https://price.uranium.io/api/v0/price", timeout=10)
         if r.status_code == 200:
             data = r.json()
-            # Response format: {"price": 79.50, "currency": "USD", ...}
-            price = (
-                data.get("price")
-                or data.get("spot_price")
-                or data.get("value")
-                or data.get("usd")
-            )
+            price = (data.get("price") or data.get("spot_price")
+                     or data.get("value") or data.get("usd"))
             if price:
                 _store("uranium_io", {"price": float(price)})
                 return float(price)
     except Exception as e:
-        logger.warning(f"uranium.io error: {e}")
+        logger.warning(f"uranium.io: {e}")
     return None
 
 
-# ─── Tier 1C: IMF DataMapper API (free, no key, ~monthly) ────────────────────
-
+# ─── Tier 1C: IMF DataMapper (monthly, verified USD, no key) ─────────────────
+# Full list: https://www.imf.org/external/datamapper/api/v1/
 IMF_INDICATORS = {
-    "Copper":    "PCOPP",
-    "Gold":      "PGOLD",
-    "Silver":    "PSILVER",
-    "Nickel":    "PNICK",
-    "Tin":       "PTIN",
-    "Zinc":      "PZINC",
-    "Lead":      "PLEAD",
-    "Iron":      "PIORECR",
-    "Coal":      "PCOALAU",
-    "Cobalt":    "PCOBALT",
-    "Phosphate": "PPHOSPH",
-    "Potash":    "PPOTASH",
-    "Uranium":   "PURANOSTR",
-    "Aluminum":  "PALUMAL",
+    "Copper":    "PCOPP",    # $/mt LME
+    "Gold":      "PGOLD",    # $/troy oz
+    "Silver":    "PSILVER",  # $/troy oz
+    "Nickel":    "PNICK",    # $/mt LME
+    "Tin":       "PTIN",     # $/mt LME
+    "Zinc":      "PZINC",    # $/mt LME
+    "Lead":      "PLEAD",    # $/mt LME
+    "Iron":      "PIORECR",  # $/dmt CFR China
+    "Coal":      "PCOALAU",  # $/mt Australia
+    "Cobalt":    "PCOBALT",  # $/mt LME
+    "Phosphate": "PPHOSPH",  # $/mt DAP
+    "Potash":    "PPOTASH",  # $/mt MOP
+    "Uranium":   "PURANOSTR",# $/lb U3O8
+    "Aluminum":  "PALUMAL",  # $/mt LME
 }
 
-def _fetch_imf_mineral(mineral: str, indicator: str) -> Optional[float]:
+def _fetch_imf_indicator(indicator: str) -> Optional[float]:
     cache_key = f"imf_{indicator}"
     cached = _cached(cache_key)
     if cached:
@@ -185,23 +136,22 @@ def _fetch_imf_mineral(mineral: str, indicator: str) -> Optional[float]:
             data = r.json()
             series = data.get("values", {}).get(indicator, {}).get("WLD", {})
             if series:
-                # Latest available year
-                years = sorted([y for y, v in series.items() if v is not None])
+                years = sorted(y for y, v in series.items() if v is not None)
                 if years:
                     price = series[years[-1]]
                     if price:
                         _store(cache_key, {"price": float(price)})
                         return float(price)
     except Exception as e:
-        logger.warning(f"IMF {indicator} error: {e}")
+        logger.warning(f"IMF {indicator}: {e}")
     return None
 
 def _fetch_all_imf() -> dict:
     result = {}
     with ThreadPoolExecutor(max_workers=8) as ex:
         futures = {
-            ex.submit(_fetch_imf_mineral, mineral, indicator): mineral
-            for mineral, indicator in IMF_INDICATORS.items()
+            ex.submit(_fetch_imf_indicator, ind): mineral
+            for mineral, ind in IMF_INDICATORS.items()
         }
         for future in as_completed(futures):
             mineral = futures[future]
@@ -214,115 +164,23 @@ def _fetch_all_imf() -> dict:
     return result
 
 
-# ─── Tier 2A: Trading Economics scraping via ScraperAPI ──────────────────────
+# ─── Tier 1D: CNY/USD exchange rate ──────────────────────────────────────────
 
-TE_SLUGS = {
-    "Gold":      "gold",
-    "Silver":    "silver",
-    "Platinum":  "platinum",
-    "Copper":    "copper",
-    "Cobalt":    "cobalt",
-    "Lithium":   "lithium",
-    "Iron":      "iron-ore",
-    "Zinc":      "zinc",
-    "Nickel":    "nickel",
-    "Tin":       "tin",
-    "Lead":      "lead",
-    "Manganese": "manganese",
-    "Chromium":  "chromium-ore",
-    "Vanadium":  "vanadium",
-    "Uranium":   "uranium",
-    "Coal":      "coal",
-    "Sulfur":    "sulfur",
-    "Graphite":  "graphite",
-    "Bauxite":   "aluminum",  # Bauxite follows Al pricing
-    "Coltan":    "tantalum",
-    "Phosphate": "phosphate",
-    "Potash":    "potassium",
-    "REE":       "neodymium",
-    "Nickel":    "nickel",
-}
-
-def _parse_te_price(html: str) -> Optional[float]:
-    """Extract live price from Trading Economics HTML (server-side rendered data)."""
-    patterns = [
-        # TE.options JSON block (most reliable)
-        r'TE\.options\s*=\s*\{[^}]*["\']Last["\'][^:]*:\s*["\']?([\d.]+)["\']?',
-        r'"Last"\s*:\s*["\']?([\d.]+)["\']?',
-        r'"last"\s*:\s*["\']?([\d.]+)["\']?',
-        r'"close"\s*:\s*["\']?([\d.]+)["\']?',
-        r'"price"\s*:\s*["\']?([\d.]+)["\']?',
-        # HTML elements
-        r'id=["\']p["\'][^>]*>([\d,]+(?:\.\d+)?)<',
-        r'class=["\'][^"\']*nowPrice[^"\']*["\'][^>]*>([\d,]+(?:\.\d+)?)<',
-        r'class=["\'][^"\']*last[^"\']*["\'][^>]*>([\d,]+(?:\.\d+)?)<',
-        # Next.js __NEXT_DATA__
-        r'"currentPrice"\s*:\s*([\d.]+)',
-        r'"latestPrice"\s*:\s*([\d.]+)',
-    ]
-    for pattern in patterns:
-        m = re.search(pattern, html, re.IGNORECASE)
-        if m:
-            try:
-                val = float(m.group(1).replace(",", ""))
-                if 0.001 < val < 100_000_000:
-                    return val
-            except ValueError:
-                pass
-    return None
-
-def _scrape_te_mineral(mineral: str) -> Optional[float]:
-    slug = TE_SLUGS.get(mineral)
-    if not slug:
-        return None
-    cache_key = f"te_{slug}"
-    cached = _cached(cache_key)
-    if cached:
-        return cached.get("price")
-
-    url = f"https://tradingeconomics.com/commodity/{slug}"
-    # Try without JS first (less ScraperAPI credit usage)
-    html = _scrape(url, js_render=False)
-    if html:
-        price = _parse_te_price(html)
-        if price:
-            _store(cache_key, {"price": price})
-            return price
-    # Fall back to JS rendering
-    html = _scrape(url, js_render=True)
-    if html:
-        price = _parse_te_price(html)
-        if price:
-            _store(cache_key, {"price": price})
-            return price
-    return None
-
-def _scrape_all_te(minerals: list) -> dict:
-    result = {}
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        futures = {ex.submit(_scrape_te_mineral, m): m for m in minerals}
-        for future in as_completed(futures):
-            mineral = futures[future]
-            try:
-                price = future.result()
-                if price:
-                    result[mineral] = price
-            except Exception:
-                pass
-    return result
+def _fetch_cny_rate() -> float:
+    """Fetch live CNY per 1 USD rate. Falls back to 7.27 if unavailable."""
+    rates = get_currency_rates()
+    return rates.get("CNY", 7.27)
 
 
-# ─── Tier 2B: vanadiumprice.com scraping ─────────────────────────────────────
+# ─── Tier 1E: vanadiumprice.com (real-time, no key) ─────────────────────────
 
-def _scrape_vanadium_price() -> Optional[float]:
+def _fetch_vanadium() -> Optional[float]:
     cached = _cached("vanadium_price_com")
     if cached:
         return cached.get("price")
-
     html = _scrape("https://vanadiumprice.com", js_render=False)
     if not html:
         return None
-
     patterns = [
         r"\$\s*([\d,]+(?:\.\d+)?)\s*/\s*(?:kg|mt|t\b)",
         r"([\d,]+(?:\.\d+)?)\s*USD.*?(?:kg|mt|t)\b",
@@ -330,8 +188,8 @@ def _scrape_vanadium_price() -> Optional[float]:
         r'"price"\s*:\s*([\d.]+)',
         r">\s*\$?\s*([\d,]+(?:\.\d+)?)\s*<",
     ]
-    for pattern in patterns:
-        m = re.search(pattern, html, re.IGNORECASE)
+    for pat in patterns:
+        m = re.search(pat, html, re.IGNORECASE)
         if m:
             try:
                 price = float(m.group(1).replace(",", ""))
@@ -343,108 +201,400 @@ def _scrape_vanadium_price() -> Optional[float]:
     return None
 
 
-# ─── Metadata ────────────────────────────────────────────────────────────────
+# ─── Tier 2: Trading Economics via ScraperAPI ────────────────────────────────
+#
+# Some TE pages are USD-quoted (Iron, Zinc, Nickel, Lead, Coal → working fine).
+# Others reflect Chinese exchange prices in CNY.  We tag these and divide by the
+# live CNY/USD rate before storing.
+#
+# Confirmed CNY-quoted on TE (2025-2026):
+#   lithium  → SHFE Li carbonate (CNY/t)
+#   cobalt   → SHFE Cobalt       (CNY/t)
+#   manganese→ TE Mn ore         (CNY/dmtu)
+#   graphite → SHFE Flake        (CNY/t)
+#
+# Sulfur is removed from TE entirely — IMF PPHOSPH proxy is used instead.
+
+TE_SLUGS = {
+    "Iron":      "iron-ore",    # USD — IODEX CFR China $/dmt
+    "Coal":      "coal",        # USD — Newcastle $/mt
+    "Zinc":      "zinc",        # USD — LME $/mt
+    "Nickel":    "nickel",      # USD — LME $/mt
+    "Lead":      "lead",        # USD — LME $/mt
+    "Tin":       "tin",         # USD — LME $/mt  (fallback; IMF preferred)
+    "Lithium":   "lithium",     # CNY → USD
+    "Cobalt":    "cobalt",      # CNY → USD       (fallback; IMF preferred)
+    "Manganese": "manganese",   # CNY/dmtu → USD/dmtu
+    "Graphite":  "graphite",    # CNY → USD
+    "REE":       "neodymium",   # USD or CNY/kg — check range
+    "Chromium":  "chromium-ore",# USD $/t (variable data quality)
+    "Coltan":    "tantalum",    # USD $/kg
+    "Platinum":  "platinum",    # USD — fallback if gold-api fails
+    "Copper":    "copper",      # USD — fallback if IMF fails
+    "Molybdenum":  "molybdenum",      # USD $/t
+    "Tungsten":    "tungsten",        # USD $/mtu
+    "Antimony":    "antimony",        # USD $/t
+    "Titanium":    "titanium-dioxide",# USD $/t (TiO2 pigment)
+    "Indium":      "indium",          # USD $/kg
+    "Fluorspar":   "fluorspar",       # USD $/t
+    "Gallium":     "gallium",         # CNY → USD $/kg
+    "Germanium":   "germanium",       # CNY → USD $/kg
+    "Magnesium":   "magnesium",       # CNY → USD $/t
+    "Silicon":     "silicon",         # CNY → USD $/t
+}
+
+# These slugs return CNY-denominated prices on Trading Economics
+TE_CNY_SLUGS = {"lithium", "cobalt", "manganese", "graphite", "gallium", "germanium", "magnesium", "silicon"}
+
+def _parse_te_price(html: str) -> Optional[float]:
+    """Extract the main commodity price from TE HTML."""
+    # Most reliable: TEChartsMeta JSON block — first "value" key is the current price
+    m = re.search(
+        r'TEChartsMeta\s*=\s*\[.*?"value"\s*:\s*([\d.]+)',
+        html, re.DOTALL
+    )
+    if m:
+        try:
+            val = float(m.group(1))
+            if 0.001 < val < 100_000_000:
+                return val
+        except ValueError:
+            pass
+
+    # Next try: "last" in TEChartsMeta object (second occurrence after TEChartsMeta)
+    m = re.search(
+        r'TEChartsMeta\s*=\s*\[.*?"last"\s*:\s*([\d.]+)',
+        html, re.DOTALL
+    )
+    if m:
+        try:
+            val = float(m.group(1))
+            if 0.001 < val < 100_000_000:
+                return val
+        except ValueError:
+            pass
+
+    # HTML price element
+    for pat in [
+        r'id=["\']p["\'][^>]*>([\d,]+(?:\.\d+)?)<',
+        r'class=["\'][^"\']*nowPrice[^"\']*["\'][^>]*>([\d,]+(?:\.\d+)?)<',
+    ]:
+        m = re.search(pat, html, re.IGNORECASE)
+        if m:
+            try:
+                val = float(m.group(1).replace(",", ""))
+                if 0.001 < val < 100_000_000:
+                    return val
+            except ValueError:
+                pass
+    return None
+
+def _scrape_te_mineral(mineral: str, cny_rate: float = 7.27) -> Optional[float]:
+    slug = TE_SLUGS.get(mineral)
+    if not slug:
+        return None
+    cache_key = f"te_{slug}"
+    cached = _cached(cache_key)
+    if cached:
+        return cached.get("price")
+
+    url = f"https://tradingeconomics.com/commodity/{slug}"
+    for js in (False, True):
+        html = _scrape(url, js_render=js)
+        if html:
+            price = _parse_te_price(html)
+            if price:
+                if slug in TE_CNY_SLUGS:
+                    price = price / cny_rate  # CNY → USD
+                _store(cache_key, {"price": price})
+                return price
+    return None
+
+def _scrape_all_te(minerals: list, cny_rate: float = 7.27) -> dict:
+    result = {}
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        futures = {ex.submit(_scrape_te_mineral, m, cny_rate): m for m in minerals}
+        for future in as_completed(futures):
+            mineral = futures[future]
+            try:
+                price = future.result()
+                if price:
+                    result[mineral] = price
+            except Exception:
+                pass
+    return result
+
+
+# ─── Sulfur proxy: IMF PPHOSPH × 0.28 ───────────────────────────────────────
+#
+# Elemental Sulfur CFR Tampa is historically ~25–32% of DAP (PPHOSPH) price.
+# PPOTASH used as secondary check/average if PPHOSPH unavailable.
+# Sources: ICIS, IFA, CRU commodity sulphur supply & demand reports.
+
+def _sulfur_from_imf(imf_prices: dict) -> Optional[float]:
+    pphosph = imf_prices.get("Phosphate")
+    ppotash = imf_prices.get("Potash")
+    if pphosph and ppotash:
+        # Weighted average: DAP correlation (70%) + Potash secondary (30%)
+        return round(pphosph * 0.28 * 0.7 + ppotash * 0.18 * 0.3, 2)
+    if pphosph:
+        return round(pphosph * 0.28, 2)
+    if ppotash:
+        return round(ppotash * 0.22, 2)
+    return None
+
+
+# ─── Bauxite proxy: IMF PALUMAL × 0.022 ─────────────────────────────────────
+# Bauxite spot (FOB West Africa) ≈ 2.2% of LME Aluminium price historically.
+
+def _bauxite_from_imf(imf_prices: dict) -> Optional[float]:
+    al = imf_prices.get("Aluminum")
+    if al:
+        return round(al * 0.022, 2)
+    return None
+
+
+# ─── Price metadata ───────────────────────────────────────────────────────────
 
 PRICE_META = {
-    "Gold":      {"unit": "$/troy oz",         "source": "Kitco spot / Trading Economics"},
-    "Silver":    {"unit": "$/troy oz",         "source": "Kitco spot / Trading Economics"},
-    "Platinum":  {"unit": "$/troy oz",         "source": "Trading Economics / LBMA"},
-    "Palladium": {"unit": "$/troy oz",         "source": "Kitco spot"},
-    "Copper":    {"unit": "$/t (LME)",         "source": "Kitco / Trading Economics / LME"},
-    "Cobalt":    {"unit": "$/t (LME)",         "source": "Trading Economics / IMF PCPS"},
-    "Lithium":   {"unit": "$/t",               "source": "Trading Economics (Li carbonate)"},
-    "Iron":      {"unit": "$/t (CFR China)",   "source": "Trading Economics / IMF PCPS"},
-    "Zinc":      {"unit": "$/t (LME)",         "source": "Kitco / Trading Economics / LME"},
-    "Nickel":    {"unit": "$/t (LME)",         "source": "Kitco / Trading Economics / LME"},
-    "Tin":       {"unit": "$/t (LME)",         "source": "Trading Economics / LME"},
-    "Lead":      {"unit": "$/t (LME)",         "source": "Trading Economics / IMF PCPS"},
-    "Manganese": {"unit": "$/dry mt",          "source": "Trading Economics (44% Mn ore, CIF Tianjin)"},
-    "Chromium":  {"unit": "$/t",               "source": "Trading Economics"},
-    "Bauxite":   {"unit": "$/t",               "source": "Trading Economics"},
-    "Vanadium":  {"unit": "$/kg (V2O5)",       "source": "vanadiumprice.com / Trading Economics"},
-    "Uranium":   {"unit": "$/lb (U3O8)",       "source": "uranium.io (Numerco) / Trading Economics"},
-    "Coal":      {"unit": "$/t (Newcastle)",   "source": "Trading Economics (thermal coal)"},
-    "Sulfur":    {"unit": "$/t",               "source": "Trading Economics / ICIS CFR Tampa"},
-    "Graphite":  {"unit": "$/t",               "source": "Trading Economics (natural graphite)"},
-    "REE":       {"unit": "$/kg (NdPr)",       "source": "Trading Economics (Neodymium)"},
-    "Phosphate": {"unit": "$/t",               "source": "Trading Economics / IMF PCPS"},
-    "Potash":    {"unit": "$/t",               "source": "Trading Economics / IMF PCPS"},
-    "Coltan":    {"unit": "$/kg",              "source": "Trading Economics (Tantalum)"},
-    "Diamond":   {"unit": "$/carat (rough)",   "source": "Industry index (static — IDEX)"},
-    "Aluminum":  {"unit": "$/t (LME)",         "source": "Trading Economics / IMF PCPS"},
+    "Gold":      {"unit": "$/troy oz",        "source": "gold-api.com (real-time)"},
+    "Silver":    {"unit": "$/troy oz",        "source": "gold-api.com (real-time)"},
+    "Platinum":  {"unit": "$/troy oz",        "source": "gold-api.com (real-time)"},
+    "Palladium": {"unit": "$/troy oz",        "source": "gold-api.com (real-time)"},
+    "Copper":    {"unit": "$/t (LME)",        "source": "IMF PCOPP"},
+    "Cobalt":    {"unit": "$/t (LME)",        "source": "IMF PCOBALT"},
+    "Lithium":   {"unit": "$/t",              "source": "Trading Economics (SHFE Li carbonate, CNY→USD)"},
+    "Iron":      {"unit": "$/dmt (CFR China)","source": "Trading Economics (IODEX)"},
+    "Zinc":      {"unit": "$/t (LME)",        "source": "IMF PZINC"},
+    "Nickel":    {"unit": "$/t (LME)",        "source": "IMF PNICK"},
+    "Tin":       {"unit": "$/t (LME)",        "source": "IMF PTIN"},
+    "Lead":      {"unit": "$/t (LME)",        "source": "IMF PLEAD"},
+    "Manganese": {"unit": "$/dmtu (CIF TJ)", "source": "Trading Economics (CNY/dmtu → USD)"},
+    "Chromium":  {"unit": "$/t",              "source": "Trading Economics (chromium ore)"},
+    "Bauxite":   {"unit": "$/t",              "source": "IMF PALUMAL proxy (×0.022)"},
+    "Vanadium":  {"unit": "$/kg (V2O5)",      "source": "vanadiumprice.com (real-time)"},
+    "Uranium":   {"unit": "$/lb (U₃O₈)",     "source": "uranium.io / IMF PURANOSTR"},
+    "Coal":      {"unit": "$/t (Newcastle)",  "source": "Trading Economics (thermal)"},
+    "Sulfur":    {"unit": "$/t",              "source": "IMF PPHOSPH proxy (S ≈ 28% of DAP)"},
+    "Graphite":  {"unit": "$/t",              "source": "Trading Economics (SHFE flake, CNY→USD)"},
+    "REE":       {"unit": "$/kg (Nd)",        "source": "Trading Economics (Neodymium)"},
+    "Phosphate": {"unit": "$/t (DAP)",        "source": "IMF PPHOSPH"},
+    "Potash":    {"unit": "$/t (MOP)",        "source": "IMF PPOTASH"},
+    "Coltan":    {"unit": "$/kg",             "source": "Trading Economics (Tantalum)"},
+    "Diamond":   {"unit": "$/ct (rough)",     "source": "IDEX (static reference)"},
+    "Aluminum":  {"unit": "$/t (LME)",        "source": "IMF PALUMAL"},
+    "Rhodium":    {"unit": "$/troy oz",    "source": "gold-api.com (real-time)"},
+    "Iridium":    {"unit": "$/troy oz",    "source": "gold-api.com (real-time)"},
+    "Molybdenum": {"unit": "$/t",          "source": "Trading Economics"},
+    "Tungsten":   {"unit": "$/mtu",        "source": "Trading Economics (APT)"},
+    "Antimony":   {"unit": "$/t",          "source": "Trading Economics"},
+    "Titanium":   {"unit": "$/t (TiO₂)",  "source": "Trading Economics"},
+    "Indium":     {"unit": "$/kg",         "source": "Trading Economics"},
+    "Fluorspar":  {"unit": "$/t",          "source": "Trading Economics"},
+    "Gallium":    {"unit": "$/kg",         "source": "Trading Economics (CNY→USD)"},
+    "Germanium":  {"unit": "$/kg",         "source": "Trading Economics (CNY→USD)"},
+    "Magnesium":  {"unit": "$/t",          "source": "Trading Economics (CNY→USD)"},
+    "Silicon":    {"unit": "$/t",          "source": "Trading Economics (CNY→USD)"},
 }
+
+# Sanity bounds for each mineral (lo, hi in reported unit).
+# Prices outside these are logged and dropped — prevents wrong-unit garbage.
+_SANITY = {
+    "Gold":      (1500,   8000),
+    "Silver":    (15,     120),
+    "Platinum":  (600,    3000),
+    "Palladium": (500,    3000),
+    "Copper":    (4000,   18000),
+    "Cobalt":    (10000,  80000),
+    "Lithium":   (4000,   60000),
+    "Iron":      (50,     220),
+    "Zinc":      (1500,   6000),
+    "Nickel":    (8000,   40000),
+    "Tin":       (15000,  80000),
+    "Lead":      (1000,   4000),
+    "Manganese": (1,      30),       # $/dmtu
+    "Chromium":  (100,    1500),
+    "Bauxite":   (20,     150),
+    "Vanadium":  (2,      50),       # $/kg
+    "Uranium":   (30,     200),      # $/lb
+    "Coal":      (50,     400),
+    "Sulfur":    (50,     500),
+    "Graphite":  (200,    4000),
+    "REE":       (20,     500),      # $/kg Nd
+    "Phosphate": (150,    700),
+    "Potash":    (100,    600),
+    "Coltan":    (20,     400),      # $/kg
+    "Aluminum":  (1000,   5000),
+    "Rhodium":    (500,   35000),   # $/oz (extremely volatile)
+    "Iridium":    (500,   10000),   # $/oz
+    "Molybdenum": (5000,  150000),  # $/t (varies by grade)
+    "Tungsten":   (100,   700),     # $/mtu (APT)
+    "Antimony":   (5000,  60000),   # $/t
+    "Titanium":   (150,   800),     # $/t (TiO2 pigment)
+    "Indium":     (80,    600),     # $/kg
+    "Fluorspar":  (100,   800),     # $/t
+    "Gallium":    (50,    2000),    # $/kg (post-2023 export controls)
+    "Germanium":  (300,   4000),    # $/kg (post-2023 export controls)
+    "Magnesium":  (1000,  12000),   # $/t
+    "Silicon":    (500,   8000),    # $/t (silicon metal)
+}
+
+def _sane(mineral: str, price: float) -> bool:
+    bounds = _SANITY.get(mineral)
+    if not bounds:
+        return True
+    lo, hi = bounds
+    ok = lo <= price <= hi
+    if not ok:
+        logger.warning(f"Sanity fail {mineral}: {price} not in [{lo}, {hi}]")
+    return ok
+
+
+# ─── Currency rates ────────────────────────────────────────────────────────────
+
+def get_currency_rates() -> dict:
+    """
+    Returns {CURRENCY_CODE: rate} where rate = how many units of that currency per 1 USD.
+    Example: {"EUR": 0.92, "CNY": 7.27, "GBP": 0.79, ...}
+    Cached 6 hours. Source: fawazahmed0 currency API (CDN, no key).
+    """
+    cached = _cached("all_currency_rates")
+    if cached:
+        return cached
+    try:
+        r = requests.get(
+            "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
+            timeout=10,
+        )
+        if r.status_code == 200:
+            raw = r.json().get("usd", {})
+            rates = {k.upper(): float(v) for k, v in raw.items() if v}
+            _store("all_currency_rates", rates)
+            return rates
+    except Exception as e:
+        logger.warning(f"Currency rates fetch: {e}")
+    return {}
 
 
 # ─── Main entry point ─────────────────────────────────────────────────────────
 
 def get_all_prices(use_scraper: bool = True) -> dict:
     """
-    Fetch live prices for all minerals.
-    Returns: {mineral: {price, unit, source, source_type, updated_at}}
-    source_type: 'live' | 'monthly' | 'static'
+    Returns {mineral: {price, unit, source, source_type, updated_at}}
+    source_type: 'live' | 'monthly' | 'proxy' | 'static'
     """
     now = int(time.time())
-    result: dict = {}
 
-    # Run all Tier 1 fetches in parallel
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        f_kitco  = ex.submit(_fetch_kitco)
+    # ── Fetch all Tier-1 sources in parallel ──────────────────────────────────
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        f_gold    = ex.submit(_fetch_gold_api)
         f_uranium = ex.submit(_fetch_uranium)
-        f_imf    = ex.submit(_fetch_all_imf)
+        f_imf     = ex.submit(_fetch_all_imf)
+        f_cny     = ex.submit(_fetch_cny_rate)
+        f_van     = ex.submit(_fetch_vanadium) if use_scraper else None
 
-        kitco_prices  = f_kitco.result()
+        gold_prices   = f_gold.result()
         uranium_price = f_uranium.result()
         imf_prices    = f_imf.result()
+        cny_rate      = f_cny.result()
+        vanadium_price = f_van.result() if f_van else None
 
-    # Tier 2: ScraperAPI scraping (only if enabled)
-    te_prices = {}
-    vanadium_direct = None
+    # ── Tier-2 TE scraping ────────────────────────────────────────────────────
+    te_prices: dict = {}
     if use_scraper:
-        te_minerals = list(TE_SLUGS.keys())
-        te_prices = _scrape_all_te(te_minerals)
-        vanadium_direct = _scrape_vanadium_price()
+        te_prices = _scrape_all_te(list(TE_SLUGS.keys()), cny_rate=cny_rate)
 
-    # Build result — priority: Kitco (live) > TE scrape (live) > uranium.io (live) > IMF (monthly)
-    for mineral, meta in PRICE_META.items():
-        price = None
-        source_type = "static"
+    # ── Derived / proxy prices ────────────────────────────────────────────────
+    sulfur_price  = _sulfur_from_imf(imf_prices)
+    bauxite_price = _bauxite_from_imf(imf_prices)
 
-        if mineral == "Uranium":
-            if uranium_price:
-                price, source_type = uranium_price, "live"
-            elif te_prices.get("Uranium"):
-                price, source_type = te_prices["Uranium"], "live"
-            elif imf_prices.get("Uranium"):
-                price, source_type = imf_prices["Uranium"], "monthly"
+    # ── Assemble result with explicit per-mineral source priority ─────────────
+    result: dict = {}
 
-        elif mineral == "Vanadium":
-            if vanadium_direct:
-                price, source_type = vanadium_direct, "live"
-            elif te_prices.get("Vanadium"):
-                price, source_type = te_prices["Vanadium"], "live"
-
-        elif kitco_prices.get(mineral):
-            price, source_type = kitco_prices[mineral], "live"
-
-        elif te_prices.get(mineral):
-            price, source_type = te_prices[mineral], "live"
-
-        elif imf_prices.get(mineral):
-            price, source_type = imf_prices[mineral], "monthly"
-
-        if price and price > 0:
+    def _emit(mineral: str, price: Optional[float], source_type: str):
+        if price and _sane(mineral, price):
+            meta = PRICE_META.get(mineral, {})
             result[mineral] = {
                 "price":       round(float(price), 4),
-                "unit":        meta["unit"],
-                "source":      meta["source"],
+                "unit":        meta.get("unit", ""),
+                "source":      meta.get("source", ""),
                 "source_type": source_type,
                 "updated_at":  now,
             }
+
+    # Precious metals — gold-api.com (real-time)
+    for mineral in ("Gold", "Silver", "Platinum", "Palladium"):
+        p = gold_prices.get(mineral) or imf_prices.get(mineral)
+        stype = "live" if gold_prices.get(mineral) else "monthly"
+        _emit(mineral, p, stype)
+
+    # Rhodium + Iridium — gold-api.com
+    for mineral in ("Rhodium", "Iridium"):
+        p = gold_prices.get(mineral)
+        if p:
+            _emit(mineral, p, "live")
+
+    # Uranium — uranium.io → IMF fallback
+    _emit("Uranium",
+          uranium_price or imf_prices.get("Uranium") or te_prices.get("Uranium"),
+          "live" if uranium_price else "monthly")
+
+    # Vanadium — vanadiumprice.com → TE fallback
+    _emit("Vanadium",
+          vanadium_price or te_prices.get("Vanadium"),
+          "live")
+
+    # Sulfur — IMF PPHOSPH proxy (as requested)
+    _emit("Sulfur", sulfur_price, "proxy")
+
+    # Bauxite — IMF PALUMAL proxy
+    _emit("Bauxite", bauxite_price, "proxy")
+
+    # IMF-primary base metals (verified USD benchmarks > TE CNY risk)
+    for mineral, fallback_te in [
+        ("Copper",    True),
+        ("Nickel",    True),
+        ("Zinc",      True),
+        ("Lead",      True),
+        ("Tin",       True),
+        ("Cobalt",    True),
+        ("Phosphate", False),
+        ("Potash",    False),
+        ("Aluminum",  False),
+    ]:
+        imf_p = imf_prices.get(mineral)
+        te_p  = te_prices.get(mineral) if fallback_te else None
+        price = imf_p or te_p
+        stype = "monthly" if imf_p else "live"
+        _emit(mineral, price, stype)
+
+    # TE-primary minerals (USD-quoted, historically reliable)
+    for mineral in ("Iron", "Coal"):
+        te_p  = te_prices.get(mineral)
+        imf_p = imf_prices.get(mineral)
+        price = te_p or imf_p
+        stype = "live" if te_p else "monthly"
+        _emit(mineral, price, stype)
+
+    # CNY-converted TE minerals (conversion baked in _scrape_te_mineral)
+    for mineral in ("Lithium", "Manganese", "Graphite"):
+        _emit(mineral, te_prices.get(mineral), "live")
+
+    # TE USD-quoted, lower reliability — use if available
+    for mineral in ("REE", "Chromium", "Coltan"):
+        _emit(mineral, te_prices.get(mineral), "live")
+
+    # New TE USD-quoted minerals
+    for mineral in ("Molybdenum", "Tungsten", "Antimony", "Titanium", "Indium", "Fluorspar"):
+        _emit(mineral, te_prices.get(mineral), "live")
+
+    # New CNY-converted TE minerals
+    for mineral in ("Gallium", "Germanium", "Magnesium", "Silicon"):
+        _emit(mineral, te_prices.get(mineral), "live")
 
     return result
 
 
 def get_price_for_mineral(mineral: str) -> Optional[dict]:
     """Convenience wrapper — returns price dict for a single mineral or None."""
-    all_prices = get_all_prices()
-    return all_prices.get(mineral)
+    return get_all_prices().get(mineral)
