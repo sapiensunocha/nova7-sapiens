@@ -27,17 +27,18 @@ import requests
 logger = logging.getLogger("COMMODITY_PRICES")
 
 SCRAPER_KEY = os.getenv("SCRAPERAPI_KEY", "bfb6c131cdaf35ab77300aeda06c47a5")
-CACHE_TTL   = 3600  # 1 hour
+CACHE_TTL     = 3600   # 1 hour  — live API data
+IMF_CACHE_TTL = 86400  # 24 hours — IMF updates monthly; long TTL saves ScraperAPI credits
 _cache: Dict[str, dict] = {}
 _lock = Lock()
 
 
 # ─── Cache helpers ────────────────────────────────────────────────────────────
 
-def _cached(key: str) -> Optional[dict]:
+def _cached(key: str, ttl: int = None) -> Optional[dict]:
     with _lock:
         entry = _cache.get(key)
-        if entry and time.time() - entry["ts"] < CACHE_TTL:
+        if entry and time.time() - entry["ts"] < (ttl or CACHE_TTL):
             return entry["data"]
     return None
 
@@ -140,14 +141,28 @@ IMF_INDICATORS = {
 
 def _fetch_imf_indicator(indicator: str) -> Optional[float]:
     cache_key = f"imf_{indicator}"
-    cached = _cached(cache_key)
+    cached = _cached(cache_key, ttl=IMF_CACHE_TTL)
     if cached:
         return cached.get("price")
+
+    url = f"https://www.imf.org/external/datamapper/api/v1/{indicator}@PCPS"
+
+    # Try direct (fast, free). If GCP Cloud Run IPs are geo-blocked by IMF,
+    # fall back to ScraperAPI which rotates exit IPs and bypasses the block.
+    raw = None
     try:
-        url = f"https://www.imf.org/external/datamapper/api/v1/{indicator}@PCPS"
-        r = requests.get(url, timeout=15)
+        r = requests.get(url, headers={"User-Agent": "XeltisMining/1.0"}, timeout=12)
         if r.status_code == 200:
-            data = r.json()
+            raw = r.text
+    except Exception:
+        pass
+
+    if not raw:
+        raw = _scrape(url, js_render=False, timeout=15)
+
+    if raw:
+        try:
+            data = json.loads(raw)
             series = data.get("values", {}).get(indicator, {}).get("WLD", {})
             if series:
                 years = sorted(y for y, v in series.items() if v is not None)
@@ -156,8 +171,9 @@ def _fetch_imf_indicator(indicator: str) -> Optional[float]:
                     if price:
                         _store(cache_key, {"price": float(price)})
                         return float(price)
-    except Exception as e:
-        logger.warning(f"IMF {indicator}: {e}")
+        except Exception as e:
+            logger.warning(f"IMF {indicator} parse: {e}")
+    logger.warning(f"IMF {indicator}: no data from direct or ScraperAPI")
     return None
 
 def _fetch_all_imf() -> dict:
@@ -414,7 +430,7 @@ PRICE_META = {
     "Phosphate": {"unit": "$/t (DAP)",        "source": "IMF PPHOSPH"},
     "Potash":    {"unit": "$/t (MOP)",        "source": "IMF PPOTASH"},
     "Coltan":    {"unit": "$/kg",             "source": "Trading Economics (Tantalum)"},
-    "Diamond":   {"unit": "$/ct (rough)",     "source": "IDEX (static reference)"},
+    "Diamond":   {"unit": "$/ct (rough)",     "source": "IDEX average (static reference)"},
     "Aluminum":  {"unit": "$/t (LME)",        "source": "Trading Economics / IMF PALUMAL"},
     "Rhodium":    {"unit": "$/troy oz",    "source": "gold-api.com (real-time)"},
     "Iridium":    {"unit": "$/troy oz",    "source": "gold-api.com (real-time)"},
@@ -458,6 +474,7 @@ _SANITY = {
     "Potash":    (100,    600),
     "Coltan":    (20,     400),      # $/kg
     "Aluminum":  (1000,   5000),
+    "Diamond":   (50,     100000),  # $/ct — wide range (industrial to gem)
     "Rhodium":    (500,   35000),   # $/oz (extremely volatile)
     "Iridium":    (500,   10000),   # $/oz
     "Molybdenum": (5000,  150000),  # $/t (varies by grade)
@@ -537,10 +554,6 @@ def get_all_prices(use_scraper: bool = True) -> dict:
     if use_scraper:
         te_prices = _scrape_all_te(list(TE_SLUGS.keys()), cny_rate=cny_rate)
 
-    # ── Derived / proxy prices ────────────────────────────────────────────────
-    sulfur_price  = _sulfur_from_imf(imf_prices)
-    bauxite_price = _bauxite_from_imf(imf_prices)
-
     # ── Assemble result with explicit per-mineral source priority ─────────────
     result: dict = {}
 
@@ -574,13 +587,12 @@ def get_all_prices(use_scraper: bool = True) -> dict:
           vanadium_price or te_prices.get("Vanadium"),
           "live")
 
-    # Sulfur — IMF PPHOSPH proxy (as requested)
-    _emit("Sulfur", sulfur_price, "proxy")
+    # Diamond — static reference (IDEX rough average; no live free API exists)
+    _emit("Diamond", 800.0, "static")
 
-    # Bauxite — IMF PALUMAL proxy
-    _emit("Bauxite", bauxite_price, "proxy")
-
-    # Base metals — TE primary (IMF often geo-blocked from Cloud Run), IMF as monthly fallback
+    # Base metals — TE primary (IMF fallback via ScraperAPI proxy if geo-blocked)
+    # IMPORTANT: Phosphate and Aluminum must be emitted here so Sulfur/Bauxite
+    # proxies below can read their values from `result`.
     for mineral, fallback_te in [
         ("Copper",    True),
         ("Nickel",    True),
@@ -588,15 +600,34 @@ def get_all_prices(use_scraper: bool = True) -> dict:
         ("Lead",      True),
         ("Tin",       True),
         ("Cobalt",    True),
-        ("Aluminum",  True),   # TE "aluminum" slug now confirmed working
-        ("Phosphate", False),  # IMF only (no working TE slug)
-        ("Potash",    False),  # IMF only (no working TE slug)
+        ("Aluminum",  True),   # TE "aluminum" confirmed; IMF PALUMAL as monthly backup
+        ("Phosphate", False),  # IMF PPHOSPH via ScraperAPI proxy; no TE slug
+        ("Potash",    False),  # IMF PPOTASH via ScraperAPI proxy; no TE slug
     ]:
         imf_p = imf_prices.get(mineral)
         te_p  = te_prices.get(mineral) if fallback_te else None
         price = imf_p or te_p
         stype = "monthly" if imf_p else "live"
         _emit(mineral, price, stype)
+
+    # Bauxite proxy — uses Aluminum already in result (TE or IMF)
+    al_price = result.get("Aluminum", {}).get("price") or imf_prices.get("Aluminum")
+    if al_price:
+        _emit("Bauxite", round(float(al_price) * 0.022, 2), "proxy")
+
+    # Sulfur proxy — S ≈ 28% of DAP (Phosphate) price; ICIS/IFA benchmark
+    # Computed here so it can use IMF Phosphate/Potash retrieved via ScraperAPI above
+    phos = result.get("Phosphate", {}).get("price") or imf_prices.get("Phosphate")
+    pot  = result.get("Potash",    {}).get("price") or imf_prices.get("Potash")
+    if phos and pot:
+        sulfur_price = round(phos * 0.28 * 0.7 + pot * 0.18 * 0.3, 2)
+    elif phos:
+        sulfur_price = round(phos * 0.28, 2)
+    elif pot:
+        sulfur_price = round(pot * 0.22, 2)
+    else:
+        sulfur_price = None
+    _emit("Sulfur", sulfur_price, "proxy")
 
     # TE-primary minerals (USD-quoted, historically reliable)
     for mineral in ("Iron", "Coal"):

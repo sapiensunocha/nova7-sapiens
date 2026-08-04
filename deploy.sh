@@ -42,6 +42,7 @@ deploy_backend() {
     --region "$REGION" \
     --project "$PROJECT" \
     --allow-unauthenticated \
+    --min-instances=1 \
     --quiet
   echo "Backend deployed."
 }
