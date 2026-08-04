@@ -5,7 +5,8 @@ import {
   ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus,
   Filter, X, Loader2, Store, TrendingUp, Shield, AlertCircle,
   CheckCircle, Truck, FlaskConical, Wrench, Gem, BarChart3,
-  ExternalLink, ChevronDown, ChevronUp, Globe, Award, FileText, Mail, Send
+  ExternalLink, ChevronDown, ChevronUp, Globe, Award, FileText, Mail, Send,
+  FolderOpen, Microscope
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
 import { MINERAL_COLORS, MINERAL_EMOJIS, MINERALS_LIST, PRODUCT_CATEGORIES, fetchCatalog, fetchLivePrices } from '../services/marketplace';
@@ -603,7 +604,235 @@ function _generateLOAEmail_UNUSED({ item, lp, recipient, terms, refNum }) {
 
 const API_BASE = 'https://nova7-backend-382117221028.us-central1.run.app';
 
-const LOAModal = ({ item, lp, onClose }) => {
+// ─── DEAL TRACKING (localStorage) ────────────────────────────────────────────
+const DEALS_KEY = 'xeltis_deals';
+const saveDeal = (mineral, itemName, type, refNum, recipient, loaRef = null, subject = '') => {
+  const all = JSON.parse(localStorage.getItem(DEALS_KEY) || '[]');
+  all.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, type, mineral, itemName, refNum, loaRef, recipient: { ...recipient }, sentAt: new Date().toISOString(), subject });
+  localStorage.setItem(DEALS_KEY, JSON.stringify(all.slice(0, 300)));
+};
+const getDeals = (mineral, itemName) =>
+  JSON.parse(localStorage.getItem(DEALS_KEY) || '[]').filter(d => d.mineral === mineral && d.itemName === itemName);
+
+// ─── PROJECTS PANEL ───────────────────────────────────────────────────────────
+const ProjectsPanel = ({ item, onClose, onSendCoaFromDeal }) => {
+  const deals = getDeals(item.mineral_type, item.name);
+  const coaRefs = new Set(deals.filter(d => d.type === 'CoA').map(d => d.loaRef).filter(Boolean));
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <div className="relative w-full max-w-md bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-purple-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-purple-400/15 border border-purple-400/30 rounded-lg flex items-center justify-center">
+              <FolderOpen size={15} className="text-purple-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">Projects — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{deals.length} document{deals.length !== 1 ? 's' : ''} sent</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {deals.length === 0 ? (
+            <div className="text-center py-10">
+              <FolderOpen size={36} className="text-gray-700 mx-auto mb-3" />
+              <p className="text-sm text-gray-500">No documents sent yet</p>
+              <p className="text-xs text-gray-600 mt-1">Send an LOA from this product to start a project</p>
+            </div>
+          ) : deals.map(deal => (
+            <div key={deal.id} className="bg-white/5 border border-white/10 rounded-xl p-3">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${deal.type === 'LOA' ? 'bg-yellow-400/15 text-yellow-400 border border-yellow-400/25' : 'bg-green-400/15 text-green-400 border border-green-400/25'}`}>
+                    {deal.type}
+                  </span>
+                  <span className="text-xs text-gray-500 font-mono">{deal.refNum}</span>
+                </div>
+                <span className="text-xs text-gray-600 shrink-0">{new Date(deal.sentAt).toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })}</span>
+              </div>
+              <p className="text-sm font-semibold text-white">{deal.recipient.name}</p>
+              <p className="text-xs text-gray-400">{deal.recipient.company}{deal.recipient.country ? ` · ${deal.recipient.country}` : ''}</p>
+              <p className="text-xs text-gray-600">{deal.recipient.email}</p>
+              {deal.type === 'LOA' && !coaRefs.has(deal.refNum) && (
+                <button onClick={() => { onClose(); onSendCoaFromDeal(deal); }}
+                  className="mt-3 w-full flex items-center justify-center gap-2 bg-green-400/10 border border-green-400/30 text-green-400 hover:bg-green-400/20 text-xs font-bold py-2 rounded-lg transition-colors">
+                  <Microscope size={12} /> Send Certificate of Analysis
+                </button>
+              )}
+              {deal.type === 'CoA' && (
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-green-400/60">
+                  <CheckCircle size={11} /> CoA sent for LOA {deal.loaRef}
+                </div>
+              )}
+              {deal.type === 'LOA' && coaRefs.has(deal.refNum) && (
+                <div className="mt-2 flex items-center gap-1.5 text-xs text-green-400/60">
+                  <CheckCircle size={11} /> CoA already sent
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── CoA MODAL ───────────────────────────────────────────────────────────────
+const CoAModal = ({ item, lp, prefillRecipient, loaRef, onClose, onCoaSent }) => {
+  const [refNum] = useState(`XLT-COA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
+  const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', address: '', city: '', country: '', email: '' });
+  const [step, setStep] = useState(1);
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailError, setEmailError] = useState(null);
+  const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
+
+  const goToEmail = async () => {
+    setEmailSent(false); setEmailError(null); setEmailHtml(''); setStep(2);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/generate-coa`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item, recipient, loa_ref: loaRef, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) setEmailHtml(data.email_html);
+      else setEmailError(data.error || 'Could not generate CoA preview');
+    } catch { setEmailError('Network error — please try again'); }
+  };
+
+  const sendEmail = async () => {
+    setEmailSending(true); setEmailError(null);
+    try {
+      const subject = `Certificate of Analysis — ${item.mineral_type} — Ref: ${refNum} | ${recipient.company}`;
+      const res = await fetch(`${API_BASE}/api/marketplace/send-loa-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        saveDeal(item.mineral_type, item.name, 'CoA', refNum, recipient, loaRef, subject);
+        setEmailSent(true);
+        onCoaSent?.();
+      } else {
+        setEmailError(data.error || 'Send failed — please try again');
+      }
+    } catch { setEmailError('Network error — please try again'); }
+    finally { setEmailSending(false); }
+  };
+
+  const inputCls = 'w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-green-400/60 focus:bg-white/8 transition-colors';
+  const labelCls = 'text-xs text-gray-400 mb-1 block';
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-green-400/10 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-green-400/15 border border-green-400/30 rounded-lg flex items-center justify-center">
+              <Microscope size={15} className="text-green-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">Certificate of Analysis — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{step === 1 ? 'Confirm recipient' : 'Review & Send'}
+                {loaRef && <span className="ml-2 text-yellow-400/60 font-mono">{loaRef}</span>}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        <div className="flex items-center gap-1 px-5 pt-4">
+          {['Recipient', 'Send CoA'].map((label, i) => (
+            <React.Fragment key={i}>
+              <div className="flex items-center gap-1.5">
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step >= i + 1 ? 'bg-green-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
+                <span className={`text-xs ${step === i + 1 ? 'text-green-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
+              </div>
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {step === 1 && (
+          <div className="p-5 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><label className={labelCls}>Full Name *</label><input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} /></div>
+              <div><label className={labelCls}>Job Title</label><input className={inputCls} placeholder="CEO / Director / Trader" value={recipient.title} onChange={e => setR('title', e.target.value)} /></div>
+              <div><label className={labelCls}>Company *</label><input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} /></div>
+              <div><label className={labelCls}>City</label><input className={inputCls} placeholder="City" value={recipient.city} onChange={e => setR('city', e.target.value)} /></div>
+              <div><label className={labelCls}>Country *</label><input className={inputCls} placeholder="Country" value={recipient.country} onChange={e => setR('country', e.target.value)} /></div>
+              <div className="col-span-2"><label className={labelCls}>Email *</label><input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} /></div>
+            </div>
+            <div className="bg-green-400/5 border border-green-400/15 rounded-xl p-3 space-y-1.5">
+              <p className="text-xs text-green-400/80 font-semibold mb-2">CoA will include</p>
+              {[
+                ['Product', item.name],
+                ['Specifications', `${Object.keys(item.specifications || {}).length} parameters`],
+                ['Certifications', (item.certifications || []).slice(0,3).join(', ') || '—'],
+                ['Origin', (item.origin_regions || []).join(', ') || '—'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-xs">
+                  <span className="text-gray-500">{k}</span>
+                  <span className="text-gray-300 font-medium text-right max-w-[60%] truncate">{v}</span>
+                </div>
+              ))}
+            </div>
+            <button onClick={goToEmail} disabled={!recipient.name || !recipient.company || !recipient.email}
+              className="w-full bg-green-500 hover:bg-green-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <Microscope size={15} /> Generate &amp; Preview CoA →
+            </button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="p-5">
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">To</span><span className="text-white font-medium">{recipient.name} &lt;{recipient.email}&gt;</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">CC</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Subject</span><span className="text-gray-300">Certificate of Analysis — {item.mineral_type} — Ref: {refNum}</span></div>
+            </div>
+            <div className="border border-white/10 rounded-xl overflow-hidden mb-4 bg-white/5" style={{ height: 300 }}>
+              {emailHtml ? (
+                <iframe srcDoc={emailHtml} title="CoA Preview" sandbox="allow-scripts" style={{ width: '100%', height: '100%', border: 'none' }} />
+              ) : !emailError ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                  <Loader2 size={22} className="text-green-400 animate-spin" />
+                  <p className="text-xs text-gray-500">AI is writing your Certificate of Analysis…</p>
+                </div>
+              ) : null}
+            </div>
+            {emailError && (
+              <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
+                <AlertCircle size={13} className="text-red-400 shrink-0" /><p className="text-xs text-red-400">{emailError}</p>
+              </div>
+            )}
+            {emailSent && (
+              <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2 mb-3">
+                <CheckCircle size={13} className="text-green-400 shrink-0" />
+                <p className="text-xs text-green-400">CoA sent to {recipient.name} · CC sapiens@xeltis.org</p>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">← Back</button>
+              <button onClick={sendEmail} disabled={!emailHtml || emailSending || emailSent}
+                className="flex-1 bg-green-500 hover:bg-green-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {emailSending ? <><Loader2 size={15} className="animate-spin" /> Sending…</> : emailSent ? <><CheckCircle size={15} /> Sent</> : <><Send size={15} /> Send CoA from Xeltis</>}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const LOAModal = ({ item, lp, onClose, onLoaSent }) => {
   const [step, setStep] = useState(1);
   const [refNum] = useState(`XLT-LOA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
   const [recipient, setRecipient] = useState({ name: '', title: '', company: '', address: '', city: '', country: '', email: '' });
@@ -667,8 +896,12 @@ const LOAModal = ({ item, lp, onClose }) => {
         body: JSON.stringify({ recipient_email: recipient.email, recipient_name: recipient.name, subject, html_body: emailHtml, ref_num: refNum }),
       });
       const data = await res.json();
-      if (data.ok) setEmailSent(true);
-      else setEmailError(data.error || 'Send failed — please try again');
+      if (data.ok) {
+        saveDeal(item.mineral_type, item.name, 'LOA', refNum, recipient, null, subject);
+        setEmailSent(true);
+      } else {
+        setEmailError(data.error || 'Send failed — please try again');
+      }
     } catch {
       setEmailError('Network error — please try again');
     } finally {
@@ -801,9 +1034,15 @@ const LOAModal = ({ item, lp, onClose }) => {
               </div>
             )}
             {emailSent && (
-              <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2 mb-3">
-                <CheckCircle size={13} className="text-green-400 shrink-0" />
-                <p className="text-xs text-green-400">Sent to {recipient.name} · CC sapiens@xeltis.org · They can reply "Good to Move" or "Not at this time"</p>
+              <div className="space-y-2 mb-3">
+                <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2">
+                  <CheckCircle size={13} className="text-green-400 shrink-0" />
+                  <p className="text-xs text-green-400">LOA sent to {recipient.name} · CC sapiens@xeltis.org · Ref: {refNum}</p>
+                </div>
+                <button onClick={() => onLoaSent?.(recipient, refNum)}
+                  className="w-full flex items-center justify-center gap-2 bg-green-400/10 border border-green-400/30 text-green-400 hover:bg-green-400/20 font-bold text-sm py-2.5 rounded-xl transition-colors">
+                  <Microscope size={15} /> Send Certificate of Analysis (CoA) →
+                </button>
               </div>
             )}
 
@@ -828,11 +1067,32 @@ const LOAModal = ({ item, lp, onClose }) => {
 const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [openSection, setOpenSection] = useState('specs');
   const [showLOA, setShowLOA] = useState(false);
+  const [showCoA, setShowCoA] = useState(false);
+  const [showProjects, setShowProjects] = useState(false);
+  const [coaInitRecipient, setCoaInitRecipient] = useState(null);
+  const [coaLoaRef, setCoaLoaRef] = useState(null);
+  const [dealCount, setDealCount] = useState(() => item ? getDeals(item.mineral_type, item.name).length : 0);
   if (!item) return null;
   const color = MINERAL_COLORS[item.mineral_type] || '#6B7280';
   const lp = livePrices?.[item.mineral_type];
 
   const toggle = (s) => setOpenSection(openSection === s ? null : s);
+
+  const refreshDealCount = () => setDealCount(getDeals(item.mineral_type, item.name).length);
+
+  const handleLoaSent = (recipient, refNum) => {
+    refreshDealCount();
+    setShowLOA(false);
+    setCoaInitRecipient(recipient);
+    setCoaLoaRef(refNum);
+    setShowCoA(true);
+  };
+
+  const handleSendCoaFromDeal = (deal) => {
+    setCoaInitRecipient(deal.recipient);
+    setCoaLoaRef(deal.refNum);
+    setShowCoA(true);
+  };
 
   const Section = ({ id, title, icon, children }) => (
     <div className="border border-white/10 rounded-xl overflow-hidden">
@@ -1028,12 +1288,22 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
             </Link>
           </div>
 
-          {/* LOA Button */}
-          <button
-            onClick={() => setShowLOA(true)}
-            className="w-full flex items-center justify-center gap-2 border border-yellow-400/30 text-yellow-400 hover:bg-yellow-400/10 font-bold text-sm py-2.5 rounded-xl transition-colors">
-            <FileText size={15} /> Generate Letter of Availability (LOA)
-          </button>
+          {/* Documents row */}
+          <div className="flex gap-2">
+            <button onClick={() => setShowLOA(true)}
+              className="flex-1 flex items-center justify-center gap-2 border border-yellow-400/30 text-yellow-400 hover:bg-yellow-400/10 font-bold text-sm py-2.5 rounded-xl transition-colors">
+              <FileText size={15} /> Send LOA
+            </button>
+            <button onClick={() => { refreshDealCount(); setShowProjects(true); }}
+              className="flex items-center gap-2 border border-purple-400/30 text-purple-400 hover:bg-purple-400/10 font-bold text-sm px-4 py-2.5 rounded-xl transition-colors relative">
+              <FolderOpen size={15} /> Projects
+              {dealCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 bg-purple-400 text-black text-xs font-black w-4 h-4 rounded-full flex items-center justify-center leading-none">
+                  {dealCount}
+                </span>
+              )}
+            </button>
+          </div>
 
           <p className="text-center text-xs text-gray-600">
             Prices are indicative market references. Final price set by seller. Source: {item.source}
@@ -1041,13 +1311,16 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
         </div>
       </div>
 
-      {/* LOA Modal */}
       {showLOA && (
-        <LOAModal
-          item={item}
-          lp={lp}
-          onClose={() => setShowLOA(false)}
-        />
+        <LOAModal item={item} lp={lp} onClose={() => setShowLOA(false)} onLoaSent={handleLoaSent} />
+      )}
+      {showCoA && (
+        <CoAModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}
+          onClose={() => setShowCoA(false)}
+          onCoaSent={() => { refreshDealCount(); setShowCoA(false); }} />
+      )}
+      {showProjects && (
+        <ProjectsPanel item={item} onClose={() => setShowProjects(false)} onSendCoaFromDeal={handleSendCoaFromDeal} />
       )}
     </div>
   );

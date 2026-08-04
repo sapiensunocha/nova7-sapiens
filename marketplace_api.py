@@ -2010,6 +2010,172 @@ def send_loa_email():
         return jsonify({"ok": False, "error": str(exc)}), 500
 
 
+@app.route("/api/marketplace/generate-coa", methods=["POST"])
+def generate_coa():
+    """Generate Certificate of Analysis email HTML using Groq."""
+    data      = request.get_json(force=True)
+    item      = data.get("item", {})
+    recipient = data.get("recipient", {})
+    loa_ref   = data.get("loa_ref", "")
+    ref_num   = data.get("ref_num") or f"XLT-COA-{datetime.now().year}-{random.randint(100000, 999999)}"
+    date_str  = datetime.now().strftime("%B %d, %Y")
+
+    mineral      = item.get("mineral_type", "Commodity")
+    product_name = item.get("name", mineral)
+    specs        = item.get("specifications", {})
+    certs        = item.get("certifications", [])
+    verified_sup = [s.get("name", "") for s in (item.get("suppliers") or []) if s.get("verified")]
+    origin       = ", ".join(item.get("origin_regions") or []) or "—"
+    r_name       = recipient.get("name", "Sir/Madam")
+    r_first      = r_name.split()[0] if r_name else "Sir/Madam"
+    r_company    = recipient.get("company", "")
+
+    specs_str = "; ".join(f"{k}: {v}" for k, v in specs.items()) if specs else "Standard grade"
+    certs_str = ", ".join(certs[:4]) if certs else "Independent inspection"
+    sup_str   = ", ".join(verified_sup[:3]) if verified_sup else "certified origin suppliers"
+
+    groq_prompt = (
+        f"Write a professional Certificate of Analysis cover letter (3 concise paragraphs, no headers or bullets) "
+        f"for {product_name} ({mineral}) being provided to {r_company} (attn: {r_first}). "
+        f"Specifications: {specs_str}. Certifications: {certs_str}. Verified suppliers: {sup_str}. "
+        f"Cover: (1) confirmation product meets all specs, (2) inspection methodology and certifying bodies, "
+        f"(3) commitment to fresh analysis per shipment. Professional commodity trade tone. No formatting tokens."
+    )
+    narrative = ""
+    try:
+        from groq import Groq as _Groq
+        groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
+        gc = _Groq(api_key=groq_key)
+        res = gc.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[{"role": "user", "content": groq_prompt}],
+            temperature=0.6, max_tokens=400,
+        )
+        narrative = res.choices[0].message.content.strip()
+    except Exception as exc:
+        logger.warning(f"Groq CoA narrative skipped: {exc}")
+        narrative = (
+            f"We confirm that {product_name} supplied to {r_company} meets all commercial and technical specifications "
+            f"detailed herein. Our quality assurance programme is conducted in accordance with {certs_str} standards "
+            f"to ensure the highest product integrity at point of origin.\n\n"
+            f"All analytical parameters are determined by accredited independent inspection agencies using "
+            f"internationally recognised methodologies. Sampling and analysis comply with applicable ISO standards "
+            f"at the loading port prior to vessel nomination.\n\n"
+            f"A fresh Certificate of Analysis will be issued for each shipment lot, co-signed by the independent "
+            f"inspector at origin. We remain available for any technical clarification at your convenience."
+        )
+
+    narrative_html = "".join(
+        f'<p style="font-size:13px;color:#333;line-height:1.85;margin:0 0 14px">{p.strip()}</p>'
+        for p in narrative.split("\n\n") if p.strip()
+    )
+
+    # Specs table rows
+    specs_rows = ""
+    for i, (k, v) in enumerate(specs.items()):
+        bg = "#fafafa" if i % 2 == 0 else "#fff"
+        specs_rows += (
+            f'<tr style="background:{bg}">'
+            f'<td style="font-size:12px;color:#555;padding:9px 12px 9px 0;border-bottom:1px solid #f0f0f0;width:42%">{k}</td>'
+            f'<td style="font-size:12px;color:#222;font-weight:bold;padding:9px 12px;border-bottom:1px solid #f0f0f0;width:32%;text-align:center">{v}</td>'
+            f'<td style="font-size:12px;color:#16a34a;font-weight:bold;padding:9px 0 9px 12px;border-bottom:1px solid #f0f0f0;width:26%;text-align:center">&#10003; Meets Spec</td></tr>'
+        )
+
+    # Certification badges
+    cert_badges = "".join(
+        f'<span style="display:inline-block;background:#f3f0ff;color:#6d28d9;border:1px solid #c4b5fd;'
+        f'border-radius:20px;padding:4px 12px;font-size:11px;font-weight:bold;margin:3px 4px 3px 0">{c}</span>'
+        for c in certs
+    )
+
+    # HAZMAT note if any UN/MSDS codes in certifications
+    hazmat_items = [c for c in certs if any(x in c for x in ("UN", "MSDS", "HAZMAT", "ADR", "IMDG"))]
+    hazmat_html = ""
+    if hazmat_items:
+        hazmat_html = (
+            f'<table width="100%" cellpadding="0" cellspacing="0" border="0" '
+            f'style="background:#fff8f0;border-left:3px solid #ea8a00;margin:20px 0;">'
+            f'<tr><td style="padding:14px 18px;">'
+            f'<div style="font-size:10px;font-weight:bold;color:#ea8a00;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px">'
+            f'&#9888; Hazardous Materials / Transport</div>'
+            f'<div style="font-size:12px;color:#555;line-height:1.7">{" &middot; ".join(hazmat_items)}</div>'
+            f'<div style="font-size:11px;color:#888;margin-top:4px">Product must be handled, stored, and transported '
+            f'in accordance with applicable IMDG/ADR/RID regulations. Full MSDS available on request.</div>'
+            f'</td></tr></table>'
+        )
+
+    loa_ref_row = (
+        f'<tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0;width:36%">LOA Reference</td>'
+        f'<td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{loa_ref}</td></tr>'
+    ) if loa_ref else ""
+
+    verified_sup_str = ", ".join(verified_sup) if verified_sup else "Certified origin suppliers on file"
+
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border-radius:8px;overflow:hidden;">
+  <tr><td style="background:#111;padding:28px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:40px;height:40px;text-align:center;line-height:40px;font-size:18px;font-weight:900;color:#000;vertical-align:middle;margin-right:10px">X</div>
+        <span style="font-size:20px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:3px;padding-left:50px">Mining Intelligence &middot; Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#16a34a;border-radius:4px;padding:4px 10px;font-size:8px;font-weight:bold;color:#fff;letter-spacing:2px;text-transform:uppercase">CERTIFICATE OF ANALYSIS</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:#16a34a;height:3px;font-size:0;">&nbsp;</td></tr>
+  <tr><td style="padding:32px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f9f9f9;border:1px solid #eee;border-radius:6px;margin-bottom:24px;">
+    <tr><td style="padding:16px 20px;">
+      <table width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0;width:36%">CoA Reference</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{ref_num}</td></tr>
+        {loa_ref_row}
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Product</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{product_name}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Origin</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{origin}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Issued To</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{r_name}{(" &mdash; " + r_company) if r_company else ""}</td></tr>
+        <tr><td style="font-size:12px;color:#888;padding:6px 12px 6px 0">Date of Issue</td><td style="font-size:12px;color:#222;font-weight:bold;padding:6px 0 6px 12px">{date_str}</td></tr>
+      </table>
+    </td></tr></table>
+    <p style="font-size:14px;color:#333;margin:0 0 6px">Dear {r_first},</p>
+    {narrative_html}
+    <div style="font-size:10px;font-weight:bold;color:#15803d;text-transform:uppercase;letter-spacing:2px;margin:24px 0 10px;padding-bottom:6px;border-bottom:2px solid #16a34a">Analytical Results</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px;">
+      <tr style="background:#f0fdf4">
+        <th style="font-size:10px;color:#15803d;font-weight:bold;text-transform:uppercase;letter-spacing:1px;padding:8px 12px 8px 0;text-align:left;border-bottom:2px solid #16a34a">Parameter</th>
+        <th style="font-size:10px;color:#15803d;font-weight:bold;text-transform:uppercase;letter-spacing:1px;padding:8px 12px;text-align:center;border-bottom:2px solid #16a34a">Specification</th>
+        <th style="font-size:10px;color:#15803d;font-weight:bold;text-transform:uppercase;letter-spacing:1px;padding:8px 0 8px 12px;text-align:center;border-bottom:2px solid #16a34a">Status</th>
+      </tr>
+      {specs_rows}
+    </table>
+    <p style="font-size:10px;color:#888;font-style:italic;margin:6px 0 20px">* Specifications as per verified supplier quality documentation. Final CoA with shipment lot values issued per vessel.</p>
+    <div style="font-size:10px;font-weight:bold;color:#6d28d9;text-transform:uppercase;letter-spacing:2px;margin:20px 0 10px;padding-bottom:6px;border-bottom:2px solid #c4b5fd">Certifications &amp; Compliance</div>
+    <div style="margin-bottom:20px">{cert_badges}</div>
+    {hazmat_html}
+    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;padding:14px 18px;margin-bottom:24px;">
+      <div style="font-size:10px;font-weight:bold;color:#15803d;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px">Verified Suppliers</div>
+      <div style="font-size:12px;color:#333">{verified_sup_str}</div>
+    </div>
+    <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0">This Certificate of Analysis is issued by Xeltis Intelligence as a market reference document. The final shipment CoA will be issued by an accredited independent inspection agency (SGS, Bureau Veritas, or equivalent) at origin and co-signed at loading port. This document does not constitute a legally binding guarantee of product composition. Ref: <strong>{ref_num}</strong>.</p>
+  </td></tr>
+  <tr><td style="background:#0d0d0d;padding:18px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#444"> &middot; Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#333;font-size:10px;"> &middot; www.xeltis.org</span></td>
+      <td align="right"><span style="color:#333;font-size:10px;line-height:1.6">Ref: {ref_num}<br/>{date_str}<br/>CONFIDENTIAL</span></td>
+    </tr></table>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html})
+
+
 @app.route("/api/marketplace/stripe-webhook", methods=["POST"])
 def stripe_webhook():
     """Stripe webhook endpoint for async payment events."""
