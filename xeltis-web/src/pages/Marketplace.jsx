@@ -957,10 +957,13 @@ const CoAModal = ({ item, lp, prefillRecipient, loaRef, onClose, onCoaSent }) =>
 const SPCModal = ({ item, lp, prefillRecipient, loaRef, onClose, onSPCSent }) => {
   const [refNum] = useState(`XLT-SPC-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
   const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
-  const [confirmedPrice, setConfirmedPrice] = useState('');
-  const [availableQty, setAvailableQty] = useState('');
-  const [loadingPort, setLoadingPort] = useState('');
-  const [leadTime, setLeadTime] = useState('21–28 days from contract');
+  const autoPrice = lp?.price ? `USD ${Math.round(lp.price)} / ${item.unit || 'MT'}` : (item.typical_price ? `USD ${item.typical_price} / ${item.unit || 'MT'}` : '');
+  const autoQty = item.qty_range ? `${(item.qty_range.max || 50000).toLocaleString()} ${item.qty_range.unit || 'MT'} per month` : `10,000 ${item.unit || 'MT'} per month`;
+  const autoPort = item.logistics?.incoterms?.split(';')[0]?.split('/')[0]?.replace(/FOB|CIF/i, 'FOB')?.trim() || 'FOB Jubail / Jebel Ali';
+  const [confirmedPrice, setConfirmedPrice] = useState(autoPrice);
+  const [availableQty, setAvailableQty] = useState(autoQty);
+  const [loadingPort, setLoadingPort] = useState(autoPort);
+  const [leadTime, setLeadTime] = useState(item.logistics?.lead_time_days ? `${item.logistics.lead_time_days} days from contract` : '21–28 days from contract');
   const [step, setStep] = useState(1);
   const [emailHtml, setEmailHtml] = useState('');
   const [emailSending, setEmailSending] = useState(false);
@@ -1271,13 +1274,22 @@ const ICPORequestModal = ({ item, lp, prefillRecipient, loaRef, onClose, onICPOS
 const SCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onSCOSent }) => {
   const [refNum] = useState(`XLT-SCO-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
   const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
-  const [supplierPrice, setSupplierPrice] = useState(lp?.price ? String(Math.round(lp.price)) : '');
+
+  // Auto-fill all fields from catalog item + live price — user only needs to check/adjust
+  const autoPrice = lp?.price ? Math.round(lp.price) : (item.typical_price || '');
+  const autoQty = item.qty_range
+    ? `${(item.qty_range.min || 1000).toLocaleString()}–${(item.qty_range.max || 50000).toLocaleString()} ${item.qty_range.unit || 'MT'}`
+    : `5,000 ${item.unit || 'MT'}`;
+  const autoIncoterms = item.logistics?.incoterms?.split(';')[0]?.split('/')[0]?.trim() || 'CIF Rotterdam';
+  const autoLeadTime = item.logistics?.lead_time_days ? `${item.logistics.lead_time_days} days from contract execution` : '21–28 days from contract execution';
+
+  const [supplierPrice, setSupplierPrice] = useState(String(autoPrice));
   const [commissionPct, setCommissionPct] = useState('5');
-  const [quantity, setQuantity] = useState('5,000 MT');
-  const [incoterms, setIncoterms] = useState('CIF Rotterdam');
+  const [quantity, setQuantity] = useState(autoQty);
+  const [incoterms, setIncoterms] = useState(autoIncoterms);
   const [validityDays, setValidityDays] = useState('5');
   const [paymentTerms, setPaymentTerms] = useState('Irrevocable LC at Sight');
-  const [leadTime, setLeadTime] = useState('21–28 days from contract execution');
+  const [leadTime, setLeadTime] = useState(autoLeadTime);
   const [step, setStep] = useState(1);
   const [emailHtml, setEmailHtml] = useState('');
   const [emailSending, setEmailSending] = useState(false);
@@ -1377,74 +1389,75 @@ const SCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onSCOSent }) =>
 
         {step === 1 && (
           <div className="p-5 space-y-3 overflow-y-auto flex-1">
-            {/* Recipient */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><label className={labelCls}>Recipient Name *</label><input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} /></div>
-              <div><label className={labelCls}>Job Title</label><input className={inputCls} placeholder="Broker / Director" value={recipient.title} onChange={e => setR('title', e.target.value)} /></div>
-              <div><label className={labelCls}>Company *</label><input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} /></div>
-              <div className="col-span-2"><label className={labelCls}>Email *</label><input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} /></div>
+
+            {/* Recipient — minimal: name, company, email */}
+            <div className="bg-white/3 border border-white/8 rounded-xl p-3 space-y-2">
+              <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-1">Send To</p>
+              <input className={inputCls} placeholder="Recipient name *" value={recipient.name} onChange={e => setR('name', e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                <input className={inputCls} placeholder="Company *" value={recipient.company} onChange={e => setR('company', e.target.value)} />
+                <input className={inputCls} placeholder="Job title" value={recipient.title} onChange={e => setR('title', e.target.value)} />
+              </div>
+              <input className={inputCls} type="email" placeholder="Email address *" value={recipient.email} onChange={e => setR('email', e.target.value)} />
             </div>
 
-            {/* Commission calculator — the key section */}
-            <div className="bg-yellow-400/5 border border-yellow-400/30 rounded-xl p-4 space-y-3">
-              <p className="text-xs text-yellow-400 font-bold uppercase tracking-wider mb-1">Commission Breakdown</p>
-              <div className="grid grid-cols-2 gap-3">
+            {/* Commission — the only thing that needs user decision */}
+            <div className="bg-yellow-400/5 border border-yellow-400/30 rounded-xl p-3 space-y-2">
+              <p className="text-xs text-yellow-400 font-bold uppercase tracking-wider">Xeltis Commission</p>
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className={labelCls}>Supplier Base Price (USD/{item.unit || 'MT'}) *</label>
-                  <input className={inputCls} type="number" placeholder="e.g. 120" value={supplierPrice} onChange={e => setSupplierPrice(e.target.value)} />
+                  <label className={labelCls}>Supplier price (USD/{item.unit || 'MT'})</label>
+                  <input className={inputCls} type="number" value={supplierPrice} onChange={e => setSupplierPrice(e.target.value)} />
                 </div>
                 <div>
-                  <label className={labelCls}>Xeltis Commission (%)</label>
-                  <input className={inputCls} type="number" step="0.5" min="1" max="30" placeholder="5" value={commissionPct} onChange={e => setCommissionPct(e.target.value)} />
+                  <label className={labelCls}>Commission %</label>
+                  <input className={inputCls} type="number" step="0.5" min="1" max="30" value={commissionPct} onChange={e => setCommissionPct(e.target.value)} />
                 </div>
               </div>
-              {sp > 0 && (
-                <div className="rounded-lg overflow-hidden border border-yellow-400/20 text-xs">
-                  <div className="flex justify-between px-3 py-2 bg-white/3">
-                    <span className="text-gray-400">Supplier price (FOB source)</span>
-                    <span className="text-gray-200 font-mono">USD {sp.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between px-3 py-2 bg-white/2">
-                    <span className="text-gray-400">Xeltis commission ({cp}%)</span>
-                    <span className="text-blue-300 font-mono">+ USD {commissionAmt.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between px-3 py-2.5 bg-yellow-400/10 border-t border-yellow-400/20">
-                    <span className="text-yellow-400 font-bold">Buyer price ({item.unit || 'MT'})</span>
-                    <span className="text-yellow-300 font-black font-mono text-sm">USD {buyerPrice.toFixed(2)}</span>
-                  </div>
+              {/* Live calculator */}
+              <div className="rounded-lg overflow-hidden border border-yellow-400/20 text-xs mt-1">
+                <div className="flex justify-between px-3 py-1.5 bg-white/3">
+                  <span className="text-gray-500">Supplier price (FOB)</span>
+                  <span className="text-gray-200 font-mono">{sp > 0 ? `USD ${sp.toFixed(2)}` : '—'}</span>
                 </div>
-              )}
+                <div className="flex justify-between px-3 py-1.5 bg-white/2">
+                  <span className="text-gray-500">Xeltis commission ({cp}%)</span>
+                  <span className="text-blue-300 font-mono">{sp > 0 ? `+ USD ${commissionAmt.toFixed(2)}` : '—'}</span>
+                </div>
+                <div className="flex justify-between px-3 py-2 bg-yellow-400/10 border-t border-yellow-400/20">
+                  <span className="text-yellow-400 font-bold">Buyer pays / {item.unit || 'MT'}</span>
+                  <span className="text-yellow-300 font-black font-mono">{sp > 0 ? `USD ${buyerPrice.toFixed(2)}` : '—'}</span>
+                </div>
+              </div>
             </div>
 
-            {/* Deal terms */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><label className={labelCls}>Quantity</label><input className={inputCls} placeholder="e.g. 5,000 MT" value={quantity} onChange={e => setQuantity(e.target.value)} /></div>
-              <div className="col-span-2"><label className={labelCls}>Incoterms / Destination Port</label><input className={inputCls} placeholder="CIF Rotterdam" value={incoterms} onChange={e => setIncoterms(e.target.value)} /></div>
-              <div><label className={labelCls}>Validity (banking days)</label><input className={inputCls} placeholder="5" value={validityDays} onChange={e => setValidityDays(e.target.value)} /></div>
-              <div><label className={labelCls}>Payment Terms</label><input className={inputCls} placeholder="Irrevocable LC at Sight" value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} /></div>
-              <div className="col-span-2"><label className={labelCls}>Lead Time</label><input className={inputCls} placeholder="21–28 days from contract" value={leadTime} onChange={e => setLeadTime(e.target.value)} /></div>
-            </div>
-
-            <div className="bg-white/3 border border-white/8 rounded-xl p-3 space-y-1">
-              <p className="text-xs text-gray-500 font-semibold mb-1.5">SCO will include</p>
-              {[
-                ['Offer expires', expiryDate],
-                ['Inspection', 'SGS / Saybolt at origin'],
-                ['Commission', `${cp}% Xeltis service fee (disclosed)`],
-                ['Next step', 'Buyer issues ICPO → Xeltis sends FCO within 48h'],
-                ['Blockchain', 'SHA-256 verified stamp embedded'],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between text-xs">
-                  <span className="text-gray-600">{k}</span>
-                  <span className="text-gray-400 text-right max-w-[60%]">{v}</span>
+            {/* Auto-filled deal terms — editable but pre-populated */}
+            <div className="bg-white/3 border border-white/8 rounded-xl p-3 space-y-2">
+              <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider mb-1">Deal Terms (auto-filled from catalog)</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="col-span-2">
+                  <label className={labelCls}>Quantity</label>
+                  <input className={inputCls} value={quantity} onChange={e => setQuantity(e.target.value)} />
                 </div>
-              ))}
+                <div className="col-span-2">
+                  <label className={labelCls}>Incoterms / Port</label>
+                  <input className={inputCls} value={incoterms} onChange={e => setIncoterms(e.target.value)} />
+                </div>
+                <div>
+                  <label className={labelCls}>Validity (banking days)</label>
+                  <input className={inputCls} value={validityDays} onChange={e => setValidityDays(e.target.value)} />
+                </div>
+                <div>
+                  <label className={labelCls}>Payment Terms</label>
+                  <input className={inputCls} value={paymentTerms} onChange={e => setPaymentTerms(e.target.value)} />
+                </div>
+              </div>
             </div>
 
             <button onClick={goToEmail}
-              disabled={!recipient.name || !recipient.email || !supplierPrice || sp <= 0}
-              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
-              <DollarSign size={15} /> Generate SCO with Commission Breakdown →
+              disabled={!recipient.name || !recipient.email || sp <= 0}
+              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-3 rounded-xl transition-colors flex items-center justify-center gap-2">
+              <DollarSign size={15} /> Generate SCO — AI writes the full offer →
             </button>
           </div>
         )}
@@ -1507,9 +1520,11 @@ const SCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onSCOSent }) =>
 const FCOModal = ({ item, lp, prefillRecipient, loaRef, onClose, onFCOSent }) => {
   const [refNum] = useState(`XLT-FCO-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
   const [recipient, setRecipient] = useState(prefillRecipient || { name: '', title: '', company: '', city: '', country: '', email: '' });
-  const [unitPrice, setUnitPrice] = useState('');
-  const [totalQuantity, setTotalQuantity] = useState('');
-  const [destinationPort, setDestinationPort] = useState('CIF Rotterdam');
+  const autoPrice = lp?.price ? `USD ${Math.round(lp.price)} / ${item.unit || 'MT'}` : (item.typical_price ? `USD ${item.typical_price} / ${item.unit || 'MT'}` : '');
+  const autoQty = item.qty_range ? `${(item.qty_range.min || 1000).toLocaleString()}–${(item.qty_range.max || 50000).toLocaleString()} ${item.qty_range.unit || 'MT'}` : `5,000 ${item.unit || 'MT'}`;
+  const [unitPrice, setUnitPrice] = useState(autoPrice);
+  const [totalQuantity, setTotalQuantity] = useState(autoQty);
+  const [destinationPort, setDestinationPort] = useState(item.logistics?.incoterms?.split(';')[0]?.trim() || 'CIF Rotterdam');
   const [validityDays, setValidityDays] = useState('7');
   const [paymentTerms, setPaymentTerms] = useState('Irrevocable LC at Sight');
   const [step, setStep] = useState(1);
