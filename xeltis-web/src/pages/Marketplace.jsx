@@ -607,17 +607,32 @@ const LOAModal = ({ item, lp, onClose }) => {
   const [step, setStep] = useState(1);
   const [refNum] = useState(`XLT-LOA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`);
   const [recipient, setRecipient] = useState({ name: '', title: '', company: '', address: '', city: '', country: '', email: '' });
-  const [terms, setTerms] = useState({ quantity: '', incoterms: 'CIF', port: '', payment: 'Irrevocable LC at Sight', insurance: 'seller', validity: '30', notes: '' });
   const [emailHtml, setEmailHtml] = useState('');
   const [emailSending, setEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [emailError, setEmailError] = useState(null);
 
+  // All commercial terms derived automatically from the catalog item — user sets nothing
+  const autoTerms = React.useMemo(() => {
+    const logInco = item.logistics?.incoterms || '';
+    const incoMatch = logInco.match(/^(FOB|CIF|CFR|EXW|DAP|DDP|FAS|CPT)/i);
+    const incoterms = incoMatch ? incoMatch[1].toUpperCase() : 'FOB';
+    const port = item.logistics?.key_ports?.[0] || logInco.replace(/^(FOB|CIF|CFR|EXW|DAP|DDP|FAS|CPT)\s*/i, '').split('/')[0].trim() || 'As agreed';
+    return {
+      incoterms,
+      port,
+      payment: 'Irrevocable LC at Sight',
+      insurance: incoterms === 'CIF' ? 'seller' : 'buyer',
+      validity: '30',
+      quantity: '',
+      notes: item.price_reference || '',
+    };
+  }, [item]);
+
   const setR = (k, v) => setRecipient(p => ({ ...p, [k]: v }));
-  const setT = (k, v) => setTerms(p => ({ ...p, [k]: v }));
 
   const openDoc = () => {
-    const html = generateLOAHtml({ item, lp, recipient, terms, refNum });
+    const html = generateLOAHtml({ item, lp, recipient, terms: autoTerms, refNum });
     const win = window.open('', '_blank');
     if (win) { win.document.write(html); win.document.close(); win.focus(); }
   };
@@ -626,18 +641,18 @@ const LOAModal = ({ item, lp, onClose }) => {
     setEmailSent(false);
     setEmailError(null);
     setEmailHtml('');
-    setStep(3);
+    setStep(2);
     try {
       const res = await fetch(`${API_BASE}/api/marketplace/generate-loa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item, lp, recipient, terms, ref_num: refNum }),
+        body: JSON.stringify({ item, lp, recipient, terms: autoTerms, ref_num: refNum }),
       });
       const data = await res.json();
       if (data.ok) setEmailHtml(data.email_html);
       else setEmailError(data.error || 'Could not generate email preview');
     } catch {
-      setEmailError('Network error generating preview — please try again');
+      setEmailError('Network error — please try again');
     }
   };
 
@@ -669,15 +684,15 @@ const LOAModal = ({ item, lp, onClose }) => {
       <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
       <div className="relative w-full max-w-lg bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
 
-        {/* Modal header */}
+        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-gradient-to-r from-yellow-400/10 to-transparent">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-yellow-400/15 border border-yellow-400/30 rounded-lg flex items-center justify-center">
               <FileText size={16} className="text-yellow-400" />
             </div>
             <div>
-              <p className="text-sm font-bold text-white">Generate Letter of Availability</p>
-              <p className="text-xs text-gray-500">{item.mineral_type} · Step {step} of 3</p>
+              <p className="text-sm font-bold text-white">Letter of Availability — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">{step === 1 ? 'Who is this for?' : 'Review & Send'}</p>
             </div>
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
@@ -685,36 +700,32 @@ const LOAModal = ({ item, lp, onClose }) => {
 
         {/* Step indicator */}
         <div className="flex items-center gap-1 px-5 pt-4">
-          {['Recipient', 'Terms', 'Email'].map((label, i) => (
+          {['Recipient', 'Send'].map((label, i) => (
             <React.Fragment key={i}>
               <div className="flex items-center gap-1.5">
                 <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${step > i + 1 ? 'bg-yellow-400 text-black' : step === i + 1 ? 'bg-yellow-400 text-black' : 'bg-white/10 text-gray-500'}`}>{i + 1}</div>
                 <span className={`text-xs ${step === i + 1 ? 'text-yellow-400 font-semibold' : 'text-gray-600'}`}>{label}</span>
               </div>
-              {i < 2 && <div className="flex-1 h-px bg-white/10 mx-1" />}
+              {i < 1 && <div className="flex-1 h-px bg-white/10 mx-1" />}
             </React.Fragment>
           ))}
         </div>
 
-        {/* Step 1: Recipient */}
+        {/* Step 1: Recipient only */}
         {step === 1 && (
           <div className="p-5 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label className={labelCls}>Full Name *</label>
-                <input className={inputCls} placeholder="e.g. Jean-Pierre Mbeki" value={recipient.name} onChange={e => setR('name', e.target.value)} />
+                <input className={inputCls} placeholder="e.g. Mahir Yilmaz" value={recipient.name} onChange={e => setR('name', e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Job Title</label>
-                <input className={inputCls} placeholder="CEO / Director / etc." value={recipient.title} onChange={e => setR('title', e.target.value)} />
+                <input className={inputCls} placeholder="CEO / Director / Trader" value={recipient.title} onChange={e => setR('title', e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>Company *</label>
                 <input className={inputCls} placeholder="Company name" value={recipient.company} onChange={e => setR('company', e.target.value)} />
-              </div>
-              <div className="col-span-2">
-                <label className={labelCls}>Address</label>
-                <input className={inputCls} placeholder="Street / P.O. Box" value={recipient.address} onChange={e => setR('address', e.target.value)} />
               </div>
               <div>
                 <label className={labelCls}>City</label>
@@ -725,120 +736,64 @@ const LOAModal = ({ item, lp, onClose }) => {
                 <input className={inputCls} placeholder="Country" value={recipient.country} onChange={e => setR('country', e.target.value)} />
               </div>
               <div className="col-span-2">
-                <label className={labelCls}>Email</label>
+                <label className={labelCls}>Email *</label>
                 <input className={inputCls} type="email" placeholder="email@company.com" value={recipient.email} onChange={e => setR('email', e.target.value)} />
               </div>
             </div>
-            <button
-              onClick={() => setStep(2)}
-              disabled={!recipient.name || !recipient.company || !recipient.country}
-              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors mt-2">
-              Next: Deal Terms →
-            </button>
-          </div>
-        )}
 
-        {/* Step 2: Terms */}
-        {step === 2 && (
-          <div className="p-5 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls}>Quantity (MT)</label>
-                <input className={inputCls} type="number" placeholder="e.g. 5000" value={terms.quantity} onChange={e => setT('quantity', e.target.value)} />
-              </div>
-              <div>
-                <label className={labelCls}>Incoterms</label>
-                <select className={inputCls} value={terms.incoterms} onChange={e => setT('incoterms', e.target.value)}>
-                  {['FOB', 'CIF', 'CFR', 'EXW', 'DAP', 'DDP', 'FAS', 'CPT'].map(t => <option key={t}>{t}</option>)}
-                </select>
-              </div>
-              <div className="col-span-2">
-                <label className={labelCls}>Loading / Delivery Port</label>
-                <input className={inputCls} placeholder="e.g. Port of Durban, South Africa" value={terms.port} onChange={e => setT('port', e.target.value)} />
-              </div>
-              <div className="col-span-2">
-                <label className={labelCls}>Payment Terms</label>
-                <select className={inputCls} value={terms.payment} onChange={e => setT('payment', e.target.value)}>
-                  {['Irrevocable LC at Sight', 'SWIFT TT in Advance', 'LC 30 Days', 'LC 60 Days', 'LC 90 Days', 'SWIFT TT 30% Advance + 70% BL', 'Cash Against Documents (CAD)', 'Open Account (agreed terms)'].map(t => <option key={t}>{t}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Insurance</label>
-                <select className={inputCls} value={terms.insurance} onChange={e => setT('insurance', e.target.value)}>
-                  <option value="seller">Covered by Seller</option>
-                  <option value="buyer">Buyer Arranges</option>
-                  <option value="shared">Shared / ICC(A)</option>
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Offer Validity</label>
-                <select className={inputCls} value={terms.validity} onChange={e => setT('validity', e.target.value)}>
-                  <option value="30">30 Days</option>
-                  <option value="60">60 Days</option>
-                  <option value="90">90 Days</option>
-                </select>
-              </div>
-              <div className="col-span-2">
-                <label className={labelCls}>Additional Notes (optional)</label>
-                <textarea className={`${inputCls} resize-none`} rows={2} placeholder="Special conditions, grades, certifications required..." value={terms.notes} onChange={e => setT('notes', e.target.value)} />
-              </div>
+            {/* Auto-derived terms preview — read only */}
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-1.5">
+              <p className="text-xs text-yellow-400/80 font-semibold mb-2">Auto-filled from catalog</p>
+              {[
+                ['Incoterms', `${autoTerms.incoterms} — ${autoTerms.port}`],
+                ['Payment', autoTerms.payment],
+                ['Insurance', autoTerms.insurance === 'seller' ? 'Covered by Seller' : 'Buyer Arranges'],
+                ['Validity', '30 days'],
+                ['Price', lp ? `USD ${Number(lp.price).toLocaleString()} / ${lp.unit}` : item.typical_price ? `USD ${Number(item.typical_price).toLocaleString()} / ${item.unit}` : 'POA'],
+                ['Origin', (item.origin_regions || []).join(', ') || '—'],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between text-xs">
+                  <span className="text-gray-500">{k}</span>
+                  <span className="text-gray-300 font-medium text-right max-w-[60%] truncate">{v}</span>
+                </div>
+              ))}
             </div>
-            <div className="flex gap-2 mt-2">
-              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">
-                ← Back
-              </button>
+
+            <div className="flex gap-2 pt-1">
               <button onClick={openDoc} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors border border-yellow-400/30 flex items-center gap-1.5">
                 <FileText size={14} className="text-yellow-400" /> PDF
               </button>
-              <button onClick={goToEmail} className="flex-1 bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
-                <Mail size={15} /> Preview &amp; Send Email →
+              <button
+                onClick={goToEmail}
+                disabled={!recipient.name || !recipient.company || !recipient.country || !recipient.email}
+                className="flex-1 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+                <Mail size={15} /> Generate &amp; Preview Email →
               </button>
             </div>
-            <p className="text-center text-xs text-gray-600">PDF opens a new tab · Email goes to Step 3</p>
           </div>
         )}
 
-        {/* Step 3: Email preview + send */}
-        {step === 3 && (
+        {/* Step 2: Email preview + send */}
+        {step === 2 && (
           <div className="p-5">
-            {/* To / CC / Subject */}
-            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-2 text-xs">
-              <div className="flex gap-2">
-                <span className="text-gray-500 w-12 shrink-0">To</span>
-                <span className="text-white font-medium">{recipient.name ? `${recipient.name} ` : ''}&lt;{recipient.email || 'no email entered'}&gt;</span>
-              </div>
-              <div className="flex gap-2">
-                <span className="text-gray-500 w-12 shrink-0">CC</span>
-                <span className="text-gray-400">sapiens@xeltis.org</span>
-              </div>
-              <div className="flex gap-2">
-                <span className="text-gray-500 w-12 shrink-0">Subject</span>
-                <span className="text-gray-300 leading-relaxed">Letter of Availability — {item.mineral_type} — Ref: {refNum} | {recipient.company}</span>
-              </div>
-              <div className="flex gap-2">
-                <span className="text-gray-500 w-12 shrink-0">Reply-To</span>
-                <span className="text-gray-400">sapiens@xeltis.org</span>
-              </div>
+            <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4 space-y-1.5 text-xs">
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">To</span><span className="text-white font-medium">{recipient.name} &lt;{recipient.email}&gt;</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">CC</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Subject</span><span className="text-gray-300">Letter of Availability — {item.mineral_type} — Ref: {refNum}</span></div>
+              <div className="flex gap-2"><span className="text-gray-500 w-12 shrink-0">Reply-To</span><span className="text-gray-400">sapiens@xeltis.org</span></div>
             </div>
 
-            {/* Email preview iframe */}
             <div className="border border-white/10 rounded-xl overflow-hidden mb-4 bg-white/5" style={{ height: 300 }}>
               {emailHtml ? (
-                <iframe
-                  srcDoc={emailHtml}
-                  title="Email Preview"
-                  sandbox="allow-same-origin"
-                  style={{ width: '100%', height: '100%', border: 'none' }}
-                />
+                <iframe srcDoc={emailHtml} title="Email Preview" sandbox="allow-same-origin" style={{ width: '100%', height: '100%', border: 'none' }} />
               ) : !emailError ? (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-3">
                   <Loader2 size={22} className="text-yellow-400 animate-spin" />
-                  <p className="text-xs text-gray-500">Gemini is writing your LOA email…</p>
+                  <p className="text-xs text-gray-500">Gemini is writing your LOA…</p>
                 </div>
               ) : null}
             </div>
 
-            {/* Feedback */}
             {emailError && (
               <div className="flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 mb-3">
                 <AlertCircle size={13} className="text-red-400 shrink-0" />
@@ -848,29 +803,19 @@ const LOAModal = ({ item, lp, onClose }) => {
             {emailSent && (
               <div className="flex items-center gap-2 bg-green-500/10 border border-green-500/30 rounded-lg px-3 py-2 mb-3">
                 <CheckCircle size={13} className="text-green-400 shrink-0" />
-                <p className="text-xs text-green-400">Email sent! CC'd to sapiens@xeltis.org · Recipient can reply "Good to Move" or "Not at this time".</p>
+                <p className="text-xs text-green-400">Sent to {recipient.name} · CC sapiens@xeltis.org · They can reply "Good to Move" or "Not at this time"</p>
               </div>
             )}
 
-            {/* Buttons */}
             <div className="flex gap-2">
-              <button onClick={() => setStep(2)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">
-                ← Back
-              </button>
+              <button onClick={() => setStep(1)} className="flex-none px-4 bg-white/8 hover:bg-white/15 text-white font-bold text-sm py-2.5 rounded-xl transition-colors border border-white/10">← Back</button>
               <button
                 onClick={sendEmail}
-                disabled={!recipient.email || !emailHtml || emailSending || emailSent}
+                disabled={!emailHtml || emailSending || emailSent}
                 className="flex-1 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
-                {emailSending
-                  ? <><Loader2 size={15} className="animate-spin" /> Sending…</>
-                  : emailSent
-                  ? <><CheckCircle size={15} /> Email Sent</>
-                  : <><Send size={15} /> Send Email</>}
+                {emailSending ? <><Loader2 size={15} className="animate-spin" /> Sending…</> : emailSent ? <><CheckCircle size={15} /> Sent</> : <><Send size={15} /> Send from Xeltis</>}
               </button>
             </div>
-            {!recipient.email && (
-              <p className="text-center text-xs text-yellow-500/80 mt-2">No email address — go back to Step 1 to add one.</p>
-            )}
           </div>
         )}
       </div>
