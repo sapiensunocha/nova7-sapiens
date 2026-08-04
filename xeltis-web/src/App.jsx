@@ -166,12 +166,12 @@ export default function App() {
         <Route path="/deals" element={<ProtectedRoute session={session}><Deals session={session} /></ProtectedRoute>} />
         <Route path="/admin/deals" element={<ProtectedRoute session={session}><AdminDeals session={session} /></ProtectedRoute>} />
 
-        {/* MARKETPLACE ROUTES */}
-        <Route path="/marketplace" element={<ProtectedRoute session={session}><Marketplace /></ProtectedRoute>} />
+        {/* MARKETPLACE ROUTES — browse is public, transactional pages require auth */}
+        <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/marketplace/create" element={<ProtectedRoute session={session}><MarketplaceCreate /></ProtectedRoute>} />
         <Route path="/marketplace/order/:id" element={<ProtectedRoute session={session}><OrderTracking /></ProtectedRoute>} />
-        <Route path="/marketplace/:id" element={<ProtectedRoute session={session}><MarketplaceListing /></ProtectedRoute>} />
-        <Route path="/seller/:userId" element={<ProtectedRoute session={session}><SellerProfile /></ProtectedRoute>} />
+        <Route path="/marketplace/:id" element={<MarketplaceListing />} />
+        <Route path="/seller/:userId" element={<SellerProfile />} />
         <Route path="/verify" element={<ProtectedRoute session={session}><ProfileVerification /></ProtectedRoute>} />
 
         {/* MINING PROJECTS ROUTES */}

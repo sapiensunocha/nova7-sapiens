@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://app.xeltis.org/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>https://app.xeltis.org/marketplace</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>https://app.xeltis.org/dashboard</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://app.xeltis.org/scan</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://app.xeltis.org/jorc</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://app.xeltis.org/ni43101</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://app.xeltis.org/carbon</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://app.xeltis.org/operations</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.xeltis.org/</loc><lastmod>2026-08-04</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://app.xeltis.org/marketplace</loc><lastmod>2026-08-04</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://app.xeltis.org/deals</loc><lastmod>2026-08-04</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://app.xeltis.org/scan</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.xeltis.org/dashboard</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://app.xeltis.org/jorc</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.xeltis.org/ni43101</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.xeltis.org/projects</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://app.xeltis.org/carbon</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://app.xeltis.org/operations</loc><lastmod>2026-08-04</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>
 </urlset>
