@@ -1805,6 +1805,29 @@ Rules: Professional formal English only. No greetings, no sign-off. Plain paragr
         return (response.text or "").strip()
     except Exception as exc:
         logger.warning(f"Gemini LOA narrative skipped: {exc}")
+        # Fallback to Groq (llama) — already configured in env
+        try:
+            from groq import Groq as _Groq
+            groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2") or ""
+            if not groq_key:
+                raise ValueError("no groq key")
+            mineral  = item.get("mineral_type", "commodity")
+            origins  = ", ".join(item.get("origin_regions") or []) or "Central and West Africa"
+            qty      = f"{int(float(terms.get('quantity') or 0)):,} MT" if terms.get("quantity") else "as negotiated"
+            r_first  = (recipient.get("name") or "").split()[0] or "Sir/Madam"
+            r_co     = recipient.get("company") or ""
+            inco     = f"{terms.get('incoterms','FOB')} — {terms.get('port','Port TBD')}"
+            payment  = terms.get("payment", "Irrevocable LC at Sight")
+            groq_prompt = f"""You are a senior commodity trading specialist at Xeltis International Ltd.\n\nWrite exactly 3 short professional paragraphs for a Letter of Availability addressed to {recipient.get('name') or 'the buyer'}{f' of {r_co}' if r_co else ''}:\n\nCommodity: {item.get('name', mineral)} ({mineral})\nPrice: {price_display}\nQty: {qty}\nIncoterms: {inco}\nPayment: {payment}\nOrigin: {origins}\n\nParagraph 1: Confirm Xeltis availability and express pleasure presenting this LOA.\nParagraph 2: Strategic importance of {mineral}; Africa sourcing; SGS/Intertek inspection.\nParagraph 3: Invite {r_first} to reply confirming intent; Xeltis will issue SPA upon buyer documentation.\n\nFormal English. No greeting. No sign-off. No markdown. Paragraphs separated by double newlines."""
+            gc = _Groq(api_key=groq_key)
+            res = gc.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": groq_prompt}],
+                temperature=0.6, max_tokens=600,
+            )
+            return (res.choices[0].message.content or "").strip()
+        except Exception as groq_exc:
+            logger.warning(f"Groq LOA narrative skipped: {groq_exc}")
         mineral  = item.get("mineral_type", "commodity")
         origins  = ", ".join(item.get("origin_regions") or []) or "Central and West Africa"
         r_first  = (recipient.get("name") or "").split()[0] or "Sir/Madam"
