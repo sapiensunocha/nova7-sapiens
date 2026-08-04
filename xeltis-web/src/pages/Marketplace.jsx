@@ -469,7 +469,8 @@ function generateLOAHtml({ item, lp, recipient, terms, refNum: providedRef }) {
 </body></html>`;
 }
 
-function generateLOAEmail({ item, lp, recipient, terms, refNum }) {
+// generateLOAEmail is now handled server-side via /api/marketplace/generate-loa (Gemini-powered)
+function _generateLOAEmail_UNUSED({ item, lp, recipient, terms, refNum }) {
   const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const validUntil = new Date(Date.now() + parseInt(terms.validity) * 86400000)
     .toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -621,11 +622,23 @@ const LOAModal = ({ item, lp, onClose }) => {
     if (win) { win.document.write(html); win.document.close(); win.focus(); }
   };
 
-  const goToEmail = () => {
-    setEmailHtml(generateLOAEmail({ item, lp, recipient, terms, refNum }));
+  const goToEmail = async () => {
     setEmailSent(false);
     setEmailError(null);
+    setEmailHtml('');
     setStep(3);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/generate-loa`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item, lp, recipient, terms, ref_num: refNum }),
+      });
+      const data = await res.json();
+      if (data.ok) setEmailHtml(data.email_html);
+      else setEmailError(data.error || 'Could not generate email preview');
+    } catch {
+      setEmailError('Network error generating preview — please try again');
+    }
   };
 
   const sendEmail = async () => {
@@ -809,13 +822,20 @@ const LOAModal = ({ item, lp, onClose }) => {
             </div>
 
             {/* Email preview iframe */}
-            <div className="border border-white/10 rounded-xl overflow-hidden mb-4" style={{ height: 300 }}>
-              <iframe
-                srcDoc={emailHtml}
-                title="Email Preview"
-                sandbox="allow-same-origin"
-                style={{ width: '100%', height: '100%', border: 'none' }}
-              />
+            <div className="border border-white/10 rounded-xl overflow-hidden mb-4 bg-white/5" style={{ height: 300 }}>
+              {emailHtml ? (
+                <iframe
+                  srcDoc={emailHtml}
+                  title="Email Preview"
+                  sandbox="allow-same-origin"
+                  style={{ width: '100%', height: '100%', border: 'none' }}
+                />
+              ) : !emailError ? (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+                  <Loader2 size={22} className="text-yellow-400 animate-spin" />
+                  <p className="text-xs text-gray-500">Gemini is writing your LOA email…</p>
+                </div>
+              ) : null}
             </div>
 
             {/* Feedback */}
@@ -839,7 +859,7 @@ const LOAModal = ({ item, lp, onClose }) => {
               </button>
               <button
                 onClick={sendEmail}
-                disabled={!recipient.email || emailSending || emailSent}
+                disabled={!recipient.email || !emailHtml || emailSending || emailSent}
                 className="flex-1 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-bold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
                 {emailSending
                   ? <><Loader2 size={15} className="animate-spin" /> Sending…</>

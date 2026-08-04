@@ -1,12 +1,10 @@
 import os
+import random
 import hashlib
 import json
 import logging
-import smtplib
 import requests as _http
 from datetime import datetime, timedelta, timezone
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 from flask import Flask, jsonify, request
 
 # Live commodity price fetcher (Tier 1 + Tier 2)
@@ -1770,49 +1768,222 @@ def get_catalog():
     })
 
 
+def _gemini_loa_narrative(item: dict, recipient: dict, terms: dict, price_display: str) -> str:
+    """Call Gemini to write the LOA body narrative. Falls back to a static template."""
+    try:
+        from google import genai as _genai
+        key = os.getenv("GEMINI_API_KEY", "")
+        if not key:
+            raise ValueError("no key")
+        client = _genai.Client(api_key=key)
+        mineral  = item.get("mineral_type", "commodity")
+        origins  = ", ".join(item.get("origin_regions") or []) or "Central and West Africa"
+        qty      = f"{int(float(terms.get('quantity') or 0)):,} MT" if terms.get("quantity") else "as negotiated"
+        r_first  = (recipient.get("name") or "").split()[0] or "Sir/Madam"
+        r_co     = recipient.get("company") or ""
+        inco     = f"{terms.get('incoterms','CIF')} — {terms.get('port','Port TBD')}"
+        payment  = terms.get("payment", "Irrevocable LC at Sight")
+
+        prompt = f"""You are a senior commodity trading specialist at Xeltis International Ltd, a mining intelligence company active in West and Central Africa.
+
+Write exactly 3 short professional paragraphs for the body of a Letter of Availability (LOA) addressed to {recipient.get('name') or 'the buyer'}{f' of {r_co}' if r_co else ''}:
+
+Commodity: {item.get('name', mineral)} ({mineral})
+Indicative Price: {price_display}
+Quantity: {qty}
+Incoterms: {inco}
+Payment: {payment}
+Origin: {origins}
+
+Paragraph 1 — Formal opening: Confirm Xeltis's availability of the stated commodity through its verified supply network and express pleasure in presenting this LOA.
+Paragraph 2 — Commodity & Xeltis positioning: Brief strategic importance of {mineral} in global markets; mention Africa sourcing advantage, quality assurance (SGS / Intertek inspection at load port), and Xeltis's compliance standards.
+Paragraph 3 — Next steps: Invite {r_first} to reply confirming intention to proceed, and state Xeltis will issue a full commercial Sales & Purchase Agreement upon receipt of standard buyer documentation.
+
+Rules: Professional formal English only. No greetings, no sign-off. Plain paragraphs separated by double newlines. No markdown."""
+
+        response = client.models.generate_content(model="gemini-2.0-flash", contents=prompt)
+        return (response.text or "").strip()
+    except Exception as exc:
+        logger.warning(f"Gemini LOA narrative skipped: {exc}")
+        mineral  = item.get("mineral_type", "commodity")
+        origins  = ", ".join(item.get("origin_regions") or []) or "Central and West Africa"
+        r_first  = (recipient.get("name") or "").split()[0] or "Sir/Madam"
+        return (
+            f"We are pleased to present this Letter of Availability for the commodity listed herein. "
+            f"Xeltis International Ltd confirms the availability of the specified {mineral} through its verified supply network, "
+            f"sourced from certified producing regions across {origins}.\n\n"
+            f"{mineral} occupies a strategic position in global industrial and market dynamics. "
+            f"All material supplied through Xeltis undergoes independent third-party inspection — SGS or Intertek — at the load port, "
+            f"ensuring full specification compliance and traceability in line with international trading standards.\n\n"
+            f"We invite {r_first} to review the enclosed terms and reply at the earliest convenience to confirm your intention to proceed. "
+            f"Upon receipt of confirmation and standard buyer due-diligence documentation, "
+            f"Xeltis is prepared to issue a formal Sales & Purchase Agreement for your review and execution."
+        )
+
+
+@app.route("/api/marketplace/generate-loa", methods=["POST"])
+def generate_loa():
+    """Generate LOA email HTML using Gemini for the narrative body."""
+    data      = request.get_json(force=True)
+    item      = data.get("item", {})
+    lp        = data.get("lp")
+    recipient = data.get("recipient", {})
+    terms     = data.get("terms", {})
+    ref_num   = data.get("ref_num") or f"XLT-LOA-{datetime.now().year}-{random.randint(100000, 999999)}"
+
+    date_str    = datetime.now().strftime("%B %d, %Y")
+    validity    = int(terms.get("validity") or 30)
+    valid_until = (datetime.now() + timedelta(days=validity)).strftime("%B %d, %Y")
+
+    if lp and lp.get("price"):
+        price_display = f"USD {float(lp['price']):,.2f} / {lp.get('unit','MT')}"
+        source_label  = {"live": "Live market price", "proxy": "Derived market estimate"}.get(lp.get("source_type",""), "Market reference")
+    elif item.get("typical_price"):
+        price_display = f"USD {float(item['typical_price']):,.2f} / {item.get('unit','MT')}"
+        source_label  = "Market reference"
+    else:
+        price_display = "Price on Application (POA)"
+        source_label  = ""
+
+    narrative = _gemini_loa_narrative(item, recipient, terms, price_display)
+    # Convert plain text paragraphs → HTML paragraphs
+    narrative_html = "".join(
+        f'<p style="font-size:13px;color:#333;line-height:1.85;margin:0 0 14px">{p.strip()}</p>'
+        for p in narrative.split("\n\n") if p.strip()
+    )
+
+    mineral     = item.get("mineral_type", "Commodity")
+    r_name      = recipient.get("name", "")
+    r_title     = recipient.get("title", "")
+    r_company   = recipient.get("company", "")
+    r_first     = r_name.split()[0] if r_name else "Sir/Madam"
+    ins_label   = {"seller": "Covered by Seller", "buyer": "Buyer to Arrange", "shared": "All Risk — ICC(A)"}.get(terms.get("insurance","seller"), "As agreed")
+    qty_label   = f"{int(float(terms.get('quantity') or 0)):,} Metric Tons" if terms.get("quantity") else "Subject to confirmation"
+    inco_label  = f"{terms.get('incoterms','CIF')}{(' — ' + terms.get('port','')) if terms.get('port') else ''}"
+
+    rows = [
+        ("Reference No.", ref_num),
+        ("Product",       item.get("name", mineral)),
+        ("Quantity",      qty_label),
+        ("Incoterms",     inco_label),
+        ("Payment Terms", terms.get("payment", "Irrevocable LC at Sight")),
+        ("Insurance",     ins_label),
+        ("Origin",        ", ".join(item.get("origin_regions") or []) or "—"),
+        ("Valid Until",   valid_until),
+    ]
+    rows_html = "".join(
+        f'<tr style="background:{"#fafafa" if i%2==0 else "#fff"}">'
+        f'<td style="font-size:12px;color:#888;padding:9px 12px 9px 0;border-bottom:1px solid #f0f0f0;width:36%">{k}</td>'
+        f'<td style="font-size:12px;color:#222;font-weight:bold;padding:9px 0 9px 12px;border-bottom:1px solid #f0f0f0">{v}</td></tr>'
+        for i, (k, v) in enumerate(rows)
+    )
+    notes_html = (
+        f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-left:3px solid #B8960C;background:#f9f9f9;margin-bottom:28px;">'
+        f'<tr><td style="padding:14px 18px;font-size:12px;color:#555;line-height:1.7"><strong style="color:#333">Additional Notes:</strong><br/>{terms.get("notes","")}</td></tr></table>'
+    ) if terms.get("notes") else ""
+    source_html = f'<div style="font-size:10px;color:#a07800;margin-top:4px">{source_label}</div>' if source_label else ""
+
+    email_html = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"/></head>
+<body style="margin:0;padding:0;background:#f0f0f0;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f0f0;padding:24px 0;">
+<tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="background:#fff;border-radius:8px;overflow:hidden;">
+  <tr><td style="background:#111;padding:28px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td>
+        <div style="display:inline-block;background:#F5C842;border-radius:8px;width:40px;height:40px;text-align:center;line-height:40px;font-size:18px;font-weight:900;color:#000;vertical-align:middle;margin-right:10px">X</div>
+        <span style="font-size:20px;font-weight:900;color:#F5C842;letter-spacing:3px;vertical-align:middle">XELTIS</span><br/>
+        <span style="font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;display:block;margin-top:3px;padding-left:50px">Mining Intelligence · Commodity Markets</span>
+      </td>
+      <td align="right" valign="top">
+        <span style="display:inline-block;background:#F5C842;border-radius:4px;padding:4px 10px;font-size:8px;font-weight:bold;color:#000;letter-spacing:2px;text-transform:uppercase">LETTER OF AVAILABILITY</span>
+      </td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:#B8960C;height:3px;font-size:0;">&nbsp;</td></tr>
+  <tr><td style="padding:32px 36px;">
+    <p style="font-size:14px;color:#333;margin:0 0 6px">Dear {r_first},</p>
+    {narrative_html}
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fffbe6;border:1.5px solid #B8960C;border-radius:6px;margin:24px 0;">
+    <tr><td style="padding:18px 24px;">
+      <table width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td valign="top">
+          <div style="font-size:10px;color:#7a5c00;text-transform:uppercase;letter-spacing:1.5px;font-weight:bold;margin-bottom:4px">Indicative Unit Price</div>
+          <div style="font-size:22px;font-weight:900;color:#7a5c00;line-height:1.2">{price_display}</div>
+          {source_html}
+        </td>
+        <td align="right" valign="top">
+          <div style="font-size:10px;color:#7a5c00;text-transform:uppercase;letter-spacing:1.5px;font-weight:bold;margin-bottom:4px">Commodity</div>
+          <div style="font-size:20px;font-weight:900;color:#7a5c00">{mineral}</div>
+          <div style="font-size:10px;color:#a07800;margin-top:2px">{item.get('category','Mineral')}</div>
+        </td>
+      </tr></table>
+    </td></tr></table>
+    <div style="font-size:10px;font-weight:bold;color:#B8960C;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid #B8960C">Key Commercial Terms</div>
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">{rows_html}</table>
+    {notes_html}
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#111;border-radius:8px;margin-bottom:28px;">
+    <tr><td style="padding:28px;text-align:center;">
+      <div style="font-size:12px;color:#F5C842;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px">Please Reply to This Email</div>
+      <div style="font-size:12px;color:#888;margin-bottom:20px">Indicate your intention regarding this offer:</div>
+      <table align="center" cellpadding="0" cellspacing="0"><tr>
+        <td style="padding:0 8px"><div style="background:#16a34a;border-radius:6px;padding:11px 24px;"><span style="color:#fff;font-weight:bold;font-size:13px">✅ Good to Move</span></div></td>
+        <td style="padding:0 8px"><div style="background:#dc2626;border-radius:6px;padding:11px 24px;"><span style="color:#fff;font-weight:bold;font-size:13px">❌ Not at this time</span></div></td>
+      </tr></table>
+      <div style="font-size:10px;color:#555;margin-top:16px">Simply reply with your choice — our team will follow up within 24 hours.</div>
+    </td></tr></table>
+    <p style="font-size:10px;color:#aaa;line-height:1.7;margin:0">This LOA constitutes a preliminary soft offer only and does not represent a legally binding contract. All terms are subject to final management approval and execution of a formal Sales &amp; Purchase Agreement. Prices are indicative market references as of the date of issue. Ref: <strong>{ref_num}</strong>.</p>
+  </td></tr>
+  <tr><td style="background:#0d0d0d;padding:18px 36px;">
+    <table width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td><span style="font-size:13px;font-weight:900;color:#F5C842;letter-spacing:2px">XELTIS</span><span style="font-size:11px;color:#444"> · Mining Intelligence</span><br/><a href="mailto:contact@xeltis.org" style="color:#666;font-size:10px;text-decoration:none">contact@xeltis.org</a><span style="color:#333;font-size:10px;"> · www.xeltis.org</span></td>
+      <td align="right"><span style="color:#333;font-size:10px;line-height:1.6">Ref: {ref_num}<br/>{date_str}<br/>CONFIDENTIAL</span></td>
+    </tr></table>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+    return jsonify({"ok": True, "ref_num": ref_num, "email_html": email_html})
+
+
 @app.route("/api/marketplace/send-loa-email", methods=["POST"])
 def send_loa_email():
-    """Send LOA email to recipient with CC to sapiens@xeltis.org."""
-    data = request.get_json(force=True)
-    to_email   = (data.get("recipient_email") or "").strip()
-    to_name    = (data.get("recipient_name") or "").strip()
-    subject    = (data.get("subject") or "Letter of Availability — Xeltis").strip()
-    html_body  = data.get("html_body", "")
-    ref_num    = data.get("ref_num", "")
+    """Send LOA email via Resend API with CC to sapiens@xeltis.org."""
+    data      = request.get_json(force=True)
+    to_email  = (data.get("recipient_email") or "").strip()
+    to_name   = (data.get("recipient_name") or "").strip()
+    subject   = (data.get("subject") or "Letter of Availability — Xeltis").strip()
+    html_body = data.get("html_body", "")
+    ref_num   = data.get("ref_num", "")
 
     if not to_email:
         return jsonify({"ok": False, "error": "recipient_email is required"}), 400
 
-    smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
-    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
-    smtp_user = os.environ.get("SMTP_USER", "")
-    smtp_pass = os.environ.get("SMTP_PASS", "")
+    api_key  = os.environ.get("RESEND_API_KEY", "")
+    from_addr = os.environ.get("RESEND_FROM_EMAIL", "Xeltis Intelligence <noreply@xeltis.org>")
+    CC       = "sapiens@xeltis.org"
 
-    if not smtp_user or not smtp_pass:
-        return jsonify({"ok": False, "error": "Email not configured on server"}), 503
-
-    CC_ADDRESS = "sapiens@xeltis.org"
-
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"]    = f"Xeltis Intelligence <{smtp_user}>"
-    msg["To"]      = f"{to_name} <{to_email}>" if to_name else to_email
-    msg["Cc"]      = CC_ADDRESS
-    msg["Reply-To"] = CC_ADDRESS
-    msg.attach(MIMEText(html_body, "html"))
+    if not api_key:
+        return jsonify({"ok": False, "error": "RESEND_API_KEY not configured on server"}), 503
 
     try:
-        with smtplib.SMTP(smtp_host, smtp_port) as server:
-            server.ehlo()
-            server.starttls()
-            server.login(smtp_user, smtp_pass)
-            server.sendmail(smtp_user, [to_email, CC_ADDRESS], msg.as_string())
-        logger.info(f"LOA email sent: {ref_num} → {to_email}")
+        import resend
+        resend.api_key = api_key
+        to_field = f"{to_name} <{to_email}>" if to_name else to_email
+        resend.Emails.send({
+            "from":     from_addr,
+            "to":       [to_field],
+            "cc":       [CC],
+            "reply_to": CC,
+            "subject":  subject,
+            "html":     html_body,
+        })
+        logger.info(f"LOA email sent via Resend: {ref_num} → {to_email}")
         return jsonify({"ok": True, "ref": ref_num})
-    except smtplib.SMTPAuthenticationError:
-        return jsonify({"ok": False, "error": "SMTP authentication failed — check SMTP_USER / SMTP_PASS"}), 503
     except Exception as exc:
-        logger.error(f"LOA email error: {exc}")
+        logger.error(f"Resend LOA error: {exc}")
         return jsonify({"ok": False, "error": str(exc)}), 500
 
 
