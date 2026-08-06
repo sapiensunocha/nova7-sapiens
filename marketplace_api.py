@@ -2489,6 +2489,281 @@ def send_supplier_verification():
         return jsonify({"ok": False, "error": str(exc), "email_html": email_html}), 500
 
 
+@app.route("/api/marketplace/send-bulk-outreach", methods=["POST"])
+def send_bulk_outreach():
+    """
+    Send a bulk sourcing request FROM sapiens@xeltis.org to ALL suppliers for a mineral.
+    One email per company. CC: sapiens@xeltis.org, sapiens@infinitefuturebank.org, abraham@xeltis.org.
+    Groq writes each email personalized to the supplier (company name, region, capacity notes).
+    """
+    data            = request.get_json(force=True)
+    mineral         = data.get("mineral", "")
+    item_name       = data.get("item_name", mineral)
+    quantity        = data.get("quantity", "50,000 MT")
+    destination     = data.get("destination", "buyer's designated port")
+    incoterms       = data.get("incoterms", "CIF")
+    deadline        = data.get("deadline", "Q4 2026")
+    payment_terms   = data.get("payment_terms", "Irrevocable LC at sight")
+    min_purity      = data.get("min_purity", "")
+    inspection      = data.get("inspection", "SGS / Saybolt CoA at load port")
+    buyer_country   = data.get("buyer_country", "")
+    custom_note     = data.get("custom_note", "")
+    sender_name     = "Sapiens Ndatabaye"
+    sender_title    = "Director, Xeltis International Ltd"
+    date_str        = datetime.now().strftime("%B %d, %Y")
+    batch_ref       = f"XLT-BULK-{datetime.now().year}-{random.randint(100000,999999)}"
+
+    CC_ADDRESSES = ["sapiens@xeltis.org", "sapiens@infinitefuturebank.org", "abraham@xeltis.org"]
+
+    suppliers = SUPPLIER_CONTACTS.get(mineral, [])
+    if not suppliers:
+        for k, v in SUPPLIER_CONTACTS.items():
+            if mineral.lower() in k.lower() or k.lower() in mineral.lower():
+                suppliers = v
+                break
+
+    if not suppliers:
+        return jsonify({"ok": False, "error": f"No suppliers found for {mineral}"}), 404
+
+    # Deduplicate by company name (keep first occurrence)
+    seen = set()
+    unique_suppliers = []
+    for s in suppliers:
+        key = s.get("name", "").lower().strip()
+        if key and key not in seen:
+            seen.add(key)
+            unique_suppliers.append(s)
+
+    resend_api_key = os.environ.get("RESEND_API_KEY", "")
+    if not resend_api_key:
+        return jsonify({"ok": False, "error": "RESEND_API_KEY not configured"}), 503
+
+    results = []
+
+    for s in unique_suppliers:
+        supplier_name    = s.get("name", "")
+        supplier_email   = s.get("email", "")
+        contact_person   = s.get("contact_person", "Trading Desk")
+        supplier_region  = s.get("region", "")
+        supplier_notes   = s.get("notes", "")
+        ref_num          = f"{batch_ref}-{supplier_name[:3].upper()}"
+
+        if not supplier_email:
+            results.append({"supplier": supplier_name, "ok": False, "error": "No email on file"})
+            continue
+
+        # ── Premium AI email generation ──────────────────────────────────────
+        specs_line = f"Minimum purity: {min_purity}. " if min_purity else ""
+        buyer_line = f"The consignee is based in {buyer_country}. " if buyer_country else ""
+        custom_line = f"\nAdditional instruction from our director: {custom_note}" if custom_note else ""
+        capacity_line = (f" Our records indicate {supplier_name} operates in {supplier_region}"
+                         + (f" — {supplier_notes[:180]}..." if len(supplier_notes) > 30 else "") + ".")
+
+        groq_prompt = (
+            f"You are writing a formal commodity sourcing letter on behalf of Sapiens Ndatabaye, Director of "
+            f"Xeltis International Ltd (www.xeltis.org), a verified international mineral intelligence and commodity "
+            f"trading platform. Write a VERY PROFESSIONAL, complete, and compelling sourcing request email "
+            f"addressed personally to the trading desk at {supplier_name} ({supplier_region}). "
+            f"This is a REAL procurement inquiry — not spam. Xeltis has a confirmed buyer order and is now sourcing supply.\n\n"
+            f"STRICT FORMAT: Write EXACTLY 4 paragraphs separated by blank lines. No subject line. No bullet lists. "
+            f"No markdown. No headers. Pure flowing professional prose only.\n\n"
+            f"PARAGRAPH 1 — INTRODUCTION & CREDIBILITY: Introduce Sapiens Ndatabaye and Xeltis International Ltd. "
+            f"Briefly establish legitimacy: Xeltis is a verified AI-powered mineral trading and intelligence platform "
+            f"operating globally, connecting verified producers with institutional buyers. State that we have a "
+            f"CONFIRMED BUYER ORDER for {quantity} of {item_name} and we are now approaching {supplier_name} as a "
+            f"priority verified source.{capacity_line}\n\n"
+            f"PARAGRAPH 2 — EXACT REQUEST (full procurement details): "
+            f"State precisely what we need: {quantity} of {item_name}, "
+            f"delivery terms {incoterms} to {destination}, {buyer_line}"
+            f"required delivery window {deadline}, payment terms {payment_terms}. "
+            f"{specs_line}"
+            f"Inspection/certification required: {inspection}. "
+            f"Request the following from {supplier_name}: "
+            f"(a) current confirmed availability for the stated quantity, "
+            f"(b) unit price per MT in USD ({incoterms} basis), "
+            f"(c) loading port and earliest vessel nomination date, "
+            f"(d) product specification sheet and CoA for the available grade, "
+            f"(e) any minimum order quantity constraints or alternative tonnage they can commit to.{custom_line}\n\n"
+            f"PARAGRAPH 3 — XELTIS PROCESS & NEXT STEPS: Explain our process: upon receipt of their offer, "
+            f"Xeltis will present it to the confirmed buyer within 48 hours. If accepted, we move to LOI/SPA "
+            f"execution within 5 business days. We are prepared to issue an ICPO upon receipt of FCO. "
+            f"Emphasize speed: our buyer is ready and this is time-sensitive. "
+            f"Express genuine commercial interest in establishing a long-term supply relationship.\n\n"
+            f"PARAGRAPH 4 — PROFESSIONAL CLOSE: Warm but assertive close. Request they reply to this email "
+            f"directly at sapiens@xeltis.org or reach us by phone. Mention reference {ref_num}. "
+            f"Sign off as Sapiens Ndatabaye, Director — Xeltis International Ltd, sapiens@xeltis.org.\n\n"
+            f"Tone: senior commodity trading professional to senior commodity trading professional. "
+            f"Warm, confident, precise, no filler phrases. Every sentence must add value. "
+            f"This must read like the best sourcing email ever written."
+        )
+
+        body_text = ""
+        try:
+            from groq import Groq as _Groq
+            gc = _Groq(api_key=os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2"))
+            res_g = gc.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": groq_prompt}],
+                temperature=0.45, max_tokens=700,
+            )
+            body_text = res_g.choices[0].message.content.strip()
+        except Exception as exc:
+            logger.warning(f"Groq bulk outreach skipped for {supplier_name}: {exc}")
+            body_text = (
+                f"Dear {contact_person},\n\n"
+                f"My name is Sapiens Ndatabaye, Director of Xeltis International Ltd, a verified AI-powered "
+                f"mineral intelligence and commodity trading platform. We currently hold a confirmed buyer order "
+                f"for {quantity} of {item_name} and are approaching {supplier_name} as a priority verified "
+                f"source of supply given your recognised standing in the {supplier_region} market.\n\n"
+                f"We require the following: {quantity} of {item_name}, {incoterms} to {destination}, "
+                f"delivery by {deadline}, payment terms {payment_terms}. {specs_line}"
+                f"Inspection requirement: {inspection}. Please confirm: (a) availability for the stated "
+                f"quantity, (b) unit price per MT (USD, {incoterms}), (c) loading port and earliest vessel "
+                f"nomination, (d) product specification sheet and CoA, (e) any minimum order or "
+                f"tonnage constraints. Reference: {ref_num}.\n\n"
+                f"Upon receipt of your offer, Xeltis will present it to the buyer within 48 hours. If "
+                f"accepted, we proceed to LOI/SPA within 5 business days and are ready to issue ICPO on "
+                f"receipt of your FCO. This inquiry is time-sensitive — our buyer is fully committed.\n\n"
+                f"Please reply directly to sapiens@xeltis.org at your earliest convenience. We look forward "
+                f"to establishing a strong commercial relationship with {supplier_name}.\n\n"
+                f"Best regards,\nSapiens Ndatabaye\nDirector, Xeltis International Ltd\n"
+                f"sapiens@xeltis.org | www.xeltis.org | Ref: {ref_num}"
+            )
+
+        # ── Build premium HTML email ─────────────────────────────────────────
+        body_html_paras = "".join(
+            f'<p style="margin:0 0 16px;font-size:14px;color:#1a1a1a;line-height:1.8;font-family:Georgia,serif">{p.strip()}</p>'
+            for p in body_text.split("\n\n") if p.strip()
+        )
+        verified_badge = (
+            '<span style="display:inline-block;background:#e8f5e9;color:#2e7d32;font-size:10px;'
+            'font-weight:bold;padding:2px 8px;border-radius:10px;margin-left:8px;vertical-align:middle">'
+            '✓ VERIFIED SUPPLIER</span>'
+        ) if s.get("verified") else ""
+
+        email_html = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Xeltis Sourcing Inquiry — {item_name}</title></head>
+<body style="margin:0;padding:0;background:#f2f2f2;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f2f2f2;padding:32px 0;">
+<tr><td align="center">
+<table width="620" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;border:1px solid #d8d8d8;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)">
+
+  <!-- HEADER -->
+  <tr><td style="background:#0a0a0a;padding:22px 36px;">
+    <table width="100%"><tr>
+      <td><span style="font-size:22px;font-weight:900;color:#F5C842;letter-spacing:4px;font-family:Arial,sans-serif">XELTIS</span>
+        <span style="font-size:10px;color:#666;margin-left:12px;letter-spacing:1.5px;text-transform:uppercase">International Ltd · Commodity Markets</span>
+      </td>
+      <td align="right"><span style="font-size:10px;color:#444;background:#1a1a1a;padding:4px 10px;border-radius:3px;letter-spacing:1px">PRIORITY SOURCING INQUIRY</span></td>
+    </tr></table>
+  </td></tr>
+  <tr><td style="background:linear-gradient(90deg,#F5C842,#e8a800);height:3px;font-size:0">&nbsp;</td></tr>
+
+  <!-- EMAIL META TABLE -->
+  <tr><td style="padding:28px 36px 0">
+    <table style="background:#fafafa;border:1px solid #e8e8e8;border-radius:6px;width:100%;margin-bottom:28px;">
+    <tr><td style="padding:16px 20px">
+      <table width="100%" style="border-collapse:collapse">
+        <tr>
+          <td style="font-size:11px;color:#999;width:70px;padding:4px 0;font-weight:bold;text-transform:uppercase;vertical-align:top">From</td>
+          <td style="font-size:13px;color:#1a1a1a;padding:4px 0;font-weight:bold">{sender_name} — {sender_title} &lt;sapiens@xeltis.org&gt;</td>
+        </tr>
+        <tr>
+          <td style="font-size:11px;color:#999;padding:4px 0;font-weight:bold;text-transform:uppercase;vertical-align:top">To</td>
+          <td style="font-size:13px;color:#1a1a1a;padding:4px 0">{contact_person} — {supplier_name}{verified_badge} &lt;{supplier_email}&gt;</td>
+        </tr>
+        <tr>
+          <td style="font-size:11px;color:#999;padding:4px 0;font-weight:bold;text-transform:uppercase;vertical-align:top">CC</td>
+          <td style="font-size:12px;color:#555;padding:4px 0">{', '.join(CC_ADDRESSES)}</td>
+        </tr>
+        <tr>
+          <td style="font-size:11px;color:#999;padding:4px 0;font-weight:bold;text-transform:uppercase;vertical-align:top">Subject</td>
+          <td style="font-size:13px;color:#1a1a1a;padding:4px 0;font-weight:bold">Sourcing Inquiry — {item_name} — {quantity} — {incoterms} — Ref: {ref_num}</td>
+        </tr>
+        <tr>
+          <td style="font-size:11px;color:#999;padding:4px 0;font-weight:bold;text-transform:uppercase">Date</td>
+          <td style="font-size:12px;color:#555;padding:4px 0">{date_str}</td>
+        </tr>
+      </table>
+    </td></tr></table>
+
+    <!-- BODY -->
+    <div style="padding:0 4px">
+      {body_html_paras}
+    </div>
+
+    <!-- PROCUREMENT BOX -->
+    <table style="background:#f8f8f8;border:1px solid #e0e0e0;border-left:4px solid #F5C842;border-radius:4px;width:100%;margin:20px 0 24px">
+    <tr><td style="padding:16px 20px">
+      <p style="font-size:11px;font-weight:bold;color:#888;text-transform:uppercase;letter-spacing:1px;margin:0 0 10px">Procurement Summary</p>
+      <table width="100%" style="border-collapse:collapse">
+        <tr><td style="font-size:12px;color:#555;padding:3px 0;width:140px">Commodity</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{item_name}</td></tr>
+        <tr><td style="font-size:12px;color:#555;padding:3px 0">Quantity</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{quantity}</td></tr>
+        <tr><td style="font-size:12px;color:#555;padding:3px 0">Terms</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{incoterms} — {destination}</td></tr>
+        <tr><td style="font-size:12px;color:#555;padding:3px 0">Delivery</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{deadline}</td></tr>
+        <tr><td style="font-size:12px;color:#555;padding:3px 0">Payment</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{payment_terms}</td></tr>
+        {f'<tr><td style="font-size:12px;color:#555;padding:3px 0">Min. Purity</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{min_purity}</td></tr>' if min_purity else ''}
+        <tr><td style="font-size:12px;color:#555;padding:3px 0">Inspection</td><td style="font-size:12px;color:#1a1a1a;font-weight:bold;padding:3px 0">{inspection}</td></tr>
+        <tr><td style="font-size:12px;color:#555;padding:3px 0">Reference</td><td style="font-size:12px;color:#F5C842;font-weight:bold;padding:3px 0">{ref_num}</td></tr>
+      </table>
+    </td></tr></table>
+
+    <!-- SIGNATURE -->
+    <table style="border-top:2px solid #F5C842;margin-top:4px;width:100%"><tr><td style="padding:20px 0 0">
+      <p style="font-size:14px;color:#1a1a1a;margin:0;font-weight:bold">{sender_name}</p>
+      <p style="font-size:12px;color:#444;margin:3px 0">{sender_title}</p>
+      <p style="font-size:12px;color:#666;margin:2px 0">sapiens@xeltis.org &nbsp;·&nbsp; www.xeltis.org</p>
+      <p style="font-size:11px;color:#999;margin:4px 0">Ref: {ref_num} &nbsp;·&nbsp; Batch: {batch_ref}</p>
+    </td></tr></table>
+  </td></tr>
+
+  <!-- FOOTER -->
+  <tr><td style="background:#f8f8f8;padding:14px 36px;border-top:1px solid #e0e0e0;margin-top:24px">
+    <p style="font-size:10px;color:#aaa;margin:0;line-height:1.6">
+      This sourcing inquiry is sent on behalf of Xeltis International Ltd. All information contained herein is strictly
+      confidential and intended solely for the named recipient. Xeltis International Ltd is a verified mineral
+      intelligence and commodity trading platform. To unsubscribe from future communications, reply with
+      "Unsubscribe" in the subject line.
+    </p>
+  </td></tr>
+</table>
+</td></tr></table>
+</body></html>"""
+
+        # ── Send via Resend ──────────────────────────────────────────────────
+        try:
+            import resend as _resend
+            _resend.api_key = resend_api_key
+            subject = f"Sourcing Inquiry — {item_name} — {quantity} — {incoterms} — Ref: {ref_num}"
+            _resend.Emails.send({
+                "from": f"{sender_name} — Xeltis International Ltd <sapiens@xeltis.org>",
+                "to": [supplier_email],
+                "cc": CC_ADDRESSES,
+                "reply_to": "sapiens@xeltis.org",
+                "subject": subject,
+                "html": email_html,
+            })
+            logger.info(f"Bulk outreach sent to {supplier_name} <{supplier_email}> ref {ref_num}")
+            results.append({"supplier": supplier_name, "email": supplier_email, "ref_num": ref_num,
+                            "ok": True, "email_html": email_html})
+        except Exception as exc:
+            logger.error(f"Bulk outreach failed for {supplier_name}: {exc}")
+            results.append({"supplier": supplier_name, "email": supplier_email, "ref_num": ref_num,
+                            "ok": False, "error": str(exc), "email_html": email_html})
+
+    sent_count = sum(1 for r in results if r.get("ok"))
+    preview_html = next((r.get("email_html") for r in results if r.get("ok")), None)
+    return jsonify({
+        "ok": sent_count > 0,
+        "batch_ref": batch_ref,
+        "sent": sent_count,
+        "total": len(results),
+        "results": results,
+        "preview_html": preview_html,
+    })
+
+
 @app.route("/api/marketplace/generate-spc", methods=["POST"])
 def generate_spc():
     """Generate Supplier Confirmation Letter (SPC) email HTML using Groq."""

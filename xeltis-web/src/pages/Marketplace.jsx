@@ -614,6 +614,200 @@ const saveDeal = (mineral, itemName, type, refNum, recipient, loaRef = null, sub
 const getDeals = (mineral, itemName) =>
   JSON.parse(localStorage.getItem(DEALS_KEY) || '[]').filter(d => d.mineral === mineral && d.itemName === itemName);
 
+// ─── BULK SUPPLIER OUTREACH MODAL ────────────────────────────────────────────
+const BulkOutreachModal = ({ item, onClose }) => {
+  const [form, setForm] = useState({
+    quantity: '50,000 MT',
+    destination: '',
+    incoterms: item.logistics?.incoterms?.split(';')[0]?.trim() || 'CIF',
+    deadline: 'Q4 2026',
+    payment_terms: 'Irrevocable LC at sight',
+    min_purity: Object.entries(item.specifications || {}).find(([k]) => /purity|grade|content/i.test(k))?.[1] || '',
+    inspection: (item.certifications || []).slice(0, 2).join(', ') || 'SGS / Saybolt CoA',
+    buyer_country: '',
+    custom_note: '',
+  });
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState(null);
+  const [previewIdx, setPreviewIdx] = useState(0);
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const inputCls = "w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-amber-400/60 transition-colors";
+  const labelCls = "text-xs text-gray-400 mb-1 block";
+
+  const send = async () => {
+    setSending(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/send-bulk-outreach`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mineral: item.mineral_type,
+          item_name: item.name,
+          ...form,
+        }),
+      });
+      const data = await res.json();
+      setResult(data);
+    } catch {
+      setResult({ ok: false, error: 'Network error — please retry' });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const supplierCount = (SUPPLIER_CONTACTS_PREVIEW[item.mineral_type] || 0);
+
+  return (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+      <div className="relative w-full max-w-2xl bg-gray-950 border border-white/10 rounded-2xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col" onClick={e => e.stopPropagation()}>
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-gradient-to-r from-amber-400/10 to-transparent shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 bg-amber-400/15 border border-amber-400/30 rounded-xl flex items-center justify-center">
+              <Send size={16} className="text-amber-400" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-white">Bulk Supplier Outreach — {item.mineral_type}</p>
+              <p className="text-xs text-gray-500">AI writes one premium email per company · CC: sapiens, abraham, ifb</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors"><X size={18} /></button>
+        </div>
+
+        <div className="overflow-y-auto flex-1 p-6 space-y-5">
+          {!result ? (
+            <>
+              {/* Info strip */}
+              <div className="bg-amber-400/8 border border-amber-400/20 rounded-xl p-4 flex items-start gap-3">
+                <Mail size={14} className="text-amber-400 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs text-amber-300 font-semibold mb-0.5">One click → all {item.mineral_type} suppliers receive your request</p>
+                  <p className="text-xs text-gray-400 leading-relaxed">
+                    Groq AI writes each email personalised to the company (their name, region, capacity). You are CC'd on every send alongside abraham@xeltis.org and sapiens@infinitefuturebank.org.
+                  </p>
+                </div>
+              </div>
+
+              {/* Form */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="col-span-2">
+                  <label className={labelCls}>Quantity requested *</label>
+                  <input className={inputCls} value={form.quantity} onChange={e => set('quantity', e.target.value)} placeholder="e.g. 50,000 MT" />
+                </div>
+                <div>
+                  <label className={labelCls}>Incoterms</label>
+                  <select className={inputCls} value={form.incoterms} onChange={e => set('incoterms', e.target.value)}>
+                    {['CIF','FOB','CFR','DAP','EXW','FCA'].map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Destination port / country *</label>
+                  <input className={inputCls} value={form.destination} onChange={e => set('destination', e.target.value)} placeholder="e.g. Port of Antwerp, Belgium" />
+                </div>
+                <div>
+                  <label className={labelCls}>Required delivery / deadline</label>
+                  <input className={inputCls} value={form.deadline} onChange={e => set('deadline', e.target.value)} placeholder="e.g. Q4 2026 / January 2027" />
+                </div>
+                <div>
+                  <label className={labelCls}>Payment terms</label>
+                  <input className={inputCls} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)} placeholder="e.g. Irrevocable LC at sight" />
+                </div>
+                <div>
+                  <label className={labelCls}>Minimum purity / grade</label>
+                  <input className={inputCls} value={form.min_purity} onChange={e => set('min_purity', e.target.value)} placeholder="e.g. 99.5% S min" />
+                </div>
+                <div>
+                  <label className={labelCls}>Inspection / certification</label>
+                  <input className={inputCls} value={form.inspection} onChange={e => set('inspection', e.target.value)} placeholder="e.g. SGS / Saybolt CoA at load port" />
+                </div>
+                <div>
+                  <label className={labelCls}>Buyer country (optional)</label>
+                  <input className={inputCls} value={form.buyer_country} onChange={e => set('buyer_country', e.target.value)} placeholder="e.g. Belgium" />
+                </div>
+                <div className="col-span-2">
+                  <label className={labelCls}>Additional instructions / custom note (optional)</label>
+                  <textarea className={inputCls + " resize-none"} rows={3} value={form.custom_note} onChange={e => set('custom_note', e.target.value)} placeholder="Any specific requirement to include in every email…" />
+                </div>
+              </div>
+
+              {/* CC notice */}
+              <div className="bg-white/3 border border-white/8 rounded-xl p-3">
+                <p className="text-xs text-gray-500 mb-1.5 font-semibold uppercase tracking-wide">CC on every email</p>
+                <div className="flex flex-wrap gap-2">
+                  {['sapiens@xeltis.org','sapiens@infinitefuturebank.org','abraham@xeltis.org'].map(e => (
+                    <span key={e} className="text-xs bg-green-400/10 text-green-300 border border-green-400/20 px-2.5 py-1 rounded-full">{e}</span>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                onClick={send}
+                disabled={sending || !form.quantity || !form.destination}
+                className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-black font-black text-sm py-3 rounded-xl transition-colors flex items-center justify-center gap-2">
+                {sending
+                  ? <><Loader2 size={15} className="animate-spin" /> AI writing &amp; sending to all suppliers…</>
+                  : <><Send size={15} /> Send to All {item.mineral_type} Suppliers</>}
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Results */}
+              <div className={`rounded-xl p-4 border flex items-start gap-3 ${result.ok ? 'bg-green-400/8 border-green-400/25' : 'bg-red-400/8 border-red-400/25'}`}>
+                <CheckCircle size={16} className={result.ok ? 'text-green-400 mt-0.5 shrink-0' : 'text-red-400 mt-0.5 shrink-0'} />
+                <div>
+                  {result.ok
+                    ? <p className="text-sm font-bold text-green-300">{result.sent} email{result.sent !== 1 ? 's' : ''} sent · Batch ref: {result.batch_ref}</p>
+                    : <p className="text-sm font-bold text-red-300">{result.error || 'Send failed'}</p>}
+                  <p className="text-xs text-gray-400 mt-0.5">You are CC'd on every email sent.</p>
+                </div>
+              </div>
+
+              {/* Per-supplier results */}
+              {(result.results || []).map((r, i) => (
+                <div key={i} className={`flex items-center justify-between p-3 rounded-xl border ${r.ok ? 'border-white/10 bg-white/3' : 'border-red-400/20 bg-red-400/5'}`}>
+                  <div>
+                    <p className="text-xs font-semibold text-white">{r.supplier}</p>
+                    <p className="text-xs text-gray-500">{r.email} · {r.ref_num}</p>
+                    {!r.ok && <p className="text-xs text-red-400 mt-0.5">{r.error}</p>}
+                  </div>
+                  {r.ok && (
+                    <button onClick={() => setPreviewIdx(i)} className="text-xs text-amber-400 hover:text-amber-300 underline">Preview</button>
+                  )}
+                </div>
+              ))}
+
+              {/* Email preview */}
+              {result.results?.[previewIdx]?.email_html && (
+                <div>
+                  <p className="text-xs text-gray-500 mb-2 font-semibold uppercase tracking-wide">Email preview — {result.results[previewIdx].supplier}</p>
+                  <iframe
+                    srcDoc={result.results[previewIdx].email_html}
+                    title="Email preview"
+                    sandbox="allow-scripts"
+                    className="w-full rounded-xl border border-white/10"
+                    style={{ height: 440, background: '#fff' }}
+                  />
+                </div>
+              )}
+
+              <button onClick={onClose} className="w-full border border-white/15 text-gray-300 hover:text-white text-sm font-semibold py-2.5 rounded-xl transition-colors">Close</button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Supplier count lookup (for the modal subtitle)
+const SUPPLIER_CONTACTS_PREVIEW = {
+  'Sulfur': 4, 'Cobalt': 1, 'Copper': 3, 'Gold': 2, 'Iron Ore': 2,
+  'Manganese': 1, 'Lithium': 1, 'Phosphate': 1, 'Potash': 1, 'Chromite': 1,
+};
+
 // ─── SUPPLIER CONTACTS MODAL ─────────────────────────────────────────────────
 const SupplierContactsModal = ({ item, onClose }) => {
   const [code, setCode] = useState('');
@@ -2015,6 +2209,7 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
   const [showSCO, setShowSCO] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
+  const [showBulkOutreach, setShowBulkOutreach] = useState(false);
   const [coaInitRecipient, setCoaInitRecipient] = useState(null);
   const [coaLoaRef, setCoaLoaRef] = useState(null);
   const [dealCount, setDealCount] = useState(() => item ? getDeals(item.mineral_type, item.name).length : 0);
@@ -2283,6 +2478,12 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
             <Shield size={14} /> Verify Supplier — Get Contacts
           </button>
 
+          {/* Bulk outreach — send request to all suppliers at once */}
+          <button onClick={() => setShowBulkOutreach(true)}
+            className="w-full flex items-center justify-center gap-2 bg-amber-400/10 border border-amber-400/30 text-amber-400 hover:bg-amber-400/18 font-bold text-sm py-2.5 rounded-xl transition-colors">
+            <Send size={14} /> Send Request to All Suppliers
+          </button>
+
           <p className="text-center text-xs text-gray-600">
             Prices are indicative market references. Final price set by seller. Source: {item.source}
           </p>
@@ -2302,6 +2503,9 @@ const CatalogDetailPanel = ({ item, onClose, livePrices, formatPrice }) => {
       )}
       {showContacts && (
         <SupplierContactsModal item={item} onClose={() => setShowContacts(false)} />
+      )}
+      {showBulkOutreach && (
+        <BulkOutreachModal item={item} onClose={() => setShowBulkOutreach(false)} />
       )}
       {showSCO && (
         <SCOModal item={item} lp={lp} prefillRecipient={coaInitRecipient} loaRef={coaLoaRef}
