@@ -73,6 +73,7 @@ workforce_app      = _try_import('xeltis_workforce',     'workforce_app')
 agriculture_app    = _try_import('agriculture_engine',   'agriculture_app')
 marketplace_app    = _try_import('marketplace_api',       'marketplace_app')
 shp_app            = _try_import('shp_upload_engine',     'shp_app')
+cuas_app           = _try_import('cuas_engine',           'cuas_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -112,6 +113,7 @@ engines = [
     (agriculture_app,    "agriculture"),
     (marketplace_app,    "marketplace"),
     (shp_app,            "shp"),
+    (cuas_app,           "cuas"),
 ]
 
 active_count = 0

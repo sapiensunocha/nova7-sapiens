@@ -429,6 +429,9 @@ export default function Defense() {
                         <button onClick={handleSentinelDeployment} disabled={isScanning || !intelData} className="w-full bg-transparent border border-gray-700 hover:border-blue-500 text-blue-400 hover:text-blue-300 font-bold font-mono tracking-widest py-3 rounded disabled:opacity-30 transition flex items-center justify-center text-xs">
                             <Eye size={14} className="mr-2" /> TASK SENTINEL SATELLITE
                         </button>
+                        <button onClick={() => navigate('/cuas')} className="w-full bg-transparent border border-orange-700 hover:border-orange-500 text-orange-400 hover:text-orange-300 font-bold font-mono tracking-widest py-3 rounded transition flex items-center justify-center text-xs">
+                            <Radio size={14} className="mr-2" /> C-UAS COUNTER-DRONE MODE
+                        </button>
                     </div>
                 </div>
              </div>

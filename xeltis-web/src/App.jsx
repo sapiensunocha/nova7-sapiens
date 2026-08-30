@@ -20,6 +20,7 @@ import Settings from './pages/Settings';
 
 // DEDICATED XELTIS ENGINE PAGES
 import Defense from './pages/Defense';
+import CUAS from './pages/CUAS';
 import Operations from './pages/Operations';
 import Disaster from './pages/Disaster';
 import CarbonReport from './pages/CarbonReport';
@@ -139,6 +140,7 @@ export default function App() {
         <Route path="/defense" element={<ProtectedRoute session={session}><Defense /></ProtectedRoute>} />
         <Route path="/operations" element={<ProtectedRoute session={session}><Operations /></ProtectedRoute>} />
         <Route path="/disaster" element={<ProtectedRoute session={session}><Disaster /></ProtectedRoute>} />
+        <Route path="/cuas" element={<ProtectedRoute session={session}><CUAS /></ProtectedRoute>} />
         <Route path="/jorc" element={<ProtectedRoute session={session}><JORC /></ProtectedRoute>} />
 
         {/* SUPER EARTH & INFRASTRUCTURE ROUTES */}
