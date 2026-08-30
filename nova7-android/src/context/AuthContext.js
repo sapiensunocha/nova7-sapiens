@@ -50,7 +50,7 @@ export function AuthProvider({ children }) {
       password,
       options: {
         data: { full_name: fullName },
-        emailRedirectTo: 'https://app.xeltis.org/email-verification',
+        emailRedirectTo: 'https://xeltis-frontend-382117221028.us-central1.run.app',
       },
     });
     return { data, error };
@@ -58,7 +58,7 @@ export function AuthProvider({ children }) {
 
   const resetPassword = async (email) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://app.xeltis.org/email-verification',
+      redirectTo: 'https://xeltis-frontend-382117221028.us-central1.run.app',
     });
     return { error };
   };
