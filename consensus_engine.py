@@ -63,7 +63,7 @@ class ConsensusEngine:
             _aug_providers = [
                 (f"Groq-{i+1}", lambda c=c: c.chat.completions.create(
                     messages=[{"role": "user", "content": aug_prompt}],
-                    model="llama-3.1-8b-instant", temperature=0.1
+                    model="groq/compound-mini", temperature=0.1
                 ).choices[0].message.content)
                 for i, c in enumerate(self._groq_clients)
             ] + [
@@ -196,8 +196,9 @@ class ConsensusEngine:
 
         # 1..N — All Groq keys in order, try 70B with full prompt then 8B with compressed
         _groq_attempts = [
-            ("llama-3.3-70b-versatile", prompt),
-            ("llama-3.1-8b-instant", compressed_prompt),
+            ("qwen/qwen3.8-27b", prompt),
+            ("groq/compound", prompt),
+            ("groq/compound-mini", compressed_prompt),
         ]
         for idx, client in enumerate(self._groq_clients):
             for model, mprompt in _groq_attempts:

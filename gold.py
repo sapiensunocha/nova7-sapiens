@@ -271,8 +271,8 @@ def chat_map():
     try:
         data = request.json
         question = data.get("question", "")
-        lat = float(data.get("lat"))
-        lng = float(data.get("lng"))
+        lat = float(data.get("lat") or 0)
+        lng = float(data.get("lng") or data.get("lon") or 0)
         mineral = data.get("mineral", "gold")
         layer = data.get("layer_active", "satellite")
         lang = data.get("lang", "fr")
@@ -1302,9 +1302,12 @@ def _compute_sampling_points(lat, lng, satellite_analysis, target_mineral, depos
 @app.route('/api/analyze', methods=['POST'])
 def analyze_target():
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         target_mineral = data.get("mineral", "gold").lower()
-        lat, lng = float(data.get("lat")), float(data.get("lng"))
+        lat = float(data.get("lat") or 0)
+        lng = float(data.get("lng") or data.get("lon") or 0)
+        if not lat or not lng:
+            return jsonify({"error": "lat and lng are required"}), 400
         lang = data.get("lang", "en")
         
         deposit_type = data.get("deposit_type", "primary").lower()

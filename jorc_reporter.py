@@ -154,9 +154,11 @@ def generate_geochem_proxies(mineral):
 # 6. AI SYNTHESIS ENGINE (12-STAGE ADVANCED JORC ARCHITECTURE)
 @app.route('/api/generate_jorc_report', methods=['POST'])
 def generate_jorc_report():
-    data = request.get_json()
-    lat = float(data.get("lat"))
-    lng = float(data.get("lng"))
+    data = request.get_json() or {}
+    lat = float(data.get("lat") or 0)
+    lng = float(data.get("lng") or data.get("lon") or 0)
+    if not lat or not lng:
+        return jsonify({"error": "lat and lng are required"}), 400
     target_mineral = data.get("mineral", "gold")
 
     # Pre-computed scan values from the frontend (avoids re-analysis at wrong coordinates)
@@ -654,7 +656,7 @@ GENERATE THE COMPLETE JORC CODE 2012 COMPLIANT REPORT:
 <p><i>JORC 2012 Table 1, Section 2 — Additional criteria for reporting exploration results</i></p>
 
 <h3>2.1 Mineral Tenement and Land Tenure Status</h3>
-[Type, reference name and location of all mineral tenements covering the area: {tenement_id} | Holder: {tenement_holder} | Expiry: {tenement_expiry} | Status: {mining_rights | tenement_status}. Any indigenous land claims or overlapping tenements.]
+[Type, reference name and location of all mineral tenements covering the area: {tenement_id} | Holder: {tenement_holder} | Expiry: {tenement_expiry} | Status: {mining_rights} / {tenement_status}. Any indigenous land claims or overlapping tenements.]
 
 <h3>2.2 Exploration Done by Other Parties</h3>
 [Previous exploration: {prior_exploration}. Acknowledgement and appraisal of exploration by other parties. Historical work quality and reliability.]
