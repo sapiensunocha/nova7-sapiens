@@ -54,16 +54,20 @@ else:
 
 try:
     ee_credentials_json_string = os.getenv('EE_CREDENTIALS')
-    if not ee_credentials_json_string:
-        raise ValueError("❌ EE_CREDENTIALS environment variable not set.")
-    clean_json_string = ee_credentials_json_string.strip().strip('"')
-    ee_credentials_json = json.loads(clean_json_string)
-    creds = ee.ServiceAccountCredentials(
-        email=ee_credentials_json["client_email"],
-        key_data=ee_credentials_json["private_key"]
-    )
-    ee.Initialize(creds, project=ee_credentials_json["project_id"])
-    logging.info("✅ Earth Engine initialized successfully")
+    if ee_credentials_json_string:
+        clean_json_string = ee_credentials_json_string.strip().strip('"')
+        ee_credentials_json = json.loads(clean_json_string)
+        creds = ee.ServiceAccountCredentials(
+            email=ee_credentials_json["client_email"],
+            key_data=ee_credentials_json["private_key"]
+        )
+        ee.Initialize(creds, project=ee_credentials_json["project_id"])
+        logging.info("✅ Earth Engine initialized via EE_CREDENTIALS")
+    else:
+        # Fallback: use GOOGLE_APPLICATION_CREDENTIALS / workload identity
+        project_id = os.getenv('GOOGLE_CLOUD_PROJECT', 'white-setting-405903')
+        ee.Initialize(project=project_id)
+        logging.info("✅ Earth Engine initialized via application default credentials")
 except Exception as e:
     logging.critical(f"❌ Failed to initialize Earth Engine: {e}")
 
