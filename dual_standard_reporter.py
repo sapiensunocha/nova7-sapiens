@@ -91,17 +91,6 @@ def _ai(prompt: str) -> str:
         _v = os.getenv(_k)
         if _v and _v not in _groq_keys:
             _groq_keys.append(_v)
-    for gkey in _groq_keys:
-        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
-            try:
-                r = Groq(api_key=gkey).chat.completions.create(
-                    messages=[{"role": "system", "content": p}],
-                    model=model, temperature=0.2, max_tokens=3000,
-                )
-                logging.info(f"✅ Dual AI via Groq {model}")
-                return r.choices[0].message.content
-            except Exception as e:
-                logging.warning(f"⚠️ Groq {model} failed: {e}")
     gemini_key = os.getenv('GEMINI_API_KEY')
     if gemini_key:
         try:
@@ -109,10 +98,27 @@ def _ai(prompt: str) -> str:
             genai.configure(api_key=gemini_key)
             m = genai.GenerativeModel("gemini-1.5-flash")
             resp = m.generate_content(p)
-            logging.info("✅ Dual AI via Gemini")
-            return resp.text
+            text = resp.text or ""
+            if len(text) > 100:
+                logging.info("✅ Dual AI via Gemini")
+                return text
+            logging.warning("⚠️ Gemini returned empty, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
+    for gkey in _groq_keys:
+        for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
+            try:
+                r = Groq(api_key=gkey).chat.completions.create(
+                    messages=[{"role": "user", "content": p}],
+                    model=model, temperature=0.2, max_tokens=max_tok,
+                )
+                text = (r.choices[0].message.content or "").strip()
+                if len(text) > 100:
+                    logging.info(f"✅ Dual AI via Groq {model}")
+                    return text
+                logging.warning(f"⚠️ Groq {model} returned empty response")
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
     hf_token = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
     if hf_token:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:

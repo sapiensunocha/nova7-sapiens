@@ -188,7 +188,7 @@ def generate_tactical_geoint(lat, lng, target_type):
     
     try:
         response = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             response_format={ "type": "json_object" }, 
             temperature=0.3 
@@ -236,7 +236,7 @@ def generate_deep_recon(lat, lng, target_type, start_date, end_date):
     """
     try:
         response = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile", 
+            model="qwen/qwen3.8-27b", 
             messages=[{"role": "user", "content": prompt}], 
             response_format={ "type": "json_object" }, 
             temperature=0.3 

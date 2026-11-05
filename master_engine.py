@@ -205,7 +205,7 @@ def earth_intelligence():
     
     try:
         response = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3
         )
@@ -241,7 +241,7 @@ def chat_map():
     
     try:
         response = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.5
         )

@@ -96,28 +96,36 @@ def _geo_context(lat, lng, mineral):
 
 def _call_ai(prompt: str) -> str:
     p = prompt[:MAX_PROMPT_CHARS]
-    for gkey in _groq_keys:
-        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
-            try:
-                client = Groq(api_key=gkey)
-                resp = client.chat.completions.create(
-                    messages=[{"role": "system", "content": p}],
-                    model=model, temperature=0.2, max_tokens=5000,
-                )
-                logging.info(f"✅ NI43101 AI via Groq {model}")
-                return resp.choices[0].message.content
-            except Exception as e:
-                logging.warning(f"⚠️ Groq {model} failed: {e}")
+    # Gemini first — highest output tokens, was the original working provider
     if GEMINI_API_KEY:
         try:
             import google.generativeai as genai
             genai.configure(api_key=GEMINI_API_KEY)
             m = genai.GenerativeModel("gemini-1.5-flash")
             resp = m.generate_content(p)
-            logging.info("✅ NI43101 AI via Gemini")
-            return resp.text
+            text = resp.text or ""
+            if len(text) > 100:
+                logging.info("✅ NI43101 AI via Gemini")
+                return text
+            logging.warning("⚠️ Gemini returned empty/short response, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
+    # Groq fallback
+    for gkey in _groq_keys:
+        for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
+            try:
+                client = Groq(api_key=gkey)
+                resp = client.chat.completions.create(
+                    messages=[{"role": "user", "content": p}],
+                    model=model, temperature=0.2, max_tokens=max_tok,
+                )
+                text = (resp.choices[0].message.content or "").strip()
+                if len(text) > 100:
+                    logging.info(f"✅ NI43101 AI via Groq {model}")
+                    return text
+                logging.warning(f"⚠️ Groq {model} returned empty response")
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
     if HF_TOKEN:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
             try:

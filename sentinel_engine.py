@@ -52,7 +52,7 @@ def check_sentinel():
     try:
         response = client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             temperature=0.1,
             response_format={"type": "json_object"}
         )

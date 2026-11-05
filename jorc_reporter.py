@@ -31,32 +31,38 @@ HF_TOKEN = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
 MAX_PROMPT_CHARS = 18000
 
 def _call_ai_report(prompt: str) -> str:
-    """Multi-provider AI call: Groq (all keys, 70B→8B) → Gemini → HuggingFace."""
+    """Multi-provider AI call: Gemini first (best for long reports) → Groq → HuggingFace."""
     p = prompt[:MAX_PROMPT_CHARS]
-    # Groq — try each key, 70B first then 8B
-    for gkey in _groq_keys:
-        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
-            try:
-                client = Groq(api_key=gkey)
-                resp = client.chat.completions.create(
-                    messages=[{"role": "system", "content": p}],
-                    model=model, temperature=0.3,
-                )
-                logging.info(f"✅ AI via Groq {model}")
-                return resp.choices[0].message.content
-            except Exception as e:
-                logging.warning(f"⚠️ Groq {model} failed: {e}")
-    # Gemini
+    # Gemini first — highest output tokens, best for full technical reports
     if GEMINI_API_KEY:
         try:
             import google.generativeai as genai
             genai.configure(api_key=GEMINI_API_KEY)
             m = genai.GenerativeModel("gemini-1.5-flash")
             resp = m.generate_content(p)
-            logging.info("✅ AI via Gemini")
-            return resp.text
+            text = resp.text or ""
+            if len(text) > 100:
+                logging.info("✅ AI via Gemini")
+                return text
+            logging.warning("⚠️ Gemini returned empty/short response, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
+    # Groq fallback
+    for gkey in _groq_keys:
+        for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
+            try:
+                client = Groq(api_key=gkey)
+                resp = client.chat.completions.create(
+                    messages=[{"role": "user", "content": p}],
+                    model=model, temperature=0.3, max_tokens=max_tok, timeout=30,
+                )
+                text = (resp.choices[0].message.content or "").strip()
+                if len(text) > 100:
+                    logging.info(f"✅ AI via Groq {model}")
+                    return text
+                logging.warning(f"⚠️ Groq {model} returned empty response")
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
     # HuggingFace
     if HF_TOKEN:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:

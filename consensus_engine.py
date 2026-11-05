@@ -68,7 +68,7 @@ class ConsensusEngine:
             _aug_providers = [
                 (f"Groq-{i+1}", lambda c=c: c.chat.completions.create(
                     messages=[{"role": "user", "content": aug_prompt}],
-                    model="qwen/qwen3.8-27b", temperature=0.1, max_tokens=400
+                    model="qwen/qwen3.8-27b", temperature=0.1, max_tokens=400, timeout=15
                 ).choices[0].message.content)
                 for i, c in enumerate(self._groq_clients)
             ] + [
@@ -76,7 +76,10 @@ class ConsensusEngine:
                     model="gemini-2.0-flash", contents=aug_prompt
                 ).text if self.gemini else (_ for _ in ()).throw(ValueError("no gemini"))),
             ]
+            _aug_deadline = time.time() + 15
             for aug_label, aug_fn in _aug_providers:
+                if time.time() > _aug_deadline:
+                    break
                 try:
                     augmented_context = "\n--- AUGMENTED AI RESEARCH ---\n" + aug_fn()
                     logging.info(f"✅ Augmented research via {aug_label}.")
@@ -84,8 +87,8 @@ class ConsensusEngine:
                 except Exception as e:
                     _is_rl = "rate_limit" in str(e).lower() or "429" in str(e)
                     if _is_rl:
-                        logging.warning(f"⏳ Aug research {aug_label} rate-limited. Waiting 3s...")
-                        time.sleep(3)
+                        logging.warning(f"⏳ Aug research {aug_label} rate-limited. Waiting 1s...")
+                        time.sleep(1)
                     logging.warning(f"⚠️ Aug research {aug_label} failed: {type(e).__name__}")
                 
         final_history = history + augmented_context
@@ -204,21 +207,30 @@ class ConsensusEngine:
         compressed_prompt = prompt.replace(final_history, truncated_history)
 
         # 1..N — All Groq keys in order, try primary model then fallbacks
+        # max_tokens per model: gpt-oss has high limits; qwen/allam are free-tier capped
         _groq_attempts = [
-            ("qwen/qwen3.8-27b", prompt),
-            ("groq/compound-mini", compressed_prompt),
-            ("allam-2-7b", compressed_prompt),
+            ("openai/gpt-oss-120b", prompt,            4000),
+            ("openai/gpt-oss-20b",  compressed_prompt, 4000),
+            ("qwen/qwen3.8-27b",    compressed_prompt,  900),
+            ("allam-2-7b",          compressed_prompt,  800),
         ]
         _rate_limited = False
+        _groq_deadline = time.time() + 30  # hard cap: move to Gemini after 30s
         for idx, client in enumerate(self._groq_clients):
-            for model, mprompt in _groq_attempts:
+            if time.time() > _groq_deadline:
+                logging.warning("⏱ Groq budget exhausted, moving to Gemini.")
+                break
+            for model, mprompt, max_tok in _groq_attempts:
+                if time.time() > _groq_deadline:
+                    break
                 for _attempt in range(2):  # one retry per model on rate-limit
                     try:
                         response = client.chat.completions.create(
-                            messages=[{"role": "system", "content": mprompt}],
+                            messages=[{"role": "user", "content": mprompt}],
                             model=model,
                             temperature=0.2,
-                            max_tokens=1200,
+                            max_tokens=max_tok,
+                            timeout=25,
                         )
                         logging.info(f"✅ Verdict via Groq-{idx+1} ({model}).")
                         return response.choices[0].message.content
@@ -230,8 +242,8 @@ class ConsensusEngine:
                         )
                         if _is_rate_limit and _attempt == 0:
                             _rate_limited = True
-                            logging.warning(f"⏳ Groq-{idx+1}/{model} rate-limited. Waiting 4s then retry...")
-                            time.sleep(4)
+                            logging.warning(f"⏳ Groq-{idx+1}/{model} rate-limited. Waiting 2s then retry...")
+                            time.sleep(2)
                             continue
                         logging.warning(f"⚠️ Groq-{idx+1}/{model} Failed ({type(e).__name__}). Next...")
                         break
@@ -288,7 +300,7 @@ class ConsensusEngine:
                     headers=hf_headers,
                     json={
                         "model": hf_model,
-                        "messages": [{"role": "system", "content": prompt}],
+                        "messages": [{"role": "user", "content": prompt}],
                         "max_tokens": 2048,
                         "temperature": 0.2
                     },
