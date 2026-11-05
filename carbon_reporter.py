@@ -321,7 +321,7 @@ def fetch_real_acquisition_data(lat, lng, min_acres, max_acres, polygon=None):
 def generate_ai_summary(properties):
     if not properties: return "No targets found in regional scan."
     prompt = f"Analyze {len(properties)} parcels. Focus on Arbitrage, Carbon Yield, and EPA risks. Clinical tone. 3 sentences."
-    try: return Groq(api_key=GROQ_API_KEY).chat.completions.create(messages=[{"role": "user", "content": prompt}], model="llama-3.3-70b-versatile", temperature=0.3).choices[0].message.content
+    try: return Groq(api_key=GROQ_API_KEY).chat.completions.create(messages=[{"role": "user", "content": prompt}], model="qwen/qwen3.8-27b", temperature=0.3).choices[0].message.content
     except: return "Scan complete. Assets extracted."
 
 @app.route('/api/property_intelligence', methods=['POST', 'OPTIONS'])

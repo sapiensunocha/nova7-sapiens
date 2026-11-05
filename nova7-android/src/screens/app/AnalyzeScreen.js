@@ -17,9 +17,7 @@ import { analyzeOffline } from '../../services/offlineAnalysis';
 import ScanningOverlay from '../../components/ScanningOverlay';
 import OfflineBanner from '../../components/OfflineBanner';
 
-// Featured engines for new users — most relevant for field work
-const FEATURED_IDS = ['MINING', 'JORC', 'DISASTER', 'OPERATIONS'];
-const FEATURED = ENGINES.filter(e => FEATURED_IDS.includes(e.id));
+const FEATURED = ENGINES;
 
 function EngineCard({ eng, onPress, index, compact = false }) {
   const fadeAnim  = useRef(new Animated.Value(0)).current;
@@ -90,7 +88,6 @@ export default function AnalyzeScreen() {
   const [params,      setParams]     = useState({});
   const [scanning,    setScanning]   = useState(false);
   const [modalOpen,   setModalOpen]  = useState(false);
-  const [showAll,     setShowAll]    = useState(false);
   const [locating,    setLocating]   = useState(false);
   const [queue,       setQueue]      = useState([]);
 
@@ -236,8 +233,6 @@ export default function AnalyzeScreen() {
     );
   };
 
-  const displayEngines = showAll ? ENGINES : FEATURED;
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScanningOverlay visible={scanning} engine={selected} lat={parseFloat(lat)} lng={parseFloat(lng)} />
@@ -268,38 +263,12 @@ export default function AnalyzeScreen() {
       )}
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Featured section */}
-        {!showAll && (
-          <>
-            <Text style={styles.sectionLabel}>MOTEURS PRINCIPAUX</Text>
-            <View style={styles.grid}>
-              {FEATURED.map((eng, i) => (
-                <EngineCard key={eng.id} eng={eng} index={i} onPress={() => openEngine(eng)} />
-              ))}
-            </View>
-
-            <TouchableOpacity style={styles.showAllBtn} onPress={() => setShowAll(true)} activeOpacity={0.8}>
-              <Text style={styles.showAllText}>Voir tous les moteurs ({ENGINES.length})</Text>
-              <Ionicons name="chevron-down" size={16} color={colors.accent} />
-            </TouchableOpacity>
-          </>
-        )}
-
-        {/* All engines list */}
-        {showAll && (
-          <>
-            <View style={styles.allHeader}>
-              <Text style={styles.sectionLabel}>TOUS LES MOTEURS</Text>
-              <TouchableOpacity onPress={() => setShowAll(false)}>
-                <Text style={styles.collapseText}>Réduire ↑</Text>
-              </TouchableOpacity>
-            </View>
-            {ENGINES.map((eng, i) => (
-              <EngineCard key={eng.id} eng={eng} index={i} onPress={() => openEngine(eng)} compact />
-            ))}
-          </>
-        )}
-
+        <Text style={styles.sectionLabel}>MINING ENGINES</Text>
+        <View style={styles.grid}>
+          {FEATURED.map((eng, i) => (
+            <EngineCard key={eng.id} eng={eng} index={i} onPress={() => openEngine(eng)} />
+          ))}
+        </View>
         <View style={{ height: 40 }} />
       </ScrollView>
 
@@ -461,17 +430,6 @@ const styles = StyleSheet.create({
   compactIcon:  { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   compactTitle: { fontSize: 14, fontWeight: '700' },
   compactSub:   { fontSize: 11, color: colors.textMuted, marginTop: 2 },
-
-  showAllBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: colors.bgCard, borderRadius: radius.md,
-    padding: 14, marginTop: 16, marginHorizontal: 2,
-    borderWidth: 1, borderColor: colors.accent + '44',
-  },
-  showAllText: { fontSize: 14, fontWeight: '700', color: colors.accent },
-
-  allHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, marginTop: 4 },
-  collapseText: { fontSize: 13, color: colors.accent, fontWeight: '600' },
 
   modalBg:      { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.65)' },
   sheetWrapper: { position: 'absolute', bottom: 0, left: 0, right: 0 },

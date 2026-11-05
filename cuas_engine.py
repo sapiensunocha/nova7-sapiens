@@ -170,7 +170,7 @@ def classify_contact(contact):
 
     try:
         resp = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"},
             temperature=0.2
@@ -210,7 +210,7 @@ def generate_intercept_order(contact, classification):
 
     try:
         resp = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             response_format={"type": "json_object"},
             temperature=0.2

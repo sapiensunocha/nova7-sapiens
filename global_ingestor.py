@@ -258,7 +258,7 @@ def extract_schema_via_waterfall(document):
         try:
             res = groq_client.chat.completions.create(
                 messages=[{"role": "user", "content": prompt}],
-                model="llama-3.3-70b-versatile", response_format={"type": "json_object"}, temperature=0.1
+                model="qwen/qwen3.8-27b", response_format={"type": "json_object"}, temperature=0.1
             )
             data = json.loads(res.choices[0].message.content)
             logging.info("   -> Success: Groq")

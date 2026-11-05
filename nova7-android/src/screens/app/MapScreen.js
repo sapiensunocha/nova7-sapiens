@@ -14,7 +14,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useNetwork } from '../../context/NetworkContext';
 import { cacheSingleScan } from '../../services/offlineCache';
 import { analyzeOffline } from '../../services/offlineAnalysis';
-import { DRC_ZONES } from '../../services/drcOfflineData';
 import ScanningOverlay from '../../components/ScanningOverlay';
 import OfflineBanner from '../../components/OfflineBanner';
 
@@ -116,8 +115,6 @@ export default function MapScreen() {
   const { session, supabase } = useAuth();
   const { isOnline } = useNetwork();
   const webRef = useRef(null);
-  const [showDrcZones, setShowDrcZones] = useState(false);
-
   const [selected,      setSelected]      = useState(null);
   const [activeLayer,   setActiveLayer]   = useState('none');
   const [baseMap,       setBaseMap]       = useState('dark');
@@ -292,27 +289,6 @@ export default function MapScreen() {
     }
   };
 
-  const openDrcZone = (zone) => {
-    setShowDrcZones(false);
-    setSelected({ lat: zone.lat, lng: zone.lng });
-    sendToMap({ type: 'flyTo', lat: zone.lat, lng: zone.lng, zoom: 11 });
-    if (!isOnline) {
-      // Show pre-bundled offline data
-      const eng = ENGINES[0]; // Mining engine as fallback
-      navigation.navigate('Result', {
-        engine: { ...eng, title: zone.name, icon: zone.icon, accentColor: zone.color },
-        lat: zone.lat, lng: zone.lng,
-        data: {
-          location: zone.name,
-          region: zone.region,
-          ...zone.preview,
-          _offline: true,
-          minerals: zone.minerals,
-        },
-      });
-    }
-  };
-
   const onEnginePress = (eng) => {
     if (eng.fields && eng.fields.length > 0) {
       setEngineParams({});
@@ -393,14 +369,6 @@ export default function MapScreen() {
       {/* Layer FAB */}
       <TouchableOpacity style={styles.layerFab} onPress={() => setShowLayers(true)}>
         <Ionicons name="layers" size={20} color={activeLayer !== 'none' ? colors.accent : colors.textSub} />
-      </TouchableOpacity>
-
-      {/* DRC Zones FAB — always available, useful offline */}
-      <TouchableOpacity
-        style={[styles.layerFab, { top: '58%', backgroundColor: isOnline ? 'rgba(10,10,10,0.92)' : 'rgba(220,38,38,0.9)' }]}
-        onPress={() => setShowDrcZones(true)}
-      >
-        <Text style={{ fontSize: 14 }}>🇨🇩</Text>
       </TouchableOpacity>
 
       {/* Animated Analyze FAB — appears when a point is selected */}
@@ -537,35 +505,6 @@ export default function MapScreen() {
                   <Text style={styles.engineSub}>{eng.sub}</Text>
                 </View>
                 <Ionicons name={eng.fields?.length ? 'options-outline' : 'chevron-forward'} size={15} color={colors.textMuted} />
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      </Modal>
-
-      {/* ── DRC Zones Modal ── */}
-      <Modal visible={showDrcZones} transparent animationType="slide" onRequestClose={() => setShowDrcZones(false)}>
-        <TouchableOpacity style={styles.modalBg} activeOpacity={1} onPress={() => setShowDrcZones(false)} />
-        <View style={[styles.bottomSheet, { maxHeight: '75%' }]}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>🇨🇩 Zones Minières DRC</Text>
-          <Text style={styles.sheetSub}>
-            {isOnline ? 'Sélectionnez une zone pour l\'analyser' : 'Données hors ligne disponibles · Appuyez pour voir'}
-          </Text>
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {DRC_ZONES.map(zone => (
-              <TouchableOpacity
-                key={zone.id}
-                style={[styles.engineRow, { borderLeftColor: zone.color, backgroundColor: zone.color + '15' }]}
-                onPress={() => openDrcZone(zone)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.engineIcon}>{zone.icon}</Text>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.engineTitle, { color: zone.color }]}>{zone.name}</Text>
-                  <Text style={styles.engineSub}>{zone.region} · {zone.minerals.join(', ')}</Text>
-                </View>
-                <Ionicons name={isOnline ? 'chevron-forward' : 'cloud-offline-outline'} size={15} color={colors.textMuted} />
               </TouchableOpacity>
             ))}
           </ScrollView>

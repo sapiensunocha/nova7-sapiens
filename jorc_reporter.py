@@ -31,32 +31,38 @@ HF_TOKEN = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
 MAX_PROMPT_CHARS = 18000
 
 def _call_ai_report(prompt: str) -> str:
-    """Multi-provider AI call: Groq (all keys, 70B→8B) → Gemini → HuggingFace."""
+    """Multi-provider AI call: Gemini first (best for long reports) → Groq → HuggingFace."""
     p = prompt[:MAX_PROMPT_CHARS]
-    # Groq — try each key, 70B first then 8B
-    for gkey in _groq_keys:
-        for model in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
-            try:
-                client = Groq(api_key=gkey)
-                resp = client.chat.completions.create(
-                    messages=[{"role": "system", "content": p}],
-                    model=model, temperature=0.3,
-                )
-                logging.info(f"✅ AI via Groq {model}")
-                return resp.choices[0].message.content
-            except Exception as e:
-                logging.warning(f"⚠️ Groq {model} failed: {e}")
-    # Gemini
+    # Gemini first — highest output tokens, best for full technical reports
     if GEMINI_API_KEY:
         try:
             import google.generativeai as genai
             genai.configure(api_key=GEMINI_API_KEY)
             m = genai.GenerativeModel("gemini-1.5-flash")
             resp = m.generate_content(p)
-            logging.info("✅ AI via Gemini")
-            return resp.text
+            text = resp.text or ""
+            if len(text) > 100:
+                logging.info("✅ AI via Gemini")
+                return text
+            logging.warning("⚠️ Gemini returned empty/short response, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
+    # Groq fallback
+    for gkey in _groq_keys:
+        for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
+            try:
+                client = Groq(api_key=gkey)
+                resp = client.chat.completions.create(
+                    messages=[{"role": "user", "content": p}],
+                    model=model, temperature=0.3, max_tokens=max_tok, timeout=30,
+                )
+                text = (resp.choices[0].message.content or "").strip()
+                if len(text) > 100:
+                    logging.info(f"✅ AI via Groq {model}")
+                    return text
+                logging.warning(f"⚠️ Groq {model} returned empty response")
+            except Exception as e:
+                logging.warning(f"⚠️ Groq {model} failed: {e}")
     # HuggingFace
     if HF_TOKEN:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
@@ -154,9 +160,11 @@ def generate_geochem_proxies(mineral):
 # 6. AI SYNTHESIS ENGINE (12-STAGE ADVANCED JORC ARCHITECTURE)
 @app.route('/api/generate_jorc_report', methods=['POST'])
 def generate_jorc_report():
-    data = request.get_json()
-    lat = float(data.get("lat"))
-    lng = float(data.get("lng"))
+    data = request.get_json() or {}
+    lat = float(data.get("lat") or 0)
+    lng = float(data.get("lng") or data.get("lon") or 0)
+    if not lat or not lng:
+        return jsonify({"error": "lat and lng are required"}), 400
     target_mineral = data.get("mineral", "gold")
 
     # Pre-computed scan values from the frontend (avoids re-analysis at wrong coordinates)
@@ -654,7 +662,7 @@ GENERATE THE COMPLETE JORC CODE 2012 COMPLIANT REPORT:
 <p><i>JORC 2012 Table 1, Section 2 — Additional criteria for reporting exploration results</i></p>
 
 <h3>2.1 Mineral Tenement and Land Tenure Status</h3>
-[Type, reference name and location of all mineral tenements covering the area: {tenement_id} | Holder: {tenement_holder} | Expiry: {tenement_expiry} | Status: {mining_rights | tenement_status}. Any indigenous land claims or overlapping tenements.]
+[Type, reference name and location of all mineral tenements covering the area: {tenement_id} | Holder: {tenement_holder} | Expiry: {tenement_expiry} | Status: {mining_rights} / {tenement_status}. Any indigenous land claims or overlapping tenements.]
 
 <h3>2.2 Exploration Done by Other Parties</h3>
 [Previous exploration: {prior_exploration}. Acknowledgement and appraisal of exploration by other parties. Historical work quality and reliability.]

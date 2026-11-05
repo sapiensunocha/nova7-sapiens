@@ -1971,7 +1971,7 @@ Rules: Professional formal English only. No greetings, no sign-off. Plain paragr
             groq_prompt = f"""You are a senior commodity trading specialist at Xeltis International Ltd.\n\nWrite exactly 3 short professional paragraphs for a Letter of Availability addressed to {recipient.get('name') or 'the buyer'}{f' of {r_co}' if r_co else ''}:\n\nCommodity: {item.get('name', mineral)} ({mineral})\nPrice: {price_display}\nQty: {qty}\nIncoterms: {inco}\nPayment: {payment}\nOrigin: {origins}\n\nParagraph 1: Confirm Xeltis availability and express pleasure presenting this LOA.\nParagraph 2: Strategic importance of {mineral}; Africa sourcing; SGS/Intertek inspection.\nParagraph 3: Invite {r_first} to reply confirming intent; Xeltis will issue SPA upon buyer documentation.\n\nFormal English. No greeting. No sign-off. No markdown. Paragraphs separated by double newlines."""
             gc = _Groq(api_key=groq_key)
             res = gc.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="qwen/qwen3.8-27b",
                 messages=[{"role": "user", "content": groq_prompt}],
                 temperature=0.6, max_tokens=600,
             )
@@ -2207,7 +2207,7 @@ def generate_coa():
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
         gc = _Groq(api_key=groq_key)
         res = gc.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": groq_prompt}],
             temperature=0.6, max_tokens=400,
         )
@@ -2405,7 +2405,7 @@ def send_supplier_verification():
         from groq import Groq as _Groq
         gc = _Groq(api_key=os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2"))
         res = gc.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": groq_prompt}],
             temperature=0.5, max_tokens=450,
         )
@@ -2602,7 +2602,7 @@ def send_bulk_outreach():
             from groq import Groq as _Groq
             gc = _Groq(api_key=os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2"))
             res_g = gc.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="qwen/qwen3.8-27b",
                 messages=[{"role": "user", "content": groq_prompt}],
                 temperature=0.45, max_tokens=700,
             )
@@ -2803,7 +2803,7 @@ def generate_spc():
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
         gc = _Groq(api_key=groq_key)
         res = gc.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": groq_prompt}],
             temperature=0.6, max_tokens=400,
         )
@@ -2929,7 +2929,7 @@ def generate_icpo_request():
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
         gc = _Groq(api_key=groq_key)
         res = gc.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": groq_prompt}],
             temperature=0.6, max_tokens=400,
         )
@@ -3070,7 +3070,7 @@ def generate_fco():
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
         gc = _Groq(api_key=groq_key)
         res = gc.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": groq_prompt}],
             temperature=0.6, max_tokens=400,
         )
@@ -3240,7 +3240,7 @@ def generate_sco():
         groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROK_API_KEY_2")
         gc = _Groq(api_key=groq_key)
         res = gc.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": groq_prompt}],
             temperature=0.6, max_tokens=380,
         )

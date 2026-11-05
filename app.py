@@ -15,6 +15,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 # ── CORS ──────────────────────────────────────────────────────────────────────
 ALLOWED_ORIGINS = [
     "https://app.xeltis.org",
+    "https://defense.xeltis.org",
     "https://nova7-mining.fly.dev",
     "https://web-production-86bdc.up.railway.app",
     "http://localhost:5173",

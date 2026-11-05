@@ -2,7 +2,12 @@ import os
 import logging
 import requests
 import json
+import time
 from groq import Groq
+try:
+    from groq import RateLimitError as GroqRateLimitError
+except ImportError:
+    GroqRateLimitError = None
 try:
     from google import genai
     from google.genai import types as genai_types
@@ -63,7 +68,7 @@ class ConsensusEngine:
             _aug_providers = [
                 (f"Groq-{i+1}", lambda c=c: c.chat.completions.create(
                     messages=[{"role": "user", "content": aug_prompt}],
-                    model="llama-3.1-8b-instant", temperature=0.1
+                    model="qwen/qwen3.8-27b", temperature=0.1, max_tokens=400, timeout=15
                 ).choices[0].message.content)
                 for i, c in enumerate(self._groq_clients)
             ] + [
@@ -71,12 +76,19 @@ class ConsensusEngine:
                     model="gemini-2.0-flash", contents=aug_prompt
                 ).text if self.gemini else (_ for _ in ()).throw(ValueError("no gemini"))),
             ]
+            _aug_deadline = time.time() + 15
             for aug_label, aug_fn in _aug_providers:
+                if time.time() > _aug_deadline:
+                    break
                 try:
                     augmented_context = "\n--- AUGMENTED AI RESEARCH ---\n" + aug_fn()
                     logging.info(f"✅ Augmented research via {aug_label}.")
                     break
                 except Exception as e:
+                    _is_rl = "rate_limit" in str(e).lower() or "429" in str(e)
+                    if _is_rl:
+                        logging.warning(f"⏳ Aug research {aug_label} rate-limited. Waiting 1s...")
+                        time.sleep(1)
                     logging.warning(f"⚠️ Aug research {aug_label} failed: {type(e).__name__}")
                 
         final_history = history + augmented_context
@@ -194,24 +206,47 @@ class ConsensusEngine:
         truncated_history = final_history[:MAX_HISTORY_CHARS] + "\n[...truncated for payload limits...]" if len(final_history) > MAX_HISTORY_CHARS else final_history
         compressed_prompt = prompt.replace(final_history, truncated_history)
 
-        # 1..N — All Groq keys in order, try 70B with full prompt then 8B with compressed
+        # 1..N — All Groq keys in order, try primary model then fallbacks
+        # max_tokens per model: gpt-oss has high limits; qwen/allam are free-tier capped
         _groq_attempts = [
-            ("llama-3.3-70b-versatile", prompt),
-            ("llama-3.1-8b-instant", compressed_prompt),
+            ("openai/gpt-oss-120b", prompt,            4000),
+            ("openai/gpt-oss-20b",  compressed_prompt, 4000),
+            ("qwen/qwen3.8-27b",    compressed_prompt,  900),
+            ("allam-2-7b",          compressed_prompt,  800),
         ]
+        _rate_limited = False
+        _groq_deadline = time.time() + 30  # hard cap: move to Gemini after 30s
         for idx, client in enumerate(self._groq_clients):
-            for model, mprompt in _groq_attempts:
-                try:
-                    response = client.chat.completions.create(
-                        messages=[{"role": "system", "content": mprompt}],
-                        model=model,
-                        temperature=0.2,
-                        max_tokens=2500,
-                    )
-                    logging.info(f"✅ Verdict via Groq-{idx+1} ({model}).")
-                    return response.choices[0].message.content
-                except Exception as e:
-                    logging.warning(f"⚠️ Groq-{idx+1}/{model} Failed ({type(e).__name__}). Next...")
+            if time.time() > _groq_deadline:
+                logging.warning("⏱ Groq budget exhausted, moving to Gemini.")
+                break
+            for model, mprompt, max_tok in _groq_attempts:
+                if time.time() > _groq_deadline:
+                    break
+                for _attempt in range(2):  # one retry per model on rate-limit
+                    try:
+                        response = client.chat.completions.create(
+                            messages=[{"role": "user", "content": mprompt}],
+                            model=model,
+                            temperature=0.2,
+                            max_tokens=max_tok,
+                            timeout=25,
+                        )
+                        logging.info(f"✅ Verdict via Groq-{idx+1} ({model}).")
+                        return response.choices[0].message.content
+                    except Exception as e:
+                        _is_rate_limit = (
+                            (GroqRateLimitError and isinstance(e, GroqRateLimitError))
+                            or "rate_limit" in str(e).lower()
+                            or "429" in str(e)
+                        )
+                        if _is_rate_limit and _attempt == 0:
+                            _rate_limited = True
+                            logging.warning(f"⏳ Groq-{idx+1}/{model} rate-limited. Waiting 2s then retry...")
+                            time.sleep(2)
+                            continue
+                        logging.warning(f"⚠️ Groq-{idx+1}/{model} Failed ({type(e).__name__}). Next...")
+                        break
 
         # 3 — Gemini
         try:
@@ -265,7 +300,7 @@ class ConsensusEngine:
                     headers=hf_headers,
                     json={
                         "model": hf_model,
-                        "messages": [{"role": "system", "content": prompt}],
+                        "messages": [{"role": "user", "content": prompt}],
                         "max_tokens": 2048,
                         "temperature": 0.2
                     },
@@ -279,4 +314,6 @@ class ConsensusEngine:
                 logging.warning(f"⚠️ HuggingFace {hf_model} Failed ({type(e).__name__}: {e}).")
 
         logging.error("❌ All AI providers exhausted.")
-        return "<p><b>All AI providers are currently at capacity. Groq resets every 24h — please retry shortly. For uninterrupted service, add billing to Groq Dev Tier or Google AI Studio.</b></p>"
+        if _rate_limited:
+            return "<p><b>All AI keys are temporarily rate-limited (free tier). Please wait 30–60 seconds and click Analyze again — quota resets automatically. For uninterrupted analysis, add billing to Groq Dev Tier or Google AI Studio.</b></p>"
+        return "<p><b>All AI providers are currently unavailable. Please retry in a few minutes. If this persists, check your Groq and Gemini API keys in the backend configuration.</b></p>"

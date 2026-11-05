@@ -450,10 +450,7 @@ export default function SmartGridMap() {
   }, [highContrast]);
   useEffect(() => {
     if (!hasAccess) return;
-    if (window.supabase && !window.supabaseClient) {
-      const SUPABASE_URL = 'https://weabfpujnqiefcoypybf.supabase.co';
-      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0';
-      window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    if (window.supabaseClient) {
       window.supabaseClient.auth.getSession().then(({ data }) => {
         if (data?.session?.user) setCurrentUserEmail(data.session.user.email);
       });
