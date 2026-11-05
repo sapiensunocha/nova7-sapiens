@@ -143,7 +143,7 @@ def geologist_apply():
         """
         
         messages = [{"role": "user", "content": f"{prompt}\n\nCV DATA:\n{cv_text[:10000]}"}]
-        response = ai_client.chat.completions.create(model="llama-3.3-70b-versatile", messages=messages, temperature=0.1)
+        response = ai_client.chat.completions.create(model="qwen/qwen3.8-27b", messages=messages, temperature=0.1)
         
         clean_json = re.sub(r'```json\n|\n```|```', '', response.choices[0].message.content.strip()).strip()
         hr_data = json.loads(clean_json)
@@ -200,10 +200,10 @@ def submit_task_data():
         
         if isinstance(doc_data, dict) and doc_data.get("is_image"):
             messages = [{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/{doc_data['ext']};base64,{doc_data['base64']}"}}]}]
-            response = ai_client.chat.completions.create(model="llama-3.2-90b-vision-preview", messages=messages, temperature=0.1)
+            response = ai_client.chat.completions.create(model="openai/gpt-oss-120b", messages=messages, temperature=0.1)
         else:
             messages = [{"role": "user", "content": f"{prompt}\n\nDOCUMENT TEXT:\n{doc_data[:15000]}"}]
-            response = ai_client.chat.completions.create(model="llama-3.3-70b-versatile", messages=messages, temperature=0.1)
+            response = ai_client.chat.completions.create(model="qwen/qwen3.8-27b", messages=messages, temperature=0.1)
 
         clean_json = re.sub(r'```json\n|\n```|```', '', response.choices[0].message.content.strip()).strip()
         audit_result = json.loads(clean_json)

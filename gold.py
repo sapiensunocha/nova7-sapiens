@@ -18,6 +18,7 @@ import psycopg2.extras
 import subprocess
 import sys
 from groq import Groq
+from supabase import create_client as _sb_create_client
 from dotenv import load_dotenv 
 
 try:
@@ -40,6 +41,10 @@ DB_PORT = os.getenv('DB_PORT', '5432')
 DB_NAME = os.getenv('DB_NAME')
 DB_USER = os.getenv('DB_USER')
 DB_PASS = os.getenv('DB_PASS')
+
+_SB_URL = os.getenv('SUPABASE_URL')
+_SB_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY') or os.getenv('SUPABASE_ANON_KEY')
+_supabase = _sb_create_client(_SB_URL, _SB_KEY) if (_SB_URL and _SB_KEY) else None
 
 if not GROQ_API_KEY:
     logging.warning("⚠️ GROQ_API_KEY not found! AI will use fallback logic.")
@@ -78,7 +83,8 @@ def get_db_connection():
             port=DB_PORT,
             database=DB_NAME,
             user=DB_USER,
-            password=DB_PASS
+            password=DB_PASS,
+            connect_timeout=5
         )
         conn.autocommit = True
         return conn
@@ -970,7 +976,7 @@ Return this JSON structure with real numbers (no placeholders):
 
     try:
         resp = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.1,
             max_tokens=2500,
@@ -1278,7 +1284,7 @@ def _compute_sampling_points(lat, lng, satellite_analysis, target_mineral, depos
     try:
         if ai_client:
             resp = ai_client.chat.completions.create(
-                model="llama-3.1-8b-instant",
+                model="allam-2-7b",
                 messages=[{"role": "user", "content": ai_prompt}],
                 temperature=0.2, max_tokens=1800
             )
@@ -1501,7 +1507,7 @@ Your task: understand WHY this company submitted these specific locations togeth
             return jsonify({"error": "AI client not available"}), 503
 
         resp = ai_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="qwen/qwen3.8-27b",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.1,
             max_tokens=2000,
@@ -1518,6 +1524,59 @@ Your task: understand WHY this company submitted these specific locations togeth
         return jsonify({"error": str(e)}), 500
 
 
+def _save_scan_supabase(d):
+    """Fallback: persist scan to Supabase when Cloud SQL is unreachable."""
+    import hashlib
+    if not _supabase:
+        logging.warning("save_scan: both Cloud SQL and Supabase unavailable — scan not persisted")
+        return jsonify({'saved': False, 'scan_id': None, 'blockchain_hash': None,
+                        'warning': 'DB unavailable — scan result not persisted'})
+    try:
+        fingerprint = json.dumps({
+            'user_email': d.get('user_email', ''),
+            'lat': d.get('lat'), 'lng': d.get('lng'),
+            'mineral': d.get('mineral'), 'confidence': d.get('confidence'),
+        }, sort_keys=True)
+        blockchain_hash = hashlib.sha256(fingerprint.encode()).hexdigest()
+        row = {
+            'user_id':         d.get('user_id', ''),
+            'user_email':      d.get('user_email', ''),
+            'lat':             d.get('lat'),
+            'lng':             d.get('lng'),
+            'location_name':   d.get('location_name', ''),
+            'mineral':         d.get('mineral', ''),
+            'deposit_type':    d.get('deposit_type', ''),
+            'confidence':      d.get('confidence'),
+            'eci':             d.get('eci'),
+            'depth_m':         d.get('depth_m'),
+            'estimated_tonnes': d.get('estimated_tonnes'),
+            'grade_best':      d.get('grade_best'),
+            'grade_unit':      d.get('grade_unit', 'g/t'),
+            'value_usd':       d.get('value_usd'),
+            'iron_index':      d.get('iron_index'),
+            'silica_index':    d.get('silica_index'),
+            'structure_index': d.get('structure_index'),
+            'good_deal':       d.get('good_deal', False),
+            'resource_estimate': d.get('resource_estimate') or {},
+            'sampling_points': d.get('sampling_points') or [],
+            'executive_summary': d.get('executive_summary', ''),
+            'synthesis':       d.get('synthesis') or {},
+            'site_count':      int(d.get('site_count', 1)),
+            'concession_name': d.get('concession_name', ''),
+            'report_status':   d.get('report_status', 'draft'),
+            'blockchain_hash': blockchain_hash,
+            'full_analysis':   d.get('full_analysis') or {},
+        }
+        res = _supabase.table('scan_records').insert(row).execute()
+        scan_id = res.data[0].get('id') if res.data else None
+        logging.info(f"✅ save_scan via Supabase — id={scan_id}")
+        return jsonify({'saved': True, 'scan_id': scan_id, 'blockchain_hash': blockchain_hash})
+    except Exception as e:
+        logging.error(f'save_scan Supabase fallback error: {e}')
+        return jsonify({'saved': False, 'scan_id': None, 'blockchain_hash': None,
+                        'warning': f'Scan not persisted: {e}'})
+
+
 @app.route('/api/save_scan', methods=['POST'])
 def save_scan():
     """Persist a scan result to scan_records. Returns scan_id + blockchain_hash."""
@@ -1525,6 +1584,8 @@ def save_scan():
     try:
         d = request.get_json() or {}
         conn = get_db_connection()
+        if conn is None:
+            return _save_scan_supabase(d)
         cur = conn.cursor()
 
         # Base table
@@ -1884,7 +1945,7 @@ def extract_file_coords():
                 ]
             }]
             response = ai_client.chat.completions.create(
-                model="llama-3.2-90b-vision-preview",
+                model="openai/gpt-oss-120b",
                 messages=messages,
                 temperature=0.1
             )
@@ -1895,7 +1956,7 @@ def extract_file_coords():
                 
             messages = [{"role": "user", "content": f"{prompt}\n\nDATA:\n{extracted_text[:15000]}"}]
             response = ai_client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="qwen/qwen3.8-27b",
                 messages=messages,
                 temperature=0.1
             )

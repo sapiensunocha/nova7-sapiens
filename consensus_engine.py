@@ -207,29 +207,30 @@ class ConsensusEngine:
         compressed_prompt = prompt.replace(final_history, truncated_history)
 
         # 1..N — All Groq keys in order, try primary model then fallbacks
+        # max_tokens per model: gpt-oss has high limits; qwen/allam are free-tier capped
         _groq_attempts = [
-            ("qwen/qwen3.8-27b", prompt),
-            ("openai/gpt-oss-120b", compressed_prompt),
-            ("openai/gpt-oss-20b", compressed_prompt),
-            ("allam-2-7b", compressed_prompt),
+            ("openai/gpt-oss-120b", prompt,            4000),
+            ("openai/gpt-oss-20b",  compressed_prompt, 4000),
+            ("qwen/qwen3.8-27b",    compressed_prompt,  900),
+            ("allam-2-7b",          compressed_prompt,  800),
         ]
         _rate_limited = False
-        _groq_deadline = time.time() + 25  # hard cap: move to Gemini after 25s
+        _groq_deadline = time.time() + 30  # hard cap: move to Gemini after 30s
         for idx, client in enumerate(self._groq_clients):
             if time.time() > _groq_deadline:
                 logging.warning("⏱ Groq budget exhausted, moving to Gemini.")
                 break
-            for model, mprompt in _groq_attempts:
+            for model, mprompt, max_tok in _groq_attempts:
                 if time.time() > _groq_deadline:
                     break
                 for _attempt in range(2):  # one retry per model on rate-limit
                     try:
                         response = client.chat.completions.create(
-                            messages=[{"role": "system", "content": mprompt}],
+                            messages=[{"role": "user", "content": mprompt}],
                             model=model,
                             temperature=0.2,
-                            max_tokens=1200,
-                            timeout=20,
+                            max_tokens=max_tok,
+                            timeout=25,
                         )
                         logging.info(f"✅ Verdict via Groq-{idx+1} ({model}).")
                         return response.choices[0].message.content
@@ -299,7 +300,7 @@ class ConsensusEngine:
                     headers=hf_headers,
                     json={
                         "model": hf_model,
-                        "messages": [{"role": "system", "content": prompt}],
+                        "messages": [{"role": "user", "content": prompt}],
                         "max_tokens": 2048,
                         "temperature": 0.2
                     },

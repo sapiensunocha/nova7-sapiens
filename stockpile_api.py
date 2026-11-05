@@ -161,7 +161,7 @@ def generate_inventory_summary(stockpiles):
     try:
         res = Groq(api_key=GROQ_API_KEY).chat.completions.create(
             messages=[{"role": "user", "content": prompt}], 
-            model="llama-3.3-70b-versatile", 
+            model="qwen/qwen3.8-27b", 
             temperature=0.2
         )
         return res.choices[0].message.content
