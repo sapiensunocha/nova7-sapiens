@@ -53,6 +53,9 @@ import ProjectDetail from './pages/ProjectDetail';
 // Public investor pages (no auth required)
 import PublicScanPage from './pages/PublicScanPage';
 
+// Investor pitch deck (public, no auth required)
+import PitchDeck from './pages/PitchDeck';
+
 // Legal Pages
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
@@ -115,6 +118,7 @@ export default function App() {
         <Route path="/terms-of-service" element={<TermsOfService />} />
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />
         <Route path="/training" element={<Training />} />
+        <Route path="/pitch-deck" element={<PitchDeck />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />

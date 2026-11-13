@@ -9,7 +9,6 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [lang, setLang] = useState('en');
-  const [deckOpen, setDeckOpen] = useState(false);
 
   // Supabase reference from window (initialized in your main.jsx or index.html)
   const supabase = window.supabaseClient; 
@@ -85,29 +84,6 @@ export default function Login() {
   return (
     <div className="flex items-center justify-center min-h-screen bg-black text-white p-4 relative">
 
-      {/* ── Pitch Deck Modal ── */}
-      {deckOpen && (
-        <div style={{position:'fixed',inset:0,background:'#000',zIndex:99999,display:'flex',flexDirection:'column'}}>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 20px',background:'rgba(10,10,15,0.95)',borderBottom:'1px solid rgba(255,193,7,0.3)',flexShrink:0}}>
-            <div style={{display:'flex',alignItems:'center',gap:10}}>
-              <img src="/xeltis-logo.png" alt="Xeltis" style={{height:28,filter:'brightness(0) invert(1)'}} onError={e=>e.target.style.display='none'}/>
-              <span style={{fontSize:12,color:'rgba(255,193,7,0.8)',fontWeight:800,letterSpacing:'1.5px',textTransform:'uppercase'}}>Investor Presentation 2026</span>
-            </div>
-            <button
-              onClick={() => setDeckOpen(false)}
-              style={{background:'rgba(255,255,255,0.08)',border:'1px solid rgba(255,255,255,0.15)',color:'#fff',borderRadius:8,padding:'6px 16px',fontSize:13,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:6}}
-            >
-              ✕ Close
-            </button>
-          </div>
-          <iframe
-            src="/pitch-deck.html"
-            title="Xeltis Investor Pitch Deck 2026"
-            style={{flex:1,border:'none',width:'100%',height:'100%',display:'block'}}
-            allow="fullscreen"
-          />
-        </div>
-      )}
 
       {/* Language Switcher */}
       <button
@@ -244,16 +220,18 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Investor Deck button */}
-        <button
-          onClick={() => setDeckOpen(true)}
+        {/* Investor Deck link — opens the React pitch deck in a new tab */}
+        <Link
+          to="/pitch-deck"
+          target="_blank"
+          rel="noopener noreferrer"
           className="mt-6 w-full flex items-center justify-center gap-2 border border-yellow-400/40 text-yellow-400 font-bold py-3 rounded-xl hover:bg-yellow-400/10 transition-colors text-sm"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
           </svg>
           Investor Presentation
-        </button>
+        </Link>
 
         <p className="text-xs text-gray-500 text-center mt-8 mb-16">
           &copy; {new Date().getFullYear()} Xeltis. {lang === 'fr' ? 'Tous droits réservés.' : 'All rights reserved.'}
