@@ -305,9 +305,67 @@ tr:last-child td{border-bottom:none}
 .cta-btn{display:inline-block;padding:14px 36px;background:var(--gold);color:#000;
   font-family:'Inter',sans-serif;font-size:14px;font-weight:900;border-radius:8px;
   text-decoration:none;letter-spacing:.05em;margin-top:16px;cursor:pointer}
+
+/* ===== MOBILE RESPONSIVE ===== */
+@media (max-width: 1024px) {
+  /* Bigger tap targets for nav buttons */
+  .nav-btn { width: 48px; height: 48px; font-size: 18px; }
+  /* Dots: smaller so they fit */
+  .dot { width: 6px; height: 6px; }
+  /* Lang switcher: stack tighter */
+  #xlt-lang { padding: 4px 10px; gap: 4px; }
+  #xlt-lang button { padding: 3px 8px; font-size: 10px; }
+  /* Counter: smaller */
+  #counter { font-size: 10px; top: 10px; }
+  /* Nav: closer to bottom edge */
+  #nav { bottom: 14px; gap: 10px; }
+  /* Slide logo: smaller */
+  .slide-logo { height: 36px; top: 10px; right: 14px; }
+  /* Footer label */
+  .footer-label { font-size: 9px; }
+}
+
+/* Landscape hint toast */
+#xlt-rotate-hint {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.92);
+  z-index: 999999;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  text-align: center;
+  padding: 32px;
+}
+#xlt-rotate-hint svg { animation: rotateHint 1.6s ease-in-out infinite; }
+@keyframes rotateHint { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(90deg)} }
+@media (max-width: 600px) and (orientation: portrait) {
+  #xlt-rotate-hint { display: flex; }
+}
+
 </style>
 </head>
 <body>
+
+<div id="xlt-rotate-hint">
+  <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#FFC107" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="2" width="16" height="20" rx="2"/>
+    <path d="M12 18h.01"/>
+  </svg>
+  <div>
+    <p style="font-size:18px;font-weight:800;color:#FFC107;margin-bottom:8px">Rotate for Best View</p>
+    <p style="font-size:14px;color:#888;line-height:1.6">Turn your phone to <strong style="color:#fff">landscape</strong> for the full presentation experience.</p>
+  </div>
+  <button onclick="document.getElementById('xlt-rotate-hint').style.display='none'"
+    style="margin-top:8px;padding:10px 28px;background:#FFC107;color:#000;font-weight:800;border:none;border-radius:20px;font-size:14px;cursor:pointer;font-family:inherit">
+    Continue Anyway
+  </button>
+</div>
+
 <div id="deck">
 <div id="counter">01 / 20</div>
 
@@ -2325,6 +2383,56 @@ window.xltLang = function(lang) {
     }
   });
 };
+})();
+</script>
+
+
+<script>
+/* ── Fit deck to any screen size ── */
+(function(){
+  var deck = document.getElementById('deck');
+  var DESIGN_W = 1440, DESIGN_H = 810;
+
+  function fit() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (vw >= DESIGN_W && vh >= DESIGN_H) {
+      // Full desktop — reset any transforms
+      deck.style.cssText = '';
+      return;
+    }
+    var scale = Math.min(vw / DESIGN_W, vh / DESIGN_H);
+    var scaledW = DESIGN_W * scale;
+    var scaledH = DESIGN_H * scale;
+    deck.style.width  = DESIGN_W + 'px';
+    deck.style.height = DESIGN_H + 'px';
+    deck.style.position = 'fixed';
+    deck.style.top  = Math.round((vh - scaledH) / 2) + 'px';
+    deck.style.left = Math.round((vw - scaledW) / 2) + 'px';
+    deck.style.transform = 'scale(' + scale + ')';
+    deck.style.transformOrigin = 'top left';
+    // Body background fills the gaps
+    document.body.style.background = '#000';
+  }
+
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function(){ setTimeout(fit, 300); });
+})();
+
+/* ── Touch swipe support ── */
+(function(){
+  var startX = 0, startY = 0, threshold = 50;
+  document.addEventListener('touchstart', function(e){
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function(e){
+    var dx = e.changedTouches[0].clientX - startX;
+    var dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > threshold) {
+      if (typeof go === 'function') go(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
 })();
 </script>
 
