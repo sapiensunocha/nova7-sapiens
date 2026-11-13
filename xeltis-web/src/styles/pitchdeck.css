@@ -4,12 +4,11 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=Exo+2:wght@400;600;700&display=swap');
 
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+/* Scoped to pitch deck only — no global overrides that bleed into other pages */
 :root{--gold:#FFC107;--black:#000;--white:#fff;--body:#888;--glass:rgba(255,255,255,0.04);--border:rgba(255,193,7,0.25)}
-html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Exo 2',sans-serif;color:var(--white)}
 
-/* DECK WRAPPER */
-#deck{position:relative;width:100vw;height:100vh;overflow:hidden}
+/* DECK WRAPPER — overflow:hidden applied here, not on body */
+#deck{position:fixed;top:0;left:0;width:100vw;height:100vh;overflow:hidden;background:#000;font-family:'Exo 2',sans-serif;color:#fff}
 
 /* SLIDES */
 .slide{
@@ -66,17 +65,17 @@ html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Ex
   border-radius:12px;border-top:3px solid var(--gold);
   backdrop-filter:blur(12px);padding:28px 24px;
 }
-/* TYPOGRAPHY */
+/* TYPOGRAPHY — scoped to #deck so Login page is unaffected */
 .eyebrow{font-family:'Inter',sans-serif;font-size:11px;font-weight:800;
   letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
-h1{font-family:'Inter',sans-serif;font-size:clamp(38px,5vw,64px);
-  font-weight:900;color:var(--white);line-height:1.05}
-h2{font-family:'Inter',sans-serif;font-size:clamp(26px,3.2vw,42px);
-  font-weight:800;color:var(--white);line-height:1.1;margin-bottom:16px}
-h3{font-family:'Inter',sans-serif;font-size:18px;font-weight:700;color:var(--white);margin-bottom:8px}
-p,li{font-family:'Exo 2',sans-serif;font-size:15px;color:var(--body);line-height:1.65}
+#deck h1{font-family:'Inter',sans-serif;font-size:clamp(38px,5vw,64px);
+  font-weight:900;color:#fff;line-height:1.05}
+#deck h2{font-family:'Inter',sans-serif;font-size:clamp(26px,3.2vw,42px);
+  font-weight:800;color:#fff;line-height:1.1;margin-bottom:16px}
+#deck h3{font-family:'Inter',sans-serif;font-size:18px;font-weight:700;color:#fff;margin-bottom:8px}
+#deck p,#deck li{font-family:'Exo 2',sans-serif;font-size:15px;color:var(--body);line-height:1.65}
 .gold{color:var(--gold)}
-.white{color:var(--white)}
+.white{color:#fff}
 
 /* GRIDS */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -303,14 +302,14 @@ p,li{font-family:'Exo 2',sans-serif;font-size:15px;color:var(--body);line-height
   margin-bottom:8px;position:relative;z-index:2}
 .wf-label{font-size:11px;color:var(--body);padding:0 6px}
 
-/* TABLE */
-table{width:100%;border-collapse:collapse;margin-top:16px}
-th{font-family:'Inter',sans-serif;font-size:12px;font-weight:800;
+/* TABLE — scoped to #deck */
+#deck table{width:100%;border-collapse:collapse;margin-top:16px}
+#deck th{font-family:'Inter',sans-serif;font-size:12px;font-weight:800;
   text-transform:uppercase;letter-spacing:.1em;color:var(--gold);
   border-bottom:1px solid var(--border);padding:10px 14px;text-align:left}
-td{font-size:13px;color:var(--body);padding:10px 14px;
+#deck td{font-size:13px;color:var(--body);padding:10px 14px;
   border-bottom:1px solid rgba(255,255,255,.04)}
-tr:last-child td{border-bottom:none}
+#deck tr:last-child td{border-bottom:none}
 .check{color:var(--gold)}.cross{color:rgba(255,100,100,.7)}
 .td-hl{color:var(--white);font-weight:600}
 
