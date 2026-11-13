@@ -9,6 +9,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [lang, setLang] = useState('en');
+  const [deckOpen, setDeckOpen] = useState(false);
 
   // Supabase reference from window (initialized in your main.jsx or index.html)
   const supabase = window.supabaseClient; 
@@ -82,15 +83,73 @@ export default function Login() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-black text-white p-4 relative">
-      
+    <div className="flex flex-col items-center min-h-screen bg-black text-white p-4 relative">
+
+      {/* ── Pitch Deck Modal ── */}
+      {deckOpen && (
+        <div style={{position:'fixed',inset:0,background:'#000',zIndex:99999,display:'flex',flexDirection:'column'}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'10px 20px',background:'rgba(10,10,15,0.95)',borderBottom:'1px solid rgba(255,193,7,0.3)',flexShrink:0}}>
+            <div style={{display:'flex',alignItems:'center',gap:10}}>
+              <img src="/xeltis-logo.png" alt="Xeltis" style={{height:28,filter:'brightness(0) invert(1)'}} onError={e=>e.target.style.display='none'}/>
+              <span style={{fontSize:12,color:'rgba(255,193,7,0.8)',fontWeight:800,letterSpacing:'1.5px',textTransform:'uppercase'}}>Investor Presentation 2026</span>
+            </div>
+            <button
+              onClick={() => setDeckOpen(false)}
+              style={{background:'rgba(255,255,255,0.08)',border:'1px solid rgba(255,255,255,0.15)',color:'#fff',borderRadius:8,padding:'6px 16px',fontSize:13,fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:6}}
+            >
+              ✕ Close
+            </button>
+          </div>
+          <iframe
+            src="/pitch-deck.html"
+            title="Xeltis Investor Pitch Deck 2026"
+            style={{flex:1,border:'none',width:'100%',height:'100%',display:'block'}}
+            allow="fullscreen"
+          />
+        </div>
+      )}
+
       {/* Language Switcher */}
-      <button 
+      <button
         onClick={() => setLang(lang === 'fr' ? 'en' : 'fr')}
         className="absolute top-4 right-4 px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-full text-sm font-bold transition-colors"
       >
         {lang === 'fr' ? 'EN' : 'FR'}
       </button>
+
+      {/* ── Founder Speech + Pitch Deck CTA ── */}
+      <div className="w-full max-w-2xl mx-auto text-center pt-16 pb-12 px-4">
+        <div className="mb-5 inline-flex items-center gap-2 bg-yellow-400/10 border border-yellow-400/30 rounded-full px-4 py-1.5">
+          <span style={{width:7,height:7,borderRadius:'50%',background:'#FFC107',display:'inline-block',boxShadow:'0 0 8px #FFC107'}}></span>
+          <span className="text-xs font-bold tracking-widest text-yellow-400 uppercase">A Message from the Founder</span>
+        </div>
+
+        <blockquote className="text-gray-100 text-lg leading-relaxed mb-6" style={{fontStyle:'italic',lineHeight:1.85}}>
+          "It's easy to feel like the world is weighed down—by scarcity, division, and systems that no longer serve us.
+          But what if we could build something greater, not just on Earth, but beyond it?
+          Something that turns resources into renewal, and trade into trust.
+          That's not science fiction—it's the next chapter of human courage.
+          And it begins the moment we decide to rise."
+        </blockquote>
+
+        <p className="text-yellow-400 font-bold text-sm tracking-wide mb-1">— Sapiens Ndatabaye</p>
+        <p className="text-gray-500 text-xs mb-8">Founder &amp; Chief Geoscientist · Xeltis Intelligence</p>
+
+        <button
+          onClick={() => setDeckOpen(true)}
+          className="inline-flex items-center gap-3 bg-yellow-400 hover:bg-yellow-300 text-black font-bold px-8 py-4 rounded-2xl transition-all shadow-lg hover:shadow-yellow-400/30 hover:scale-105 text-base"
+          style={{boxShadow:'0 0 32px rgba(255,193,7,0.25)'}}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+          </svg>
+          View Investor Presentation
+        </button>
+        <p className="text-gray-600 text-xs mt-3">20 slides · EN / FR / ES · Proprietary &amp; Confidential</p>
+      </div>
+
+      {/* Divider */}
+      <div className="w-full max-w-md mb-8" style={{height:1,background:'linear-gradient(90deg,transparent,rgba(255,193,7,0.3),transparent)'}}></div>
 
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
@@ -219,7 +278,7 @@ export default function Login() {
           </div>
         </div>
 
-        <p className="text-xs text-gray-500 text-center mt-8">
+        <p className="text-xs text-gray-500 text-center mt-8 mb-16">
           &copy; {new Date().getFullYear()} Xeltis. {lang === 'fr' ? 'Tous droits réservés.' : 'All rights reserved.'}
         </p>
       </div>
