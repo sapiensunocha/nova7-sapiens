@@ -83,7 +83,7 @@ export default function Login() {
   };
 
   return (
-    <div className="flex flex-col items-center min-h-screen bg-black text-white p-4 relative">
+    <div className="flex items-center justify-center min-h-screen bg-black text-white p-4 relative">
 
       {/* ── Pitch Deck Modal ── */}
       {deckOpen && (
@@ -116,40 +116,6 @@ export default function Login() {
       >
         {lang === 'fr' ? 'EN' : 'FR'}
       </button>
-
-      {/* ── Founder Speech + Pitch Deck CTA ── */}
-      <div className="w-full max-w-2xl mx-auto text-center pt-16 pb-12 px-4">
-        <div className="mb-5 inline-flex items-center gap-2 bg-yellow-400/10 border border-yellow-400/30 rounded-full px-4 py-1.5">
-          <span style={{width:7,height:7,borderRadius:'50%',background:'#FFC107',display:'inline-block',boxShadow:'0 0 8px #FFC107'}}></span>
-          <span className="text-xs font-bold tracking-widest text-yellow-400 uppercase">A Message from the Founder</span>
-        </div>
-
-        <blockquote className="text-gray-100 text-lg leading-relaxed mb-6" style={{fontStyle:'italic',lineHeight:1.85}}>
-          "It's easy to feel like the world is weighed down—by scarcity, division, and systems that no longer serve us.
-          But what if we could build something greater, not just on Earth, but beyond it?
-          Something that turns resources into renewal, and trade into trust.
-          That's not science fiction—it's the next chapter of human courage.
-          And it begins the moment we decide to rise."
-        </blockquote>
-
-        <p className="text-yellow-400 font-bold text-sm tracking-wide mb-1">— Sapiens Ndatabaye</p>
-        <p className="text-gray-500 text-xs mb-8">Founder &amp; Chief Geoscientist · Xeltis Intelligence</p>
-
-        <button
-          onClick={() => setDeckOpen(true)}
-          className="inline-flex items-center gap-3 bg-yellow-400 hover:bg-yellow-300 text-black font-bold px-8 py-4 rounded-2xl transition-all shadow-lg hover:shadow-yellow-400/30 hover:scale-105 text-base"
-          style={{boxShadow:'0 0 32px rgba(255,193,7,0.25)'}}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
-          </svg>
-          View Investor Presentation
-        </button>
-        <p className="text-gray-600 text-xs mt-3">20 slides · EN / FR / ES · Proprietary &amp; Confidential</p>
-      </div>
-
-      {/* Divider */}
-      <div className="w-full max-w-md mb-8" style={{height:1,background:'linear-gradient(90deg,transparent,rgba(255,193,7,0.3),transparent)'}}></div>
 
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
@@ -277,6 +243,17 @@ export default function Login() {
             </div>
           </div>
         </div>
+
+        {/* Investor Deck button */}
+        <button
+          onClick={() => setDeckOpen(true)}
+          className="mt-6 w-full flex items-center justify-center gap-2 border border-yellow-400/40 text-yellow-400 font-bold py-3 rounded-xl hover:bg-yellow-400/10 transition-colors text-sm"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+          </svg>
+          Investor Presentation
+        </button>
 
         <p className="text-xs text-gray-500 text-center mt-8 mb-16">
           &copy; {new Date().getFullYear()} Xeltis. {lang === 'fr' ? 'Tous droits réservés.' : 'All rights reserved.'}
