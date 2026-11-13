@@ -40,6 +40,13 @@ export default function PitchDeck() {
     setCurrent(Math.max(0, Math.min(total - 1, idx)));
   }, [total]);
 
+  // Lock body scroll while deck is mounted, restore on unmount
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
   // Keyboard navigation
   useEffect(() => {
     const handler = (e) => {
