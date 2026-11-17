@@ -1,1111 +1,1854 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import AppSidebar from '../components/AppSidebar';
+import { supabase } from '../lib/supabase';
+import { useTranslation } from 'react-i18next';
+import {
+  BookOpen, Layers, Video, Film, ClipboardList, Award,
+  GraduationCap, Library, Bookmark, BookmarkCheck,
+  Share2, MessageSquare, User, Shield, Play, ChevronLeft, Copy, Check as CheckIcon,
+  FileDown, FileText, FileSpreadsheet, Presentation
+} from 'lucide-react';
+import '../styles/learning.css';
 
-/* ─────────────────────────────────────────────
-   PRINT STYLES (injected once into <head>)
-───────────────────────────────────────────── */
-const PRINT_STYLE = `
-@media print {
+/* ── PRINT STYLE ──────────────────────────────────── */
+const PRINT_STYLE = `@media print {
   body * { visibility: hidden !important; }
-  #xeltis-certificate, #xeltis-certificate * { visibility: visible !important; }
-  #xeltis-certificate {
-    position: fixed !important;
-    top: 0 !important; left: 0 !important;
-    width: 100vw !important; height: 100vh !important;
-    background: #000 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    z-index: 99999 !important;
+  #xlt-cert, #xlt-cert * { visibility: visible !important; }
+  #xlt-cert { position: fixed !important; inset: 0 !important; background: #000 !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    z-index: 99999 !important; }
+}`;
+
+/* ── HELPERS ──────────────────────────────────────── */
+const LEVEL_CLS = {
+  Beginner:     'bg-emerald-500/20 text-emerald-400',
+  Intermediate: 'bg-indigo-500/20 text-indigo-400',
+  Advanced:     'bg-pink-500/20 text-pink-400',
+};
+
+function extractTakeaways(content) {
+  if (!content) return [];
+  return (content || '').split('\n\n').slice(0, 3).map(p => {
+    const s = p.split('.')[0].replace(/\n/g, ' ').trim();
+    return s.length > 20 ? s + '.' : null;
+  }).filter(Boolean);
+}
+
+function getVideoEmbed(url) {
+  if (!url) return null;
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0&modestbranding=1`;
+  const vi = url.match(/vimeo\.com\/(\d+)/);
+  if (vi) return `https://player.vimeo.com/video/${vi[1]}`;
+  return url;
+}
+
+function isDirectVideo(url) {
+  return url && /\.(mp4|webm|ogg)(\?|$)/i.test(url);
+}
+
+/* CoverThumb — shows an image if cover_url is set, otherwise a colored icon placeholder */
+function CoverThumb({ coverUrl, color, icon: Icon = BookOpen, h = 'h-20', imgClass = '' }) {
+  if (coverUrl) {
+    return (
+      <div className={`${h} w-full overflow-hidden`}>
+        <img
+          src={coverUrl}
+          alt=""
+          className={`w-full h-full object-cover ${imgClass}`}
+          loading="lazy"
+        />
+      </div>
+    );
   }
-}
-`;
-
-/* ─────────────────────────────────────────────
-   MODULE CONTENT DATA
-───────────────────────────────────────────── */
-const MODULES = [
-  {
-    id: 1,
-    title: 'Welcome to Xeltis Nova7',
-    icon: '🌍',
-    color: '#F59E0B',
-    lessons: [
-      {
-        title: 'What is the Xeltis Platform?',
-        duration: '4 min',
-        content: `Xeltis Nova7 is an AI-powered Earth Intelligence Platform purpose-built for the modern mining industry. At its core, Nova7 aggregates satellite imagery, geological survey data, commodity market feeds, environmental sensors, and geospatial databases into a single unified intelligence layer. The result is a decision-support ecosystem that dramatically reduces the time and cost required to evaluate a mineral prospect, monitor active operations, assess environmental impact, or structure an investment thesis.
-
-The platform is organized around twelve specialized intelligence engines, each one a domain expert system trained on decades of mining science, geotechnical literature, regulatory frameworks, and real-world project data. These engines span the full lifecycle of a mining asset — from early-stage exploration and resource estimation, through feasibility, environmental permitting, operations optimization, and ultimately to marketplace trading and investor reporting. Whether you are a geologist scanning a new concession block for copper anomalies or a fund manager building a JORC-compliant investment memo, Nova7 provides the specific intelligence layer you need.
-
-Geographically, the platform was designed first for the Democratic Republic of Congo — one of the world's most resource-rich and logistically complex mining jurisdictions. The DRC database embedded in Nova7 covers 90 mineral occurrence points across eight provinces, with particular depth in the Copperbelt provinces of Haut-Katanga and Lualaba. Mineral types covered include copper, cobalt, gold, coltan, cassiterite, wolframite, lithium, manganese, and bauxite. The platform's geological models are calibrated against historical production records from major DRC operations, including the Tenke Fungurume copper-cobalt mine and the Kamoa-Kakula copper complex. While the DRC anchors the platform's most detailed datasets, Nova7's AI engines are jurisdiction-agnostic and can be applied to mining prospects in West Africa, Southern Africa, South America, and Central Asia.
-
-Users of Xeltis Nova7 include mining engineers, exploration geologists, environmental consultants, mine financiers, commodity traders, government regulators, and development economists. The platform operates as a mobile-first Progressive Web App supplemented by a native Android application for offline field use. All analysis results are stored in a cloud database with role-based access control, allowing project teams to collaborate securely across time zones and connectivity environments.`
-      },
-      {
-        title: 'Your Dashboard & Profile',
-        duration: '3 min',
-        content: `Your Xeltis profile is the identity layer that connects your work across all twelve intelligence engines. Setting it up correctly ensures that reports are attributed to the right professional, that your verification badge is displayed to marketplace counterparties, and that your analysis history is preserved and searchable across sessions.
-
-To set up your profile, navigate to the Profile section from the left sidebar on web or the bottom navigation bar on mobile. Enter your display name — this is the name that will appear on generated JORC reports, investment briefs, and marketplace listings. Your professional role is equally important: select from options such as Exploration Geologist, Mining Engineer, Environmental Consultant, Investment Analyst, Government Official, or Commodity Trader. The platform uses your stated role to weight certain intelligence engine outputs and to suggest relevant analysis templates.
-
-The verified badge is a trust signal displayed prominently on your profile and on all marketplace listings you create. To earn verification, you must submit a government-issued ID and a professional credential (for example, a mining engineering license or a geological society membership card). The Xeltis compliance team reviews submissions within 24-48 hours. Once verified, a gold checkmark appears beside your display name across the platform. Verified sellers in the marketplace command statistically higher buyer trust and close transactions at a 34% higher rate than unverified accounts, based on internal platform data.
-
-Your avatar can be set by uploading a photo or by using one of the platform's professional avatar illustrations. In professional contexts — particularly when sharing reports with investors or government officials — a clear, professional photo is strongly recommended. Complete all profile fields before conducting your first analysis so that the AI-generated reports automatically embed the correct attribution metadata.`
-      },
-      {
-        title: 'Navigation & Key Features',
-        duration: '3 min',
-        content: `The Xeltis Nova7 interface is organized into six primary zones accessible from the left sidebar on the web application and the bottom navigation tabs on the mobile app. Understanding the purpose of each zone will help you move efficiently between exploration tasks, analysis workflows, and business activities.
-
-The Map zone is your spatial workspace. It presents a dark-mode interactive map powered by satellite basemaps, over which you can overlay the platform's twelve intelligence layers. You select a geographic point of interest — either by clicking on the map, entering coordinates, or searching by location name — and then invoke any combination of the intelligence engines to analyze that point. The map supports multiple simultaneous analysis layers, allowing you to compare, for example, the mining confidence score of a prospect against its environmental sensitivity index in a single view.
-
-The Dashboard zone provides a summary of all analyses you have conducted, organized by date and location. It displays key metrics including the number of analyses run, minerals identified, total area studied, and marketplace activity. The Dashboard is particularly useful for project managers who oversee multiple concurrent exploration programs and need a bird's-eye view of team productivity. The Community zone connects you with the Mining Intelligence Network — a professional discussion platform where engineers, geologists, and investors post insights, ask technical questions, and share market intelligence. The Marketplace zone is where you list and trade mineral products, negotiate contracts, and track order fulfillment. The Resources zone provides access to the DRC Geology Database, regulatory documents, and archived intelligence reports.
-
-On mobile, the bottom tab bar replicates the most-used five zones: Map, Analyze, Dashboard, Market, and Community. Tapping any icon navigates to that zone. A hamburger menu in the top-right corner of mobile reveals the full navigation including Settings, Profile, and Reports.`
-      },
-      {
-        title: 'Account Settings & Security',
-        duration: '2 min',
-        content: `Securing your Xeltis account is critical because your account holds access to sensitive geological analysis results, marketplace transaction records, and proprietary investment intelligence reports. The platform enforces strong security defaults and provides granular controls over notification behavior, data sharing, and offline caching.
-
-Password management follows modern best practices: passwords must be at least 12 characters and include a mix of uppercase, lowercase, digits, and special characters. The platform supports two-factor authentication (2FA) via TOTP authenticator apps (Google Authenticator, Authy, or similar). Enabling 2FA is strongly recommended for all users, and it is mandatory for accounts with marketplace seller status or with access to confidential government project data. To change your password or enable 2FA, navigate to Settings → Security.
-
-Notifications can be configured at a granular level. You can choose to receive push notifications for marketplace activity (new bids, order status updates), community mentions, and intelligence report completions. You can also subscribe to commodity price alerts for specific minerals — the platform will push a notification whenever gold, copper, or cobalt prices move beyond a threshold you define.
-
-Offline mode is a key capability for field geologists working in remote DRC provinces where cellular connectivity is unreliable. When enabled in Settings → Offline Mode, the platform downloads the DRC Geology Database, your last 20 analysis results, and your saved map bookmarks to local device storage. Field analyses conducted in offline mode are queued and automatically synchronized to the cloud server as soon as connectivity is restored. Toggle offline mode on before departing for field work to ensure all data is pre-cached.`
-      },
-    ]
-  },
-  {
-    id: 2,
-    title: 'Map & Satellite Intelligence',
-    icon: '🛰️',
-    color: '#6366F1',
-    lessons: [
-      {
-        title: 'The Smart Grid Map',
-        duration: '5 min',
-        content: `The Smart Grid Map is the primary spatial interface of the Xeltis Nova7 platform. Unlike a conventional GIS viewer, the Smart Grid Map is an active intelligence layer — it does not merely display geographic data but continuously computes and renders AI-generated analysis overlays in response to user interaction. The map is built on a high-performance WebGL rendering engine that sustains smooth 60fps pan and zoom performance even when multiple satellite and analytical layers are simultaneously active.
-
-The map is divided into an invisible intelligence grid of one-kilometer cells. Each cell is a discrete analysis unit that can be queried independently or as part of a larger polygon selection. When you tap or click any cell, the platform reads the cell's coordinates and immediately cross-references them against the twelve intelligence engine databases, geological survey archives, remote sensing indices, and commodity market data. The response is returned in under three seconds for most locations, and is displayed as a multi-engine intelligence card on the right panel.
-
-Basemap options include standard satellite imagery (10m Sentinel-2, updated every 5 days), true-color Landsat-8 (30m resolution, updated every 16 days), terrain elevation with hillshade, and a dark-mode OpenStreetMap overlay that highlights roads, rivers, settlements, and administrative boundaries. The terrain elevation layer is particularly valuable for assessing access routes to potential mining sites and for understanding the drainage patterns that affect acid mine drainage risk. Toggle between basemaps using the layer switcher icon in the top-right corner of the map.
-
-The Smart Grid also supports polygon drawing for area-selection analyses. You can draw a free-form polygon around a concession block, and the platform will compute aggregate statistics for the entire area — for example, the mean vegetation health index (NDVI), the dominant geological formation type, the estimated mineral endowment, and the composite environmental sensitivity score. Polygon analyses are computationally heavier and typically complete within 10-30 seconds depending on polygon size.`
-      },
-      {
-        title: 'Selecting Analysis Locations',
-        duration: '4 min',
-        content: `Selecting the right analysis location is the most consequential step in any Xeltis workflow. A poorly chosen analysis point — for example, a point placed on a river instead of the target rock formation, or a point in the wrong province — will produce misleading intelligence results regardless of how sophisticated the underlying AI models are. This lesson covers the correct techniques for location selection.
-
-The most reliable method is direct coordinate entry. Navigate to the search bar at the top of the map and enter coordinates in decimal degrees (for example, -10.6512, 25.3821 for a point in the Copperbelt province of Haut-Katanga). The map will fly to that location and place a pin. You can then visually confirm that the pin is on the intended geological feature before invoking analysis. The platform also accepts coordinates in degrees-minutes-seconds format and in the WGS84 UTM system.
-
-For users who are not working from known coordinates, the location search function accepts place names, mining license numbers (using the DRC's CAMI licensing nomenclature), river names, and landmark descriptions. The search engine is trained on DRC administrative geography and will correctly resolve ambiguous queries like "Kolwezi copper belt" or "Kibali gold mine watershed." After resolving a place name search, always zoom into satellite imagery to visually confirm that the returned location matches your intended target before running an analysis.
-
-A best practice for systematic exploration surveys is to establish a grid of analysis points over a concession area using the Grid Tool. This tool, accessible from the map toolbar, lets you define a rectangular bounding box and a grid spacing (for example, 500m × 500m) and automatically creates a set of evenly spaced analysis pins. You can then run batch analyses across all pins and compare results in a tabular view to identify the highest-priority targets within the concession. This systematic approach reduces the risk of missing mineralized zones that are not visible in satellite imagery but are detectable through geochemical and geophysical anomaly analysis.`
-      },
-      {
-        title: 'Satellite Imagery Layers',
-        duration: '5 min',
-        content: `Satellite imagery is the primary raw data input that feeds many of the Xeltis intelligence engines. Understanding the characteristics of different satellite data sources — their spatial resolution, spectral bands, temporal cadence, and best-use applications — will help you interpret analysis results more accurately and select the appropriate imagery layer for each task.
-
-The platform's primary satellite source is the European Space Agency's Sentinel-2 MultiSpectral Instrument (MSI), which captures imagery in 13 spectral bands at resolutions ranging from 10 meters (visible and near-infrared bands) to 60 meters (atmospheric correction bands). Sentinel-2 imagery is available globally with a 5-day revisit cycle, meaning cloud-free imagery is typically available for most DRC locations every 10-20 days when accounting for cloud cover. The Xeltis platform automatically selects the most recent cloud-free Sentinel-2 scene for any analysis location. Sentinel-2 data is particularly valuable for vegetation analysis (NDVI), mineral alteration mapping using shortwave infrared bands, and water quality assessment.
-
-Landsat-8/9 OLI imagery, provided by NASA/USGS, offers a 30-meter resolution with a 16-day revisit cycle. While lower in spatial resolution than Sentinel-2, Landsat's longer historical archive (going back to 1972 for earlier Landsat missions) enables temporal change analysis. The platform's Change Detection layer uses multi-temporal Landsat stacks to identify areas where land cover has changed over time — for example, detecting unauthorized artisanal mining encroachment on a licensed concession, or monitoring the progression of acid mine drainage across a tailings facility.
-
-For high-resolution assessments, the platform integrates commercial satellite imagery from Maxar WorldView-3 (31cm resolution for panchromatic, 1.24m for multispectral). This imagery is available on-demand and is accessed on a per-analysis basis for users with Premium subscriptions. WorldView-3 is primarily used for detailed infrastructure mapping, stockpile volume estimation, and the RockScanner engine's spectral mineral identification module, which requires the sensor's shortwave infrared bands for clay mineral and oxide discrimination.`
-      },
-      {
-        title: 'Saving & Exporting Results',
-        duration: '3 min',
-        content: `Every analysis you run on the Xeltis platform is automatically saved to your account's analysis history, accessible from the Dashboard. However, the platform also provides several options for exporting results to external systems, sharing with colleagues, and generating print-ready professional reports.
-
-The most common export format is the PDF Intelligence Report. To generate a PDF, open any completed analysis result, click the "Export Report" button, and select "PDF Intelligence Report" from the dropdown. The platform generates a multi-page PDF document that includes the analysis location map, the satellite imagery used, the engine-by-engine results with confidence scores, the raw data table, and the attribution block with your name, professional role, and the Xeltis platform watermark. PDF reports are designed to meet professional presentation standards and are suitable for submission to mining finance committees, environmental regulators, and investment due diligence processes.
-
-GeoJSON and CSV exports are available for users who need to integrate Xeltis results into external GIS software (QGIS, ArcGIS) or spreadsheet-based analysis workflows. The GeoJSON export includes the analysis point geometry plus all numerical intelligence scores as feature properties. The CSV export is a flat table of all analysis parameters, suitable for statistical analysis in Excel or R.
-
-To share results with colleagues who also have Xeltis accounts, use the "Share" function, which generates a read-only link to the analysis result. Shared links respect the platform's privacy settings — if you have marked an analysis as private, the link will require the recipient to be logged in to your project team. For sharing with external parties who do not have Xeltis accounts (for example, a bank's technical due diligence team), you can generate a time-limited public link that expires after 7 or 30 days and can optionally be password-protected.`
-      },
-    ]
-  },
-  {
-    id: 3,
-    title: 'The 12 Intelligence Engines',
-    icon: '⛏️',
-    color: '#10B981',
-    lessons: [
-      {
-        title: 'Mining Intelligence',
-        duration: '5 min',
-        content: `The Mining Intelligence Engine is the flagship capability of the Xeltis Nova7 platform and the one that distinguishes it most clearly from conventional GIS or remote sensing tools. This engine synthesizes geological survey data, spectral analysis of satellite imagery, regional geochemistry databases, historical production records, and structural geology models to produce a quantitative assessment of mineral potential for any analysis location.
-
-For each analysis point, the Mining Intelligence Engine returns confidence scores for up to fourteen mineral types: gold, copper, cobalt, coltan (columbite-tantalite), cassiterite (tin), wolframite (tungsten), lithium, manganese, bauxite, diamond kimberlite indicator minerals, iron ore (hematite/magnetite), nickel, chromite, and REE (rare earth elements). Confidence scores are expressed as percentages and represent the engine's estimated probability that economic concentrations of each mineral type are present within a 500-meter radius of the analysis point. A score above 70% is considered a high-confidence indication warranting field sampling; scores between 40-70% indicate moderate potential warranting further remote sensing analysis; scores below 40% indicate low priority.
-
-Beyond binary presence/absence confidence scores, the engine also provides grade estimates for the primary mineral at each location. Grade estimates are expressed in conventional mining units: gold in grams per tonne (g/t), copper in percentage grade (%), cobalt in percentage or parts per million (ppm), and coltan in grams per tonne. These estimates are derived from regional regression models calibrated against historical drill hole assay databases and should be treated as first-pass screening estimates, not as JORC-compliant resource estimates, which require physical sampling and laboratory analysis.
-
-For copper specifically, the engine distinguishes between oxide and sulphide mineralogy based on spectral indices and geological formation type, which is critical for determining the appropriate processing route. Oxide copper ores are amenable to heap leach with solvent extraction-electrowinning (SX-EW) to produce cathode copper. Sulphide ores require flotation concentration followed by smelting. The engine's mineralogy classification flag directly informs the processing cost assumptions in the Strategic Investment Engine's ROI model, ensuring that capital expenditure estimates reflect the actual processing pathway.`
-      },
-      {
-        title: 'JORC Report & Compliance',
-        duration: '6 min',
-        content: `The JORC (Joint Ore Reserves Committee) Code is the internationally recognized standard for public reporting of mineral exploration results, mineral resources, and ore reserves. Established in Australia and now accepted by stock exchanges and mining finance institutions globally, the JORC 2012 Code defines the terminology, classification system, and materiality standards that govern how mining companies communicate their resource estimates to investors, regulators, and the public. The Xeltis JORC Engine helps mineral explorers and mining companies structure their data and generate JORC-compliant report frameworks.
-
-The JORC 2012 classification system places mineral resources into three categories based on the level of geological confidence: Inferred Resources (lowest confidence, based on limited but credible data), Indicated Resources (moderate confidence, sufficient for preliminary economic evaluation), and Measured Resources (highest confidence, sufficient for detailed mine planning). Mineral Reserves — which represent the economically mineable portion of a Measured or Indicated Resource — are classified as Probable Reserves (from Indicated Resources) or Proved Reserves (from Measured Resources). A critical principle of JORC is that resource classifications must be supported by a Competent Person — a geologist or mining engineer with at least five years of relevant experience who takes professional responsibility for the report.
-
-The Xeltis JORC Engine does not replace the Competent Person's professional judgment, but it significantly accelerates the report preparation process by automatically structuring the geological data in JORC Table 1 format. JORC Table 1 is a standardized disclosure checklist of reporting criteria covering sampling techniques, drilling methods, sample preparation, laboratory quality control, geological interpretation, resource estimation methodology, and cut-off grade assumptions. The engine pulls your analysis data and prompts you to complete each criteria field, flagging any fields where the available data may be insufficient to meet the JORC 2012 minimum reporting standards.
-
-The generated JORC report framework is exported as a structured Word document with section headings, table templates, and placeholder text that indicates where the Competent Person must insert their professional narrative. The resource estimate tables are pre-populated with the tonnage, grade, and classification data from the Mining Intelligence Engine's output. The report includes a mandatory disclaimer stating that the resource estimate is based on AI-assisted screening analysis and must be validated by physical drilling and laboratory assay results before it can be classified as a JORC-compliant resource estimate. This workflow is designed to reduce report preparation time from weeks to days for preliminary assessment reports.`
-      },
-      {
-        title: 'Environmental & Green Intel',
-        duration: '4 min',
-        content: `The Environmental Intelligence Engine provides a multi-dimensional assessment of the ecological status and environmental sensitivity of any analysis location. This engine is critical for mining projects that must comply with environmental and social impact assessment (ESIA) requirements, IFC Performance Standards, Equator Principles, or national environmental regulations. It is equally valuable for ESG-focused investors who need to screen potential investments for environmental risk.
-
-The engine's primary metric is the Normalized Difference Vegetation Index (NDVI), derived from Sentinel-2 near-infrared and red bands. NDVI ranges from -1.0 (open water or barren soil) to +1.0 (dense, healthy vegetation). For mining projects, the pre-disturbance NDVI baseline at the project site is an important input to rehabilitation planning — it defines the target vegetation state for post-closure land restoration. The engine tracks NDVI change over time using historical Landsat archives, allowing detection of vegetation degradation that may already have occurred from artisanal mining, deforestation, or agricultural clearing before formal project development begins.
-
-Soil toxicity assessment is performed using a combination of spectral mineral mapping (which identifies heavy metal oxide surface expression) and correlation with the platform's database of regional geochemical surveys. In the DRC Copperbelt, background copper concentrations in surface soils can naturally reach 500-2,000 ppm — far above global background levels of 20-30 ppm — which complicates the attribution of soil contamination to mining versus natural processes. The engine provides natural background concentration benchmarks for major metals by province and geological formation, enabling more defensible assessments of mining-attributable contamination.
-
-Water quality assessment uses a combination of satellite-derived turbidity indices, proximity analysis to identified artisanal and small-scale mining (ASM) sites, and watershed modelling to estimate the risk of acid mine drainage (AMD) and heavy metal leaching into surface water systems. The engine identifies the primary drainage catchment for any analysis point and flags downstream communities and protected water bodies within the catchment that could be affected by mining-related water quality changes. This information feeds directly into the ESIA scoping process and helps identify where water quality monitoring stations should be established.`
-      },
-      {
-        title: 'Disaster Risk Assessment',
-        duration: '4 min',
-        content: `The Disaster Risk Assessment Engine evaluates the natural hazard exposure of any location across three primary hazard categories: seismic risk, flood risk, and mass movement (landslide and slope failure) risk. For mining projects, natural hazard risk is both a physical safety concern and a financial risk — a mine site in a high flood-hazard zone may experience repeated production disruptions, while a site in an area of seismic activity faces higher capital costs for structure design and greater liability exposure in the event of a tailings dam failure.
-
-Seismic hazard assessment is based on peak ground acceleration (PGA) data derived from global seismic hazard models (GSHAP, GEM Global Earthquake Hazard Map). The engine returns a seismic hazard rating (Low / Moderate / High / Very High) along with the estimated 475-year return period PGA — the shaking intensity that has a 10% probability of exceedance in 50 years, which is the standard design earthquake for most infrastructure. In the DRC context, seismic hazard is elevated in the eastern provinces (North Kivu, South Kivu, Maniema) due to proximity to the East African Rift System, where shallow crustal earthquakes with magnitudes up to M6.5 have been recorded. The Copperbelt provinces of Haut-Katanga and Lualaba have lower seismic hazard.
-
-Flood hazard assessment integrates terrain elevation models (SRTM 30m DEM), river network data, historical precipitation records, and hydraulic modeling outputs to produce a flood inundation probability map. The engine returns the estimated flood depth at the analysis location for three return periods: 10-year, 100-year, and 500-year floods. Mine infrastructure siting decisions — particularly the placement of processing plants, tailings storage facilities, and accommodation camps — should reference the 100-year flood depth as a minimum freeboard requirement. The engine also identifies whether the analysis location is within the defined 100-year floodplain of any mapped river.
-
-Landslide and slope failure hazard is assessed using the Slope Stability Index, computed from terrain slope angle, lithology, soil type, precipitation intensity, and vegetation cover. Areas with steep slopes (>25°), weak geological formations (for example, weathered schists or unconsolidated colluvium), high seasonal rainfall, and low vegetation cover have the highest landslide susceptibility. The engine highlights the historical landslide inventory within 10km of the analysis point, giving context for the frequency and scale of mass movement events in the area.`
-      },
-      {
-        title: 'Strategic & Investment Intel',
-        duration: '5 min',
-        content: `The Strategic Investment Intelligence Engine transforms the raw geological and environmental analysis data from the other eleven engines into a format that is directly useful for investment decision-making. This engine is designed for mining finance professionals, development finance institutions (DFIs), private equity investors, and mining company board members who need a structured, defensible basis for capital allocation decisions.
-
-The engine's primary output is the ESG Score, a composite rating that aggregates environmental impact (30%), social impact (30%), governance quality (20%), and economic development contribution (20%) into a single score from 0 to 100. The environmental sub-score draws from the Environmental Intelligence Engine's NDVI baseline, water risk assessment, and biodiversity sensitivity rating. The social sub-score incorporates proximity to communities, estimated employment generation, and artisanal miner displacement risk. The governance sub-score reflects the quality of the applicable regulatory framework, the presence of anti-corruption controls in the concession licensing process, and the operator's compliance history. The economic development sub-score captures local content requirements, infrastructure co-investment, and revenue transparency commitments.
-
-The ROI Model provides a preliminary financial analysis based on the Mining Intelligence Engine's grade estimates, the platform's proprietary DRC capital cost database, and current London Metal Exchange (LME) commodity prices. The model structure follows a standard discounted cash flow (DCF) framework, computing Net Present Value (NPV) at a 10% discount rate and Internal Rate of Return (IRR) over a 15-year mine life. Key assumptions — including processing route (SX-EW cathode vs. flotation concentrate), mining method (open pit vs. underground), and revenue assumptions (100% LME spot price less payability) — are all user-adjustable, allowing sensitivity analysis on the key value drivers.
-
-The Investment Committee Brief is the engine's signature output: a five-page structured document in the format expected by institutional mining investment committees. It includes an executive summary, a project location and title summary, geological highlights, key financial metrics (NPV, IRR, capex estimate, payback period), ESG risk summary, and a risk matrix table. The brief is formatted to be read in 10-15 minutes and is designed to trigger a go/no-go decision on whether to commission a full technical study. Generating a complete Investment Committee Brief from a new analysis location takes under five minutes on the Xeltis platform, compared to the 2-4 weeks typically required for a manually prepared equivalent.`
-      },
-      {
-        title: 'Agriculture Intelligence',
-        duration: '4 min',
-        content: `The Agriculture Intelligence Engine extends the Xeltis platform's analytical scope beyond mining to address food security, land use planning, and the sustainable co-existence of agricultural and mining activities in mineral-rich regions. This engine is particularly relevant in DRC provinces where subsistence farming communities live in close proximity to mining concessions, and where the expansion of mining activities can displace agricultural land and threaten local food supply chains.
-
-Crop suitability assessment is the engine's core function. It evaluates whether a given location's soil type, rainfall pattern, temperature range, elevation, and terrain slope are suitable for cultivating any of 24 major food and cash crops, including maize, cassava, beans, groundnuts, rice, sorghum, banana, coffee, cocoa, palm oil, and soybeans. The suitability rating for each crop is expressed as a percentage from 0% (unsuitable) to 100% (highly suitable), derived from the FAO GAEZ (Global Agro-Ecological Zones) model parameters applied to the specific location's biophysical conditions. For mining feasibility assessments, the crop suitability map is used to quantify the agricultural value of land within the proposed mining footprint, which feeds into the compensation and resettlement planning process.
-
-Soil quality assessment provides a composite Soil Health Index that integrates soil organic carbon content (estimated from spectral indices), soil pH, texture (sand/silt/clay ratio), cation exchange capacity, and nutrient status. In mining regions, the soil health baseline is critical for two reasons: first, it establishes the pre-disturbance agricultural productivity that must be compensated to displaced farmers; second, it sets the rehabilitation target that the mining company must achieve during post-closure land reclamation. The engine provides province-level soil health benchmarks for the DRC to contextualize site-specific readings.
-
-Food security analysis uses the engine's outputs to estimate the impact of a proposed mining development on local food production capacity. By combining the crop suitability map, the estimated population of subsistence farmers in the affected area, and standard caloric yield factors for DRC's primary food crops, the engine calculates the caloric production loss associated with converting agricultural land to mining use. This metric is a direct input to the Social Impact Assessment chapter of an ESIA and to the Food Security chapter of IFC Performance Standard 5 compliance documentation for projects involving involuntary resettlement.`
-      },
-    ]
-  },
-  {
-    id: 4,
-    title: 'Marketplace & Trading',
-    icon: '🏪',
-    color: '#F97316',
-    lessons: [
-      {
-        title: 'Browsing Mineral Listings',
-        duration: '3 min',
-        content: `The Xeltis Marketplace is a B2B trading platform designed specifically for the mineral and mining products sector. It connects verified mineral sellers — including licensed artisanal miners, small and medium mining operations, and processing plants — with qualified buyers, including commodity traders, smelters, off-takers, and end-users. Unlike generic commodity exchanges, the Xeltis Marketplace integrates intelligence data from the platform's analytical engines directly into listings, allowing buyers to evaluate not just price and quantity but also the geological context, environmental compliance status, and regulatory provenance of the mineral product being offered.
-
-Browsing listings begins on the Marketplace landing page, which presents a filterable grid of active mineral offers. You can filter by mineral type (copper cathode, copper concentrate, cobalt hydroxide, gold dore, coltan, cassiterite, and others), by province of origin, by minimum and maximum quantity, by price range, and by seller verification status. Filtering by verified sellers is strongly recommended for first-time buyers — the verified badge indicates that the seller's identity, mining license, and operational status have been reviewed by the Xeltis compliance team.
-
-Each listing card shows the mineral type, quantity available, asking price per unit (in USD), seller display name and verification badge, province of origin, and the listing's associated intelligence score — a composite rating that reflects the geological quality of the source location (from the Mining Intelligence Engine), the environmental compliance rating of the operation (from the Environmental Engine), and the seller's transaction track record. Clicking on a listing card opens the full listing detail page, which includes product specifications, assay results (where available), seller profile, negotiation history, and the full intelligence report for the source location.
-
-The Marketplace also features a Price Index section that displays current and historical indicative prices for each mineral type traded on the platform, benchmarked against LME spot prices. This helps buyers assess whether listed prices are competitive and helps sellers price their products appropriately relative to market conditions.`
-      },
-      {
-        title: 'Creating a Listing',
-        duration: '4 min',
-        content: `Creating a mineral listing on the Xeltis Marketplace requires you to have a verified seller account. Verification is a prerequisite because the platform's trust model is built on the principle that buyers need assurance about the legal provenance of the minerals they purchase — a critical concern in the DRC context, where due diligence on conflict mineral sourcing is required by international regulations including the OECD Due Diligence Guidance, the EU Conflict Minerals Regulation, and the US Dodd-Frank Section 1502.
-
-To create a new listing, navigate to Marketplace → Create Listing. The listing creation form is organized into four sections. The first section captures the mineral product specifications: mineral type, product form (for example, copper cathode vs. copper concentrate vs. copper ore), purity or grade (for example, "LME Grade A cathode, 99.99% Cu"), quantity available in metric tonnes, and the unit of measure for pricing (per tonne, per kilogram, or per troy ounce for precious metals). The second section captures commercial terms: asking price per unit in USD, minimum order quantity, price negotiability (firm price vs. indicative price open to negotiation), preferred payment method (T/T wire transfer, letter of credit, escrow), and preferred delivery terms (ex-works, FOB Durban, CIF destination port).
-
-The third section captures provenance documentation: mining license number (using the DRC CAMI format, e.g., PE 12345-KAT), mine location (GPS coordinates or site name), and uploads for supporting documents including the mining license certificate, the most recent mineral export certificate from the DRC Ministry of Mines, and assay results from an accredited laboratory. The fourth section allows you to attach images of the product (photos of cathode plates, concentrate bags, or ore samples) and link the listing to a Xeltis Intelligence Analysis for the source location, which will display the Mining Engine's confidence scores and the Environmental Engine's compliance rating directly on the listing page.
-
-Once submitted, the listing undergoes a compliance review (typically 2-4 hours during business hours) before being published on the Marketplace. Listings that fail the compliance check are returned with specific feedback on what documentation is missing or non-conforming.`
-      },
-      {
-        title: 'Order Tracking',
-        duration: '3 min',
-        content: `The Xeltis order tracking system provides end-to-end visibility over the lifecycle of a mineral trade from initial negotiation through final delivery and settlement. The system is designed to give both buyers and sellers a shared, tamper-evident record of each transaction milestone, reducing disputes and providing an audit trail for due diligence and compliance purposes.
-
-Orders progress through a structured sequence of stages, each triggered by a specific action from either the buyer or seller. The stages are: Inquiry Submitted (buyer expresses interest and sends an initial message), Terms Negotiated (buyer and seller agree on price, quantity, and commercial terms via the in-platform messaging system), Purchase Order Issued (buyer formally submits a purchase order document via the platform), Production / Readiness Confirmed (seller confirms product is available and ready for inspection or dispatch), Quality Inspection (where applicable — for large orders, an independent assayer or inspection company is engaged to verify grade and quantity), Shipment Dispatched (seller uploads the bill of lading or transport documentation), Documents Submitted (seller submits the full set of trade documents — commercial invoice, packing list, certificate of origin, quality certificate — to the buyer via the platform), Payment Completed (buyer confirms payment has been made), and Order Closed (both parties confirm the transaction is complete).
-
-The platform maintains a timestamped, immutable log of all stage transitions, document uploads, and communications. This log is exportable as a PDF due diligence record. For buyers conducting supply chain due diligence under the EU Conflict Minerals Regulation or Dodd-Frank, the Xeltis order record — combined with the provenance documentation attached to the listing — constitutes a structured compliance record that satisfies the OECD Due Diligence Guidance's chain-of-custody documentation requirements.
-
-Dispute resolution is facilitated through an escrow mechanism available for orders above USD 10,000. When escrow is selected, the buyer's payment is held by the platform's payment partner until both parties confirm the transaction milestones have been completed satisfactorily, at which point funds are released to the seller.`
-      },
-      {
-        title: 'Seller Verification & Trust',
-        duration: '3 min',
-        content: `Seller verification is the cornerstone of the Xeltis Marketplace's trust architecture. In the mineral trading industry — particularly for DRC-origin minerals — the risk of purchasing conflict minerals, fraudulently represented products, or minerals from unlicensed operations is a significant legal and reputational exposure for buyers. The Xeltis verification system is designed to substantially mitigate this risk through a structured identity and compliance review process.
-
-The verification process has three tiers. Tier 1 (Basic Verification) requires submission of a government-issued photo ID and a valid mining or trading license. This tier takes 24-48 hours to complete and unlocks the ability to create listings for quantities up to 10 metric tonnes. Tier 2 (Operational Verification) adds a site visit or video call confirmation of the physical operation, submission of the most recent tax clearance certificate, and a reference check with two existing trade counterparties. This tier takes 3-5 business days and removes the quantity cap on listings. Tier 3 (Premium Verified) is the highest trust tier, requiring an audit of the operation's environmental and social management system (ESMS) against IFC Performance Standards. Tier 3 sellers are displayed with a gold "Premium Verified" badge and receive preferential ranking in marketplace search results.
-
-The seller rating system complements formal verification with peer-based trust signals. After each completed transaction, the buyer can rate the seller on four dimensions: product quality (did the assay match the listing?), documentation completeness (were all trade documents provided accurately and on time?), communication (was the seller responsive and professional?), and delivery timeliness (was the product available when promised?). Ratings are aggregated into a 5-star overall score displayed on the seller's profile. Sellers with ratings below 3.5 stars receive a performance warning, and sellers with sustained poor ratings may have their selling privileges suspended pending a compliance review.
-
-For buyers, the practical guidance is straightforward: always prefer Tier 2 or Tier 3 verified sellers for significant purchases, verify that the mining license number on the listing matches the license database maintained by the DRC's CAMI agency (accessible via the Resources section of the platform), and for purchases above USD 50,000, request independent quality inspection before releasing payment.`
-      },
-    ]
-  },
-  {
-    id: 5,
-    title: 'Community & Networking',
-    icon: '💬',
-    color: '#8B5CF6',
-    lessons: [
-      {
-        title: 'The Mining Intelligence Network',
-        duration: '3 min',
-        content: `The Xeltis Community is a professional knowledge-sharing network embedded directly within the platform, designed to facilitate peer learning and professional connection among the global community of mining engineers, exploration geologists, environmental scientists, commodity traders, investors, and government officials who use Nova7. Unlike general-purpose social media platforms, the Xeltis Community is purpose-built for the extractive industries sector and is moderated to maintain professional standards and technical accuracy.
-
-The Community is organized around a discussion feed that shows posts from professionals you follow and from the categories you subscribe to. Posts can include text, images, file attachments (for example, a shared drill section or a geological cross-section), and embedded Xeltis Intelligence analysis cards — live links to specific analysis results within the platform, allowing community members to share and discuss real geological data with their network. This integration between discussion and data is a distinctive feature of the Xeltis Community that is not available on LinkedIn or other general professional networks.
-
-The Community feed supports several types of content: technical questions (for example, "Has anyone worked with the SX-EW circuit at the Kinsevere plant? Looking for advice on raffinate recycle ratios"), market intelligence posts (for example, "Cobalt hydroxide spot prices in Durban this week — seeing a premium of USD 0.50/lb above LME"), job postings, project partnership opportunities, regulatory updates, and event announcements. The feed's ranking algorithm prioritizes posts from verified professionals in your field and from the geographic regions most relevant to your stated work location.
-
-To maintain signal-to-noise quality, all posts are subject to community moderation. Members can flag posts that contain misinformation, promotional spam, or content that violates professional standards. Repeat violators of community standards receive posting restrictions. The moderation team includes Xeltis staff and elected community moderators — senior verified professionals who volunteer their time to maintain the quality of discourse.`
-      },
-      {
-        title: 'Creating Posts & Categories',
-        duration: '2 min',
-        content: `Creating posts in the Xeltis Community is straightforward, but doing it effectively requires understanding how the platform's categorization and tagging system works. Well-categorized posts reach the right audience, generate more meaningful engagement, and contribute more effectively to the collective knowledge base.
-
-When creating a post, the first step is to select the primary category from the available options: Technical Discussion (for engineering and geological questions), Market Intelligence (for commodity price and trade information), Project Opportunities (for joint venture proposals, partnership requests, and service provider searches), Regulatory & Policy (for updates on mining law, environmental regulation, and government policy), Environmental & ESG (for sustainability discussions), Research & Publications (for sharing academic papers, technical reports, and platform-generated analyses), and Community & Events (for networking events, conferences, and training). Selecting the correct primary category ensures your post is distributed to the community members who subscribe to that category.
-
-After selecting a category, you can add up to five tags from a curated taxonomy of technical terms (for example, "copper-cathode", "SX-EW", "Copperbelt", "JORC-compliant", "artisanal-mining"). Tags expand the discoverability of your post beyond your direct network. You can also attach an analysis from your Xeltis account — this embeds a live card showing the analysis location on a map and the key intelligence results, which other community members can interact with (they see the data but cannot modify your analysis). When your post includes a specific geographic reference, adding a location pin helps community members who are filtering content by geographic region find your contribution.
-
-Posts support rich text formatting including bold, italic, bullet lists, and numbered lists. For technical posts involving equations or chemical formulas, the platform supports LaTeX notation. Keep in mind that the most engaged posts in the Xeltis Community are those that pose a specific question with sufficient technical context, or that share a concrete finding (for example, a surprising geology result from an analysis) that peers can comment on with their own experience.`
-      },
-      {
-        title: 'Professional Networking',
-        duration: '3 min',
-        content: `The professional networking features of the Xeltis Community are designed to help mining and minerals industry professionals build a relevant, high-quality professional network — not a large general network, but a focused one of peers whose expertise is directly relevant to their work. The platform's network discovery algorithms prioritize expertise match, geographic relevance, and mutual connections over simple follower counts.
-
-You can find professionals to connect with through several mechanisms. The People Search function allows you to search by name, company, professional role, or area of expertise (for example, "cobalt processing" or "DRC environmental law"). The Discover tab surfaces suggested profiles based on your stated professional role, the intelligence engines you use most frequently, the geographic regions you have analyzed, and the community categories you engage with. The platform also suggests connections when multiple users have analyzed the same geographic area or the same concession block — this is often a signal that they may be working on competing or complementary projects, and a professional introduction may be mutually valuable.
-
-When you send a connection request, you can include a brief personalized message. The platform supports direct messaging between connected members, which is the primary channel for initiating business conversations, arranging introductions, or discussing potential collaborations. For structured project collaboration, the platform also offers shared Project Spaces — private workspaces where a defined team of professionals can share analyses, documents, and discussions related to a specific project, with role-based access control (project owner, editor, viewer). Project Spaces are used by joint venture teams, due diligence working groups, and government technical committees.
-
-The endorsement system allows community members to endorse their connections for specific technical skills (for example, "resource estimation", "tailings management", "ESIA scoping"). Endorsements are visible on the endorsed person's profile and contribute to their expertise score, which influences how the platform recommends them to others seeking a professional with that skill set. Building a credible set of endorsements takes time but is a valuable professional asset, particularly for independent consultants who rely on the platform for client discovery.`
-      },
-    ]
-  },
-  {
-    id: 6,
-    title: 'Offline Mode & Field Use',
-    icon: '📡',
-    color: '#EC4899',
-    lessons: [
-      {
-        title: 'Offline Caching & Sync',
-        duration: '4 min',
-        content: `One of the defining design requirements of the Xeltis Nova7 platform is its ability to function reliably in low-connectivity environments. Field geologists conducting exploration surveys in the DRC's interior provinces — areas like Maniema, Tanganyika, or Bas-Uélé — routinely work in locations where cellular coverage is intermittent, bandwidth is severely constrained, and connectivity interruptions can last hours or even days. The offline mode is the platform's response to this operational reality, enabling productive field use even when completely disconnected from the internet.
-
-Offline mode is activated from Settings → Offline Mode → Enable Offline Cache. When enabled, the platform performs a pre-sync that downloads several categories of data to local device storage. The first category is the DRC Geology Database — the platform's complete offline geological reference, including 90 mineral occurrence points across eight DRC provinces, geological formation maps, known mining license boundaries, and the historical mineral production database. The second category is your personal analysis history — the last 50 analyses you have conducted, including the full intelligence report for each, are stored locally so you can reference them without connectivity. The third category is map tiles — satellite imagery tiles for the geographic regions you specify are pre-downloaded at multiple zoom levels, enabling map navigation without an internet connection.
-
-When you conduct an analysis in offline mode, the platform operates in degraded mode: instead of running live AI inference on remote servers, it applies the locally cached geological models to return an offline confidence estimate. Offline estimates are clearly labeled with a "OFFLINE ESTIMATE" watermark and are lower in precision than live online analyses, but provide sufficient guidance for field decision-making — for example, identifying which of three potential drilling locations is geologically most favorable. All offline analyses are queued locally and are automatically submitted to the live AI servers for full processing as soon as connectivity is restored, at which point the offline estimates are replaced with the full-precision results.
-
-Data sync is handled automatically whenever connectivity is detected. The sync process uses delta synchronization — only the changes made since the last sync are transmitted, minimizing data transfer. For users with very limited mobile data budgets, the platform also supports manual sync (sync only when on Wi-Fi) and a compressed mode that reduces the data footprint of sync operations by approximately 60% through data compression and selective field synchronization.`
-      },
-      {
-        title: 'DRC Geology Database',
-        duration: '4 min',
-        content: `The DRC Geology Database is the foundational geological reference layer that underlies all of the Xeltis platform's analysis capabilities for Democratic Republic of Congo locations. It represents a synthesis of decades of geological survey work, mining history, and remote sensing analysis, compiled and continuously updated by the Xeltis geological team in partnership with research institutions and government geological survey agencies.
-
-The database covers 90 mineral occurrence points across eight DRC provinces: Haut-Katanga, Lualaba (the two primary Copperbelt provinces), Maniema, Tanganyika, Sud-Kivu, Nord-Kivu, Ituri, and Haut-Lomami. For each mineral occurrence point, the database records the mineral type (with primary and secondary minerals), estimated grade range based on historical samples, deposit type classification (porphyry copper, sediment-hosted stratiform copper, gold in greenstone, alluvial diamond, pegmatite lithium, etc.), associated geological formation, geochemical anomaly data, historical production status (producing, past-producing, advanced exploration, early-stage exploration), and the names of any applicable mining licenses from the CAMI database.
-
-A particularly specialized dataset within the DRC Geology Database is the SX-EW Cathode Production Registry. This registry tracks all known current and historical operations in the DRC that produce copper cathode via the solvent extraction-electrowinning process — the hydrometallurgical route that is dominant for treating oxide copper ores in the Copperbelt. SX-EW is the process by which copper oxide ore (malachite, azurite, chrysocolla) is dissolved in dilute sulfuric acid (heap leach solution), the copper-bearing solution (PLS — pregnant leach solution) is processed through a solvent extraction circuit to concentrate and purify the copper into an electrolyte, and the copper is then plated from the electrolyte onto stainless steel blanks in an electrowinning cell to produce LME Grade A copper cathode. The registry records the name, location, operator, design capacity, and operational status of every SX-EW plant in the DRC, from large commercial operations like the SICOMINES SX-EW complex near Kolwezi, to small artisanal semi-commercial SX-EW units operating in Haut-Katanga.
-
-The database is updated on a quarterly basis with new exploration results, license transfers, production status changes, and updated geological interpretations. Users can browse the database directly from the Resources section of the platform, or access it implicitly whenever they run an analysis on a DRC location — the intelligence engines automatically query the database to contextualize their results with the known mineral endowment of the surrounding region.`
-      },
-      {
-        title: 'Field Best Practices',
-        duration: '3 min',
-        content: `Effective field use of the Xeltis Nova7 platform requires combining the platform's digital intelligence capabilities with sound geological field methods. The platform is a decision-support tool, not a replacement for field observation, sampling, and the professional judgment of an experienced geologist. This lesson covers the practical workflow for integrating Xeltis with physical field work.
-
-Before departing for a field campaign, the recommended preparation workflow is: enable offline mode and pre-download map tiles for the target region; run online analyses for all planned drill or sample locations and save the results; download the relevant sections of the DRC Geology Database for the target province; print or save PDF copies of the most critical intelligence reports; and ensure that your analysis location bookmarks are synchronized so they are accessible from the field. This preparation typically takes 15-30 minutes and ensures that you have all the intelligence context you need regardless of connectivity.
-
-In the field, use the Xeltis mobile app as a GPS-referenced field notebook. When you observe a geological outcrop, you can tap your current GPS location on the map to create a field observation point, attach photos of the outcrop, record your observations in the notes field (rock type, mineralogy, structure, alteration), and link the observation to the nearest pre-run Xeltis analysis point. These field observations are synchronized to your project's cloud workspace and become part of the permanent geological record for the site. The RockScanner engine can be invoked directly from the field observation screen by tapping "Analyze Rock" and pointing your phone camera at the outcrop — the phone's camera image is processed by the AI to provide a preliminary rock type and mineralogy assessment.
-
-Sample management is supported through QR code-based sample labeling. From the field observation screen, you can generate a unique QR code for each sample collected, which is printed on a waterproof sample label using a paired Bluetooth printer. The QR code links the physical sample to the digital field record, ensuring that when assay results come back from the laboratory weeks later, they are automatically associated with the correct location, outcrop description, and intelligence analysis context.`
-      },
-    ]
-  },
-];
-
-/* Total lesson count */
-const TOTAL_LESSONS = MODULES.reduce((acc, m) => acc + m.lessons.length, 0);
-
-/* ─────────────────────────────────────────────
-   QUIZ DATA
-───────────────────────────────────────────── */
-const QUIZ = [
-  {
-    q: 'What does SX-EW stand for in copper cathode production?',
-    options: [
-      'Solvent Extraction – Electrowinning',
-      'Surface Extraction – Electrowashing',
-      'Spectral Exchange – Energy Weighting',
-      'Selective Extraction – Electroplating'
-    ],
-    answer: 0
-  },
-  {
-    q: 'Which satellite provides the primary imagery for the Xeltis platform with a 5-day revisit cycle?',
-    options: ['Landsat-8', 'WorldView-3', 'Sentinel-2', 'MODIS Terra'],
-    answer: 2
-  },
-  {
-    q: 'The JORC Code classifies mineral resources into three categories. Which of the following is NOT one of them?',
-    options: ['Inferred', 'Indicated', 'Measured', 'Certified'],
-    answer: 3
-  },
-  {
-    q: 'What does NDVI measure in the Environmental Intelligence Engine?',
-    options: [
-      'Normalized Drilling Value Index — the efficiency of drill programs',
-      'Normalized Difference Vegetation Index — a measure of plant health',
-      'Net Direct Value Impact — economic impact on communities',
-      'Normalized Data Validity Index — AI confidence calibration'
-    ],
-    answer: 1
-  },
-  {
-    q: 'In the DRC Geology Database, how many mineral occurrence points are tracked across eight provinces?',
-    options: ['45', '72', '90', '120'],
-    answer: 2
-  },
-  {
-    q: 'Which processing route is used for oxide copper ores in the DRC Copperbelt to produce LME Grade A copper cathode?',
-    options: [
-      'Flotation concentration followed by smelting',
-      'Cyanide leach circuit followed by carbon-in-pulp',
-      'Heap leach with SX-EW (solvent extraction–electrowinning)',
-      'Gravity separation followed by electrorefining'
-    ],
-    answer: 2
-  },
-  {
-    q: 'What is the minimum passing score (correct answers out of 10) for the Xeltis Nova7 certification assessment?',
-    options: ['5', '6', '7', '9'],
-    answer: 2
-  },
-  {
-    q: 'In the JORC classification system, which resource category requires the highest level of geological confidence?',
-    options: ['Inferred Resource', 'Indicated Resource', 'Measured Resource', 'Probable Reserve'],
-    answer: 2
-  },
-  {
-    q: 'What return period peak ground acceleration (PGA) value is the standard design earthquake for most mining infrastructure?',
-    options: ['50-year return period', '100-year return period', '475-year return period', '1000-year return period'],
-    answer: 2
-  },
-  {
-    q: 'Which of the following best describes what the Xeltis Strategic Investment Engine\'s ESG Score measures?',
-    options: [
-      'Equipment Safety Grading — rating drill rig safety records',
-      'A composite rating of Environmental, Social, Governance, and Economic development factors',
-      'Estimated Stockpile Grade — the purity of mineral products',
-      'Extraction Speed and Grade — the efficiency of the mining operation'
-    ],
-    answer: 1
-  },
-];
-
-/* ─────────────────────────────────────────────
-   STORAGE HELPERS
-───────────────────────────────────────────── */
-const STORAGE_KEY = 'xeltis_training_progress';
-
-function loadProgress() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+  return (
+    <div className={`${h} w-full flex items-center justify-center`} style={{ background: `${color || '#6366F1'}18` }}>
+      <Icon className="w-7 h-7" style={{ color: color || '#6366F1' }} />
+    </div>
+  );
 }
 
-function saveProgress(prog) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
-  } catch {}
+function ProgBar({ pct, color, h = 'h-1.5' }) {
+  return (
+    <div className={`w-full ${h} bg-white/10 rounded-full overflow-hidden`}>
+      <div
+        className="h-full rounded-full transition-all duration-500"
+        style={{ width: `${pct}%`, background: color || '#F59E0B' }}
+      />
+    </div>
+  );
 }
 
-/* ─────────────────────────────────────────────
-   CERTIFICATE COMPONENT
-───────────────────────────────────────────── */
-function Certificate({ score, onClose }) {
-  const [recipientName, setRecipientName] = useState('');
+function StarRow({ stars, size = 14 }) {
+  return (
+    <span className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map(i => (
+        <svg key={i} width={size} height={size} viewBox="0 0 20 20" fill={i <= stars ? '#FBBF24' : 'none'} stroke={i <= stars ? '#FBBF24' : '#4B5563'} strokeWidth={1.5}>
+          <polygon points="10,2 12.4,7.3 18.1,7.6 13.8,11.3 15.3,17 10,13.8 4.7,17 6.2,11.3 1.9,7.6 7.6,7.3" />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+/* ── CERTIFICATE ──────────────────────────────────── */
+function Certificate({ score, total, displayName, onClose }) {
   const certNo = `XELTIS-${Date.now()}`;
   const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4 overflow-y-auto print:bg-black">
-      <div id="xeltis-certificate" className="w-full max-w-3xl">
-        {/* Ornate certificate */}
-        <div
-          className="relative bg-black text-white p-2 print:p-0"
-          style={{ border: '3px solid #F59E0B' }}
-        >
-          {/* Inner border */}
-          <div className="relative p-8" style={{ border: '1px solid rgba(245,158,11,0.4)', margin: '6px' }}>
-            {/* Corner decorations */}
-            {['top-0 left-0', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 right-0'].map((pos, i) => (
-              <div key={i} className={`absolute ${pos} w-8 h-8 flex items-center justify-center`}>
-                <div style={{ width: 24, height: 24, border: '2px solid #F59E0B', transform: 'rotate(45deg)' }} />
+    <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.97)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, overflowY: 'auto' }}>
+      <div id="xlt-cert" style={{ width: '100%', maxWidth: 720 }}>
+        <div style={{ position: 'relative', background: '#000', color: '#fff', padding: 4, border: '3px solid #FFD700', borderRadius: 4 }}>
+          <div style={{ position: 'relative', padding: 40, border: '1px solid rgba(255,215,0,0.3)', margin: 6 }}>
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} style={{ position: 'absolute', top: i < 2 ? 0 : 'auto', bottom: i >= 2 ? 0 : 'auto', left: i % 2 === 0 ? 0 : 'auto', right: i % 2 === 1 ? 0 : 'auto', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ width: 20, height: 20, border: '2px solid #FFD700', transform: 'rotate(45deg)' }} />
               </div>
             ))}
-
-            {/* Header line */}
-            <div className="flex items-center justify-center gap-4 mb-6">
-              <div style={{ flex: 1, height: 1, background: 'linear-gradient(to right, transparent, #F59E0B)' }} />
-              {/* Xeltis Seal */}
-              <div
-                className="flex flex-col items-center justify-center flex-shrink-0"
-                style={{
-                  width: 72, height: 72, borderRadius: '50%',
-                  border: '3px solid #F59E0B',
-                  background: 'radial-gradient(circle, #1a1200, #000)',
-                  boxShadow: '0 0 20px rgba(245,158,11,0.4)'
-                }}
-              >
-                <span style={{ fontSize: 22, fontWeight: 900, color: '#F59E0B', lineHeight: 1 }}>X</span>
-                <span style={{ fontSize: 7, color: '#F59E0B', letterSpacing: 2, fontWeight: 700 }}>XELTIS</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 24 }}>
+              <div style={{ flex: 1, height: 1, background: 'linear-gradient(to right, transparent, #FFD700)' }} />
+              <div style={{ width: 68, height: 68, borderRadius: '50%', border: '3px solid #FFD700', background: 'radial-gradient(circle, #1a1200, #000)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 24px rgba(255,215,0,0.25)' }}>
+                <img src="/xeltis-logo.png" alt="Xeltis" style={{ height: 30, filter: 'brightness(0) invert(1)' }} />
               </div>
-              <div style={{ flex: 1, height: 1, background: 'linear-gradient(to left, transparent, #F59E0B)' }} />
+              <div style={{ flex: 1, height: 1, background: 'linear-gradient(to left, transparent, #FFD700)' }} />
             </div>
-
-            {/* Title */}
-            <div className="text-center mb-6">
-              <p className="text-xs tracking-[0.3em] text-yellow-400/70 uppercase mb-2">Xeltis Intelligence Platform</p>
-              <h1
-                className="text-3xl font-bold tracking-widest uppercase mb-1"
-                style={{ color: '#F59E0B', textShadow: '0 0 30px rgba(245,158,11,0.3)' }}
-              >
-                Certificate of Completion
-              </h1>
-              <div style={{ height: 2, background: 'linear-gradient(to right, transparent, #F59E0B, transparent)', margin: '12px auto', width: '60%' }} />
+            <div style={{ textAlign: 'center', marginBottom: 24 }}>
+              <p style={{ fontSize: 11, letterSpacing: '0.3em', color: 'rgba(255,215,0,0.6)', textTransform: 'uppercase', marginBottom: 8 }}>Xeltis Intelligence Platform</p>
+              <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#FFD700', marginBottom: 12 }}>Certificate of Completion</h1>
+              <div style={{ height: 2, background: 'linear-gradient(to right, transparent, #FFD700, transparent)', margin: '0 auto', width: '60%' }} />
             </div>
-
-            {/* Body */}
-            <div className="text-center mb-6 space-y-3">
-              <p className="text-gray-300 text-sm">This certifies that</p>
-
-              {/* Recipient name input or display */}
-              {recipientName ? (
-                <p className="text-2xl font-serif italic text-white" style={{ color: '#FCD34D' }}>
-                  {recipientName}
-                </p>
-              ) : (
-                <input
-                  type="text"
-                  placeholder="Enter your full name"
-                  className="bg-transparent border-b-2 text-center text-xl text-yellow-300 placeholder-yellow-800 outline-none w-72 pb-1"
-                  style={{ borderColor: '#F59E0B' }}
-                  onChange={(e) => setRecipientName(e.target.value)}
-                />
-              )}
-
-              <p className="text-gray-300 text-sm">has successfully completed the</p>
-              <p className="text-lg font-bold text-white">
-                Xeltis Nova7 Mining Intelligence Platform Certification
-              </p>
-              <p className="text-gray-400 text-xs max-w-md mx-auto">
-                A comprehensive training program covering satellite intelligence, the 12 AI engines, JORC compliance, marketplace operations, environmental assessment, and field methodology.
-              </p>
+            <div style={{ textAlign: 'center', marginBottom: 24 }}>
+              <p style={{ color: '#aaa', fontSize: 13, marginBottom: 12 }}>This certifies that</p>
+              <p style={{ fontSize: 24, fontStyle: 'italic', color: '#FFD700', marginBottom: 12 }}>{displayName}</p>
+              <p style={{ color: '#aaa', fontSize: 13, marginBottom: 8 }}>has successfully completed the</p>
+              <p style={{ fontSize: 17, fontWeight: 700, color: '#fff', marginBottom: 8 }}>Xeltis Nova7 Mining Intelligence Platform Certification</p>
             </div>
-
-            {/* Score / Date / Cert No */}
-            <div className="flex justify-center gap-8 mb-8 flex-wrap">
-              {[
-                { label: 'Assessment Score', value: `${score}/10` },
-                { label: 'Date Issued', value: dateStr },
-                { label: 'Certificate No', value: certNo },
-              ].map(({ label, value }) => (
-                <div key={label} className="text-center">
-                  <p className="text-[10px] text-yellow-400/60 uppercase tracking-widest">{label}</p>
-                  <p className="text-sm font-bold text-yellow-300">{value}</p>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 32, marginBottom: 28, flexWrap: 'wrap' }}>
+              {[{ label: 'Score', value: `${score}/${total}` }, { label: 'Date', value: dateStr }, { label: 'Certificate No', value: certNo }].map(({ label, value }) => (
+                <div key={label} style={{ textAlign: 'center' }}>
+                  <p style={{ fontSize: 10, color: 'rgba(255,215,0,0.5)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: 2 }}>{label}</p>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: '#FFD700' }}>{value}</p>
                 </div>
               ))}
             </div>
-
-            {/* Divider */}
-            <div style={{ height: 1, background: 'rgba(245,158,11,0.25)', marginBottom: 24 }} />
-
-            {/* Signature block */}
-            <div className="flex justify-center">
-              <div className="text-center">
-                <div style={{ width: 180, height: 1, background: '#F59E0B', margin: '0 auto 8px' }} />
-                <p className="font-serif italic text-lg text-yellow-200">Sapiens Ndatabaye</p>
-                <p className="text-xs text-gray-400">Chief Engineering Officer</p>
-                <p className="text-xs text-gray-500">Xeltis Intelligence</p>
-              </div>
+            <div style={{ height: 1, background: 'rgba(255,215,0,0.15)', marginBottom: 20 }} />
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ width: 160, height: 1, background: '#FFD700', margin: '0 auto 8px' }} />
+              <p style={{ fontStyle: 'italic', fontSize: 17, color: '#FFD700' }}>{displayName}</p>
+              <p style={{ fontSize: 11, color: '#555' }}>Xeltis Intelligence Platform</p>
             </div>
-
-            {/* Footer */}
-            <p className="text-center text-[9px] text-gray-600 mt-6 tracking-widest uppercase">
-              Xeltis Intelligence · Nova7 Mining Platform · xeltis.io
-            </p>
           </div>
         </div>
-
-        {/* Action buttons — hidden on print */}
-        <div className="flex gap-3 mt-6 print:hidden flex-wrap justify-center">
-          <button
-            onClick={handlePrint}
-            className="flex-1 max-w-xs bg-yellow-400 text-black font-bold py-3 px-6 rounded-xl hover:bg-yellow-300 transition-colors text-sm"
-          >
-            Download Certificate (PDF)
-          </button>
-          <button
-            onClick={onClose}
-            className="flex-1 max-w-xs border border-yellow-400/50 text-yellow-400 font-bold py-3 px-6 rounded-xl hover:bg-yellow-400/10 transition-colors text-sm"
-          >
-            Return to App
-          </button>
+        <div className="flex gap-3 mt-5 flex-wrap justify-center print:hidden">
+          <button onClick={() => window.print()} className="bg-yellow-400 text-black font-bold px-6 py-2.5 rounded-xl hover:bg-yellow-300 transition text-sm">Download PDF</button>
+          <button onClick={onClose} className="border border-white/20 text-gray-300 font-semibold px-5 py-2.5 rounded-xl hover:border-yellow-400 hover:text-yellow-400 transition text-sm">Return to App</button>
         </div>
-        <p className="text-center text-xs text-gray-600 mt-2 print:hidden">
-          Use your browser's Print dialog (Ctrl+P / Cmd+P) → Save as PDF
-        </p>
       </div>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   MAIN TRAINING COMPONENT
-───────────────────────────────────────────── */
+/* ═══════════════════════════════════════════════════
+   MAIN COMPONENT
+════════════════════════════════════════════════════ */
 export default function Training() {
-  const [progress, setProgress] = useState(loadProgress);
-  const [activeModule, setActiveModule] = useState(0);
-  const [activeLesson, setActiveLesson] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [quizMode, setQuizMode] = useState(false);
-  const [quizQuestion, setQuizQuestion] = useState(0);
-  const [quizAnswers, setQuizAnswers] = useState({});
-  const [quizDone, setQuizDone] = useState(false);
-  const [showCert, setShowCert] = useState(false);
+  const { t, i18n } = useTranslation();
 
-  /* Inject print styles once */
+  /* ── DB data ── */
+  const [paths,         setPaths]         = useState([]);
+  const [courses,       setCourses]       = useState([]);
+  const [lessons,       setLessons]       = useState([]);
+  const [sessions,      setSessions]      = useState([]);
+  const [quizQuestions, setQuizQuestions] = useState([]);
+
+  /* ── user state from DB ── */
+  const [progress,     setProgress]     = useState(new Set());
+  const [notes,        setNotes]        = useState({});
+  const [reviews,      setReviews]      = useState([]);
+
+  /* ── phase-2 data ── */
+  const [instructors,  setInstructors]  = useState([]);
+  const [bookmarks,    setBookmarks]    = useState(new Set());
+  const [discussions,  setDiscussions]  = useState([]);
+  const [badges,       setBadges]       = useState([]);
+  const [userBadges,   setUserBadges]   = useState(new Set());
+  const [userSkills,   setUserSkills]   = useState([]);
+
+  /* ── navigation ── */
+  const [activeLessonId,  setActiveLessonId]  = useState(null);
+  const [selectedPathId,  setSelectedPathId]  = useState(null);
+
+  /* ── UI state ── */
+  const [view,             setView]           = useState('home');
+  const [loading,          setLoading]        = useState(true);
+  const [displayName,      setDisplayName]    = useState('');
+  const [userId,           setUserId]         = useState(null);
+  const [contentTab,       setContentTab]     = useState('overview');
+  const [transcriptSearch, setTranscriptSearch] = useState('');
+  const [embedUrl,         setEmbedUrl]       = useState('');
+  const [embedTitle,       setEmbedTitle]     = useState('');
+  const [quizIdx,          setQuizIdx]        = useState(0);
+  const [answers,          setAnswers]        = useState({});
+  const [quizDone,         setQuizDone]       = useState(false);
+  const [showCert,         setShowCert]       = useState(false);
+  const [search,           setSearch]         = useState('');
+  const [aiHints,          setAiHints]        = useState(null);
+  const [aiLoading,        setAiLoading]      = useState(false);
+  const [newBadgeAlert,    setNewBadgeAlert]  = useState(null);
+  const [showShare,        setShowShare]      = useState(false);
+  const [shareCopied,      setShareCopied]    = useState(false);
+  const [discussInput,     setDiscussInput]   = useState('');
+
+  const noteDebounceRef   = useRef(null);
+  const searchDebounceRef = useRef(null);
+
+  /* ── print style injection ── */
   useEffect(() => {
-    const styleId = 'xeltis-cert-print';
-    if (!document.getElementById(styleId)) {
-      const style = document.createElement('style');
-      style.id = styleId;
-      style.textContent = PRINT_STYLE;
-      document.head.appendChild(style);
-    }
+    const s = document.createElement('style');
+    s.textContent = PRINT_STYLE;
+    document.head.appendChild(s);
+    return () => document.head.removeChild(s);
   }, []);
 
-  /* Persist progress */
+  /* ── data loading ── */
   useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
-
-  /* Compute totals */
-  const completedCount = Object.keys(progress).length;
-  const overallPct = Math.round((completedCount / TOTAL_LESSONS) * 100);
-  const allLessonsDone = completedCount >= TOTAL_LESSONS;
-
-  /* Auto-trigger quiz when all lessons done */
-  useEffect(() => {
-    if (allLessonsDone && !quizDone) {
-      setQuizMode(true);
-    }
-  }, [allLessonsDone, quizDone]);
-
-  const lessonKey = (mIdx, lIdx) => `${mIdx}-${lIdx}`;
-  const isLessonDone = (mIdx, lIdx) => !!progress[lessonKey(mIdx, lIdx)];
-
-  const markLessonDone = (mIdx, lIdx) => {
-    const key = lessonKey(mIdx, lIdx);
-    if (!progress[key]) {
-      const next = { ...progress, [key]: true };
-      setProgress(next);
-    }
-  };
-
-  /* Module progress */
-  const moduleProgress = (mIdx) => {
-    const total = MODULES[mIdx].lessons.length;
-    const done = MODULES[mIdx].lessons.filter((_, li) => isLessonDone(mIdx, li)).length;
-    return { done, total, pct: Math.round((done / total) * 100) };
-  };
-
-  const currentModule = MODULES[activeModule];
-  const currentLesson = currentModule.lessons[activeLesson];
-
-  /* Navigate lessons */
-  const goNext = () => {
-    markLessonDone(activeModule, activeLesson);
-    if (activeLesson < currentModule.lessons.length - 1) {
-      setActiveLesson(activeLesson + 1);
-    } else if (activeModule < MODULES.length - 1) {
-      setActiveModule(activeModule + 1);
-      setActiveLesson(0);
-    } else {
-      // All done — quiz
-      setQuizMode(true);
-    }
-  };
-
-  const goPrev = () => {
-    if (activeLesson > 0) {
-      setActiveLesson(activeLesson - 1);
-    } else if (activeModule > 0) {
-      setActiveModule(activeModule - 1);
-      setActiveLesson(MODULES[activeModule - 1].lessons.length - 1);
-    }
-  };
-
-  /* Quiz logic */
-  const quizScore = QUIZ.reduce((acc, q, i) => acc + (quizAnswers[i] === q.answer ? 1 : 0), 0);
-  const passed = quizScore >= 7;
-
-  const handleQuizAnswer = (optIdx) => {
-    if (quizAnswers[quizQuestion] !== undefined) return; // already answered
-    const updated = { ...quizAnswers, [quizQuestion]: optIdx };
-    setQuizAnswers(updated);
-    setTimeout(() => {
-      if (quizQuestion < QUIZ.length - 1) {
-        setQuizQuestion(quizQuestion + 1);
-      } else {
-        setQuizDone(true);
+    async function load() {
+      /* 1. Auth */
+      const { data: { session } } = await supabase.auth.getSession();
+      const u = session?.user;
+      if (u) {
+        setUserId(u.id);
+        const name = u.user_metadata?.display_name || u.email?.split('@')[0] || 'there';
+        setDisplayName(name.charAt(0).toUpperCase() + name.slice(1));
+        supabase.from('user_profiles_extended').select('display_name').eq('id', u.id).maybeSingle()
+          .then(({ data: p }) => { if (p?.display_name) setDisplayName(p.display_name); });
       }
-    }, 700);
-  };
 
-  const resetQuiz = () => {
-    setQuizAnswers({});
-    setQuizQuestion(0);
-    setQuizDone(false);
-    setQuizMode(true);
-  };
+      /* 2. Content (parallel) */
+      const [
+        { data: pathsData },
+        { data: coursesData },
+        { data: lessonsData },
+        { data: sessionsData },
+        { data: instructorsData },
+        { data: badgesData },
+      ] = await Promise.all([
+        supabase.from('learning_paths').select('*').eq('published', true).order('created_at'),
+        supabase.from('learning_courses').select('*').eq('published', true).order('sort_order'),
+        supabase.from('learning_lessons').select('*').eq('published', true).order('sort_order'),
+        supabase.from('learning_live_sessions').select('*').order('scheduled_at'),
+        supabase.from('learning_instructors').select('*').order('name'),
+        supabase.from('learning_badges').select('*'),
+      ]);
 
-  /* ── RENDER QUIZ ── */
-  if (showCert) {
-    return <Certificate score={quizScore} onClose={() => { setShowCert(false); setQuizMode(false); }} />;
-  }
+      setPaths(pathsData || []);
+      setCourses(coursesData || []);
+      setLessons(lessonsData || []);
+      setSessions(sessionsData || []);
+      setInstructors(instructorsData || []);
+      setBadges(badgesData || []);
 
-  if (quizMode) {
+      /* 3. User data */
+      if (u) {
+        const [
+          { data: progressData },
+          { data: notesData },
+          { data: quizData },
+          { data: bookmarksData },
+          { data: userBadgesData },
+          { data: skillsData },
+        ] = await Promise.all([
+          supabase.from('learning_progress').select('lesson_id').eq('user_id', u.id),
+          supabase.from('learning_notes').select('lesson_id, content').eq('user_id', u.id),
+          supabase.from('learning_quiz_questions').select('*').order('sort_order'),
+          supabase.from('learning_bookmarks').select('course_id').eq('user_id', u.id),
+          supabase.from('learning_user_badges').select('badge_id').eq('user_id', u.id),
+          supabase.from('learning_user_skills').select('*').eq('user_id', u.id).order('level', { ascending: false }),
+        ]);
+        setProgress(new Set((progressData || []).map(r => r.lesson_id)));
+        const notesMap = {};
+        (notesData || []).forEach(r => { notesMap[r.lesson_id] = r.content; });
+        setNotes(notesMap);
+        setQuizQuestions(quizData || []);
+        setBookmarks(new Set((bookmarksData || []).map(r => r.course_id)));
+        setUserBadges(new Set((userBadgesData || []).map(r => r.badge_id)));
+        setUserSkills(skillsData || []);
+      }
+
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  /* ── award badge when course hits 100% ── */
+  const checkAndAwardBadge = useCallback(async (courseId) => {
+    if (!userId) return;
+    const courseBadge = badges.find(b => b.course_id === courseId);
+    if (!courseBadge || userBadges.has(courseBadge.id)) return;
+    const { error } = await supabase.from('learning_user_badges').upsert(
+      { user_id: userId, badge_id: courseBadge.id },
+      { onConflict: 'user_id,badge_id' }
+    );
+    if (!error) {
+      setUserBadges(prev => new Set([...prev, courseBadge.id]));
+      setNewBadgeAlert(courseBadge);
+      setTimeout(() => setNewBadgeAlert(null), 5000);
+    }
+  }, [userId, badges, userBadges]);
+
+  /* ── update user skills when course completed ── */
+  const updateSkills = useCallback(async (courseId) => {
+    if (!userId) return;
+    const course = courses.find(c => c.id === courseId);
+    if (!course?.skills?.length) return;
+    for (const skill of course.skills) {
+      await supabase.from('learning_user_skills').upsert(
+        { user_id: userId, skill_name: skill, level: 100, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id,skill_name' }
+      );
+    }
+    const { data } = await supabase.from('learning_user_skills').select('*').eq('user_id', userId).order('level', { ascending: false });
+    if (data) setUserSkills(data);
+  }, [userId, courses]);
+
+  /* ── mark complete ── */
+  const markComplete = useCallback(async (lessonId) => {
+    if (!userId || progress.has(lessonId)) return;
+    const newProgress = new Set([...progress, lessonId]);
+    setProgress(newProgress);
+    await supabase.from('learning_progress').upsert(
+      { user_id: userId, lesson_id: lessonId },
+      { onConflict: 'user_id,lesson_id' }
+    );
+    const lesson = lessons.find(l => l.id === lessonId);
+    if (lesson) {
+      const cl = lessons.filter(l => l.course_id === lesson.course_id);
+      const allDone = cl.every(l => newProgress.has(l.id));
+      if (allDone) {
+        checkAndAwardBadge(lesson.course_id);
+        updateSkills(lesson.course_id);
+      }
+    }
+  }, [userId, progress, lessons, checkAndAwardBadge, updateSkills]);
+
+  /* ── save note (debounced 500ms) ── */
+  const saveNote = useCallback(async (lessonId, text) => {
+    setNotes(prev => ({ ...prev, [lessonId]: text }));
+    if (!userId) return;
+    if (noteDebounceRef.current) clearTimeout(noteDebounceRef.current);
+    noteDebounceRef.current = setTimeout(async () => {
+      await supabase.from('learning_notes').upsert(
+        { user_id: userId, lesson_id: lessonId, content: text, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id,lesson_id' }
+      );
+    }, 500);
+  }, [userId]);
+
+  /* ── load reviews for a course ── */
+  const loadReviews = useCallback(async (courseId) => {
+    const { data } = await supabase
+      .from('learning_reviews')
+      .select('*, user_profiles_extended(display_name, role)')
+      .eq('course_id', courseId)
+      .order('created_at', { ascending: false })
+      .limit(10);
+    setReviews(data || []);
+  }, []);
+
+  /* ── bookmark toggle ── */
+  const toggleBookmark = useCallback(async (courseId) => {
+    if (!userId) return;
+    if (bookmarks.has(courseId)) {
+      setBookmarks(prev => { const n = new Set(prev); n.delete(courseId); return n; });
+      await supabase.from('learning_bookmarks').delete().eq('user_id', userId).eq('course_id', courseId);
+    } else {
+      setBookmarks(prev => new Set([...prev, courseId]));
+      await supabase.from('learning_bookmarks').upsert(
+        { user_id: userId, course_id: courseId },
+        { onConflict: 'user_id,course_id' }
+      );
+    }
+  }, [userId, bookmarks]);
+
+  /* ── discussions ── */
+  const loadDiscussions = useCallback(async (lessonId) => {
+    const { data } = await supabase
+      .from('learning_discussions')
+      .select('*, user_profiles_extended(display_name, role)')
+      .eq('lesson_id', lessonId)
+      .order('created_at', { ascending: true });
+    setDiscussions(data || []);
+  }, []);
+
+  const postDiscussion = useCallback(async (lessonId, content) => {
+    if (!userId || !content.trim()) return;
+    const { data } = await supabase
+      .from('learning_discussions')
+      .insert({ lesson_id: lessonId, user_id: userId, content: content.trim() })
+      .select('*, user_profiles_extended(display_name, role)')
+      .single();
+    if (data) setDiscussions(prev => [...prev, data]);
+  }, [userId]);
+
+  /* ── derived helpers ── */
+  const courseLessons = useCallback((courseId) =>
+    lessons.filter(l => l.course_id === courseId).sort((a, b) => a.sort_order - b.sort_order),
+  [lessons]);
+
+  const pathCourses = useCallback((pathId) =>
+    courses.filter(c => c.path_id === pathId).sort((a, b) => a.sort_order - b.sort_order),
+  [courses]);
+
+  const activeLesson  = lessons.find(l => l.id === activeLessonId) || null;
+  const activeCourse  = activeLesson ? courses.find(c => c.id === activeLesson.course_id) : null;
+  const activePath    = activeCourse ? paths.find(p => p.id === activeCourse.path_id) : null;
+
+  const totalLessons   = lessons.length;
+  const completedCount = progress.size;
+  const overallPct     = totalLessons ? Math.round(completedCount / totalLessons * 100) : 0;
+
+  const coursePct = useCallback((courseId) => {
+    const cl = courseLessons(courseId);
+    if (!cl.length) return 0;
+    return Math.round(cl.filter(l => progress.has(l.id)).length / cl.length * 100);
+  }, [courseLessons, progress]);
+
+  const pathPct = useCallback((pathId) => {
+    const all = pathCourses(pathId).flatMap(c => courseLessons(c.id));
+    if (!all.length) return 0;
+    return Math.round(all.filter(l => progress.has(l.id)).length / all.length * 100);
+  }, [pathCourses, courseLessons, progress]);
+
+  const inProgressCourses = useMemo(() =>
+    courses.filter(c => { const p = coursePct(c.id); return p > 0 && p < 100; }),
+  [courses, coursePct]);
+
+  /* ── derived skill chips ── */
+  const skillChips = useMemo(() => {
+    const raw = courses.flatMap(c => c.skills || []);
+    if (raw.length > 0) return [...new Set(raw)].slice(0, 8);
+    return [...new Set(courses.map(c => c.title))].slice(0, 8);
+  }, [courses]);
+
+  /* ── quiz score ── */
+  const quizScore = useMemo(() =>
+    quizQuestions.filter((q, i) => answers[i] === q.answer).length,
+  [quizQuestions, answers]);
+
+  /* ── open lesson ── */
+  const openLesson = useCallback((lessonId) => {
+    setActiveLessonId(lessonId);
+    setView('course');
+    setContentTab('overview');
+    setTranscriptSearch('');
+    setDiscussInput('');
+    const lesson = lessons.find(l => l.id === lessonId);
+    if (lesson) {
+      loadReviews(lesson.course_id);
+      loadDiscussions(lessonId);
+    }
+  }, [lessons, loadReviews, loadDiscussions]);
+
+  /* ── next / prev lesson ── */
+  const nextLesson = useCallback(async () => {
+    if (!activeLesson) return;
+    await markComplete(activeLesson.id);
+    const cl = courseLessons(activeLesson.course_id);
+    const idx = cl.findIndex(l => l.id === activeLesson.id);
+    if (idx < cl.length - 1) {
+      openLesson(cl[idx + 1].id);
+    } else if (activeCourse && activePath) {
+      const pc = pathCourses(activePath.id);
+      const ci = pc.findIndex(c => c.id === activeCourse.id);
+      if (ci < pc.length - 1) {
+        const nextCourse = pc[ci + 1];
+        const firstLesson = courseLessons(nextCourse.id)[0];
+        if (firstLesson) openLesson(firstLesson.id);
+      }
+    }
+  }, [activeLesson, activeCourse, activePath, markComplete, openLesson, courseLessons, pathCourses]);
+
+  const prevLesson = useCallback(() => {
+    if (!activeLesson) return;
+    const cl = courseLessons(activeLesson.course_id);
+    const idx = cl.findIndex(l => l.id === activeLesson.id);
+    if (idx > 0) openLesson(cl[idx - 1].id);
+  }, [activeLesson, openLesson, courseLessons]);
+
+  /* ── AI search: debounce 400ms then call backend ── */
+  const runAISearch = useCallback((q) => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (!q.trim()) { setAiHints(null); setAiLoading(false); return; }
+    setAiLoading(true);
+    searchDebounceRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_BASE}/api/learning/search`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q }),
+        });
+        if (res.ok) setAiHints(await res.json());
+      } catch (_) { /* backend offline — keyword search still works */ }
+      setAiLoading(false);
+    }, 400);
+  }, []);
+
+  /* ── score a course against AI-expanded keywords ── */
+  const scoreCourse = useCallback((c) => {
+    const terms = [
+      ...(aiHints?.keywords || []),
+      ...(aiHints?.skills || []),
+      ...(aiHints?.topics || []),
+      search.trim(),
+    ].map(t => t.toLowerCase()).filter(Boolean);
+    if (!terms.length) return 0;
+    let score = 0;
+    const title = c.title.toLowerCase();
+    const desc  = (c.description || '').toLowerCase();
+    const skills = (c.skills || []).map(s => s.toLowerCase());
+    terms.forEach(t => {
+      if (title.includes(t))                        score += 10;
+      if (skills.some(s => s.includes(t)))          score += 5;
+      if (desc.includes(t))                         score += 3;
+    });
+    if (aiHints?.level && c.level === aiHints.level) score += 2;
+    return score;
+  }, [aiHints, search]);
+
+  /* ── filtered + AI-scored courses ── */
+  const filteredCourses = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return courses;
+
+    const allTerms = [
+      q,
+      ...(aiHints?.keywords || []).map(k => k.toLowerCase()),
+      ...(aiHints?.skills   || []).map(s => s.toLowerCase()),
+      ...(aiHints?.topics   || []).map(t => t.toLowerCase()),
+    ];
+
+    const matched = courses.filter(c => {
+      const title  = c.title.toLowerCase();
+      const desc   = (c.description || '').toLowerCase();
+      const skills = (c.skills || []).map(s => s.toLowerCase()).join(' ');
+      return allTerms.some(t => title.includes(t) || desc.includes(t) || skills.includes(t));
+    });
+
+    return matched.sort((a, b) => scoreCourse(b) - scoreCourse(a));
+  }, [courses, search, aiHints, scoreCourse]);
+
+  /* ══════════════════════════════════════
+     LOADING STATE
+  ═══════════════════════════════════════ */
+  if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white flex flex-col">
-        <div className="bg-gray-900 border-b border-gray-800 px-6 py-4 flex items-center gap-4">
-          <Link to="/login" className="text-yellow-400 text-sm hover:underline">← Back to Login</Link>
-          <div className="flex-1" />
-          <span className="text-xs text-gray-400">Final Assessment</span>
-        </div>
-
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="w-full max-w-2xl">
-
-            {quizDone ? (
-              /* Results */
-              <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8 text-center">
-                <div className="text-6xl mb-4">{passed ? '🏆' : '📚'}</div>
-                <h2 className="text-2xl font-bold mb-2">
-                  {passed ? 'Congratulations! You Passed!' : 'Keep Learning!'}
-                </h2>
-                <p className="text-gray-400 mb-2">Your score:</p>
-                <p className={`text-5xl font-black mb-4 ${passed ? 'text-yellow-400' : 'text-red-400'}`}>
-                  {quizScore}/10
-                </p>
-                <p className="text-gray-400 text-sm mb-8">
-                  {passed
-                    ? 'You scored ' + quizScore + '/10 — minimum passing score is 7/10. Your certificate is ready!'
-                    : `You scored ${quizScore}/10. You need 7/10 to pass. Review the material and try again.`
-                  }
-                </p>
-                {passed ? (
-                  <button
-                    onClick={() => setShowCert(true)}
-                    className="w-full bg-yellow-400 text-black font-bold py-4 rounded-xl hover:bg-yellow-300 transition-colors text-lg"
-                  >
-                    View & Download Certificate →
-                  </button>
-                ) : (
-                  <div className="space-y-3">
-                    <button
-                      onClick={resetQuiz}
-                      className="w-full bg-yellow-400 text-black font-bold py-4 rounded-xl hover:bg-yellow-300 transition-colors"
-                    >
-                      Retake Assessment
-                    </button>
-                    <button
-                      onClick={() => { setQuizMode(false); setQuizDone(false); setQuizAnswers({}); setQuizQuestion(0); }}
-                      className="w-full border border-gray-600 text-gray-300 font-bold py-3 rounded-xl hover:bg-gray-800 transition-colors"
-                    >
-                      Review Course Material
-                    </button>
-                  </div>
-                )}
-
-                {/* Per-question review */}
-                <div className="mt-8 text-left space-y-3">
-                  <p className="text-sm font-bold text-gray-400 mb-3">Question Review:</p>
-                  {QUIZ.map((q, i) => {
-                    const userAns = quizAnswers[i];
-                    const correct = userAns === q.answer;
-                    return (
-                      <div key={i} className={`rounded-lg p-3 border text-sm ${correct ? 'border-green-500/30 bg-green-900/20' : 'border-red-500/30 bg-red-900/20'}`}>
-                        <p className="font-medium text-white mb-1">Q{i + 1}: {q.q}</p>
-                        <p className={`text-xs ${correct ? 'text-green-400' : 'text-red-400'}`}>
-                          {correct ? '✓ Correct' : `✗ Your answer: ${q.options[userAns]} | Correct: ${q.options[q.answer]}`}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              /* Active question */
-              <div>
-                {/* Progress bar */}
-                <div className="mb-6">
-                  <div className="flex justify-between text-xs text-gray-400 mb-2">
-                    <span>Question {quizQuestion + 1} of {QUIZ.length}</span>
-                    <span>{Math.round(((quizQuestion) / QUIZ.length) * 100)}% complete</span>
-                  </div>
-                  <div className="h-2 bg-gray-800 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-yellow-400 rounded-full transition-all duration-300"
-                      style={{ width: `${(quizQuestion / QUIZ.length) * 100}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="bg-gray-900 border border-gray-700 rounded-2xl p-8">
-                  <p className="text-xs text-yellow-400 font-bold tracking-widest uppercase mb-4">
-                    Xeltis Nova7 Certification Assessment
-                  </p>
-                  <h3 className="text-xl font-bold text-white mb-8 leading-snug">
-                    {QUIZ[quizQuestion].q}
-                  </h3>
-
-                  <div className="space-y-3">
-                    {QUIZ[quizQuestion].options.map((opt, oi) => {
-                      const answered = quizAnswers[quizQuestion] !== undefined;
-                      const isSelected = quizAnswers[quizQuestion] === oi;
-                      const isCorrect = QUIZ[quizQuestion].answer === oi;
-                      let cls = 'border-gray-700 bg-gray-800 hover:border-yellow-400 hover:bg-gray-700 cursor-pointer';
-                      if (answered) {
-                        if (isCorrect) cls = 'border-green-500 bg-green-900/30 cursor-default';
-                        else if (isSelected) cls = 'border-red-500 bg-red-900/30 cursor-default';
-                        else cls = 'border-gray-700 bg-gray-800 opacity-50 cursor-default';
-                      }
-                      return (
-                        <button
-                          key={oi}
-                          onClick={() => handleQuizAnswer(oi)}
-                          disabled={answered}
-                          className={`w-full text-left border rounded-xl px-5 py-4 transition-all duration-200 ${cls}`}
-                        >
-                          <span className="text-yellow-400 font-bold mr-3">{String.fromCharCode(65 + oi)}.</span>
-                          <span className="text-white text-sm">{opt}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
+      <div className="flex min-h-screen bg-black" style={{ fontFamily: 'Inter, sans-serif' }}>
+        <AppSidebar active="training" />
+        <div className="lg:pl-64 flex-1">
+          <div className="pt-14 lg:pt-0 min-h-screen bg-black flex items-center justify-center">
+            <div className="flex flex-col items-center gap-4 text-yellow-400">
+              <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-yellow-400" />
+              <p className="text-sm font-semibold">{t('training.loading')}</p>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  /* ── RENDER MAIN TRAINING ── */
-  return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
+  /* ══════════════════════════════════════
+     TAB BAR
+  ═══════════════════════════════════════ */
+  const tabs = [
+    { id: 'home',       label: t('training.tabs.home') },
+    { id: 'mylearning', label: t('training.tabs.myLearning') },
+    { id: 'live',       label: t('training.tabs.liveSessions') },
+    ...(quizQuestions.length > 0 ? [{ id: 'quiz', label: t('training.tabs.assessment') }] : []),
+  ];
 
-      {/* Top bar */}
-      <header className="bg-gray-900 border-b border-gray-800 px-4 py-3 flex items-center gap-3 sticky top-0 z-30">
-        {/* Hamburger (mobile) */}
-        <button
-          className="md:hidden text-gray-400 hover:text-white"
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+  const tabActive = (tabId) =>
+    view === tabId ||
+    (view === 'path'   && tabId === 'home') ||
+    (view === 'course' && tabId === 'mylearning');
 
-        {/* Logo / title */}
-        <div className="flex items-center gap-2 flex-1">
-          <div
-            className="w-8 h-8 rounded-full flex items-center justify-center font-black text-black text-sm"
-            style={{ background: '#F59E0B' }}
-          >
-            X
-          </div>
-          <div>
-            <span className="text-sm font-bold text-white hidden sm:inline">Xeltis Nova7 </span>
-            <span className="text-sm text-yellow-400 font-bold">Training</span>
-          </div>
+  const TabBar = () => (
+    <div className="sticky top-0 z-20 bg-black/95 backdrop-blur border-b border-white/10">
+      <div className="flex items-center px-4 md:px-6 overflow-x-auto">
+        {tabs.map(tab => (
+          <button key={tab.id} onClick={() => setView(tab.id)}
+            className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-all -mb-px ${
+              tabActive(tab.id)
+                ? 'border-yellow-400 text-yellow-400'
+                : 'border-transparent text-gray-400 hover:text-white'
+            }`}>
+            {tab.label}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-3 pl-4 flex-shrink-0">
+          <input
+            className="hidden lg:block bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-yellow-400/40 w-44"
+            placeholder={t('training.search.placeholder')}
+            value={search}
+            onChange={e => { const v = e.target.value; setSearch(v); setView('home'); if (!v) setAiHints(null); else runAISearch(v); }}
+          />
+          <span className="text-xs text-gray-500 whitespace-nowrap">
+            <span className="text-yellow-400 font-bold">{overallPct}%</span> {t('training.course.completed')}
+          </span>
         </div>
+      </div>
+    </div>
+  );
 
-        {/* Overall progress */}
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:block text-right">
-            <p className="text-[10px] text-gray-400">Overall Progress</p>
-            <p className="text-xs font-bold text-yellow-400">{completedCount}/{TOTAL_LESSONS} lessons</p>
+  /* ══════════════════════════════════════
+     MY LEARNING VIEW
+  ═══════════════════════════════════════ */
+  const MyLearningView = () => {
+    const bookmarkedCourses  = courses.filter(c => bookmarks.has(c.id));
+    const inProgressC        = courses.filter(c => { const p = coursePct(c.id); return p > 0 && p < 100; });
+    const completedCourses   = courses.filter(c => coursePct(c.id) === 100);
+    const earnedBadges       = badges.filter(b => userBadges.has(b.id));
+
+    const Section = ({ title, children, empty }) => (
+      <div className="mb-10">
+        <h2 className="text-base font-bold text-white mb-4">{title}</h2>
+        {children || <p className="text-sm text-gray-500">{empty}</p>}
+      </div>
+    );
+
+    return (
+      <div className="p-4 md:p-6 max-w-5xl">
+        <h1 className="text-2xl font-black text-white mb-1">{t('training.myLearning.title')}</h1>
+        <p className="text-gray-400 text-sm mb-8">{t('training.myLearning.subtitle')}</p>
+
+        {/* Skill level */}
+        {userSkills.length > 0 && (
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 mb-8">
+            <div className="flex items-center gap-2 mb-4">
+              <Shield className="w-4 h-4 text-yellow-400" />
+              <h2 className="text-sm font-bold text-white">{t('training.myLearning.skillProfile')}</h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {userSkills.slice(0, 8).map(s => (
+                <div key={s.id}>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs text-gray-300">{s.skill_name}</span>
+                    <span className="text-[10px] text-yellow-400 font-semibold">{s.level}%</span>
+                  </div>
+                  <ProgBar pct={s.level} color="#F59E0B" />
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="w-24 h-2 bg-gray-700 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-yellow-400 rounded-full transition-all duration-500"
-              style={{ width: `${overallPct}%` }}
+        )}
+
+        {/* Earned badges */}
+        {earnedBadges.length > 0 && (
+          <Section title={t('training.myLearning.badges', { count: earnedBadges.length })}>
+            <div className="flex flex-wrap gap-3">
+              {earnedBadges.map(b => (
+                <div key={b.id} className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-4 py-3 hover:border-yellow-400/30 transition-all">
+                  <Award className="w-5 h-5 flex-shrink-0" style={{ color: b.color || '#F59E0B' }} />
+                  <div>
+                    <p className="text-xs font-bold text-white">{b.title}</p>
+                    {b.description && <p className="text-[10px] text-gray-500">{b.description}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Section>
+        )}
+
+        {/* In progress */}
+        <Section title={t('training.myLearning.inProgress', { count: inProgressC.length })} empty={t('training.myLearning.noInProgress')}>
+          {inProgressC.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {inProgressC.map(c => {
+                const cl = courseLessons(c.id);
+                const pct = coursePct(c.id);
+                const next = cl.find(l => !progress.has(l.id));
+                return (
+                  <div key={c.id} onClick={() => next && openLesson(next.id)}
+                    className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-yellow-400/40 transition-all group">
+                    <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-14" imgClass="brightness-90" />
+                    <div className="p-4">
+                      <p className="font-bold text-white text-sm mb-1 group-hover:text-yellow-400 transition-colors">{c.title}</p>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] text-gray-500">{cl.filter(l => progress.has(l.id)).length}/{cl.length} {t('training.course.lessonLabel', { count: cl.length })}</span>
+                        <span className="text-[10px] text-yellow-400 font-semibold">{pct}%</span>
+                      </div>
+                      <ProgBar pct={pct} color={c.color} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Section>
+
+        {/* Saved / bookmarked */}
+        <Section title={t('training.myLearning.saved', { count: bookmarkedCourses.length })} empty={t('training.myLearning.noSaved')}>
+          {bookmarkedCourses.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {bookmarkedCourses.map(c => {
+                const cl = courseLessons(c.id);
+                const pct = coursePct(c.id);
+                const firstLesson = cl[0];
+                return (
+                  <div key={c.id} onClick={() => firstLesson && openLesson(firstLesson.id)}
+                    className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-yellow-400/40 transition-all group">
+                    <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-14" imgClass="brightness-90" />
+                    <div className="p-4">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <p className="font-bold text-white text-sm group-hover:text-yellow-400 transition-colors">{c.title}</p>
+                        <button onClick={e => { e.stopPropagation(); toggleBookmark(c.id); }} className="flex-shrink-0 text-yellow-400 hover:text-gray-400 transition-colors mt-0.5">
+                          <BookmarkCheck className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <span className="text-[10px] text-gray-500">{cl.length} {t('training.course.lessonLabel', { count: cl.length })}</span>
+                      {pct > 0 && <div className="mt-2"><ProgBar pct={pct} color={c.color} /></div>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Section>
+
+        {/* Completed */}
+        {completedCourses.length > 0 && (
+          <Section title={t('training.myLearning.completed', { count: completedCourses.length })}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {completedCourses.map(c => (
+                <div key={c.id} className="bg-white/5 border border-green-500/20 rounded-2xl p-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${c.color || '#10B981'}20` }}>
+                    <BookOpen className="w-5 h-5" style={{ color: c.color || '#10B981' }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-white text-sm truncate">{c.title}</p>
+                    <p className="text-[10px] text-green-400 font-medium mt-0.5">{t('training.myLearning.completedTag')}</p>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#10B981" strokeWidth="2.5"><path d="M4 10l4 4 8-8"/></svg>
+                </div>
+              ))}
+            </div>
+          </Section>
+        )}
+      </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
+     HOME VIEW
+  ═══════════════════════════════════════ */
+  const HomeView = () => {
+    const upcomingSessions = sessions.filter(s => s.status === 'upcoming');
+    const firstIncompleteLesson = lessons.find(l => !progress.has(l.id));
+
+    if (paths.length === 0 && courses.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-4 py-32 text-gray-500">
+          <Library className="w-12 h-12 text-gray-600" />
+          <p className="font-semibold text-white">{t('training.empty.noContent')}</p>
+          <p className="text-sm">{t('training.empty.noContentSub')}</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-4 md:p-6 max-w-6xl">
+        {/* Hero search */}
+        <div className="mb-8">
+          <h1 className="text-2xl md:text-3xl font-black text-white leading-tight mb-1">
+            {t('training.home.greeting', { name: displayName })}
+          </h1>
+          <p className="text-gray-400 text-base mb-4">{t('training.home.subtitle')}</p>
+          <div className="relative max-w-xl">
+            <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l3 3"/></svg>
+            <input
+              className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-sm text-white placeholder-gray-500 outline-none focus:border-yellow-400/50 transition-colors"
+              placeholder={t('training.search.placeholder')}
+              value={search}
+              onChange={e => {
+                const v = e.target.value;
+                setSearch(v);
+                if (!v) setAiHints(null);
+                else runAISearch(v);
+              }}
             />
+            {(aiLoading && search) && (
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-yellow-400/40 border-t-yellow-400 rounded-full animate-spin" />
+            )}
+            {search && !aiLoading && (
+              <button onClick={() => { setSearch(''); setAiHints(null); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors">
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 5l10 10M15 5L5 15"/></svg>
+              </button>
+            )}
           </div>
-          <span className="text-xs text-gray-400">{overallPct}%</span>
         </div>
+          {skillChips.length > 0 && !search && (
+            <div className="flex flex-wrap gap-2">
+              {skillChips.map(chip => (
+                <button key={chip}
+                  onClick={() => { setSearch(chip); runAISearch(chip); }}
+                  className="text-xs bg-white/5 border border-white/10 text-gray-300 px-3 py-1.5 rounded-full hover:border-yellow-400/50 hover:text-yellow-400 transition-all">
+                  + {chip}
+                </button>
+              ))}
+            </div>
+          )}
 
-        <div className="flex items-center gap-2">
-          {allLessonsDone && (
+        {/* In Progress */}
+        {inProgressCourses.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-base font-bold text-white mb-3">{t('training.home.inProgress', { count: inProgressCourses.length })}</h2>
+            <div className="flex gap-4 overflow-x-auto pb-2">
+              {inProgressCourses.map(c => {
+                const pct = coursePct(c.id);
+                const cl = courseLessons(c.id);
+                const done = cl.filter(l => progress.has(l.id)).length;
+                const firstIncomplete = cl.find(l => !progress.has(l.id));
+                return (
+                  <div key={c.id}
+                    onClick={() => firstIncomplete && openLesson(firstIncomplete.id)}
+                    className="flex-shrink-0 w-56 bg-white/5 border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-yellow-400/40 transition-all group">
+                    <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-20" />
+                    <div className="p-3">
+                      <p className="font-semibold text-white text-xs leading-snug mb-1 group-hover:text-yellow-400 transition-colors">{c.title}</p>
+                      <p className="text-[10px] text-gray-500 mb-2">{done}/{cl.length} {t('training.course.lessonLabel', { count: cl.length })}</p>
+                      <ProgBar pct={pct} color={c.color} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Start Learning Banner (no in-progress) */}
+        {inProgressCourses.length === 0 && firstIncompleteLesson && (
+          <div className="mb-8 bg-gradient-to-r from-yellow-400/10 to-transparent border border-yellow-400/20 rounded-2xl p-5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs text-yellow-400 font-semibold uppercase tracking-wider mb-1">{t('training.home.startReady')}</p>
+              <p className="text-white font-bold text-base">{firstIncompleteLesson.title}</p>
+              <p className="text-gray-400 text-xs mt-1">{firstIncompleteLesson.duration || ''}</p>
+            </div>
             <button
-              onClick={() => setQuizMode(true)}
-              className="hidden sm:block bg-yellow-400 text-black text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-yellow-300 transition-colors"
-            >
-              Take Quiz →
+              onClick={() => openLesson(firstIncompleteLesson.id)}
+              className="flex-shrink-0 bg-yellow-400 text-black font-bold px-5 py-2.5 rounded-xl hover:bg-yellow-300 transition text-sm">
+              {t('training.home.startLearning')}
             </button>
-          )}
-          <Link
-            to="/login"
-            className="text-xs text-gray-400 hover:text-white transition-colors border border-gray-700 px-3 py-1.5 rounded-lg"
-          >
-            Login
-          </Link>
-        </div>
-      </header>
+          </div>
+        )}
 
-      <div className="flex flex-1 relative">
-
-        {/* ── SIDEBAR ── */}
-        <aside
-          className={`
-            fixed md:sticky top-0 md:top-[57px] left-0 h-full md:h-[calc(100vh-57px)]
-            w-72 bg-gray-900 border-r border-gray-800 overflow-y-auto z-20
-            transition-transform duration-300
-            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-          `}
-          style={{ maxHeight: 'calc(100vh - 57px)' }}
-        >
-          {/* Overlay close on mobile */}
-          {sidebarOpen && (
-            <div
-              className="fixed inset-0 bg-black/60 z-10 md:hidden"
-              onClick={() => setSidebarOpen(false)}
-            />
-          )}
-
-          <div className="relative z-20 p-4">
-            <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold mb-4">Course Modules</p>
-
-            {MODULES.map((mod, mIdx) => {
-              const mp = moduleProgress(mIdx);
-              const isActive = activeModule === mIdx;
-              return (
-                <div key={mod.id} className="mb-3">
-                  {/* Module header */}
-                  <button
-                    onClick={() => {
-                      setActiveModule(mIdx);
-                      setActiveLesson(0);
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full text-left rounded-xl px-3 py-3 transition-colors ${isActive ? 'bg-gray-800' : 'hover:bg-gray-800/60'}`}
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-lg">{mod.icon}</span>
-                      <span className="text-sm font-bold text-white flex-1 leading-tight">{mod.title}</span>
-                      <span className="text-[10px] text-gray-500">{mp.done}/{mp.total}</span>
+        {/* Learning Paths */}
+        {paths.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-base font-bold text-white mb-3">{t('training.home.learningPaths')}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4">
+              {paths.map(path => {
+                const pct = pathPct(path.id);
+                const pc = pathCourses(path.id);
+                return (
+                  <div key={path.id}
+                    onClick={() => { setSelectedPathId(path.id); setView('path'); }}
+                    className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-yellow-400/40 transition-all group">
+                    <div className="relative h-24 overflow-hidden">
+                      <CoverThumb coverUrl={path.cover_url} color={path.color} icon={Layers} h="h-24" />
+                      <span className={`absolute bottom-2 left-2 text-[10px] px-2 py-0.5 rounded-full font-medium backdrop-blur-sm ${LEVEL_CLS[path.level] || 'bg-gray-800/80 text-gray-300'}`}>{path.level || t('training.course.allLevels')}</span>
                     </div>
-                    <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${mp.pct}%`, background: mod.color }}
-                      />
+                    <div className="p-4">
+                      <p className="font-bold text-white text-sm leading-snug mb-1 group-hover:text-yellow-400 transition-colors">{path.title}</p>
+                      <p className="text-[11px] text-gray-500 mb-3 line-clamp-2">{path.description}</p>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] text-gray-500">{pc.length} {t('training.course.courseLabel', { count: pc.length })}</span>
+                        <span className="text-[10px] text-yellow-400 font-semibold">{pct}%</span>
+                      </div>
+                      <ProgBar pct={pct} color={path.color} />
                     </div>
-                  </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-                  {/* Lessons (expanded when active) */}
-                  {isActive && (
-                    <div className="ml-3 mt-1 space-y-0.5">
-                      {mod.lessons.map((les, lIdx) => {
-                        const done = isLessonDone(mIdx, lIdx);
-                        const isCurr = activeLesson === lIdx;
-                        return (
-                          <button
-                            key={lIdx}
-                            onClick={() => {
-                              setActiveLesson(lIdx);
-                              setSidebarOpen(false);
-                            }}
-                            className={`w-full text-left flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${isCurr ? 'bg-yellow-400/10 border border-yellow-400/30' : 'hover:bg-gray-800'}`}
-                          >
-                            <div
-                              className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors"
-                              style={{
-                                borderColor: done ? mod.color : '#374151',
-                                background: done ? mod.color : 'transparent'
-                              }}
-                            >
-                              {done && (
-                                <svg className="w-3 h-3 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                </svg>
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className={`text-xs leading-tight truncate ${isCurr ? 'text-yellow-400 font-bold' : 'text-gray-300'}`}>
-                                {les.title}
-                              </p>
-                              <p className="text-[10px] text-gray-600">{les.duration}</p>
-                            </div>
-                          </button>
-                        );
-                      })}
+        {/* Top Picks / All Courses */}
+        {(filteredCourses.length > 0 || (search && aiLoading)) && (
+          <div className="mb-8">
+            {/* AI intent banner */}
+            {search && (aiHints?.intent || aiLoading) && (
+              <div className="mb-4 bg-yellow-400/8 border border-yellow-400/20 rounded-xl px-4 py-3 flex items-start gap-3">
+                {aiLoading ? (
+                  <div className="w-4 h-4 border-2 border-yellow-400/40 border-t-yellow-400 rounded-full animate-spin mt-0.5 flex-shrink-0" />
+                ) : (
+                  <svg className="w-4 h-4 text-yellow-400 mt-0.5 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path d="M11.983 1.907a.75.75 0 00-1.292-.657l-8.5 9.5A.75.75 0 002.75 12h6.572l-1.305 6.093a.75.75 0 001.292.657l8.5-9.5A.75.75 0 0017.25 8h-6.572l1.305-6.093z"/></svg>
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-yellow-300 font-semibold mb-1">
+                    {aiLoading ? t('training.search.searching') : `${t('training.search.searchingFor')} ${aiHints.intent}`}
+                  </p>
+                  {!aiLoading && aiHints?.topics?.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {aiHints.topics.map(t => (
+                        <button key={t} onClick={() => { const v = t; setSearch(v); runAISearch(v); }}
+                          className="text-[10px] bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 px-2 py-0.5 rounded-full hover:bg-yellow-400/20 transition-colors">
+                          {t}
+                        </button>
+                      ))}
+                      {aiHints?.level && aiHints.level !== 'null' && (
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${LEVEL_CLS[aiHints.level] || 'bg-gray-500/20 text-gray-400'}`}>
+                          {aiHints.level}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
-              );
-            })}
+              </div>
+            )}
+            <h2 className="text-base font-bold text-white mb-3">
+              {search
+                ? t('training.search.results', { query: search, count: filteredCourses.length })
+                : t('training.search.topPicks')}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredCourses.map(c => {
+                const cl = courseLessons(c.id);
+                const pct = coursePct(c.id);
+                const firstLesson = cl[0];
+                return (
+                  <div key={c.id}
+                    onClick={() => firstLesson && openLesson(firstLesson.id)}
+                    className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-yellow-400/40 transition-all group">
+                    <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-24" />
+                    <div className="p-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${LEVEL_CLS[c.level] || 'bg-gray-500/20 text-gray-400'}`}>{c.level || t('training.course.allLevels')}</span>
+                        <button onClick={e => { e.stopPropagation(); toggleBookmark(c.id); }} className={`transition-colors ${bookmarks.has(c.id) ? 'text-yellow-400' : 'text-gray-600 hover:text-gray-400'}`}>
+                          {bookmarks.has(c.id) ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                        </button>
+                      </div>
+                      <p className="font-bold text-white text-sm leading-snug mb-1 group-hover:text-yellow-400 transition-colors">{c.title}</p>
+                      <p className="text-[11px] text-gray-500 mb-3 line-clamp-2">{c.description}</p>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] text-gray-500">{cl.length} {t('training.course.lessonLabel', { count: cl.length })}</span>
+                        {pct > 0 && <span className="text-[10px] text-yellow-400 font-semibold">{pct}%</span>}
+                      </div>
+                      {pct > 0 && <ProgBar pct={pct} color={c.color} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {filteredCourses.length === 0 && search && (
+              <p className="text-gray-500 text-sm py-8 text-center">{t('training.search.noResults', { query: search })}</p>
+            )}
+          </div>
+        )}
 
-            {/* Quiz CTA in sidebar */}
-            <div className="mt-6 pt-4 border-t border-gray-800">
-              {allLessonsDone ? (
-                <button
-                  onClick={() => { setQuizMode(true); setSidebarOpen(false); }}
-                  className="w-full bg-yellow-400 text-black font-bold py-3 rounded-xl hover:bg-yellow-300 transition-colors text-sm"
-                >
-                  🏆 Take Final Assessment
-                </button>
+        {/* Upcoming live sessions */}
+        {upcomingSessions.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-base font-bold text-white mb-3">{t('training.home.upcomingSessions')}</h2>
+            <div className="flex flex-col gap-3">
+              {upcomingSessions.slice(0, 3).map(s => (
+                <div key={s.id} className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-center gap-4 hover:border-yellow-400/40 transition-all cursor-pointer"
+                  onClick={() => setView('live')}>
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${s.color || '#6366F1'}20` }}>
+                    <Video className="w-6 h-6" style={{ color: s.color || '#6366F1' }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-white text-sm">{s.title}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {s.host && `${t('training.live.hostedBy', { host: s.host })} · `}
+                      {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                    </p>
+                  </div>
+                  <span className="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded-full whitespace-nowrap">{t('training.home.upcoming')}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
+     PATH VIEW
+  ═══════════════════════════════════════ */
+  const PathView = () => {
+    const path = paths.find(p => p.id === selectedPathId);
+    if (!path) return (
+      <div className="p-6 text-gray-500 text-sm text-center py-20">{t('training.course.pathNotFound')}</div>
+    );
+
+    const pc = pathCourses(path.id);
+    const pct = pathPct(path.id);
+    const totalL = pc.flatMap(c => courseLessons(c.id)).length;
+    const doneL  = pc.flatMap(c => courseLessons(c.id)).filter(l => progress.has(l.id)).length;
+
+    const allSkills = [...new Set(pc.flatMap(c => c.skills || []))];
+
+    // Resume: first incomplete lesson in path
+    const firstIncomplete = pc.flatMap(c => courseLessons(c.id)).find(l => !progress.has(l.id));
+
+    return (
+      <div className="p-4 md:p-6 max-w-5xl">
+        {/* Back */}
+        <button onClick={() => setView('home')} className="flex items-center gap-1 text-gray-400 hover:text-white text-xs mb-5 transition-colors">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5l-5 5 5 5"/></svg>
+          {t('training.course.backToHome')}
+        </button>
+
+        {/* Hero */}
+        <div className="rounded-2xl overflow-hidden border border-white/10 mb-6" style={{ background: `${path.color || '#F59E0B'}12` }}>
+          <div className="p-6 md:p-8">
+            <div className="flex items-start gap-5">
+              <div className="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0">
+                <CoverThumb coverUrl={path.cover_url} color={path.color} icon={Layers} h="h-16" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${LEVEL_CLS[path.level] || 'bg-gray-500/20 text-gray-400'}`}>{path.level}</span>
+                </div>
+                <h1 className="text-xl md:text-2xl font-black text-white mb-2">{path.title}</h1>
+                <p className="text-gray-400 text-sm mb-4">{path.description}</p>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400 mb-4">
+                  <span>{pc.length} {t('training.course.courseLabel', { count: pc.length })}</span>
+                  <span>{totalL} {t('training.course.lessonLabel', { count: totalL })}</span>
+                  <span>{doneL} {t('training.course.completed')}</span>
+                  {path.updated_at && <span>{t('training.course.updated')} {new Date(path.updated_at).toLocaleDateString(i18n.language === 'fr' ? 'fr-FR' : 'en-GB', { month: 'long', year: 'numeric' })}</span>}
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 max-w-xs">
+                    <ProgBar pct={pct} color={path.color} h="h-2" />
+                  </div>
+                  <span className="text-xs text-yellow-400 font-semibold">{pct}%</span>
+                </div>
+              </div>
+            </div>
+            {firstIncomplete && (
+              <button
+                onClick={() => openLesson(firstIncomplete.id)}
+                className="mt-5 bg-yellow-400 text-black font-bold px-6 py-2.5 rounded-xl hover:bg-yellow-300 transition text-sm">
+                {doneL > 0 ? t('training.course.resume') : t('training.course.start')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* What you'll learn */}
+        {allSkills.length > 0 && (
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 mb-6">
+            <h2 className="font-bold text-white text-sm mb-3">{t('training.course.whatYouLearn')}</h2>
+            <div className="flex flex-wrap gap-2">
+              {allSkills.map(skill => (
+                <span key={skill} className="text-xs bg-yellow-400/10 text-yellow-300 border border-yellow-400/20 px-3 py-1 rounded-full">{skill}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Courses */}
+        <h2 className="font-bold text-white text-sm mb-3">{t('training.course.coursesInPath')}</h2>
+        <div className="flex flex-col gap-4">
+          {pc.map((c, ci) => {
+            const cl = courseLessons(c.id);
+            const cpct = coursePct(c.id);
+            const firstLesson = cl[0];
+            return (
+              <div key={c.id} className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/30 transition-all">
+                <div className="p-4 flex items-center gap-4 cursor-pointer" onClick={() => firstLesson && openLesson(firstLesson.id)}>
+                  <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0">
+                    <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-12" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-xs text-gray-500">{ci + 1}</span>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${LEVEL_CLS[c.level] || 'bg-gray-500/20 text-gray-400'}`}>{c.level}</span>
+                    </div>
+                    <p className="font-bold text-white text-sm">{c.title}</p>
+                    <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-1">{c.description}</p>
+                    <div className="flex items-center gap-3 mt-2">
+                      <div className="flex-1 max-w-[200px]">
+                        <ProgBar pct={cpct} color={c.color} />
+                      </div>
+                      <span className="text-[10px] text-gray-500">{cl.length} {t('training.course.lessonLabel', { count: cl.length })}</span>
+                    </div>
+                  </div>
+                  {cpct === 100 && (
+                    <span className="text-green-400 text-lg flex-shrink-0">✓</span>
+                  )}
+                </div>
+                {/* Lesson list */}
+                {cl.length > 0 && (
+                  <div className="border-t border-white/5">
+                    {cl.map((l, li) => (
+                      <div key={l.id}
+                        onClick={() => openLesson(l.id)}
+                        className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-white/5 transition-colors ${activeLessonId === l.id ? 'bg-yellow-400/8' : ''}`}>
+                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 text-[10px] ${progress.has(l.id) ? 'bg-green-500 border-green-500 text-black' : 'border-white/20 text-gray-500'}`}>
+                          {progress.has(l.id) ? '✓' : li + 1}
+                        </div>
+                        <span className={`text-xs flex-1 ${activeLessonId === l.id ? 'text-yellow-400 font-semibold' : 'text-gray-300'}`}>{l.title}</span>
+                        {l.duration && <span className="text-[10px] text-gray-500 flex-shrink-0">{l.duration}</span>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
+     COURSE VIEW (3-column player)
+  ═══════════════════════════════════════ */
+  const CourseView = () => {
+    const [noteVal, setNoteVal] = useState(activeLessonId ? (notes[activeLessonId] || '') : '');
+    const [askText, setAskText] = useState('');
+
+    // keep note in sync when lesson changes
+    useEffect(() => {
+      setNoteVal(activeLessonId ? (notes[activeLessonId] || '') : '');
+    }, [activeLessonId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    if (!activeLesson) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-4 py-32 text-gray-500">
+          <GraduationCap className="w-10 h-10 text-gray-600" />
+          <p className="font-semibold text-white">{t('training.player.selectLesson')}</p>
+        </div>
+      );
+    }
+
+    const cl = courseLessons(activeLesson.course_id);
+    const curIdx = cl.findIndex(l => l.id === activeLesson.id);
+    const takeaways = extractTakeaways(activeLesson.content);
+
+    // transcript lines (split by double newline)
+    const paragraphs = (activeLesson.content || '').split('\n\n').filter(Boolean);
+    const filteredParas = transcriptSearch.trim()
+      ? paragraphs.filter(p => p.toLowerCase().includes(transcriptSearch.toLowerCase()))
+      : paragraphs;
+
+    // avg review stars
+    const avgStars = reviews.length
+      ? (reviews.reduce((a, r) => a + (r.stars || 0), 0) / reviews.length).toFixed(1)
+      : null;
+
+    return (
+      <div className="xlt-player">
+        {/* ── LEFT TOC ── */}
+        <div className="xlt-toc bg-black border-r border-white/8">
+          {courses.map(c => {
+            const cl2 = courseLessons(c.id);
+            if (!cl2.length) return null;
+            return (
+              <div key={c.id}>
+                <div className="flex items-center gap-2 border-b border-white/5">
+                  {c.cover_url
+                    ? <img src={c.cover_url} alt="" className="w-10 h-8 object-cover flex-shrink-0 opacity-80" />
+                    : <div className="w-10 h-8 flex-shrink-0 flex items-center justify-center" style={{ background: `${c.color || '#6366F1'}20` }}><BookOpen className="w-3.5 h-3.5" style={{ color: c.color || '#6366F1' }} /></div>
+                  }
+                  <span className="text-[11px] font-bold text-gray-300 leading-snug flex-1 truncate py-2.5">{c.title}</span>
+                  <span className="text-[10px] text-gray-500 flex-shrink-0 pr-2">{coursePct(c.id)}%</span>
+                </div>
+                {cl2.map((l, li) => (
+                  <div key={l.id}
+                    onClick={() => openLesson(l.id)}
+                    className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-white/5 transition-colors ${l.id === activeLessonId ? 'bg-yellow-400/10 border-l-2 border-yellow-400' : ''}`}>
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0 text-[9px] ${progress.has(l.id) ? 'bg-green-500 border-green-500 text-black' : 'border-white/20 text-gray-500'}`}>
+                      {progress.has(l.id) ? '✓' : li + 1}
+                    </div>
+                    <span className={`text-[11px] flex-1 leading-snug ${l.id === activeLessonId ? 'text-yellow-400 font-semibold' : 'text-gray-400 hover:text-white'}`}>
+                      {l.title}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ── CENTER PANE ── */}
+        <div className="xlt-lesson-pane">
+          {/* Lesson header */}
+          <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between gap-3 flex-shrink-0">
+            <div className="flex-1 min-w-0">
+              {activeCourse && (
+                <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">{activeCourse.title}</p>
+              )}
+              <h2 className="text-base font-bold text-white truncate">{activeLesson.title}</h2>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {activeLesson.duration && (
+                <span className="text-[10px] text-gray-500 bg-white/5 px-2 py-1 rounded-full">{activeLesson.duration}</span>
+              )}
+              <button onClick={() => setShowShare(true)} className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-all" title="Share">
+                <Share2 className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => toggleBookmark(activeCourse?.id)}
+                className={`p-1.5 rounded-lg transition-all ${bookmarks.has(activeCourse?.id) ? 'text-yellow-400' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
+                title={bookmarks.has(activeCourse?.id) ? 'Saved' : 'Save course'}>
+                {bookmarks.has(activeCourse?.id) ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+              </button>
+              <button
+                onClick={() => markComplete(activeLesson.id)}
+                className={`text-xs px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                  progress.has(activeLesson.id)
+                    ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                    : 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 hover:bg-yellow-400/20'
+                }`}>
+                {progress.has(activeLesson.id) ? t('training.player.done') : t('training.player.markDone')}
+              </button>
+            </div>
+          </div>
+
+          {/* Content tabs */}
+          <div className="flex border-b border-white/8 flex-shrink-0">
+            {['overview', 'notebook', 'transcript', 'discuss'].map(tab => (
+              <button key={tab} onClick={() => { setContentTab(tab); if (tab === 'discuss') loadDiscussions(activeLesson.id); }}
+                className={`px-4 py-2.5 text-xs font-medium capitalize border-b-2 -mb-px transition-all ${
+                  contentTab === tab ? 'border-yellow-400 text-yellow-400' : 'border-transparent text-gray-400 hover:text-white'
+                }`}>
+                {tab === 'discuss' ? (
+                  <span className="flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    {t('training.player.tabs.discuss')}
+                    {discussions.length > 0 && <span className="text-[9px] bg-yellow-400/20 text-yellow-400 px-1.5 rounded-full">{discussions.length}</span>}
+                  </span>
+                ) : t(`training.player.tabs.${tab}`)}
+              </button>
+            ))}
+          </div>
+
+          {/* Video player */}
+          {activeLesson.video_url && (
+            <div className="flex-shrink-0 border-b border-white/8 bg-black">
+              {isDirectVideo(activeLesson.video_url) ? (
+                <video
+                  key={activeLesson.video_url}
+                  src={activeLesson.video_url}
+                  controls
+                  className="w-full max-h-[340px] object-contain bg-black"
+                />
               ) : (
-                <div className="bg-gray-800/50 rounded-xl p-3 text-center">
-                  <p className="text-xs text-gray-500">Complete all {TOTAL_LESSONS} lessons to unlock</p>
-                  <p className="text-xs font-bold text-yellow-400/50 mt-1">the Final Assessment</p>
+                <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
+                  <iframe
+                    key={activeLesson.video_url}
+                    src={getVideoEmbed(activeLesson.video_url)}
+                    title={activeLesson.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    className="absolute inset-0 w-full h-full border-0"
+                  />
                 </div>
               )}
             </div>
-          </div>
-        </aside>
+          )}
 
-        {/* ── MAIN CONTENT ── */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-3xl mx-auto px-4 sm:px-8 py-8">
+          {/* Tab content */}
+          <div className="flex-1 p-5">
+            {contentTab === 'overview' && (
+              <div>
+                {activeCourse?.description && (
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 mb-5">
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{t('training.player.aboutCourse')}</p>
+                    <p className="text-sm text-gray-300 leading-relaxed">{activeCourse.description}</p>
+                  </div>
+                )}
+                {activeCourse?.resources?.length > 0 && (
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 mb-5">
+                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                      <FileDown className="w-3.5 h-3.5 text-yellow-400" />
+                      {t('training.player.exerciseFiles')}
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      {activeCourse.resources.map((r, i) => {
+                        const Icon = r.type === 'xlsx' ? FileSpreadsheet : r.type === 'pptx' ? Presentation : FileText;
+                        const color = r.type === 'xlsx' ? '#22c55e' : r.type === 'pptx' ? '#f97316' : '#3b82f6';
+                        return (
+                          <a key={i} href={r.url} download target="_blank" rel="noreferrer"
+                            className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/8 hover:border-yellow-400/30 transition-all group">
+                            <Icon className="w-4 h-4 flex-shrink-0" style={{ color }} />
+                            <span className="text-xs text-gray-300 group-hover:text-white flex-1 leading-snug">{r.name}</span>
+                            <FileDown className="w-3.5 h-3.5 text-gray-600 group-hover:text-yellow-400 flex-shrink-0 transition-colors" />
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div className="prose prose-invert max-w-none">
+                  {paragraphs.map((para, i) => (
+                    <p key={i} className="text-sm text-gray-300 leading-relaxed mb-4">{para}</p>
+                  ))}
+                </div>
+              </div>
+            )}
 
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs text-gray-500 mb-6">
-              <span style={{ color: currentModule.color }}>{currentModule.icon} {currentModule.title}</span>
-              <span>›</span>
-              <span className="text-gray-300">{currentLesson.title}</span>
-            </div>
+            {contentTab === 'notebook' && (
+              <div>
+                <p className="text-xs text-gray-500 mb-3">{t('training.player.notesPrivate')}</p>
+                <textarea
+                  className="w-full h-64 bg-white/5 border border-white/10 rounded-xl p-4 text-sm text-white placeholder-gray-600 outline-none focus:border-yellow-400/40 resize-none font-mono"
+                  placeholder={t('training.player.notesPlaceholder')}
+                  value={noteVal}
+                  onChange={e => {
+                    setNoteVal(e.target.value);
+                    saveNote(activeLesson.id, e.target.value);
+                  }}
+                />
+                <p className="text-[10px] text-gray-600 mt-1.5">{t('training.player.notesAutoSaved')}</p>
+              </div>
+            )}
 
-            {/* Lesson header */}
-            <div className="mb-6">
-              <div className="flex items-center gap-3 mb-2">
-                <span
-                  className="text-xs font-bold px-2 py-1 rounded-lg"
-                  style={{ background: `${currentModule.color}20`, color: currentModule.color }}
-                >
-                  {currentLesson.duration}
-                </span>
-                {isLessonDone(activeModule, activeLesson) && (
-                  <span className="text-xs font-bold text-green-400 flex items-center gap-1">
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                    </svg>
-                    Completed
-                  </span>
+            {contentTab === 'transcript' && (
+              <div>
+                <input
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-yellow-400/40 mb-4"
+                  placeholder={t('training.player.searchTranscript')}
+                  value={transcriptSearch}
+                  onChange={e => setTranscriptSearch(e.target.value)}
+                />
+                {filteredParas.length > 0 ? (
+                  <div className="flex flex-col gap-3">
+                    {filteredParas.map((para, i) => (
+                      <p key={i} className="text-sm text-gray-400 leading-relaxed border-l-2 border-white/10 pl-3 hover:border-yellow-400/50 hover:text-gray-200 transition-all">
+                        {para}
+                      </p>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-600">{t('training.player.noTranscriptResults', { query: transcriptSearch })}</p>
                 )}
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight">
-                {currentLesson.title}
-              </h1>
-            </div>
+            )}
 
-            {/* Lesson content */}
-            <div className="bg-gray-900/50 rounded-2xl border border-gray-800 p-6 sm:p-8 mb-8">
-              <div className="space-y-5">
-                {currentLesson.content.trim().split('\n\n').map((para, i) => (
-                  <p key={i} className="text-gray-300 leading-relaxed text-[15px]">
-                    {para}
-                  </p>
+            {contentTab === 'discuss' && (
+              <div>
+                <p className="text-xs text-gray-500 mb-4">{t('training.discuss.intro')}</p>
+                <div className="mb-5">
+                  <textarea
+                    className="w-full h-20 bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white placeholder-gray-600 outline-none focus:border-yellow-400/40 resize-none"
+                    placeholder={t('training.discuss.placeholder')}
+                    value={discussInput}
+                    onChange={e => setDiscussInput(e.target.value)}
+                  />
+                  <button
+                    onClick={async () => {
+                      await postDiscussion(activeLesson.id, discussInput);
+                      setDiscussInput('');
+                    }}
+                    disabled={!discussInput.trim()}
+                    className="mt-2 text-xs bg-yellow-400 text-black font-bold px-4 py-2 rounded-lg hover:bg-yellow-300 disabled:opacity-40 transition-colors">
+                    {t('training.discuss.post')}
+                  </button>
+                </div>
+                {discussions.length > 0 ? (
+                  <div className="flex flex-col gap-4">
+                    {discussions.map(d => {
+                      const dName = d.user_profiles_extended?.display_name || t('training.discuss.anonymous');
+                      const dRole = d.user_profiles_extended?.role || '';
+                      const dDate = d.created_at ? new Date(d.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+                      return (
+                        <div key={d.id} className="bg-white/5 border border-white/10 rounded-xl p-4">
+                          <div className="flex items-center gap-2 mb-2">
+                            <div className="w-7 h-7 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-400 text-xs font-bold flex-shrink-0">
+                              {dName[0]?.toUpperCase() || '?'}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span className="text-xs font-semibold text-white">{dName}</span>
+                              {dRole && <span className="text-[10px] text-gray-500 ml-2">{dRole}</span>}
+                            </div>
+                            {dDate && <span className="text-[10px] text-gray-500 flex-shrink-0">{dDate}</span>}
+                          </div>
+                          <p className="text-xs text-gray-300 leading-relaxed">{d.content}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-600 text-center py-8">{t('training.discuss.empty')}</p>
+                )}
+              </div>
+            )}
+
+            {/* Reviews section — only when reviews exist */}
+            {contentTab === 'overview' && reviews.length > 0 && (
+              <div className="mt-8 border-t border-white/8 pt-6">
+                <div className="flex items-center gap-3 mb-5">
+                  <h3 className="font-bold text-white text-sm">{t('training.player.learnerReviews')}</h3>
+                  {avgStars && (
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-yellow-400 font-bold text-sm">{avgStars}</span>
+                      <StarRow stars={Math.round(Number(avgStars))} />
+                      <span className="text-xs text-gray-500">({reviews.length})</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-4">
+                  {reviews.map(r => {
+                    const rName = r.user_profiles_extended?.display_name || t('training.discuss.anonymous');
+                    const rRole = r.user_profiles_extended?.role || '';
+                    const rDate = r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '';
+                    return (
+                      <div key={r.id} className="bg-white/5 border border-white/10 rounded-xl p-4">
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className="w-8 h-8 rounded-full bg-yellow-400/20 flex items-center justify-center text-yellow-400 text-xs font-bold flex-shrink-0">
+                            {rName[0]?.toUpperCase() || '?'}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold text-white truncate">{rName}</p>
+                            {rRole && <p className="text-[10px] text-gray-500">{rRole}</p>}
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <StarRow stars={r.stars || 0} size={12} />
+                            {rDate && <span className="text-[10px] text-gray-500">{rDate}</span>}
+                          </div>
+                        </div>
+                        {r.review_text && (
+                          <p className="text-xs text-gray-400 leading-relaxed">{r.review_text}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Nav buttons */}
+          <div className="px-5 pb-5 flex items-center justify-between gap-3 flex-shrink-0 border-t border-white/8 pt-4">
+            <button
+              onClick={prevLesson}
+              disabled={curIdx === 0 && !activeCourse}
+              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white disabled:opacity-30 transition-colors px-3 py-2 rounded-lg hover:bg-white/5">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5l-5 5 5 5"/></svg>
+              {t('training.player.previous')}
+            </button>
+            <span className="text-[10px] text-gray-600">{t('training.player.lessonOf', { current: curIdx + 1, total: cl.length })}</span>
+            <button
+              onClick={nextLesson}
+              className="flex items-center gap-1.5 text-xs bg-yellow-400 text-black font-bold px-4 py-2 rounded-lg hover:bg-yellow-300 transition-colors">
+              {curIdx < cl.length - 1 ? t('training.player.next') : t('training.player.completeAndContinue')}
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 5l5 5-5 5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        {/* ── RIGHT INFO PANEL ── */}
+        <div className="xlt-info-panel bg-black border-l border-white/8 p-4 flex flex-col gap-5">
+          {/* Key Takeaways */}
+          {takeaways.length > 0 && (
+            <div>
+              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">{t('training.player.keyTakeaways')}</p>
+              <div className="flex flex-col gap-2">
+                {takeaways.map((t, i) => (
+                  <div key={i} className="flex gap-2 items-start">
+                    <span className="mt-0.5 w-4 h-4 rounded-full bg-yellow-400/20 text-yellow-400 text-[9px] flex items-center justify-center font-bold flex-shrink-0">{i + 1}</span>
+                    <p className="text-xs text-gray-300 leading-relaxed">{t}</p>
+                  </div>
                 ))}
               </div>
             </div>
+          )}
 
-            {/* Mark complete + nav */}
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch">
-              <button
-                onClick={goPrev}
-                disabled={activeModule === 0 && activeLesson === 0}
-                className="border border-gray-700 text-gray-400 font-bold px-6 py-3 rounded-xl hover:bg-gray-800 transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-sm"
-              >
-                ← Previous
-              </button>
-
-              <button
-                onClick={goNext}
-                className="flex-1 font-bold py-3 rounded-xl transition-colors text-sm text-black hover:opacity-90"
-                style={{ background: currentModule.color }}
-              >
-                {isLessonDone(activeModule, activeLesson)
-                  ? (activeModule === MODULES.length - 1 && activeLesson === currentModule.lessons.length - 1
-                    ? 'Go to Assessment →'
-                    : 'Next Lesson →')
-                  : 'Mark Complete & Continue →'
-                }
-              </button>
-            </div>
-
-            {/* Lesson counter */}
-            <p className="text-center text-xs text-gray-600 mt-4">
-              Lesson {activeLesson + 1} of {currentModule.lessons.length} in "{currentModule.title}"
-            </p>
-
-            {/* Module overview cards (below content) */}
-            <div className="mt-12 pt-8 border-t border-gray-800">
-              <p className="text-xs text-gray-500 uppercase tracking-widest font-bold mb-4">All Modules</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {MODULES.map((mod, mIdx) => {
-                  const mp = moduleProgress(mIdx);
-                  const isAct = activeModule === mIdx;
-                  return (
-                    <button
-                      key={mod.id}
-                      onClick={() => { setActiveModule(mIdx); setActiveLesson(0); }}
-                      className={`text-left rounded-xl p-3 border transition-colors ${isAct ? 'border-yellow-400/50 bg-yellow-400/5' : 'border-gray-800 hover:border-gray-600 bg-gray-900/30'}`}
-                    >
-                      <div className="text-2xl mb-2">{mod.icon}</div>
-                      <p className="text-xs font-bold text-white leading-tight mb-2">{mod.title}</p>
-                      <div className="h-1 bg-gray-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${mp.pct}%`, background: mod.color }}
-                        />
-                      </div>
-                      <p className="text-[10px] text-gray-500 mt-1">{mp.done}/{mp.total} lessons</p>
-                    </button>
-                  );
-                })}
+          {/* Quick nav within course */}
+          {activeCourse && (
+            <div>
+              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">{t('training.player.inThisCourse')}</p>
+              <div className="flex flex-col gap-1">
+                {cl.map((l, li) => (
+                  <button key={l.id}
+                    onClick={() => openLesson(l.id)}
+                    className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors w-full ${
+                      l.id === activeLessonId ? 'bg-yellow-400/10 text-yellow-400' : 'hover:bg-white/5 text-gray-400 hover:text-white'
+                    }`}>
+                    <div className={`w-4 h-4 rounded-full border flex-shrink-0 flex items-center justify-center text-[9px] ${
+                      progress.has(l.id) ? 'bg-green-500 border-green-500 text-black' : 'border-white/20 text-gray-500'
+                    }`}>
+                      {progress.has(l.id) ? '✓' : li + 1}
+                    </div>
+                    <span className="text-[11px] leading-snug truncate flex-1">{l.title}</span>
+                    {l.duration && <span className="text-[9px] text-gray-600 flex-shrink-0">{l.duration}</span>}
+                  </button>
+                ))}
               </div>
             </div>
+          )}
 
+          {/* Instructor card */}
+          {activeCourse?.instructor_id && (() => {
+            const inst = instructors.find(i => i.id === activeCourse.instructor_id);
+            if (!inst) return null;
+            return (
+              <div className="border-t border-white/8 pt-4">
+                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-3">{t('training.player.instructor')}</p>
+                <div className="flex items-start gap-3">
+                  {inst.avatar_url ? (
+                    <img src={inst.avatar_url} alt={inst.name} className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-yellow-400/20 flex items-center justify-center flex-shrink-0">
+                      <User className="w-5 h-5 text-yellow-400" />
+                    </div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-white">{inst.name}</p>
+                    {inst.title && <p className="text-[10px] text-gray-500 mt-0.5">{inst.title}</p>}
+                    {inst.bio && <p className="text-[11px] text-gray-400 mt-2 leading-relaxed line-clamp-4">{inst.bio}</p>}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Ask a question */}
+          <div>
+            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">{t('training.player.askQuestion')}</p>
+            <textarea
+              className="w-full h-20 bg-white/5 border border-white/10 rounded-xl p-3 text-xs text-white placeholder-gray-600 outline-none focus:border-yellow-400/40 resize-none"
+              placeholder={t('training.player.askPlaceholder')}
+              value={askText}
+              onChange={e => setAskText(e.target.value)}
+            />
+            <button
+              onClick={() => { setAskText(''); }}
+              className="mt-2 w-full text-xs bg-white/5 border border-white/10 rounded-lg py-2 text-gray-400 hover:text-white hover:border-yellow-400/30 transition-all font-medium">
+              {t('training.player.submitQuestion')}
+            </button>
           </div>
-        </main>
+        </div>
       </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
+     LIVE VIEW
+  ═══════════════════════════════════════ */
+  const LiveView = () => {
+    const upcoming  = sessions.filter(s => s.status === 'upcoming');
+    const recorded  = sessions.filter(s => s.status === 'recorded');
+
+    return (
+      <div className="p-4 md:p-6 max-w-4xl">
+        <h1 className="text-xl font-black text-white mb-1">{t('training.live.title')}</h1>
+        <p className="text-gray-400 text-sm mb-6">{t('training.live.subtitle')}</p>
+
+        {/* Embed area */}
+        {embedUrl && (
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <p className="font-semibold text-white text-sm">{embedTitle}</p>
+              <button onClick={() => { setEmbedUrl(''); setEmbedTitle(''); }} className="text-xs text-gray-500 hover:text-white transition-colors">{t('training.live.close')}</button>
+            </div>
+            <div className="rounded-2xl overflow-hidden border border-white/10 aspect-video bg-black">
+              <iframe src={embedUrl} title={embedTitle} className="w-full h-full" allow="camera; microphone; autoplay; fullscreen" />
+            </div>
+          </div>
+        )}
+
+        {sessions.length === 0 && (
+          <div className="flex flex-col items-center justify-center gap-3 py-24 text-gray-500">
+            <Video className="w-10 h-10 text-gray-600" />
+            <p className="font-semibold text-white">{t('training.live.noSessions')}</p>
+            <p className="text-sm">{t('training.live.noSessionsSub')}</p>
+          </div>
+        )}
+
+        {upcoming.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-sm font-bold text-white mb-3">{t('training.live.upcoming', { count: upcoming.length })}</h2>
+            <div className="flex flex-col gap-3">
+              {upcoming.map(s => (
+                <div key={s.id} className="bg-white/5 border border-white/10 rounded-2xl p-4 hover:border-yellow-400/30 transition-all">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${s.color || '#6366F1'}20` }}>
+                      <Video className="w-6 h-6" style={{ color: s.color || '#6366F1' }} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-white text-sm mb-0.5">{s.title}</p>
+                      {s.description && <p className="text-xs text-gray-400 mb-2">{s.description}</p>}
+                      <div className="flex flex-wrap gap-3 text-[11px] text-gray-500">
+                        {s.host && <span>{t('training.live.hostedBy', { host: s.host })}</span>}
+                        {s.scheduled_at && (
+                          <span>{new Date(s.scheduled_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} UTC</span>
+                        )}
+                      </div>
+                    </div>
+                    {s.zoom_url && (
+                      <button
+                        onClick={() => { setEmbedUrl(s.zoom_url); setEmbedTitle(s.title); }}
+                        className="flex-shrink-0 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition-colors">
+                        {t('training.live.join')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {recorded.length > 0 && (
+          <div>
+            <h2 className="text-sm font-bold text-white mb-3">{t('training.live.recordings', { count: recorded.length })}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {recorded.map(s => (
+                <div key={s.id} className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/30 transition-all">
+                  <div className="h-14 flex items-center justify-center" style={{ background: `${s.color || '#8B5CF6'}15` }}>
+                    <Film className="w-6 h-6" style={{ color: s.color || '#8B5CF6' }} />
+                  </div>
+                  <div className="p-4">
+                    <p className="font-bold text-white text-sm mb-1">{s.title}</p>
+                    {s.description && <p className="text-[11px] text-gray-400 mb-3 line-clamp-2">{s.description}</p>}
+                    <div className="flex items-center justify-between">
+                      {s.host && <span className="text-[10px] text-gray-500">{t('training.live.by', { host: s.host })}</span>}
+                      {s.recording_url ? (
+                        <button
+                          onClick={() => { setEmbedUrl(s.recording_url); setEmbedTitle(s.title); }}
+                          className="text-xs bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 px-3 py-1.5 rounded-lg hover:bg-yellow-400/20 transition-colors font-semibold">
+                          {t('training.live.watch')}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] text-gray-600">{t('training.live.comingSoon')}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
+     QUIZ VIEW
+  ═══════════════════════════════════════ */
+  const QuizView = () => {
+    if (quizQuestions.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-4 py-32 text-gray-500">
+          <ClipboardList className="w-10 h-10 text-gray-600" />
+          <p className="font-semibold text-white">{t('training.quiz.noAssessment')}</p>
+          <p className="text-sm">{t('training.quiz.noAssessmentSub')}</p>
+        </div>
+      );
+    }
+
+    const total    = quizQuestions.length;
+    const passMark = Math.ceil(total * 0.7);
+
+    if (showCert) {
+      return (
+        <Certificate
+          score={quizScore}
+          total={total}
+          displayName={displayName}
+          onClose={() => { setShowCert(false); setQuizDone(false); setQuizIdx(0); setAnswers({}); setView('home'); }}
+        />
+      );
+    }
+
+    if (quizDone) {
+      const passed = quizScore >= passMark;
+      return (
+        <div className="p-6 max-w-xl mx-auto text-center">
+          <div className={`w-20 h-20 rounded-full mx-auto mb-5 flex items-center justify-center ${passed ? 'bg-green-500/20' : 'bg-yellow-400/20'}`}>
+            {passed ? <Award className="w-10 h-10 text-green-400" /> : <BookOpen className="w-10 h-10 text-yellow-400" />}
+          </div>
+          <h2 className="text-2xl font-black text-white mb-2">{passed ? t('training.quiz.congratulations') : t('training.quiz.keepStudying')}</h2>
+          <p className="text-gray-400 text-sm mb-6">
+            {t('training.quiz.scoreResult', { score: quizScore, total, pct: Math.round(quizScore / total * 100) })}
+            {passed ? ` ${t('training.quiz.passed')}` : ` ${t('training.quiz.needScore', { mark: passMark, total })}`}
+          </p>
+          <div className="flex flex-col gap-3">
+            {passed && (
+              <button
+                onClick={() => setShowCert(true)}
+                className="w-full bg-yellow-400 text-black font-bold py-3 rounded-xl hover:bg-yellow-300 transition text-sm">
+                {t('training.quiz.getCertificate')}
+              </button>
+            )}
+            <button
+              onClick={() => { setQuizIdx(0); setAnswers({}); setQuizDone(false); }}
+              className="w-full border border-white/10 text-gray-300 font-semibold py-3 rounded-xl hover:border-yellow-400/40 hover:text-yellow-400 transition text-sm">
+              {t('training.quiz.retry')}
+            </button>
+          </div>
+
+          {/* Answer review */}
+          <div className="mt-8 text-left">
+            <h3 className="font-bold text-white text-sm mb-4">{t('training.quiz.reviewAnswers')}</h3>
+            <div className="flex flex-col gap-4">
+              {quizQuestions.map((q, i) => {
+                const userAns = answers[i];
+                const correct = userAns === q.answer;
+                const opts = Array.isArray(q.options) ? q.options : (typeof q.options === 'object' ? Object.values(q.options) : []);
+                return (
+                  <div key={q.id || i} className={`rounded-xl border p-4 ${correct ? 'border-green-500/30 bg-green-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
+                    <p className="text-xs font-semibold text-white mb-2">{i + 1}. {q.question}</p>
+                    {opts.map((opt, oi) => (
+                      <p key={oi} className={`text-xs py-0.5 ${oi === q.answer ? 'text-green-400 font-semibold' : oi === userAns && !correct ? 'text-red-400' : 'text-gray-500'}`}>
+                        {oi === q.answer ? '✓ ' : oi === userAns && !correct ? '✗ ' : '  '}{opt}
+                      </p>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const q = quizQuestions[quizIdx];
+    const opts = Array.isArray(q.options) ? q.options : (typeof q.options === 'object' ? Object.values(q.options) : []);
+
+    return (
+      <div className="p-4 md:p-6 max-w-2xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <p className="text-xs text-gray-500 mb-0.5">{t('training.quiz.question', { current: quizIdx + 1, total })}</p>
+            <div className="w-48 h-1.5 bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-yellow-400 rounded-full transition-all" style={{ width: `${((quizIdx + 1) / total) * 100}%` }} />
+            </div>
+          </div>
+          <span className="text-xs text-gray-500">{t('training.quiz.pass', { mark: passMark, total })}</span>
+        </div>
+
+        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-6">
+          <p className="font-semibold text-white text-base leading-snug mb-6">{q.question}</p>
+          <div className="flex flex-col gap-3">
+            {opts.map((opt, oi) => {
+              const selected = answers[quizIdx] === oi;
+              return (
+                <button key={oi}
+                  onClick={() => setAnswers(prev => ({ ...prev, [quizIdx]: oi }))}
+                  className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition-all ${
+                    selected
+                      ? 'border-yellow-400 bg-yellow-400/10 text-yellow-300'
+                      : 'border-white/10 bg-white/5 text-gray-300 hover:border-white/30 hover:text-white'
+                  }`}>
+                  <span className={`inline-flex w-5 h-5 rounded-full border mr-2.5 items-center justify-center text-[10px] flex-shrink-0 ${selected ? 'border-yellow-400 bg-yellow-400 text-black font-bold' : 'border-white/20'}`}>
+                    {String.fromCharCode(65 + oi)}
+                  </span>
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          {quizIdx > 0 && (
+            <button onClick={() => setQuizIdx(i => i - 1)}
+              className="flex-1 border border-white/10 text-gray-400 py-3 rounded-xl hover:text-white hover:border-white/30 transition-all text-sm font-medium">
+              {t('training.quiz.previous')}
+            </button>
+          )}
+          {quizIdx < total - 1 ? (
+            <button
+              onClick={() => setQuizIdx(i => i + 1)}
+              disabled={answers[quizIdx] === undefined}
+              className="flex-1 bg-yellow-400 text-black font-bold py-3 rounded-xl hover:bg-yellow-300 transition disabled:opacity-40 text-sm">
+              {t('training.quiz.next')}
+            </button>
+          ) : (
+            <button
+              onClick={() => setQuizDone(true)}
+              disabled={answers[quizIdx] === undefined}
+              className="flex-1 bg-yellow-400 text-black font-bold py-3 rounded-xl hover:bg-yellow-300 transition disabled:opacity-40 text-sm">
+              {t('training.quiz.submit')}
+            </button>
+          )}
+        </div>
+
+        {/* Answered count */}
+        <p className="text-center text-xs text-gray-600 mt-3">
+          {t('training.quiz.answered', { count: Object.keys(answers).length, total })}
+        </p>
+      </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
+     RENDER
+  ═══════════════════════════════════════ */
+  return (
+    <div className="flex min-h-screen bg-black" style={{ fontFamily: 'Inter, sans-serif' }}>
+      <AppSidebar active="training" />
+
+      <div className="lg:pl-64 flex-1 flex flex-col min-h-screen">
+        <div className="pt-14 lg:pt-0 flex-1 flex flex-col">
+          <TabBar />
+
+          {/* Main content area */}
+          <div className={`flex-1 ${view === 'course' && activeLesson ? '' : 'overflow-y-auto'}`}>
+            {view === 'home'       && <HomeView />}
+            {view === 'path'       && <PathView />}
+            {view === 'course'     && <CourseView />}
+            {view === 'mylearning' && <MyLearningView />}
+            {view === 'live'       && <LiveView />}
+            {view === 'quiz'       && <QuizView />}
+          </div>
+        </div>
+      </div>
+
+      {/* Share modal */}
+      {showShare && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setShowShare(false)}>
+          <div className="bg-[#111] border border-white/15 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="font-bold text-white text-base mb-1">{t('training.share.title')}</h3>
+            <p className="text-xs text-gray-500 mb-4">{t('training.share.subtitle')}</p>
+            <div className="flex gap-2">
+              <input
+                readOnly
+                value={`${window.location.origin}/training?lesson=${activeLessonId}`}
+                className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-gray-300 outline-none"
+              />
+              <button
+                onClick={async () => {
+                  await navigator.clipboard.writeText(`${window.location.origin}/training?lesson=${activeLessonId}`);
+                  setShareCopied(true);
+                  setTimeout(() => setShareCopied(false), 2000);
+                }}
+                className="flex items-center gap-1.5 bg-yellow-400 text-black text-xs font-bold px-3 py-2 rounded-lg hover:bg-yellow-300 transition-colors flex-shrink-0">
+                {shareCopied ? <CheckIcon className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {shareCopied ? t('training.share.copied') : t('training.share.copy')}
+              </button>
+            </div>
+            <button onClick={() => setShowShare(false)} className="mt-4 w-full text-xs text-gray-500 hover:text-white transition-colors py-1">
+              {t('training.share.close')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Badge earned toast */}
+      {newBadgeAlert && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#111] border border-yellow-400/40 rounded-2xl p-4 flex items-center gap-4 shadow-2xl max-w-xs">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${newBadgeAlert.color || '#F59E0B'}20` }}>
+            <Award className="w-6 h-6" style={{ color: newBadgeAlert.color || '#F59E0B' }} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] text-yellow-400 font-semibold uppercase tracking-wider mb-0.5">{t('training.badge.earned')}</p>
+            <p className="text-sm font-bold text-white truncate">{newBadgeAlert.title}</p>
+            {newBadgeAlert.description && <p className="text-[10px] text-gray-500 mt-0.5 truncate">{newBadgeAlert.description}</p>}
+          </div>
+          <button onClick={() => setNewBadgeAlert(null)} className="text-gray-600 hover:text-white transition-colors flex-shrink-0">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 5l10 10M15 5L5 15"/></svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

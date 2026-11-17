@@ -1,0 +1,55 @@
+/* learning.css — structural scaffolding only. Visuals = Tailwind. */
+
+/* ── 3-column course player ─────────────────────────── */
+.xlt-player {
+  display: grid;
+  grid-template-columns: 240px 1fr 300px;
+  overflow: hidden;
+  /* fills viewport minus AppSidebar mobile bar (56px) + tab bar (48px) */
+  height: calc(100vh - 56px - 48px);
+}
+
+/* left TOC */
+.xlt-toc {
+  overflow-y: auto;
+}
+.xlt-toc::-webkit-scrollbar        { width: 3px; }
+.xlt-toc::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.07); border-radius: 2px; }
+
+/* center content + tabs */
+.xlt-lesson-pane {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.xlt-lesson-pane::-webkit-scrollbar       { width: 4px; }
+.xlt-lesson-pane::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 2px; }
+
+/* right info panel */
+.xlt-info-panel {
+  overflow-y: auto;
+}
+.xlt-info-panel::-webkit-scrollbar       { width: 3px; }
+.xlt-info-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 2px; }
+
+/* ── Responsive breakpoints ─────────────────────────── */
+
+/* tablet: hide right info panel */
+@media (max-width: 1280px) {
+  .xlt-player { grid-template-columns: 240px 1fr; }
+  .xlt-info-panel { display: none; }
+}
+
+/* mobile: stack vertically, auto height */
+@media (max-width: 1023px) {
+  .xlt-player {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+  .xlt-toc {
+    max-height: 220px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .xlt-lesson-pane { overflow: visible; }
+}

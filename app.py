@@ -19,6 +19,7 @@ ALLOWED_ORIGINS = [
     "https://nova7-mining.fly.dev",
     "https://web-production-86bdc.up.railway.app",
     "http://localhost:5173",
+    "http://localhost:5174",
     "http://localhost:8080",
 ]
 
@@ -133,6 +134,64 @@ def health_check():
         "engines_active": active_count,
         "cloud_ready": True,
     }
+
+# ─── Learning platform: AI-powered course search ─────────────────────────────
+@app.route('/api/learning/search', methods=['POST'])
+def learning_search():
+    import json as _json
+    q = (request.get_json(silent=True) or {}).get('q', '').strip()
+    if not q:
+        return jsonify({"intent": "", "keywords": [], "topics": [], "skills": [], "level": None})
+
+    prompt = (
+        'You are a search assistant for a humanitarian and mining intelligence learning platform. '
+        'Given a learner\'s search query, extract structured search intelligence.\n\n'
+        f'Query: "{q}"\n\n'
+        'Return JSON only — no prose:\n'
+        '{\n'
+        '  "intent": "one sentence: what does the learner want to achieve?",\n'
+        '  "keywords": ["expanded", "synonyms", "related", "terms", "max 10"],\n'
+        '  "topics": ["broad topic areas, max 4"],\n'
+        '  "skills": ["specific skills this maps to, max 6"],\n'
+        '  "level": "Beginner or Intermediate or Advanced or null"\n'
+        '}'
+    )
+
+    _groq_keys = [v for k in ['GROQ_API_KEY', 'GROK_API_KEY_2', 'GROK_API_KEY_MINERAL']
+                  if (v := os.getenv(k))]
+    try:
+        from groq import Groq as _Groq
+        for key in _groq_keys:
+            try:
+                client = _Groq(api_key=key)
+                resp = client.chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=[{"role": "user", "content": prompt}],
+                    response_format={"type": "json_object"},
+                    max_tokens=350,
+                    temperature=0.1,
+                )
+                result = _json.loads(resp.choices[0].message.content)
+                result.setdefault("keywords", [])
+                result.setdefault("topics", [])
+                result.setdefault("skills", [])
+                result.setdefault("intent", q)
+                result.setdefault("level", None)
+                return jsonify(result)
+            except Exception as e:
+                logger.warning(f"Groq search key failed: {e}")
+                continue
+    except Exception as e:
+        logger.warning(f"Groq import failed: {e}")
+
+    # Fallback: basic tokenisation
+    return jsonify({
+        "intent": q,
+        "keywords": [w for w in q.lower().split() if len(w) > 2],
+        "topics": [],
+        "skills": [],
+        "level": None,
+    })
 
 # ─── Startup: warm commodity price cache in background ───────────────────────
 # First Cloud Run request is otherwise very slow while IMF + ScraperAPI load.
