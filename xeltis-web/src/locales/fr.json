@@ -1,0 +1,159 @@
+{
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "smartGrid": "Grille intelligente",
+    "marketplace": "Marché",
+    "projects": "Projets miniers",
+    "community": "Communauté",
+    "learning": "Formation",
+    "settings": "Paramètres"
+  },
+  "lang": {
+    "switch": "English",
+    "current": "FR"
+  },
+  "training": {
+    "tabs": {
+      "home": "Accueil",
+      "myLearning": "Ma formation",
+      "liveSessions": "Sessions en direct",
+      "assessment": "Évaluation"
+    },
+    "loading": "Chargement des contenus de formation…",
+    "search": {
+      "placeholder": "Rechercher cours, sujets, compétences…",
+      "searching": "L'IA recherche les meilleures correspondances…",
+      "searchingFor": "Recherche :",
+      "results": "Résultats pour « {{query}} » ({{count}})",
+      "noResults": "Aucun cours ne correspond à « {{query}} ».",
+      "topPicks": "Sélection pour vous"
+    },
+    "home": {
+      "greeting": "Bonjour {{name}},",
+      "subtitle": "Commencez à apprendre pour faire progresser votre expertise minière.",
+      "inProgress": "En cours ({{count}})",
+      "startReady": "Prêt à commencer ?",
+      "startLearning": "Commencer",
+      "learningPaths": "Parcours d'apprentissage",
+      "upcomingSessions": "Sessions en direct à venir",
+      "upcoming": "À venir"
+    },
+    "course": {
+      "lessons": "{{count}} leçon",
+      "lessons_plural": "{{count}} leçons",
+      "courses": "{{count}} cours",
+      "courses_plural": "{{count}} cours",
+      "completed": "terminé",
+      "allLevels": "Tous niveaux",
+      "resume": "Reprendre",
+      "start": "Commencer le parcours",
+      "coursesInPath": "Cours de ce parcours",
+      "whatYouLearn": "Ce que vous apprendrez",
+      "backToHome": "Retour à l'accueil",
+      "lessonLabel": "leçon",
+      "lessonLabel_plural": "leçons",
+      "courseLabel": "cours",
+      "courseLabel_plural": "cours",
+      "updated": "Mis à jour",
+      "pathNotFound": "Parcours introuvable.",
+      "learnerReviews": "Avis des apprenants"
+    },
+    "player": {
+      "tabs": {
+        "overview": "Aperçu",
+        "notebook": "Carnet",
+        "transcript": "Transcription",
+        "discuss": "Discussion"
+      },
+      "markDone": "Marquer terminé",
+      "done": "✓ Terminé",
+      "save": "Enregistrer le cours",
+      "saved": "Enregistré",
+      "share": "Partager",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "completeAndContinue": "Terminer et continuer",
+      "lessonOf": "{{current}} / {{total}}",
+      "aboutCourse": "À propos de ce cours",
+      "exerciseFiles": "Fichiers d'exercices",
+      "keyTakeaways": "Points clés",
+      "inThisCourse": "Dans ce cours",
+      "askQuestion": "Poser une question",
+      "askPlaceholder": "Qu'est-ce qui vous préoccupe dans cette leçon ?",
+      "submitQuestion": "Soumettre",
+      "notesPlaceholder": "Prenez des notes ici…",
+      "notesPrivate": "Vos notes privées pour cette leçon.",
+      "notesAutoSaved": "Enregistrement automatique sur votre compte.",
+      "searchTranscript": "Rechercher dans la transcription…",
+      "noTranscriptResults": "Aucun résultat pour « {{query}} ».",
+      "selectLesson": "Sélectionnez une leçon pour commencer.",
+      "instructor": "Formateur",
+      "learnerReviews": "Avis des apprenants"
+    },
+    "discuss": {
+      "intro": "Posez une question ou lancez une discussion sur cette leçon.",
+      "placeholder": "Partagez une réflexion ou une question…",
+      "post": "Publier",
+      "empty": "Aucune discussion pour l'instant. Soyez le premier à publier.",
+      "anonymous": "Anonyme"
+    },
+    "share": {
+      "title": "Partager cette leçon",
+      "subtitle": "Copiez le lien ci-dessous pour le partager avec vos collègues.",
+      "copy": "Copier",
+      "copied": "Copié",
+      "close": "Fermer"
+    },
+    "myLearning": {
+      "title": "Ma formation",
+      "subtitle": "Vos cours enregistrés, votre progression, vos badges et compétences.",
+      "skillProfile": "Votre profil de compétences",
+      "badges": "Badges ({{count}})",
+      "inProgress": "En cours ({{count}})",
+      "saved": "Cours enregistrés ({{count}})",
+      "completed": "Terminés ({{count}})",
+      "completedTag": "Terminé",
+      "noInProgress": "Aucun cours en cours.",
+      "noSaved": "Aucun cours enregistré. Ajoutez des cours aux favoris pour les retrouver ici."
+    },
+    "live": {
+      "title": "Sessions en direct",
+      "subtitle": "Rejoignez une formation en direct ou regardez les enregistrements à la demande.",
+      "upcoming": "À venir ({{count}})",
+      "recordings": "Enregistrements ({{count}})",
+      "noSessions": "Aucune session programmée.",
+      "noSessionsSub": "Revenez bientôt pour les prochaines sessions en direct.",
+      "join": "Rejoindre",
+      "watch": "Visionner",
+      "comingSoon": "Bientôt disponible",
+      "hostedBy": "Animé par {{host}}",
+      "by": "Par {{host}}",
+      "close": "Fermer"
+    },
+    "quiz": {
+      "question": "Question {{current}} sur {{total}}",
+      "pass": "Seuil : {{mark}}/{{total}}",
+      "answered": "{{count}} sur {{total}} répondues",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "submit": "Soumettre l'évaluation",
+      "congratulations": "Félicitations !",
+      "keepStudying": "Continuez à étudier",
+      "passed": "Vous avez réussi !",
+      "scoreResult": "Vous avez obtenu {{score}}/{{total}} — {{pct}} %.",
+      "needScore": "Il vous faut {{mark}}/{{total}} (70 %) pour réussir.",
+      "getCertificate": "Obtenir le certificat",
+      "retry": "Recommencer l'évaluation",
+      "reviewAnswers": "Revoir vos réponses",
+      "noAssessment": "Aucune évaluation disponible pour l'instant.",
+      "noAssessmentSub": "Les questions apparaîtront ici une fois publiées."
+    },
+    "badge": {
+      "earned": "Badge obtenu"
+    },
+    "empty": {
+      "noContent": "Aucun contenu de formation.",
+      "noContentSub": "Le contenu apparaîtra ici une fois publié par votre administrateur."
+    }
+  }
+}
