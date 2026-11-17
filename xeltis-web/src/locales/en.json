@@ -1,0 +1,159 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "smartGrid": "Smart Grid",
+    "marketplace": "Marketplace",
+    "projects": "Mining Projects",
+    "community": "Community",
+    "learning": "Learning",
+    "settings": "Settings"
+  },
+  "lang": {
+    "switch": "Français",
+    "current": "EN"
+  },
+  "training": {
+    "tabs": {
+      "home": "Home",
+      "myLearning": "My Learning",
+      "liveSessions": "Live Sessions",
+      "assessment": "Assessment"
+    },
+    "loading": "Loading learning content…",
+    "search": {
+      "placeholder": "Search courses, topics, skills…",
+      "searching": "AI is finding the best matches…",
+      "searchingFor": "Searching for:",
+      "results": "Results for \"{{query}}\" ({{count}})",
+      "noResults": "No courses match \"{{query}}\".",
+      "topPicks": "Top picks for you"
+    },
+    "home": {
+      "greeting": "Hello {{name}},",
+      "subtitle": "Start learning to advance your mining expertise.",
+      "inProgress": "In progress ({{count}})",
+      "startReady": "Ready to start?",
+      "startLearning": "Start Learning",
+      "learningPaths": "Learning paths",
+      "upcomingSessions": "Upcoming live sessions",
+      "upcoming": "Upcoming"
+    },
+    "course": {
+      "lessons": "{{count}} lesson",
+      "lessons_plural": "{{count}} lessons",
+      "courses": "{{count}} course",
+      "courses_plural": "{{count}} courses",
+      "completed": "completed",
+      "allLevels": "All Levels",
+      "resume": "Resume Learning",
+      "start": "Start Path",
+      "coursesInPath": "Courses in this path",
+      "whatYouLearn": "What you'll learn",
+      "backToHome": "Back to home",
+      "lessonLabel": "lesson",
+      "lessonLabel_plural": "lessons",
+      "courseLabel": "course",
+      "courseLabel_plural": "courses",
+      "updated": "Updated",
+      "pathNotFound": "Path not found.",
+      "learnerReviews": "Learner reviews"
+    },
+    "player": {
+      "tabs": {
+        "overview": "Overview",
+        "notebook": "Notebook",
+        "transcript": "Transcript",
+        "discuss": "Discuss"
+      },
+      "markDone": "Mark done",
+      "done": "✓ Done",
+      "save": "Save course",
+      "saved": "Saved",
+      "share": "Share",
+      "previous": "Previous",
+      "next": "Next",
+      "completeAndContinue": "Complete & Continue",
+      "lessonOf": "{{current}} / {{total}}",
+      "aboutCourse": "About this course",
+      "exerciseFiles": "Exercise files",
+      "keyTakeaways": "Key takeaways",
+      "inThisCourse": "In this course",
+      "askQuestion": "Ask a question",
+      "askPlaceholder": "What's on your mind about this lesson?",
+      "submitQuestion": "Submit question",
+      "notesPlaceholder": "Take notes here…",
+      "notesPrivate": "Your private notes for this lesson.",
+      "notesAutoSaved": "Auto-saved to your account.",
+      "searchTranscript": "Search in transcript…",
+      "noTranscriptResults": "No results for \"{{query}}\".",
+      "selectLesson": "Select a lesson to begin.",
+      "instructor": "Instructor",
+      "learnerReviews": "Learner reviews"
+    },
+    "discuss": {
+      "intro": "Ask a question or start a discussion about this lesson.",
+      "placeholder": "Share a thought or question…",
+      "post": "Post",
+      "empty": "No discussion yet. Be the first to post.",
+      "anonymous": "Anonymous"
+    },
+    "share": {
+      "title": "Share this lesson",
+      "subtitle": "Copy the link below to share with colleagues.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "close": "Close"
+    },
+    "myLearning": {
+      "title": "My Learning",
+      "subtitle": "Your saved courses, progress, earned badges and skills.",
+      "skillProfile": "Your Skill Profile",
+      "badges": "Badges ({{count}})",
+      "inProgress": "In Progress ({{count}})",
+      "saved": "Saved Courses ({{count}})",
+      "completed": "Completed ({{count}})",
+      "completedTag": "Completed",
+      "noInProgress": "No courses in progress yet.",
+      "noSaved": "No saved courses. Bookmark courses to find them here."
+    },
+    "live": {
+      "title": "Live Sessions",
+      "subtitle": "Join live training or watch recorded sessions on-demand.",
+      "upcoming": "Upcoming ({{count}})",
+      "recordings": "Recordings ({{count}})",
+      "noSessions": "No sessions scheduled yet.",
+      "noSessionsSub": "Check back soon for upcoming live and recorded sessions.",
+      "join": "Join",
+      "watch": "Watch",
+      "comingSoon": "Coming soon",
+      "hostedBy": "Hosted by {{host}}",
+      "by": "By {{host}}",
+      "close": "Close"
+    },
+    "quiz": {
+      "question": "Question {{current}} of {{total}}",
+      "pass": "Pass: {{mark}}/{{total}}",
+      "answered": "{{count}} of {{total}} answered",
+      "previous": "Previous",
+      "next": "Next",
+      "submit": "Submit Assessment",
+      "congratulations": "Congratulations!",
+      "keepStudying": "Keep studying",
+      "passed": "You passed!",
+      "scoreResult": "You scored {{score}}/{{total}} — {{pct}}%.",
+      "needScore": "You need {{mark}}/{{total}} (70%) to pass.",
+      "getCertificate": "Get Certificate",
+      "retry": "Retry Assessment",
+      "reviewAnswers": "Review your answers",
+      "noAssessment": "No assessment available yet.",
+      "noAssessmentSub": "Quiz questions will appear here once published."
+    },
+    "badge": {
+      "earned": "Badge Earned"
+    },
+    "empty": {
+      "noContent": "No learning content yet.",
+      "noContentSub": "Content will appear here once published by your administrator."
+    }
+  }
+}

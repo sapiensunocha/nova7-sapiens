@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Save, Mail, Lock, CheckCircle2, AlertCircle, UserCircle, Camera } from 'lucide-react';
+import { Save, Mail, Lock, CheckCircle2, AlertCircle, UserCircle, Camera, Languages } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
+import { useTranslation } from 'react-i18next';
+import { setLang } from '../lib/i18n';
 
 export default function Settings() {
   const navigate = useNavigate();
   const supabase = window.supabaseClient;
+  const { i18n } = useTranslation();
 
   const [loading, setLoading]               = useState(true);
   const [savingProfile, setSavingProfile]   = useState(false);
@@ -287,6 +290,30 @@ export default function Settings() {
                   </div>
                 </div>
               </div>
+            </div>
+          </section>
+
+          {/* Language */}
+          <section className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 lg:p-8">
+            <h2 className="text-base font-bold text-white mb-6 flex items-center gap-3 border-b border-white/10 pb-4">
+              <Languages size={18} className="text-yellow-400" /> Language
+            </h2>
+            <p className="text-gray-400 text-sm mb-4">Choose the language used across the platform.</p>
+            <div className="flex gap-3">
+              {[{ code: 'en', label: 'English' }, { code: 'fr', label: 'Français' }].map(({ code, label }) => (
+                <button
+                  key={code}
+                  onClick={() => setLang(code)}
+                  className={`flex-1 py-3 rounded-xl font-bold text-sm border transition-all ${
+                    i18n.language === code
+                      ? 'bg-yellow-400 text-black border-yellow-400'
+                      : 'bg-white/5 text-gray-300 border-white/10 hover:border-yellow-400/50 hover:text-white'
+                  }`}
+                >
+                  {label}
+                  {i18n.language === code && <span className="ml-2 text-[10px] font-black opacity-70">✓</span>}
+                </button>
+              ))}
             </div>
           </section>
 

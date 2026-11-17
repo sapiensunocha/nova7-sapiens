@@ -2,20 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map as MapIcon, Store, Pickaxe,
-  Users, Settings, LogOut, Menu, X
+  Users, Settings, LogOut, Menu, X, GraduationCap
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
-const NAV = [
-  { id: 'dashboard',   label: 'Dashboard',       icon: LayoutDashboard, to: '/dashboard' },
-  { id: 'map',         label: 'Smart Grid',       icon: MapIcon,         to: '/map' },
-  { id: 'marketplace', label: 'Marketplace',      icon: Store,           to: '/marketplace' },
-  { id: 'projects',    label: 'Mining Projects',  icon: Pickaxe,         to: '/projects' },
-  { id: 'community',   label: 'Community',        icon: Users,           to: '/community' },
-  { id: 'settings',    label: 'Settings',         icon: Settings,        to: '/settings' },
+const NAV_IDS = [
+  { id: 'dashboard',   labelKey: 'nav.dashboard',  icon: LayoutDashboard, to: '/dashboard' },
+  { id: 'map',         labelKey: 'nav.smartGrid',  icon: MapIcon,         to: '/map' },
+  { id: 'marketplace', labelKey: 'nav.marketplace',icon: Store,           to: '/marketplace' },
+  { id: 'projects',    labelKey: 'nav.projects',   icon: Pickaxe,         to: '/projects' },
+  { id: 'community',   labelKey: 'nav.community',  icon: Users,           to: '/community' },
+  { id: 'training',    labelKey: 'nav.learning',   icon: GraduationCap,   to: '/training' },
+  { id: 'settings',    labelKey: 'nav.settings',   icon: Settings,        to: '/settings' },
 ];
 
 export default function AppSidebar({ active }) {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
   const supabase = window.supabaseClient;
   const [profile, setProfile] = useState(null);
   const [userEmail, setUserEmail] = useState('');
@@ -101,7 +104,7 @@ export default function AppSidebar({ active }) {
 
       {/* Nav */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {NAV.map(({ id, label, icon: Icon, to }) => {
+        {NAV_IDS.map(({ id, labelKey, icon: Icon, to }) => {
           const isActive = active === id;
           return (
             <Link
@@ -115,7 +118,7 @@ export default function AppSidebar({ active }) {
               }`}
             >
               <Icon size={18} />
-              {label}
+              {t(labelKey)}
             </Link>
           );
         })}
@@ -127,7 +130,7 @@ export default function AppSidebar({ active }) {
           onClick={handleLogout}
           className="flex items-center gap-3 p-3 w-full rounded-xl text-sm text-red-400 hover:bg-red-500/10 transition-all"
         >
-          <LogOut size={18} /> Sign Out
+          <LogOut size={18} /> {i18n.language === 'fr' ? 'Déconnexion' : 'Sign Out'}
         </button>
       </div>
     </>

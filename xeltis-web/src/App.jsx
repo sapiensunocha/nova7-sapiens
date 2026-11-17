@@ -117,7 +117,7 @@ export default function App() {
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/terms-of-service" element={<TermsOfService />} />
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />
-        <Route path="/training" element={<Training />} />
+        <Route path="/training" element={<ProtectedRoute session={session}><Training /></ProtectedRoute>} />
         <Route path="/pitch-deck" element={<PitchDeck />} />
 
         {/* PROTECTED ROUTES */}

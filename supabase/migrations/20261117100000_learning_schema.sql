@@ -1,0 +1,141 @@
+-- Learning platform schema for Xeltis Nova7
+-- Run via: supabase db push  OR  psql $DATABASE_URL -f this_file.sql
+
+-- ── Tables ──────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS learning_paths (
+  id          UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  title       TEXT        NOT NULL,
+  description TEXT,
+  provider    TEXT,
+  level       TEXT        DEFAULT 'Intermediate',
+  color       TEXT        DEFAULT '#F59E0B',
+  icon        TEXT        DEFAULT '📚',
+  updated_at  TIMESTAMPTZ DEFAULT NOW(),
+  published   BOOLEAN     DEFAULT TRUE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS learning_courses (
+  id          UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  path_id     UUID        REFERENCES learning_paths(id) ON DELETE CASCADE,
+  title       TEXT        NOT NULL,
+  description TEXT,
+  level       TEXT        DEFAULT 'Intermediate',
+  color       TEXT        DEFAULT '#F59E0B',
+  icon        TEXT        DEFAULT '📖',
+  sort_order  INT         DEFAULT 0,
+  published   BOOLEAN     DEFAULT TRUE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS learning_lessons (
+  id          UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  course_id   UUID        REFERENCES learning_courses(id) ON DELETE CASCADE,
+  title       TEXT        NOT NULL,
+  content     TEXT,
+  duration    TEXT        DEFAULT '5 min',
+  sort_order  INT         DEFAULT 0,
+  published   BOOLEAN     DEFAULT TRUE,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS learning_progress (
+  id           UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id      UUID        REFERENCES auth.users(id) ON DELETE CASCADE,
+  lesson_id    UUID        REFERENCES learning_lessons(id) ON DELETE CASCADE,
+  completed_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, lesson_id)
+);
+
+CREATE TABLE IF NOT EXISTS learning_notes (
+  id         UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id    UUID        REFERENCES auth.users(id) ON DELETE CASCADE,
+  lesson_id  UUID        REFERENCES learning_lessons(id) ON DELETE CASCADE,
+  content    TEXT        DEFAULT '',
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, lesson_id)
+);
+
+CREATE TABLE IF NOT EXISTS learning_live_sessions (
+  id             UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  title          TEXT        NOT NULL,
+  description    TEXT,
+  host           TEXT,
+  scheduled_at   TIMESTAMPTZ,
+  zoom_url       TEXT,
+  status         TEXT        DEFAULT 'upcoming',
+  recording_url  TEXT,
+  color          TEXT        DEFAULT '#F59E0B',
+  icon           TEXT        DEFAULT '📹',
+  created_at     TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS learning_quiz_questions (
+  id         UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  path_id    UUID        REFERENCES learning_paths(id) ON DELETE CASCADE,
+  question   TEXT        NOT NULL,
+  options    JSONB       NOT NULL,
+  answer     INT         NOT NULL,
+  sort_order INT         DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS learning_reviews (
+  id          UUID        DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id     UUID        REFERENCES auth.users(id) ON DELETE CASCADE,
+  course_id   UUID        REFERENCES learning_courses(id) ON DELETE CASCADE,
+  stars       INT         CHECK (stars BETWEEN 1 AND 5),
+  review_text TEXT,
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, course_id)
+);
+
+-- ── Row-Level Security ───────────────────────────────────────────────────────
+
+ALTER TABLE learning_paths           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_courses         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_lessons         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_live_sessions   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_quiz_questions  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_progress        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_notes           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE learning_reviews         ENABLE ROW LEVEL SECURITY;
+
+-- Public read on content tables (authenticated users)
+CREATE POLICY "auth users read paths"
+  ON learning_paths FOR SELECT TO authenticated USING (published = TRUE);
+
+CREATE POLICY "auth users read courses"
+  ON learning_courses FOR SELECT TO authenticated USING (published = TRUE);
+
+CREATE POLICY "auth users read lessons"
+  ON learning_lessons FOR SELECT TO authenticated USING (published = TRUE);
+
+CREATE POLICY "auth users read sessions"
+  ON learning_live_sessions FOR SELECT TO authenticated USING (TRUE);
+
+CREATE POLICY "auth users read quiz"
+  ON learning_quiz_questions FOR SELECT TO authenticated USING (TRUE);
+
+-- User-scoped progress
+CREATE POLICY "users manage own progress"
+  ON learning_progress FOR ALL TO authenticated
+  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+-- User-scoped notes
+CREATE POLICY "users manage own notes"
+  ON learning_notes FOR ALL TO authenticated
+  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+-- Reviews: anyone authenticated can read; users manage only their own
+CREATE POLICY "auth users read reviews"
+  ON learning_reviews FOR SELECT TO authenticated USING (TRUE);
+
+CREATE POLICY "users manage own reviews"
+  ON learning_reviews FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY "users update own reviews"
+  ON learning_reviews FOR UPDATE TO authenticated
+  USING (user_id = auth.uid());
