@@ -573,10 +573,10 @@ export default function Training() {
 
   const TabBar = () => (
     <div className="sticky top-0 z-20 bg-black/95 backdrop-blur border-b border-white/10">
-      <div className="flex items-center px-4 md:px-6 overflow-x-auto">
+      <div className="flex items-center px-2 md:px-6 overflow-x-auto">
         {tabs.map(tab => (
           <button key={tab.id} onClick={() => setView(tab.id)}
-            className={`px-4 py-3.5 text-sm font-medium whitespace-nowrap border-b-2 transition-all -mb-px ${
+            className={`px-3 md:px-4 py-3.5 text-xs md:text-sm font-medium whitespace-nowrap border-b-2 transition-all -mb-px ${
               tabActive(tab.id)
                 ? 'border-yellow-400 text-yellow-400'
                 : 'border-transparent text-gray-400 hover:text-white'
@@ -584,15 +584,15 @@ export default function Training() {
             {tab.label}
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-3 pl-4 flex-shrink-0">
+        <div className="ml-auto flex items-center gap-2 pl-2 md:pl-4 flex-shrink-0">
           <input
             className="hidden lg:block bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-yellow-400/40 w-44"
             placeholder={t('training.search.placeholder')}
             value={search}
             onChange={e => { const v = e.target.value; setSearch(v); setView('home'); if (!v) setAiHints(null); else runAISearch(v); }}
           />
-          <span className="text-xs text-gray-500 whitespace-nowrap">
-            <span className="text-yellow-400 font-bold">{overallPct}%</span> {t('training.course.completed')}
+          <span className="hidden sm:block text-xs text-gray-500 whitespace-nowrap">
+            <span className="text-yellow-400 font-bold">{overallPct}%</span>
           </span>
         </div>
       </div>
@@ -1002,10 +1002,10 @@ export default function Training() {
 
         {/* Hero */}
         <div className="rounded-2xl overflow-hidden border border-white/10 mb-6" style={{ background: `${path.color || '#F59E0B'}12` }}>
-          <div className="p-6 md:p-8">
-            <div className="flex items-start gap-5">
-              <div className="w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0">
-                <CoverThumb coverUrl={path.cover_url} color={path.color} icon={Layers} h="h-16" />
+          <div className="p-5 md:p-8">
+            <div className="flex flex-col sm:flex-row items-start gap-4">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden flex-shrink-0">
+                <CoverThumb coverUrl={path.cover_url} color={path.color} icon={Layers} h="h-14 sm:h-16" />
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
@@ -1177,40 +1177,39 @@ export default function Training() {
         {/* ── CENTER PANE ── */}
         <div className="xlt-lesson-pane">
           {/* Lesson header */}
-          <div className="px-5 py-4 border-b border-white/8 flex items-center justify-between gap-3 flex-shrink-0">
+          <div className="xlt-lesson-header px-3 md:px-5 py-3 md:py-4 border-b border-white/8 flex items-center justify-between gap-2 flex-shrink-0 flex-wrap">
             <div className="flex-1 min-w-0">
               {activeCourse && (
-                <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">{activeCourse.title}</p>
+                <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5 truncate">{activeCourse.title}</p>
               )}
-              <h2 className="text-base font-bold text-white truncate">{activeLesson.title}</h2>
+              <h2 className="text-sm md:text-base font-bold text-white truncate">{activeLesson.title}</h2>
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="xlt-lesson-header-actions flex items-center gap-1.5 flex-shrink-0">
               {activeLesson.duration && (
-                <span className="text-[10px] text-gray-500 bg-white/5 px-2 py-1 rounded-full">{activeLesson.duration}</span>
+                <span className="hidden sm:block text-[10px] text-gray-500 bg-white/5 px-2 py-1 rounded-full">{activeLesson.duration}</span>
               )}
-              <button onClick={() => setShowShare(true)} className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-all" title="Share">
+              <button onClick={() => setShowShare(true)} className="p-1.5 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition-all">
                 <Share2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => toggleBookmark(activeCourse?.id)}
-                className={`p-1.5 rounded-lg transition-all ${bookmarks.has(activeCourse?.id) ? 'text-yellow-400' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}
-                title={bookmarks.has(activeCourse?.id) ? 'Saved' : 'Save course'}>
+                className={`p-1.5 rounded-lg transition-all ${bookmarks.has(activeCourse?.id) ? 'text-yellow-400' : 'text-gray-500 hover:text-white hover:bg-white/5'}`}>
                 {bookmarks.has(activeCourse?.id) ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
               </button>
               <button
                 onClick={() => markComplete(activeLesson.id)}
-                className={`text-xs px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                className={`text-xs px-2.5 py-1.5 rounded-lg font-semibold transition-all whitespace-nowrap ${
                   progress.has(activeLesson.id)
                     ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                     : 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 hover:bg-yellow-400/20'
                 }`}>
-                {progress.has(activeLesson.id) ? t('training.player.done') : t('training.player.markDone')}
+                {progress.has(activeLesson.id) ? '✓' : t('training.player.markDone')}
               </button>
             </div>
           </div>
 
           {/* Content tabs */}
-          <div className="flex border-b border-white/8 flex-shrink-0">
+          <div className="xlt-content-tabs flex border-b border-white/8 flex-shrink-0">
             {['overview', 'notebook', 'transcript', 'discuss'].map(tab => (
               <button key={tab} onClick={() => { setContentTab(tab); if (tab === 'discuss') loadDiscussions(activeLesson.id); }}
                 className={`px-4 py-2.5 text-xs font-medium capitalize border-b-2 -mb-px transition-all ${
@@ -1424,19 +1423,19 @@ export default function Training() {
           </div>
 
           {/* Nav buttons */}
-          <div className="px-5 pb-5 flex items-center justify-between gap-3 flex-shrink-0 border-t border-white/8 pt-4">
+          <div className="xlt-nav-bar px-5 pb-5 flex items-center justify-between gap-3 flex-shrink-0 border-t border-white/8 pt-4">
             <button
               onClick={prevLesson}
               disabled={curIdx === 0 && !activeCourse}
               className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-white disabled:opacity-30 transition-colors px-3 py-2 rounded-lg hover:bg-white/5">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5l-5 5 5 5"/></svg>
-              {t('training.player.previous')}
+              <span className="xlt-nav-label">{t('training.player.previous')}</span>
             </button>
             <span className="text-[10px] text-gray-600">{t('training.player.lessonOf', { current: curIdx + 1, total: cl.length })}</span>
             <button
               onClick={nextLesson}
               className="flex items-center gap-1.5 text-xs bg-yellow-400 text-black font-bold px-4 py-2 rounded-lg hover:bg-yellow-300 transition-colors">
-              {curIdx < cl.length - 1 ? t('training.player.next') : t('training.player.completeAndContinue')}
+              <span className="xlt-nav-label">{curIdx < cl.length - 1 ? t('training.player.next') : t('training.player.completeAndContinue')}</span>
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 5l5 5-5 5"/></svg>
             </button>
           </div>
