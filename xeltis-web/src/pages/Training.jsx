@@ -192,6 +192,8 @@ export default function Training() {
   const [quizDone,         setQuizDone]       = useState(false);
   const [showCert,         setShowCert]       = useState(false);
   const [search,           setSearch]         = useState('');
+  const [searchInput,      setSearchInput]    = useState('');
+  const [showSuggestions,  setShowSuggestions] = useState(false);
   const [aiHints,          setAiHints]        = useState(null);
   const [aiLoading,        setAiLoading]      = useState(false);
   const [newBadgeAlert,    setNewBadgeAlert]  = useState(null);
@@ -537,6 +539,36 @@ export default function Training() {
     return matched.sort((a, b) => scoreCourse(b) - scoreCourse(a));
   }, [courses, search, aiHints, scoreCourse]);
 
+  /* ── autosuggest candidates (live, based on searchInput) ── */
+  const suggestions = useMemo(() => {
+    const q = searchInput.trim().toLowerCase();
+    if (q.length < 2) return [];
+    const items = new Set();
+    courses.forEach(c => {
+      if (c.title.toLowerCase().includes(q)) items.add(c.title);
+      (c.skills || []).forEach(s => { if (s.toLowerCase().includes(q)) items.add(s); });
+    });
+    paths.forEach(p => { if (p.title.toLowerCase().includes(q)) items.add(p.title); });
+    return [...items].slice(0, 6);
+  }, [searchInput, courses, paths]);
+
+  /* ── commit search (Enter / suggestion click / chip click) ── */
+  const commitSearch = useCallback((val) => {
+    const v = (val !== undefined ? val : searchInput).trim();
+    setSearch(v);
+    setSearchInput(v);
+    setShowSuggestions(false);
+    if (v) { setView('home'); runAISearch(v); }
+    else setAiHints(null);
+  }, [searchInput, runAISearch]);
+
+  const clearSearch = useCallback(() => {
+    setSearch('');
+    setSearchInput('');
+    setAiHints(null);
+    setShowSuggestions(false);
+  }, []);
+
   /* ══════════════════════════════════════
      LOADING STATE
   ═══════════════════════════════════════ */
@@ -588,8 +620,9 @@ export default function Training() {
           <input
             className="hidden lg:block bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-yellow-400/40 w-44"
             placeholder={t('training.search.placeholder')}
-            value={search}
-            onChange={e => { const v = e.target.value; setSearch(v); setView('home'); if (!v) setAiHints(null); else runAISearch(v); }}
+            value={searchInput}
+            onChange={e => setSearchInput(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
           />
           <span className="hidden sm:block text-xs text-gray-500 whitespace-nowrap">
             <span className="text-yellow-400 font-bold">{overallPct}%</span>
@@ -765,23 +798,35 @@ export default function Training() {
           <div className="relative max-w-xl">
             <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l3 3"/></svg>
             <input
-              className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-4 py-3 text-sm text-white placeholder-gray-500 outline-none focus:border-yellow-400/50 transition-colors"
+              className="w-full bg-white/5 border border-white/10 rounded-xl pl-9 pr-10 py-3 text-sm text-white placeholder-gray-500 outline-none focus:border-yellow-400/50 transition-colors"
               placeholder={t('training.search.placeholder')}
-              value={search}
-              onChange={e => {
-                const v = e.target.value;
-                setSearch(v);
-                if (!v) setAiHints(null);
-                else runAISearch(v);
-              }}
+              value={searchInput}
+              onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
+              onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+              onFocus={() => { if (searchInput.length > 1) setShowSuggestions(true); }}
             />
             {(aiLoading && search) && (
               <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-yellow-400/40 border-t-yellow-400 rounded-full animate-spin" />
             )}
-            {search && !aiLoading && (
-              <button onClick={() => { setSearch(''); setAiHints(null); }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors">
+            {searchInput && !aiLoading && (
+              <button onClick={clearSearch} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors">
                 <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 5l10 10M15 5L5 15"/></svg>
               </button>
+            )}
+            {/* Autosuggest dropdown */}
+            {showSuggestions && suggestions.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1.5 bg-[#0f0f0f] border border-white/15 rounded-xl overflow-hidden z-30 shadow-2xl">
+                {suggestions.map((s, i) => (
+                  <button
+                    key={i}
+                    onMouseDown={() => commitSearch(s)}
+                    className="w-full text-left px-4 py-2.5 text-sm text-gray-200 hover:bg-white/8 hover:text-yellow-400 transition-colors flex items-center gap-3 border-b border-white/5 last:border-0">
+                    <svg className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l3 3"/></svg>
+                    {s}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -789,7 +834,7 @@ export default function Training() {
             <div className="flex flex-wrap gap-2">
               {skillChips.map(chip => (
                 <button key={chip}
-                  onClick={() => { setSearch(chip); runAISearch(chip); }}
+                  onClick={() => commitSearch(chip)}
                   className="text-xs bg-white/5 border border-white/10 text-gray-300 px-3 py-1.5 rounded-full hover:border-yellow-400/50 hover:text-yellow-400 transition-all">
                   + {chip}
                 </button>
