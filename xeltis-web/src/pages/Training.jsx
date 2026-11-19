@@ -6,7 +6,8 @@ import {
   BookOpen, Layers, Video, Film, ClipboardList, Award,
   GraduationCap, Library, Bookmark, BookmarkCheck,
   Share2, MessageSquare, User, Shield, Play, ChevronLeft, Copy, Check as CheckIcon,
-  FileDown, FileText, FileSpreadsheet, Presentation
+  FileDown, FileText, FileSpreadsheet, Presentation,
+  Send, Users, Radio
 } from 'lucide-react';
 import '../styles/learning.css';
 
@@ -197,6 +198,12 @@ export default function Training() {
   const [aiHints,          setAiHints]        = useState(null);
   const [aiLoading,        setAiLoading]      = useState(false);
   const [newBadgeAlert,    setNewBadgeAlert]  = useState(null);
+
+  /* ── live chat ── */
+  const [chatSession,   setChatSession]   = useState(null);
+  const [chatMessages,  setChatMessages]  = useState([]);
+  const [chatInput,     setChatInput]     = useState('');
+  const chatBottomRef = useRef(null);
   const [showShare,        setShowShare]      = useState(false);
   const [shareCopied,      setShareCopied]    = useState(false);
   const [discussInput,     setDiscussInput]   = useState('');
@@ -281,6 +288,44 @@ export default function Training() {
     }
     load();
   }, []);
+
+  /* ── realtime: live session state changes ── */
+  useEffect(() => {
+    const sub = supabase.channel('live-sessions-rt')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'learning_live_sessions' },
+        payload => setSessions(prev => prev.map(s => s.id === payload.new.id ? { ...s, ...payload.new } : s))
+      )
+      .subscribe();
+    return () => supabase.removeChannel(sub);
+  }, []);
+
+  /* ── realtime: live chat for active session ── */
+  useEffect(() => {
+    if (!chatSession) { setChatMessages([]); return; }
+    supabase.from('learning_chat_messages')
+      .select('*').eq('session_id', chatSession.id).order('created_at')
+      .then(({ data }) => setChatMessages(data || []));
+    const sub = supabase.channel(`chat-${chatSession.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'learning_chat_messages', filter: `session_id=eq.${chatSession.id}` },
+        payload => setChatMessages(prev => [...prev, payload.new])
+      )
+      .subscribe();
+    return () => supabase.removeChannel(sub);
+  }, [chatSession]);
+
+  /* ── auto-scroll chat to bottom ── */
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages]);
+
+  const sendChatMessage = useCallback(async (type = 'message') => {
+    if (!chatInput.trim() || !chatSession || !userId) return;
+    await supabase.from('learning_chat_messages').insert({
+      session_id: chatSession.id, user_id: userId,
+      display_name: displayName, content: chatInput.trim(), type
+    });
+    setChatInput('');
+  }, [chatInput, chatSession, userId, displayName]);
 
   /* ── award badge when course hits 100% ── */
   const checkAndAwardBadge = useCallback(async (courseId) => {
@@ -1576,15 +1621,131 @@ export default function Training() {
      LIVE VIEW
   ═══════════════════════════════════════ */
   const LiveView = () => {
-    const upcoming  = sessions.filter(s => s.status === 'upcoming');
-    const recorded  = sessions.filter(s => s.status === 'recorded');
+    const live     = sessions.filter(s => s.is_live);
+    const upcoming = sessions.filter(s => !s.is_live && s.status === 'upcoming');
+    const recorded = sessions.filter(s => s.status === 'recorded');
 
     return (
-      <div className="p-4 md:p-6 max-w-4xl">
+      <div className="p-4 md:p-6 max-w-5xl">
         <h1 className="text-xl font-black text-white mb-1">{t('training.live.title')}</h1>
         <p className="text-gray-400 text-sm mb-6">{t('training.live.subtitle')}</p>
 
-        {/* Embed area */}
+        {/* ── LIVE NOW ── */}
+        {live.map(s => (
+          <div key={s.id} className="mb-8 rounded-2xl overflow-hidden border border-red-500/40 bg-white/5">
+            {/* header */}
+            <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border-b border-red-500/20">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                <span className="text-xs font-bold text-red-400 tracking-widest uppercase">Live</span>
+              </span>
+              <p className="font-bold text-white text-sm flex-1 truncate">{s.title}</p>
+              {s.participants_count > 0 && (
+                <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                  <Users className="w-3 h-3" />{s.participants_count}
+                </span>
+              )}
+            </div>
+
+            {/* stream + chat */}
+            <div className="flex flex-col lg:flex-row" style={{ minHeight: 420 }}>
+              {/* video */}
+              <div className="flex-1 bg-black">
+                {s.stream_url ? (
+                  <iframe
+                    src={getVideoEmbed(s.stream_url)}
+                    title={s.title}
+                    className="w-full h-full min-h-[260px]"
+                    allow="camera; microphone; autoplay; fullscreen"
+                    allowFullScreen
+                  />
+                ) : s.zoom_url ? (
+                  <div className="flex flex-col items-center justify-center h-full gap-4 p-8 text-center">
+                    <Radio className="w-10 h-10 text-red-400 animate-pulse" />
+                    <p className="text-white font-bold">Session en direct</p>
+                    <p className="text-gray-400 text-sm">Rejoignez via Zoom pour participer</p>
+                    <a href={s.zoom_url} target="_blank" rel="noreferrer"
+                      className="bg-red-500 hover:bg-red-400 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-colors">
+                      Ouvrir Zoom
+                    </a>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-gray-600 p-8">
+                    <p className="text-sm">Flux en attente…</p>
+                  </div>
+                )}
+              </div>
+
+              {/* chat panel */}
+              <div className="w-full lg:w-80 flex flex-col border-t lg:border-t-0 lg:border-l border-white/10">
+                <div className="px-3 py-2 border-b border-white/10 flex items-center gap-2">
+                  <MessageSquare className="w-3.5 h-3.5 text-yellow-400" />
+                  <span className="text-xs font-bold text-white">Chat en direct</span>
+                  <span className="ml-auto text-[10px] text-gray-500">{chatMessages.filter(m => m.session_id === s.id).length} messages</span>
+                </div>
+
+                {/* messages */}
+                <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2" style={{ maxHeight: 320 }}>
+                  {chatSession?.id !== s.id && (
+                    <button
+                      onClick={() => setChatSession(s)}
+                      className="text-xs text-yellow-400 hover:text-yellow-300 underline self-center mt-4">
+                      Charger le chat
+                    </button>
+                  )}
+                  {chatSession?.id === s.id && chatMessages.length === 0 && (
+                    <p className="text-[11px] text-gray-600 text-center mt-8">Soyez le premier à écrire…</p>
+                  )}
+                  {chatSession?.id === s.id && chatMessages.map(m => (
+                    <div key={m.id} className={`flex flex-col ${m.user_id === userId ? 'items-end' : 'items-start'}`}>
+                      {m.type === 'question' && (
+                        <span className="text-[9px] text-yellow-400 font-bold mb-0.5 px-1">❓ Question</span>
+                      )}
+                      <div className={`max-w-[85%] rounded-xl px-3 py-1.5 text-xs ${
+                        m.user_id === userId
+                          ? 'bg-yellow-400/20 text-yellow-100'
+                          : 'bg-white/10 text-gray-200'
+                      }`}>
+                        {m.user_id !== userId && (
+                          <p className="text-[9px] font-bold text-gray-400 mb-0.5">{m.display_name}</p>
+                        )}
+                        {m.content}
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={chatBottomRef} />
+                </div>
+
+                {/* input */}
+                {chatSession?.id === s.id ? (
+                  <div className="p-2 border-t border-white/10 flex gap-2">
+                    <input
+                      value={chatInput}
+                      onChange={e => setChatInput(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendChatMessage()}
+                      placeholder="Message…"
+                      className="flex-1 bg-white/10 text-white text-xs rounded-lg px-3 py-2 outline-none placeholder-gray-500 focus:ring-1 focus:ring-yellow-400/40"
+                    />
+                    <button
+                      onClick={() => sendChatMessage('question')}
+                      title="Poser une question"
+                      className="text-yellow-400 hover:text-yellow-300 transition-colors px-1">
+                      ❓
+                    </button>
+                    <button
+                      onClick={() => sendChatMessage()}
+                      disabled={!chatInput.trim()}
+                      className="bg-yellow-400 disabled:opacity-30 text-black rounded-lg p-1.5 hover:bg-yellow-300 transition-colors">
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {/* ── embed area (recordings / zoom) ── */}
         {embedUrl && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-2">
@@ -1626,11 +1787,10 @@ export default function Training() {
                       </div>
                     </div>
                     {s.zoom_url && (
-                      <button
-                        onClick={() => { setEmbedUrl(s.zoom_url); setEmbedTitle(s.title); }}
+                      <a href={s.zoom_url} target="_blank" rel="noreferrer"
                         className="flex-shrink-0 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition-colors">
                         {t('training.live.join')}
-                      </button>
+                      </a>
                     )}
                   </div>
                 </div>

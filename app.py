@@ -311,7 +311,34 @@ def zoom_webhook():
         hash_ = _hmac.new(_ZOOM_HOOK_SECRET.encode(), token.encode(), _hashlib.sha256).hexdigest()
         return jsonify({"plainToken": token, "encryptedToken": hash_})
 
-    if event == "recording.completed":
+    _sb_h = {
+        "apikey": _SUPABASE_SK,
+        "Authorization": f"Bearer {_SUPABASE_SK}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+    }
+
+    if event == "meeting.started":
+        import requests as _rq
+        mid = str(payload.get("payload", {}).get("object", {}).get("id", ""))
+        if mid:
+            _rq.patch(
+                f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{mid}",
+                headers=_sb_h, json={"is_live": True, "status": "live"}
+            )
+            logger.info(f"Session LIVE: meeting {mid}")
+
+    elif event == "meeting.ended":
+        import requests as _rq
+        mid = str(payload.get("payload", {}).get("object", {}).get("id", ""))
+        if mid:
+            _rq.patch(
+                f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{mid}",
+                headers=_sb_h, json={"is_live": False, "status": "recorded"}
+            )
+            logger.info(f"Session ended: meeting {mid}")
+
+    elif event == "recording.completed":
         rec_payload = payload.get("payload", {}).get("object", {})
         _zh_thread.Thread(target=_process_zoom_recording, args=(rec_payload,), daemon=True).start()
 
