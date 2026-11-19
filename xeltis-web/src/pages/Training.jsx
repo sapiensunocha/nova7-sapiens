@@ -1650,7 +1650,20 @@ export default function Training() {
                   </div>
                   <div className="p-4">
                     <p className="font-bold text-white text-sm mb-1">{s.title}</p>
-                    {s.description && <p className="text-[11px] text-gray-400 mb-3 line-clamp-2">{s.description}</p>}
+                    {s.description && <p className="text-[11px] text-gray-400 mb-2 line-clamp-2">{s.description}</p>}
+                    {s.participants_count > 0 && (
+                      <p className="text-[10px] text-gray-500 mb-2">👥 {s.participants_count} participant{s.participants_count > 1 ? 's' : ''}</p>
+                    )}
+                    {s.summary && (
+                      <details className="mb-3 group">
+                        <summary className="text-[11px] text-yellow-400 font-semibold cursor-pointer hover:text-yellow-300 select-none">
+                          📋 Résumé de la session
+                        </summary>
+                        <div className="mt-2 text-[11px] text-gray-300 leading-relaxed whitespace-pre-line bg-white/5 rounded-lg p-3 border border-white/10">
+                          {s.summary}
+                        </div>
+                      </details>
+                    )}
                     <div className="flex items-center justify-between">
                       {s.host && <span className="text-[10px] text-gray-500">{t('training.live.by', { host: s.host })}</span>}
                       {s.recording_url ? (

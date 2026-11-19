@@ -193,6 +193,130 @@ def learning_search():
         "level": None,
     })
 
+# ─── Zoom Webhook — auto-save recordings & AI summaries ─────────────────────
+import hmac as _hmac, hashlib as _hashlib, base64 as _b64, threading as _zh_thread
+
+_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '2PQ7fQ4eS4C7HhSiTHJFHg')
+_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   'Zr19rgQZQ4qmT_TMyi4mtw')
+_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  'w7JB2f87OONfwmPGeNQdEFx0y2n8mbxp')
+_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '_N8zHNpkTKqFDTAMRyarqQ')
+_SUPABASE_URL     = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
+_SUPABASE_SK      = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
+
+def _zoom_token():
+    import requests as _r
+    creds = _b64.b64encode(f"{_ZOOM_CLIENT_ID}:{_ZOOM_CLIENT_SEC}".encode()).decode()
+    resp = _r.post(
+        "https://zoom.us/oauth/token",
+        params={"grant_type": "account_credentials", "account_id": _ZOOM_ACCOUNT_ID},
+        headers={"Authorization": f"Basic {creds}"}
+    )
+    return resp.json().get("access_token")
+
+def _zoom_transcript(meeting_uuid, token):
+    import requests as _r, re as _re
+    uuid_enc = meeting_uuid.replace('/', '%2F').replace('+', '%2B') if '/' in meeting_uuid or '+' in meeting_uuid else meeting_uuid
+    recs = _r.get(
+        f"https://api.zoom.us/v2/meetings/{uuid_enc}/recordings",
+        headers={"Authorization": f"Bearer {token}"}
+    ).json()
+    for f in recs.get("recording_files", []):
+        if f.get("file_type") == "TRANSCRIPT":
+            raw = _r.get(f["download_url"], params={"access_token": token}).text
+            lines = [l.strip() for l in raw.split('\n')
+                     if l.strip() and 'WEBVTT' not in l and '-->' not in l
+                     and not _re.match(r'^\d{2}:\d{2}', l) and not _re.match(r'^\d+$', l)]
+            return ' '.join(lines)
+    return None
+
+def _zoom_recording_url(payload):
+    for f in payload.get("recording_files", []):
+        if f.get("file_type") in ("MP4", "M4A"):
+            return f.get("play_url") or f.get("download_url")
+    return None
+
+def _groq_summary(transcript, title):
+    try:
+        from groq import Groq as _G
+        for key in [os.getenv(k) for k in ['GROQ_API_KEY','GROK_API_KEY_2','GROK_API_KEY_MINERAL'] if os.getenv(k)]:
+            try:
+                resp = _G(api_key=key).chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=[{"role":"user","content":(
+                        f"You are a training coordinator summarising a session for participants.\n"
+                        f"Session: {title}\n\nTranscript:\n{transcript[:6000]}\n\n"
+                        "Write a structured summary in French with these sections:\n"
+                        "**Points clés** (5 bullet points max)\n"
+                        "**Ce qu'on a appris** (3 sentences)\n"
+                        "**Actions à retenir** (3 bullet points)\n"
+                        "Be concise, professional, in French."
+                    )}],
+                    max_tokens=600, temperature=0.3,
+                )
+                return resp.choices[0].message.content
+            except Exception: continue
+    except Exception: pass
+    return None
+
+def _process_zoom_recording(payload):
+    import requests as _r, json as _j
+    try:
+        meeting_id  = str(payload.get("id", ""))
+        meeting_uuid = payload.get("uuid", meeting_id)
+        topic       = payload.get("topic", "Session MADINI")
+        participants = payload.get("participant_count", 0)
+        token       = _zoom_token()
+        rec_url     = _zoom_recording_url(payload)
+        transcript  = _zoom_transcript(meeting_uuid, token)
+        summary     = _groq_summary(transcript, topic) if transcript else None
+
+        sb_headers = {
+            "apikey": _SUPABASE_SK,
+            "Authorization": f"Bearer {_SUPABASE_SK}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+        }
+        patch = {"status": "recorded"}
+        if rec_url:    patch["recording_url"]     = rec_url
+        if summary:    patch["summary"]            = summary
+        if participants: patch["participants_count"] = participants
+
+        _r.patch(
+            f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{meeting_id}",
+            headers=sb_headers, json=patch
+        )
+        logger.info(f"Zoom recording saved: meeting {meeting_id}, summary={'yes' if summary else 'no'}")
+    except Exception as e:
+        logger.error(f"Zoom recording processing error: {e}")
+
+@app.route('/api/zoom/webhook', methods=['POST'])
+def zoom_webhook():
+    import json as _j
+    body      = request.get_data(as_text=True)
+    timestamp = request.headers.get('x-zm-request-timestamp', '')
+    signature = request.headers.get('x-zm-signature', '')
+
+    # Verify signature
+    msg      = f"v0:{timestamp}:{body}"
+    expected = 'v0=' + _hmac.new(_ZOOM_HOOK_SECRET.encode(), msg.encode(), _hashlib.sha256).hexdigest()
+    if not _hmac.compare_digest(expected, signature):
+        return jsonify({"error": "invalid signature"}), 401
+
+    payload = _j.loads(body)
+    event   = payload.get("event")
+
+    # Zoom CRC validation handshake
+    if event == "endpoint.url_validation":
+        token = payload.get("payload", {}).get("plainToken", "")
+        hash_ = _hmac.new(_ZOOM_HOOK_SECRET.encode(), token.encode(), _hashlib.sha256).hexdigest()
+        return jsonify({"plainToken": token, "encryptedToken": hash_})
+
+    if event == "recording.completed":
+        rec_payload = payload.get("payload", {}).get("object", {})
+        _zh_thread.Thread(target=_process_zoom_recording, args=(rec_payload,), daemon=True).start()
+
+    return jsonify({"status": "ok"})
+
 # ─── Startup: warm commodity price cache in background ───────────────────────
 # First Cloud Run request is otherwise very slow while IMF + ScraperAPI load.
 import threading as _threading
