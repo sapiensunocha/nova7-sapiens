@@ -13,7 +13,7 @@
   overflow-y: auto;
 }
 .xlt-toc::-webkit-scrollbar        { width: 3px; }
-.xlt-toc::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.07); border-radius: 2px; }
+.xlt-toc::-webkit-scrollbar-thumb  { background: rgba(0,158,219,0.2); border-radius: 2px; }
 
 /* center content + tabs */
 .xlt-lesson-pane {
@@ -22,14 +22,14 @@
   flex-direction: column;
 }
 .xlt-lesson-pane::-webkit-scrollbar       { width: 4px; }
-.xlt-lesson-pane::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 2px; }
+.xlt-lesson-pane::-webkit-scrollbar-thumb { background: rgba(0,158,219,0.2); border-radius: 2px; }
 
 /* right info panel */
 .xlt-info-panel {
   overflow-y: auto;
 }
 .xlt-info-panel::-webkit-scrollbar       { width: 3px; }
-.xlt-info-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 2px; }
+.xlt-info-panel::-webkit-scrollbar-thumb { background: rgba(0,158,219,0.2); border-radius: 2px; }
 
 /* ── Tablet: hide right info panel ──────────────────── */
 @media (max-width: 1280px) {
