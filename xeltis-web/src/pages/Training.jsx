@@ -21,14 +21,26 @@ const PRINT_STYLE = `@media print {
     z-index: 99999 !important; }
 }`;
 
-/* ── LINKEDIN COLORS ──────────────────────────────── */
-const LI_BLUE   = '#0A66C2';
-const LI_BG     = '#f3f2ef';
-const LI_WHITE  = '#ffffff';
-const LI_TEXT   = '#191919';
-const LI_MUTED  = '#666666';
-const LI_BORDER = '#e0e0e0';
-const LI_HOVER  = '#EEF3F8';
+/* ── OCHA / GLASS COLORS ──────────────────────────── */
+const LI_BLUE   = '#009EDB';
+const LI_BG     = 'transparent';
+const LI_WHITE  = 'rgba(255,255,255,0.65)';
+const LI_TEXT   = '#1B1B1A';
+const LI_MUTED  = '#7C7067';
+const LI_BORDER = 'rgba(255,255,255,0.5)';
+const LI_HOVER  = 'rgba(0,158,219,0.08)';
+const OCHA_BLUE    = '#009EDB';
+const OCHA_DARK    = '#004987';
+const OCHA_TEXT    = '#1B1B1A';
+const OCHA_MUTED   = '#7C7067';
+const OCHA_GREEN   = '#72BF44';
+const OCHA_YELLOW  = '#FFC800';
+const OCHA_ORANGE  = '#F58220';
+const OCHA_RED     = '#ED1847';
+const OCHA_PURPLE  = '#A05FB4';
+const GLASS_CARD   = 'rgba(255,255,255,0.65)';
+const GLASS_BORDER = 'rgba(255,255,255,0.5)';
+const GLASS_SHADOW = '0 4px 20px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)';
 
 /* ── HELPERS ──────────────────────────────────────── */
 const LEVEL_CLS = {
@@ -84,7 +96,7 @@ function ProgBar({ pct, color, h = 'h-1.5' }) {
     <div className={`w-full ${h} rounded-full overflow-hidden`} style={{ background: '#e0e0e0' }}>
       <div
         className="h-full rounded-full transition-all duration-500"
-        style={{ width: `${pct}%`, background: color || LI_BLUE }}
+        style={{ width: `${pct}%`, background: color || OCHA_BLUE }}
       />
     </div>
   );
@@ -94,7 +106,7 @@ function StarRow({ stars, size = 14 }) {
   return (
     <span className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map(i => (
-        <svg key={i} width={size} height={size} viewBox="0 0 20 20" fill={i <= stars ? '#0A66C2' : 'none'} stroke={i <= stars ? '#0A66C2' : '#ccc'} strokeWidth={1.5}>
+        <svg key={i} width={size} height={size} viewBox="0 0 20 20" fill={i <= stars ? OCHA_BLUE : 'none'} stroke={i <= stars ? OCHA_BLUE : '#ccc'} strokeWidth={1.5}>
           <polygon points="10,2 12.4,7.3 18.1,7.6 13.8,11.3 15.3,17 10,13.8 4.7,17 6.2,11.3 1.9,7.6 7.6,7.3" />
         </svg>
       ))}
@@ -225,6 +237,11 @@ export default function Training() {
   const [shareCopied,      setShareCopied]    = useState(false);
   const [discussInput,     setDiscussInput]   = useState('');
 
+  /* ── profile panel ── */
+  const [avatarUrl,        setAvatarUrl]      = useState(null);
+  const [userEmail,        setUserEmail]      = useState('');
+  const [showProfile,      setShowProfile]    = useState(false);
+
   const noteDebounceRef   = useRef(null);
   const searchDebounceRef = useRef(null);
 
@@ -246,8 +263,12 @@ export default function Training() {
         setUserId(u.id);
         const name = u.user_metadata?.display_name || u.email?.split('@')[0] || 'there';
         setDisplayName(name.charAt(0).toUpperCase() + name.slice(1));
-        supabase.from('user_profiles_extended').select('display_name').eq('id', u.id).maybeSingle()
-          .then(({ data: p }) => { if (p?.display_name) setDisplayName(p.display_name); });
+        supabase.from('user_profiles_extended').select('display_name, avatar_url, bio, role').eq('id', u.id).maybeSingle()
+          .then(({ data: p }) => {
+            if (p?.display_name) setDisplayName(p.display_name);
+            if (p?.avatar_url) setAvatarUrl(p.avatar_url);
+          });
+        setUserEmail(u.email || '');
       }
 
       /* 2. Content (parallel) */
@@ -656,7 +677,7 @@ export default function Training() {
   ═══════════════════════════════════════ */
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center" style={{ background: LI_BG, fontFamily: 'Inter, sans-serif' }}>
+      <div className="flex min-h-screen items-center justify-center" style={{ background: 'linear-gradient(135deg, #E3EDF6 0%, #f0f8fd 50%, #daedf8 100%)', fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, sans-serif' }}>
         <div className="flex flex-col items-center gap-4" style={{ color: LI_BLUE }}>
           <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2" style={{ borderColor: LI_BLUE }} />
           <p className="text-sm font-semibold" style={{ color: LI_MUTED }}>{t('training.loading')}</p>
@@ -689,7 +710,7 @@ export default function Training() {
     (view === 'course' && navId === 'mylearning');
 
   const LILeftSidebar = () => (
-    <aside className="hidden md:flex flex-col flex-shrink-0" style={{ width: 220, background: LI_WHITE, borderRight: `1px solid ${LI_BORDER}`, minHeight: '100vh' }}>
+    <aside className="hidden md:flex flex-col flex-shrink-0" style={{ width: 220, background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px)', borderRight: '1px solid rgba(255,255,255,0.4)', minHeight: '100vh' }}>
       <nav className="py-4 px-2 flex flex-col gap-0.5">
         {LI_NAV.map(({ id, icon: Icon, label }) => {
           const active = liNavActive(id);
@@ -763,7 +784,7 @@ export default function Training() {
 
         {/* Skill level */}
         {userSkills.length > 0 && (
-          <div className="rounded-lg p-5 mb-8" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+          <div className="rounded-lg p-5 mb-8" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
             <div className="flex items-center gap-2 mb-4">
               <Shield className="w-4 h-4" style={{ color: LI_BLUE }} />
               <h2 className="text-sm font-bold" style={{ color: LI_TEXT }}>{t('training.myLearning.skillProfile')}</h2>
@@ -787,7 +808,7 @@ export default function Training() {
           <Section title={t('training.myLearning.badges', { count: earnedBadges.length })}>
             <div className="flex flex-wrap gap-3">
               {earnedBadges.map(b => (
-                <div key={b.id} className="flex items-center gap-2 rounded-lg px-4 py-3 transition-all" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                <div key={b.id} className="flex items-center gap-2 rounded-lg px-4 py-3 transition-all" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                   <Award className="w-5 h-5 flex-shrink-0" style={{ color: b.color || LI_BLUE }} />
                   <div>
                     <p className="text-xs font-bold" style={{ color: LI_TEXT }}>{b.title}</p>
@@ -810,9 +831,9 @@ export default function Training() {
                 return (
                   <div key={c.id} onClick={() => next && openLesson(next.id)}
                     className="rounded-lg overflow-hidden cursor-pointer transition-all group"
-                    style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
-                    onMouseOver={e => e.currentTarget.style.boxShadow = '0 0 0 1px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)'}
-                    onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                    style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
+                    onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                     <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-14" imgClass="brightness-90" />
                     <div className="p-4">
                       <p className="font-bold text-sm mb-1 group-hover:underline transition-all" style={{ color: LI_TEXT }}>{c.title}</p>
@@ -840,9 +861,9 @@ export default function Training() {
                 return (
                   <div key={c.id} onClick={() => firstLesson && openLesson(firstLesson.id)}
                     className="rounded-lg overflow-hidden cursor-pointer transition-all group"
-                    style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
-                    onMouseOver={e => e.currentTarget.style.boxShadow = '0 0 0 1px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)'}
-                    onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                    style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
+                    onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                     <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-14" imgClass="brightness-90" />
                     <div className="p-4">
                       <div className="flex items-start justify-between gap-2 mb-1">
@@ -866,7 +887,7 @@ export default function Training() {
           <Section title={t('training.myLearning.completed', { count: completedCourses.length })}>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {completedCourses.map(c => (
-                <div key={c.id} className="rounded-lg p-4 flex items-center gap-3" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                <div key={c.id} className="rounded-lg p-4 flex items-center gap-3" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${LI_BLUE}15` }}>
                     <BookOpen className="w-5 h-5" style={{ color: LI_BLUE }} />
                   </div>
@@ -913,7 +934,7 @@ export default function Training() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: LI_MUTED }} />
             <input
               className="w-full rounded-full pl-10 pr-10 py-3 text-sm outline-none transition-all"
-              style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
+              style={{ background: 'rgba(255,255,255,0.8)', border: `1px solid ${GLASS_BORDER}`, color: LI_TEXT }}
               placeholder={t('training.search.placeholder')}
               value={searchInput}
               onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
@@ -931,7 +952,7 @@ export default function Training() {
             )}
             {/* Autosuggest dropdown */}
             {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 rounded-lg overflow-hidden z-30 shadow-xl" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+              <div className="absolute top-full left-0 right-0 mt-1.5 rounded-lg overflow-hidden z-30 shadow-xl" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                 {suggestions.map((s, i) => (
                   <button
                     key={i}
@@ -954,7 +975,7 @@ export default function Training() {
                 <button key={chip}
                   onClick={() => commitSearch(chip)}
                   className="text-xs px-3 py-1.5 rounded-full transition-all"
-                  style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
+                  style={{ background: 'rgba(255,255,255,0.8)', border: `1px solid ${GLASS_BORDER}`, color: LI_TEXT }}
                   onMouseOver={e => { e.currentTarget.style.borderColor = LI_BLUE; e.currentTarget.style.color = LI_BLUE; }}
                   onMouseOut={e => { e.currentTarget.style.borderColor = LI_BORDER; e.currentTarget.style.color = LI_TEXT; }}>
                   {chip}
@@ -977,9 +998,9 @@ export default function Training() {
                   <div key={c.id}
                     onClick={() => firstIncomplete && openLesson(firstIncomplete.id)}
                     className="flex-shrink-0 w-56 rounded-lg overflow-hidden cursor-pointer transition-all group"
-                    style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
-                    onMouseOver={e => e.currentTarget.style.boxShadow = '0 0 0 1px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)'}
-                    onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                    style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
+                    onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                     <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-20" />
                     <div className="p-3">
                       <p className="font-semibold text-xs leading-snug mb-1 group-hover:underline" style={{ color: LI_TEXT }}>{c.title}</p>
@@ -1005,7 +1026,7 @@ export default function Training() {
               onClick={() => openLesson(firstIncompleteLesson.id)}
               className="flex-shrink-0 font-semibold px-5 py-2 rounded-full text-sm text-white transition-all"
               style={{ background: LI_BLUE }}
-              onMouseOver={e => e.currentTarget.style.background = '#004182'}
+              onMouseOver={e => e.currentTarget.style.background = OCHA_DARK}
               onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
               {t('training.home.startLearning')}
             </button>
@@ -1024,9 +1045,9 @@ export default function Training() {
                   <div key={path.id}
                     onClick={() => { setSelectedPathId(path.id); setView('path'); }}
                     className="rounded-lg overflow-hidden cursor-pointer transition-all group"
-                    style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
-                    onMouseOver={e => e.currentTarget.style.boxShadow = '0 0 0 1px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)'}
-                    onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                    style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
+                    onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                     <div className="relative h-24 overflow-hidden">
                       <CoverThumb coverUrl={path.cover_url} color={path.color} icon={Layers} h="h-24" />
                       <span className={`absolute bottom-2 left-2 text-[10px] px-2 py-0.5 rounded-full font-medium ${LEVEL_CLS[path.level] || 'bg-gray-100 text-gray-600'}`}>{path.level || t('training.course.allLevels')}</span>
@@ -1095,9 +1116,9 @@ export default function Training() {
                   <div key={c.id}
                     onClick={() => firstLesson && openLesson(firstLesson.id)}
                     className="rounded-lg overflow-hidden cursor-pointer transition-all group"
-                    style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
-                    onMouseOver={e => e.currentTarget.style.boxShadow = '0 0 0 1px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.08)'}
-                    onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                    style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
+                    onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                     <CoverThumb coverUrl={c.cover_url} color={c.color} h="h-24" />
                     <div className="p-4">
                       <div className="flex items-center justify-between mb-2">
@@ -1132,7 +1153,7 @@ export default function Training() {
               {upcomingSessions.slice(0, 3).map(s => (
                 <button key={s.id} onClick={() => setSelectedSession(s)}
                   className="rounded-lg p-4 flex items-center gap-4 transition-all text-left w-full"
-                  style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
+                  style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
                   onMouseOver={e => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'}
                   onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
                   <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ background: `${LI_BLUE}15` }}>
@@ -1258,7 +1279,7 @@ export default function Training() {
 
         {/* What you'll learn */}
         {allSkills.length > 0 && (
-          <div className="rounded-lg p-5 mb-6" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+          <div className="rounded-lg p-5 mb-6" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
             <h2 className="font-semibold text-sm mb-3" style={{ color: LI_TEXT }}>{t('training.course.whatYouLearn')}</h2>
             <div className="flex flex-wrap gap-2">
               {allSkills.map(skill => (
@@ -1276,7 +1297,7 @@ export default function Training() {
             const cpct = coursePct(c.id);
             const firstLesson = cl[0];
             return (
-              <div key={c.id} className="rounded-lg overflow-hidden transition-all" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+              <div key={c.id} className="rounded-lg overflow-hidden transition-all" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                 <div className="p-4 flex items-center gap-4 cursor-pointer" onClick={() => firstLesson && openLesson(firstLesson.id)}
                   onMouseOver={e => e.currentTarget.style.background = LI_HOVER}
                   onMouseOut={e => e.currentTarget.style.background = LI_WHITE}>
@@ -1412,7 +1433,7 @@ export default function Training() {
     return (
       <div className="xlt-player">
         {/* ── LEFT TOC ── */}
-        <div className="xlt-toc" style={{ background: LI_WHITE, borderRight: `1px solid ${LI_BORDER}` }}>
+        <div className="xlt-toc" style={{ background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px)', borderRight: `1px solid ${GLASS_BORDER}` }}>
           {courses.map(c => {
             const cl2 = courseLessons(c.id);
             if (!cl2.length) return null;
@@ -1448,7 +1469,7 @@ export default function Training() {
         </div>
 
         {/* ── CENTER PANE ── */}
-        <div className="xlt-lesson-pane" style={{ background: LI_WHITE }}>
+        <div className="xlt-lesson-pane" style={{ background: 'rgba(255,255,255,0.75)' }}>
           {/* Lesson header */}
           <div className="xlt-lesson-header px-3 md:px-5 py-3 md:py-4 flex items-center justify-between gap-2 flex-shrink-0 flex-wrap" style={{ borderBottom: `1px solid ${LI_BORDER}` }}>
             <div className="flex-1 min-w-0">
@@ -1526,7 +1547,7 @@ export default function Training() {
           )}
 
           {/* Tab content */}
-          <div className="flex-1 p-5" style={{ background: LI_WHITE }}>
+          <div className="flex-1 p-5" style={{ background: 'rgba(255,255,255,0.75)' }}>
             {contentTab === 'overview' && (
               <div>
                 {activeCourse?.description && (
@@ -1548,7 +1569,7 @@ export default function Training() {
                         return (
                           <a key={i} href={r.url} download target="_blank" rel="noreferrer"
                             className="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all group"
-                            style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
+                            style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
                             onMouseOver={e => e.currentTarget.style.borderColor = LI_BLUE}
                             onMouseOut={e => e.currentTarget.style.borderColor = LI_BORDER}>
                             <Icon className="w-4 h-4 flex-shrink-0" style={{ color }} />
@@ -1729,7 +1750,7 @@ export default function Training() {
               onClick={nextLesson}
               className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full text-white transition-all"
               style={{ background: LI_BLUE }}
-              onMouseOver={e => e.currentTarget.style.background = '#004182'}
+              onMouseOver={e => e.currentTarget.style.background = OCHA_DARK}
               onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
               <span className="xlt-nav-label">{curIdx < cl.length - 1 ? t('training.player.next') : t('training.player.completeAndContinue')}</span>
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 5l5 5-5 5"/></svg>
@@ -1738,7 +1759,7 @@ export default function Training() {
         </div>
 
         {/* ── RIGHT INFO PANEL ── */}
-        <div className="xlt-info-panel p-4 flex flex-col gap-5" style={{ background: LI_WHITE, borderLeft: `1px solid ${LI_BORDER}` }}>
+        <div className="xlt-info-panel p-4 flex flex-col gap-5" style={{ background: 'rgba(255,255,255,0.72)', backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px)', borderLeft: `1px solid ${GLASS_BORDER}` }}>
           {/* Key Takeaways */}
           {takeaways.length > 0 && (
             <div>
@@ -1860,7 +1881,7 @@ export default function Training() {
     return (
       <div className="flex flex-col flex-1 min-h-0" style={{ background: LI_BG }}>
         {/* ── LinkedIn-style course hero banner ── */}
-        <div className="flex-shrink-0" style={{ background: 'linear-gradient(135deg, #1e3a5f 0%, #0a2744 100%)', color: 'white' }}>
+        <div className="flex-shrink-0" style={{ background: 'linear-gradient(135deg, rgba(0,46,110,0.95) 0%, rgba(0,73,135,0.92) 100%)', backdropFilter: 'blur(8px)', color: 'white' }}>
           <div className="max-w-5xl mx-auto px-6 py-8">
             <button onClick={() => setSelectedSession(null)}
               className="flex items-center gap-1.5 text-sm mb-5 opacity-80 hover:opacity-100 transition-opacity">
@@ -1939,7 +1960,7 @@ export default function Training() {
         </div>
 
         {/* ── tabs ── */}
-        <div className="flex overflow-x-auto flex-shrink-0" style={{ background: LI_WHITE, borderBottom: `1px solid ${LI_BORDER}`, scrollbarWidth: 'none' }}>
+        <div className="flex overflow-x-auto flex-shrink-0" style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(16px)', borderBottom: `1px solid ${GLASS_BORDER}`, scrollbarWidth: 'none' }}>
           <div className="max-w-5xl mx-auto w-full flex px-6">
             {hubTabs.map(t => (
               <button key={t.id} onClick={() => setHubTab(t.id)}
@@ -2031,7 +2052,7 @@ export default function Training() {
                 <p className="text-sm leading-relaxed mb-5" style={{ color: LI_TEXT }}>{s.description}</p>
               )}
               {s.host && (
-                <div className="flex items-center gap-3 p-3 rounded-xl mb-5" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                <div className="flex items-center gap-3 p-3 rounded-xl mb-5" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                   <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm text-white"
                     style={{ background: LI_BLUE }}>
                     {s.host.split(' ').map(w => w[0]).slice(0, 2).join('')}
@@ -2046,7 +2067,7 @@ export default function Training() {
 
                 {/* Right column — meeting details */}
                 <div className="lg:w-72 flex-shrink-0">
-                  <div className="rounded-lg p-5" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                  <div className="rounded-lg p-5" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                     <p className="text-xs font-bold uppercase tracking-wide mb-4" style={{ color: LI_MUTED }}>Détails de la réunion</p>
                     {s.zoom_meeting_id && (
                       <div className="mb-3">
@@ -2086,7 +2107,7 @@ export default function Training() {
                   </div>
                 </div>
               ) : scheduledDate ? (
-                <div className="mb-5 p-4 rounded-xl" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                <div className="mb-5 p-4 rounded-xl" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                   <p className="font-semibold text-sm mb-1" style={{ color: LI_TEXT }}>Prochaine session</p>
                   <p className="text-sm capitalize" style={{ color: LI_BLUE }}>{scheduledDate}</p>
                 </div>
@@ -2100,7 +2121,7 @@ export default function Training() {
                     <Video className="w-5 h-5" />
                     {s.is_live ? 'Rejoindre la session maintenant' : 'Rejoindre via Zoom'}
                   </a>
-                  <div className="rounded-lg p-4 space-y-3" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                  <div className="rounded-lg p-4 space-y-3" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                     <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: LI_MUTED }}>Détails de connexion</p>
                     {s.zoom_meeting_id && (
                       <div className="flex items-center justify-between">
@@ -2141,7 +2162,7 @@ export default function Training() {
                     <div className="max-w-[80%] rounded-xl px-3 py-2 text-xs"
                       style={m.user_id === userId
                         ? { background: `${LI_BLUE}20`, color: LI_TEXT }
-                        : { background: LI_WHITE, color: LI_TEXT, border: `1px solid ${LI_BORDER}` }}>
+                        : { background: 'rgba(255,255,255,0.8)', color: LI_TEXT, border: `1px solid ${GLASS_BORDER}` }}>
                       {m.user_id !== userId && <p className="text-[9px] font-bold mb-0.5" style={{ color: LI_BLUE }}>{m.display_name}</p>}
                       {m.content}
                     </div>
@@ -2150,7 +2171,7 @@ export default function Training() {
                 <div ref={chatBottomRef} />
               </div>
               {userId && (
-                <div className="p-3 flex gap-2 flex-shrink-0" style={{ borderTop: `1px solid ${LI_BORDER}`, background: LI_WHITE }}>
+                <div className="p-3 flex gap-2 flex-shrink-0" style={{ borderTop: `1px solid ${GLASS_BORDER}`, background: 'rgba(255,255,255,0.88)' }}>
                   <input
                     value={chatInput}
                     onChange={e => setChatInput(e.target.value)}
@@ -2193,7 +2214,7 @@ export default function Training() {
                         {typeDocs.map(doc => (
                           <a key={doc.id} href={doc.url} target="_blank" rel="noreferrer"
                             className="flex items-center gap-3 p-3 rounded-xl transition-all mb-2"
-                            style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
+                            style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
                             onMouseOver={e => e.currentTarget.style.borderColor = LI_BLUE}
                             onMouseOut={e => e.currentTarget.style.borderColor = LI_BORDER}>
                             <span className="text-xl">{DOC_ICONS[doc.type] || '📎'}</span>
@@ -2224,7 +2245,7 @@ export default function Training() {
                 <div className="space-y-3">
                   <p className="text-xs mb-4" style={{ color: LI_MUTED }}>Sous-groupes de travail — sessions en salle de réunion séparée</p>
                   {groups.map((g, i) => (
-                    <div key={i} className="rounded-lg overflow-hidden" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                    <div key={i} className="rounded-lg overflow-hidden" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                       <div className="flex items-center gap-3 px-4 py-3" style={{ background: LI_HOVER, borderBottom: `1px solid ${LI_BORDER}` }}>
                         <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white"
                           style={{ background: LI_BLUE }}>{i + 1}</span>
@@ -2272,7 +2293,7 @@ export default function Training() {
                 </div>
               )}
               {s.transcript && (
-                <details className="rounded-lg overflow-hidden" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+                <details className="rounded-lg overflow-hidden" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
                   <summary className="px-4 py-3 text-xs font-semibold cursor-pointer select-none" style={{ color: LI_TEXT }}>
                     📝 Transcription complète
                   </summary>
@@ -2307,7 +2328,7 @@ export default function Training() {
 
         {/* ── LIVE NOW ── */}
         {live.map(s => (
-          <div key={s.id} className="mb-8 rounded-lg overflow-hidden" style={{ background: LI_WHITE, border: '1px solid #fca5a5' }}>
+          <div key={s.id} className="mb-8 rounded-lg overflow-hidden" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: '1px solid #fca5a5', boxShadow: GLASS_SHADOW }}>
             {/* header */}
             <div className="flex items-center gap-3 px-4 py-3" style={{ background: '#fee2e2', borderBottom: '1px solid #fca5a5' }}>
               <span className="flex items-center gap-1.5">
@@ -2385,7 +2406,7 @@ export default function Training() {
                       <div className="max-w-[85%] rounded-xl px-3 py-1.5 text-xs"
                         style={m.user_id === userId
                           ? { background: `${LI_BLUE}20`, color: LI_TEXT }
-                          : { background: LI_WHITE, color: LI_TEXT, border: `1px solid ${LI_BORDER}` }}>
+                          : { background: 'rgba(255,255,255,0.8)', color: LI_TEXT, border: `1px solid ${GLASS_BORDER}` }}>
                         {m.user_id !== userId && (
                           <p className="text-[9px] font-bold mb-0.5" style={{ color: LI_BLUE }}>{m.display_name}</p>
                         )}
@@ -2398,7 +2419,7 @@ export default function Training() {
 
                 {/* input */}
                 {chatSession?.id === s.id ? (
-                  <div className="p-2 flex gap-2" style={{ borderTop: `1px solid ${LI_BORDER}`, background: LI_WHITE }}>
+                  <div className="p-2 flex gap-2" style={{ borderTop: `1px solid ${GLASS_BORDER}`, background: 'rgba(255,255,255,0.88)' }}>
                     <input
                       value={chatInput}
                       onChange={e => setChatInput(e.target.value)}
@@ -2459,9 +2480,9 @@ export default function Training() {
                 return (
                   <button key={s.id} onClick={() => setSelectedSession(s)}
                     className="rounded-lg p-4 transition-all text-left w-full"
-                    style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
-                    onMouseOver={e => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'}
-                    onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                    style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
+                    onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                    onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                     <div className="flex items-start gap-4">
                       <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${LI_BLUE}15` }}>
                         <Video className="w-6 h-6" style={{ color: LI_BLUE }} />
@@ -2498,7 +2519,7 @@ export default function Training() {
               {recorded.map(s => (
                 <button key={s.id} onClick={() => setSelectedSession(s)}
                   className="rounded-lg overflow-hidden transition-all text-left"
-                  style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}
+                  style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
                   onMouseOver={e => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'}
                   onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
                   <div className="h-14 flex items-center justify-center" style={{ background: `${LI_BLUE}10` }}>
@@ -2633,7 +2654,7 @@ export default function Training() {
           <span className="text-xs" style={{ color: LI_MUTED }}>{t('training.quiz.pass', { mark: passMark, total })}</span>
         </div>
 
-        <div className="rounded-lg p-6 mb-6" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+        <div className="rounded-lg p-6 mb-6" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
           <p className="font-semibold text-base leading-snug mb-6" style={{ color: LI_TEXT }}>{q.question}</p>
           <div className="flex flex-col gap-3">
             {opts.map((opt, oi) => {
@@ -2672,7 +2693,7 @@ export default function Training() {
               disabled={answers[quizIdx] === undefined}
               className="flex-1 font-bold py-3 rounded text-white transition disabled:opacity-40 text-sm"
               style={{ background: LI_BLUE }}
-              onMouseOver={e => e.currentTarget.style.background = '#004182'}
+              onMouseOver={e => e.currentTarget.style.background = OCHA_DARK}
               onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
               {t('training.quiz.next')}
             </button>
@@ -2682,7 +2703,7 @@ export default function Training() {
               disabled={answers[quizIdx] === undefined}
               className="flex-1 font-bold py-3 rounded text-white transition disabled:opacity-40 text-sm"
               style={{ background: LI_BLUE }}
-              onMouseOver={e => e.currentTarget.style.background = '#004182'}
+              onMouseOver={e => e.currentTarget.style.background = OCHA_DARK}
               onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
               {t('training.quiz.submit')}
             </button>
@@ -2701,16 +2722,19 @@ export default function Training() {
      RENDER — LinkedIn Learning standalone layout
   ═══════════════════════════════════════ */
   return (
-    <div className="flex flex-col min-h-screen" style={{ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif', background: LI_BG }}>
+    <div className="flex flex-col min-h-screen" style={{ fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, sans-serif', background: 'linear-gradient(135deg, #E3EDF6 0%, #f0f8fd 50%, #daedf8 100%)', minHeight: '100vh' }}>
 
       {/* ── TOP HEADER (LinkedIn Learning style) ── */}
-      <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: LI_WHITE, borderBottom: `1px solid ${LI_BORDER}`, position: 'sticky', top: 0 }}>
-        {/* Left: back arrow + branding */}
-        <a href="/" className="flex items-center gap-2 flex-shrink-0 group" title="Retour à Xeltis">
-          <ArrowLeft size={18} style={{ color: LI_MUTED }} className="transition-colors group-hover:text-blue-600" />
-          <span className="hidden sm:block font-semibold text-sm tracking-tight" style={{ color: LI_BLUE }}>MADINI 2026</span>
+      <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(24px) saturate(200%)', WebkitBackdropFilter: 'blur(24px) saturate(200%)', borderBottom: '1px solid rgba(0,158,219,0.12)', position: 'sticky', top: 0 }}>
+        {/* Left: XELTIS Learning logo */}
+        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1, flexShrink: 0 }}>
+            <span style={{ fontFamily: 'Roboto, sans-serif', fontWeight: 700, fontSize: 22, color: OCHA_BLUE, letterSpacing: '-1px' }}>X</span>
+            <span style={{ fontSize: 7.5, fontWeight: 500, letterSpacing: '0.18em', color: OCHA_MUTED, textTransform: 'uppercase' }}>LEARNING</span>
+          </div>
+          <div style={{ width: 1, height: 28, background: 'rgba(0,0,0,0.1)', margin: '0 4px' }} />
+          <span style={{ fontSize: 11, fontWeight: 500, color: OCHA_MUTED, letterSpacing: '0.05em' }}>MADINI 2026</span>
         </a>
-        <span className="hidden sm:block text-xs font-medium px-2 py-0.5 rounded" style={{ background: `${LI_BLUE}10`, color: LI_BLUE }}>Learning</span>
 
         {/* Center: search */}
         <div className="flex-1 max-w-md mx-auto relative">
@@ -2727,7 +2751,7 @@ export default function Training() {
           />
           {/* Global autosuggest */}
           {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-1 rounded-lg overflow-hidden z-50 shadow-xl" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+            <div className="absolute top-full left-0 right-0 mt-1 rounded-lg overflow-hidden z-50 shadow-xl" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
               {suggestions.map((s, i) => (
                 <button key={i} onMouseDown={() => commitSearch(s)}
                   className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-3 transition-colors"
@@ -2747,9 +2771,18 @@ export default function Training() {
           <span className="hidden md:flex items-center gap-1.5 text-xs" style={{ color: LI_MUTED }}>
             <span style={{ color: LI_BLUE, fontWeight: 700 }}>{overallPct}%</span> complété
           </span>
-          <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style={{ background: LI_BLUE }}>
-            {displayName?.[0]?.toUpperCase() || 'U'}
-          </div>
+          <button
+            onClick={() => setShowProfile(v => !v)}
+            style={{ position: 'relative', flexShrink: 0, cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}
+            title="Mon profil">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${OCHA_BLUE}` }} />
+            ) : (
+              <div style={{ width: 34, height: 34, borderRadius: '50%', background: OCHA_BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: 'white', border: `2px solid rgba(0,158,219,0.3)` }}>
+                {displayName?.[0]?.toUpperCase() || 'U'}
+              </div>
+            )}
+          </button>
         </div>
       </header>
 
@@ -2775,10 +2808,70 @@ export default function Training() {
         </main>
       </div>
 
+      {/* Profile panel */}
+      {showProfile && (
+        <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 320, zIndex: 100, background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderLeft: '1px solid rgba(0,158,219,0.15)', boxShadow: '-8px 0 32px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column' }}>
+          {/* Header */}
+          <div style={{ padding: '20px 20px 16px', borderBottom: '1px solid rgba(0,158,219,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontWeight: 600, fontSize: 15, color: OCHA_TEXT }}>Mon profil</span>
+            <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: OCHA_MUTED, padding: 4 }}>
+              <XIcon size={18} />
+            </button>
+          </div>
+          {/* Avatar + name */}
+          <div style={{ padding: '24px 20px', textAlign: 'center', borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={displayName} style={{ width: 72, height: 72, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 12px', display: 'block', border: `3px solid ${OCHA_BLUE}` }} />
+            ) : (
+              <div style={{ width: 72, height: 72, borderRadius: '50%', background: OCHA_BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 700, color: 'white', margin: '0 auto 12px' }}>
+                {displayName?.[0]?.toUpperCase() || 'U'}
+              </div>
+            )}
+            <p style={{ fontWeight: 600, fontSize: 16, color: OCHA_TEXT, margin: '0 0 4px' }}>{displayName}</p>
+            <p style={{ fontSize: 13, color: OCHA_MUTED, margin: 0 }}>{userEmail}</p>
+          </div>
+          {/* Stats */}
+          <div style={{ padding: '16px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+            <div style={{ background: 'rgba(0,158,219,0.08)', borderRadius: 10, padding: '12px 16px', textAlign: 'center' }}>
+              <p style={{ fontSize: 20, fontWeight: 700, color: OCHA_BLUE, margin: '0 0 2px' }}>{overallPct}%</p>
+              <p style={{ fontSize: 11, color: OCHA_MUTED, margin: 0 }}>{i18n.language === 'fr' ? 'Complété' : 'Completed'}</p>
+            </div>
+            <div style={{ background: 'rgba(114,191,68,0.08)', borderRadius: 10, padding: '12px 16px', textAlign: 'center' }}>
+              <p style={{ fontSize: 20, fontWeight: 700, color: '#27833A', margin: '0 0 2px' }}>{userBadges.size}</p>
+              <p style={{ fontSize: 11, color: OCHA_MUTED, margin: 0 }}>{i18n.language === 'fr' ? 'Badges' : 'Badges'}</p>
+            </div>
+          </div>
+          {/* Progress bar */}
+          <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <span style={{ fontSize: 12, color: OCHA_MUTED }}>{i18n.language === 'fr' ? 'Progression globale' : 'Overall progress'}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: OCHA_BLUE }}>{overallPct}%</span>
+            </div>
+            <div style={{ height: 6, background: '#E3EDF6', borderRadius: 3, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${overallPct}%`, background: OCHA_BLUE, borderRadius: 3, transition: 'width 0.5s ease' }} />
+            </div>
+          </div>
+          {/* Sign out */}
+          <div style={{ padding: '16px 20px', marginTop: 'auto' }}>
+            <button
+              onClick={async () => { await supabase.auth.signOut(); window.location.href = '/'; }}
+              style={{ width: '100%', padding: '10px 0', borderRadius: 100, border: `1px solid ${OCHA_RED}20`, background: `${OCHA_RED}08`, color: OCHA_RED, fontSize: 13, fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s' }}
+              onMouseOver={e => { e.currentTarget.style.background = OCHA_RED; e.currentTarget.style.color = 'white'; }}
+              onMouseOut={e => { e.currentTarget.style.background = `${OCHA_RED}08`; e.currentTarget.style.color = OCHA_RED; }}>
+              {i18n.language === 'fr' ? 'Se déconnecter' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      )}
+      {/* Profile overlay backdrop */}
+      {showProfile && (
+        <div onClick={() => setShowProfile(false)} style={{ position: 'fixed', inset: 0, zIndex: 99, background: 'rgba(0,0,0,0.15)' }} />
+      )}
+
       {/* Share modal */}
       {showShare && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setShowShare(false)}>
-          <div className="rounded-lg p-6 w-full max-w-sm shadow-2xl" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }} onClick={e => e.stopPropagation()}>
+          <div className="rounded-lg p-6 w-full max-w-sm shadow-2xl" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }} onClick={e => e.stopPropagation()}>
             <h3 className="font-bold text-base mb-1" style={{ color: LI_TEXT }}>{t('training.share.title')}</h3>
             <p className="text-xs mb-4" style={{ color: LI_MUTED }}>{t('training.share.subtitle')}</p>
             <div className="flex gap-2">
@@ -2811,7 +2904,7 @@ export default function Training() {
 
       {/* Badge earned toast */}
       {newBadgeAlert && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg p-4 flex items-center gap-4 shadow-2xl max-w-xs" style={{ background: LI_WHITE, border: `1px solid ${LI_BORDER}` }}>
+        <div className="fixed bottom-6 right-6 z-50 rounded-lg p-4 flex items-center gap-4 shadow-2xl max-w-xs" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
           <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${LI_BLUE}15` }}>
             <Award className="w-6 h-6" style={{ color: LI_BLUE }} />
           </div>
