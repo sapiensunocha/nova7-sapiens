@@ -64,6 +64,10 @@ import UserDataDeletion from './pages/UserDataDeletion';
 // Training
 import Training from './pages/Training';
 
+// MADINI AI Design Form
+import MadiniForm from './pages/MadiniForm';
+import MadiniLive from './pages/MadiniLive';
+
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
   if (!session) {
@@ -119,6 +123,8 @@ export default function App() {
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />
         <Route path="/training" element={<ProtectedRoute session={session}><Training /></ProtectedRoute>} />
         <Route path="/pitch-deck" element={<PitchDeck />} />
+        <Route path="/madini" element={<MadiniForm />} />
+        <Route path="/madini/live" element={<MadiniLive />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />
