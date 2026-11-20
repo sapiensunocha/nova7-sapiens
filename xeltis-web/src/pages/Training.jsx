@@ -1068,20 +1068,27 @@ export default function Training() {
             <h2 className="text-base font-bold text-white mb-3">{t('training.home.upcomingSessions')}</h2>
             <div className="flex flex-col gap-3">
               {upcomingSessions.slice(0, 3).map(s => (
-                <div key={s.id} className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-center gap-4 hover:border-yellow-400/40 transition-all cursor-pointer"
-                  onClick={() => setView('live')}>
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${s.color || '#6366F1'}20` }}>
+                <button key={s.id} onClick={() => setSelectedSession(s)}
+                  className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-center gap-4 hover:border-yellow-400/40 transition-all text-left w-full">
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 relative" style={{ background: `${s.color || '#6366F1'}20` }}>
                     <Video className="w-6 h-6" style={{ color: s.color || '#6366F1' }} />
+                    {s.is_live && <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 animate-pulse border border-black" />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-white text-sm">{s.title}</p>
                     <p className="text-xs text-gray-400 mt-0.5">
                       {s.host && `${t('training.live.hostedBy', { host: s.host })} · `}
-                      {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                      {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lubumbashi' }) + ' CAT' : ''}
                     </p>
                   </div>
-                  <span className="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded-full whitespace-nowrap">{t('training.home.upcoming')}</span>
-                </div>
+                  <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
+                    {s.is_live
+                      ? <span className="flex items-center gap-1 text-xs bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-1 rounded-full font-bold"><span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />Live</span>
+                      : <span className="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded-full">{t('training.home.upcoming')}</span>
+                    }
+                    {(s.zoom_meeting_id || s.zoom_url) && <span className="text-[10px] text-yellow-400/70">Zoom prêt →</span>}
+                  </div>
+                </button>
               ))}
             </div>
           </div>
@@ -2271,7 +2278,7 @@ export default function Training() {
                         </div>
                       </div>
                       <div className="flex-shrink-0 flex flex-col items-end gap-2">
-                        {s.zoom_url && (
+                        {(s.zoom_url || s.zoom_meeting_id) && (
                           <span className="bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 text-[11px] font-semibold px-2.5 py-1 rounded-lg">
                             Zoom prêt
                           </span>
