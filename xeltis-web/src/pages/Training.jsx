@@ -1504,6 +1504,42 @@ export default function Training() {
             </div>
           </div>
 
+          {/* ── Video player — always shown (LinkedIn-style) ── */}
+          <div className="flex-shrink-0" style={{ background: '#000', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+            {activeLesson.video_url ? (
+              isDirectVideo(activeLesson.video_url) ? (
+                <video
+                  key={activeLesson.video_url}
+                  src={activeLesson.video_url}
+                  controls
+                  className="w-full"
+                  style={{ maxHeight: 360, display: 'block', background: '#000' }}
+                />
+              ) : (
+                <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
+                  <iframe
+                    key={activeLesson.video_url}
+                    src={getVideoEmbed(activeLesson.video_url)}
+                    title={activeLesson.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    className="absolute inset-0 w-full h-full border-0"
+                  />
+                </div>
+              )
+            ) : (
+              <div className="relative w-full flex items-center justify-center" style={{ paddingTop: '56.25%', background: 'linear-gradient(135deg, #060d1f, #0a1628)' }}>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                  <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: 'rgba(0,158,219,0.15)', border: '2px solid rgba(0,158,219,0.3)' }}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 3l14 9-14 9V3z" fill="rgba(0,158,219,0.7)"/></svg>
+                  </div>
+                  <p className="text-sm font-semibold text-white/60">{activeLesson.title}</p>
+                  <p className="text-xs text-white/30">Vidéo disponible prochainement</p>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Content tabs */}
           <div className="xlt-content-tabs flex flex-shrink-0" style={{ borderBottom: `1px solid ${LI_BORDER}` }}>
             {['overview', 'notebook', 'transcript', 'discuss'].map(tab => (
@@ -1520,31 +1556,6 @@ export default function Training() {
               </button>
             ))}
           </div>
-
-          {/* Video player */}
-          {activeLesson.video_url && (
-            <div className="flex-shrink-0 border-b border-white/8 bg-black">
-              {isDirectVideo(activeLesson.video_url) ? (
-                <video
-                  key={activeLesson.video_url}
-                  src={activeLesson.video_url}
-                  controls
-                  className="w-full max-h-[340px] object-contain bg-black"
-                />
-              ) : (
-                <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
-                  <iframe
-                    key={activeLesson.video_url}
-                    src={getVideoEmbed(activeLesson.video_url)}
-                    title={activeLesson.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-                    allowFullScreen
-                    className="absolute inset-0 w-full h-full border-0"
-                  />
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Tab content */}
           <div className="flex-1 p-5" style={{ background: 'rgba(10,16,32,0.75)' }}>
