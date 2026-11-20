@@ -646,10 +646,10 @@ export default function Training() {
   ═══════════════════════════════════════ */
   if (loading) {
     return (
-      <div className="flex min-h-screen bg-black" style={{ fontFamily: 'Inter, sans-serif' }}>
+      <div className="flex min-h-screen bg-[#111216]" style={{ fontFamily: 'Inter, sans-serif' }}>
         <AppSidebar active="training" />
         <div className="lg:pl-64 flex-1">
-          <div className="pt-14 lg:pt-0 min-h-screen bg-black flex items-center justify-center">
+          <div className="pt-14 lg:pt-0 min-h-screen bg-[#111216] flex items-center justify-center">
             <div className="flex flex-col items-center gap-4 text-yellow-400">
               <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-yellow-400" />
               <p className="text-sm font-semibold">{t('training.loading')}</p>
@@ -1090,6 +1090,23 @@ export default function Training() {
     );
   };
 
+  /* ── COUNTDOWN (live-session timer, used inside PathView) ── */
+  const Countdown = ({ target }) => {
+    const [ms, setMs] = useState(() => Math.max(0, new Date(target) - Date.now()));
+    useEffect(() => {
+      const t = setInterval(() => setMs(Math.max(0, new Date(target) - Date.now())), 1000);
+      return () => clearInterval(t);
+    }, [target]);
+    if (ms <= 0) return <span className="text-green-400 font-bold">Maintenant</span>;
+    const totalSec = Math.floor(ms / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (d > 0) return <span>{d}j {h}h {String(m).padStart(2,'0')}min</span>;
+    return <span>{h > 0 ? `${h}h ` : ''}{String(m).padStart(2,'0')}:{String(s).padStart(2,'0')}</span>;
+  };
+
   /* ══════════════════════════════════════
      PATH VIEW
   ═══════════════════════════════════════ */
@@ -1108,6 +1125,14 @@ export default function Training() {
 
     // Resume: first incomplete lesson in path
     const firstIncomplete = pc.flatMap(c => courseLessons(c.id)).find(l => !progress.has(l.id));
+
+    const getLinkedSession = (courseIdx) => {
+      const num = courseIdx + 1;
+      return sessions.find(s => {
+        const m = s.title.match(/Session\s+(\d+)/i);
+        return m && parseInt(m[1]) === num;
+      });
+    };
 
     return (
       <div className="p-4 md:p-6 max-w-5xl">
@@ -1213,6 +1238,41 @@ export default function Training() {
                     ))}
                   </div>
                 )}
+                {/* Session strip */}
+                {(() => {
+                  const linked = getLinkedSession(ci);
+                  if (!linked) return null;
+                  if (linked.is_live) return (
+                    <button onClick={() => setSelectedSession(linked)}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full border-t border-red-500/20 bg-red-500/10 hover:bg-red-500/15 transition-colors text-left">
+                      <span className="flex items-center gap-1.5 flex-shrink-0">
+                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                        <span className="text-[11px] font-bold text-red-400 tracking-widest uppercase">Live</span>
+                      </span>
+                      <span className="text-xs text-white flex-1">Session en direct — rejoindre maintenant</span>
+                      <span className="text-[11px] text-red-400 font-semibold">→</span>
+                    </button>
+                  );
+                  if (linked.status === 'upcoming') return (
+                    <button onClick={() => setSelectedSession(linked)}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full border-t border-indigo-500/20 bg-indigo-500/8 hover:bg-indigo-500/12 transition-colors text-left">
+                      <span className="text-[11px] font-semibold text-indigo-400 flex-shrink-0">📅 Session en direct</span>
+                      <span className="text-xs text-gray-300 flex-1 font-mono">
+                        <Countdown target={linked.scheduled_at} />
+                      </span>
+                      <span className="text-[11px] text-indigo-400">S'inscrire →</span>
+                    </button>
+                  );
+                  if (linked.status === 'recorded') return (
+                    <button onClick={() => setSelectedSession(linked)}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full border-t border-green-500/20 bg-green-500/8 hover:bg-green-500/12 transition-colors text-left">
+                      <span className="text-[11px] font-semibold text-green-400 flex-shrink-0">▶ Enregistrement disponible</span>
+                      <span className="text-xs text-gray-400 flex-1">{linked.summary ? '+ Résumé IA disponible' : ''}</span>
+                      <span className="text-[11px] text-green-400">Voir →</span>
+                    </button>
+                  );
+                  return null;
+                })()}
               </div>
             );
           })}
@@ -1671,9 +1731,9 @@ export default function Training() {
       : null;
 
     return (
-      <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0a0a]">
+      <div className="fixed inset-0 z-50 flex flex-col bg-[#111216]">
         {/* ── header ── */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 flex-shrink-0 bg-black">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 flex-shrink-0 bg-[#0d0d14]">
           <button onClick={() => setSelectedSession(null)}
             className="text-gray-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10 flex-shrink-0">
             <ChevronLeft className="w-5 h-5" />
@@ -1702,7 +1762,7 @@ export default function Training() {
         </div>
 
         {/* ── tabs ── */}
-        <div className="flex border-b border-white/10 overflow-x-auto flex-shrink-0 bg-black"
+        <div className="flex border-b border-white/10 overflow-x-auto flex-shrink-0 bg-[#0d0d14]"
           style={{ scrollbarWidth: 'none' }}>
           {hubTabs.map(t => (
             <button key={t.id} onClick={() => setHubTab(t.id)}
@@ -2358,7 +2418,7 @@ export default function Training() {
      RENDER
   ═══════════════════════════════════════ */
   return (
-    <div className="flex min-h-screen bg-black" style={{ fontFamily: 'Inter, sans-serif' }}>
+    <div className="flex min-h-screen bg-[#111216]" style={{ fontFamily: 'Inter, sans-serif' }}>
       <AppSidebar active="training" />
 
       <div className="lg:pl-64 flex-1 flex flex-col min-h-screen">
