@@ -344,6 +344,135 @@ def zoom_webhook():
 
     return jsonify({"status": "ok"})
 
+# ─── Zoom Web SDK signature ───────────────────────────────────────────────────
+import hmac as _sdk_hmac, hashlib as _sdk_hash, base64 as _sdk_b64, time as _sdk_time, json as _sdk_json
+
+@app.route('/api/zoom/signature', methods=['POST'])
+def zoom_sdk_signature():
+    body = request.get_json(silent=True) or {}
+    meeting_number = str(body.get('meetingNumber', ''))
+    role = int(body.get('role', 0))  # 0=participant, 1=host
+    if not meeting_number:
+        return jsonify({"error": "meetingNumber required"}), 400
+
+    iat = int(_sdk_time.time())
+    exp = iat + 60 * 60 * 2
+
+    header  = _sdk_b64.urlsafe_b64encode(_sdk_json.dumps({"alg":"HS256","typ":"JWT"}).encode()).decode().rstrip('=')
+    payload = _sdk_b64.urlsafe_b64encode(_sdk_json.dumps({
+        "sdkKey":    _ZOOM_CLIENT_ID,
+        "appKey":    _ZOOM_CLIENT_ID,
+        "mn":        meeting_number,
+        "role":      role,
+        "iat":       iat,
+        "exp":       exp,
+        "tokenExp":  exp,
+    }).encode()).decode().rstrip('=')
+
+    to_sign = f"{header}.{payload}"
+    sig     = _sdk_hmac.new(_ZOOM_CLIENT_SEC.encode(), to_sign.encode(), _sdk_hash.sha256).digest()
+    sig_b64 = _sdk_b64.urlsafe_b64encode(sig).decode().rstrip('=')
+
+    return jsonify({
+        "signature": f"{to_sign}.{sig_b64}",
+        "sdkKey":    _ZOOM_CLIENT_ID,
+    })
+
+# ─── Learning: request reminder for a session ────────────────────────────────
+@app.route('/api/learning/reminder', methods=['POST'])
+def learning_reminder():
+    import requests as _rq
+    body       = request.get_json(silent=True) or {}
+    session_id = body.get('session_id', '')
+    email      = body.get('email', '').strip()
+    name       = body.get('name', '').strip()
+    user_id    = body.get('user_id', '')
+    if not session_id or not email:
+        return jsonify({"error": "session_id and email required"}), 400
+
+    sb_headers = {
+        "apikey": _SUPABASE_SK,
+        "Authorization": f"Bearer {_SUPABASE_SK}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+    # Upsert reminder
+    _rq.post(
+        f"{_SUPABASE_URL}/rest/v1/learning_session_reminders",
+        headers={**sb_headers, "Prefer": "resolution=ignore-duplicates,return=minimal"},
+        json={"session_id": session_id, "email": email, "name": name, "user_id": user_id or None}
+    )
+    return jsonify({"ok": True})
+
+# ─── Learning: send due reminders (call hourly via Cloud Scheduler) ───────────
+@app.route('/api/learning/send-reminders', methods=['GET', 'POST'])
+def send_reminders():
+    import requests as _rq, json as _j, datetime as _dt
+    _resend_key  = os.getenv('RESEND_API_KEY', '')
+    if not _resend_key:
+        return jsonify({"error": "RESEND_API_KEY not set"}), 503
+
+    sb_h = {"apikey": _SUPABASE_SK, "Authorization": f"Bearer {_SUPABASE_SK}"}
+
+    # Sessions happening in the next 25h
+    now     = _dt.datetime.utcnow()
+    window  = now + _dt.timedelta(hours=25)
+    r = _rq.get(
+        f"{_SUPABASE_URL}/rest/v1/learning_live_sessions"
+        f"?scheduled_at=gte.{now.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+        f"&scheduled_at=lte.{window.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+        f"&status=eq.upcoming&select=id,title,scheduled_at,zoom_url,zoom_meeting_id,host",
+        headers=sb_h
+    )
+    sessions = r.json() if r.ok else []
+
+    sent = 0
+    for s in sessions:
+        # Get reminder subscribers for this session
+        rems_r = _rq.get(
+            f"{_SUPABASE_URL}/rest/v1/learning_session_reminders?session_id=eq.{s['id']}&select=email,name",
+            headers=sb_h
+        )
+        rems = rems_r.json() if rems_r.ok else []
+        if not rems:
+            continue
+
+        sched = _dt.datetime.fromisoformat(s['scheduled_at'].replace('Z', '+00:00'))
+        hours_away = (sched - _dt.datetime.now(_dt.timezone.utc)).total_seconds() / 3600
+        if hours_away > 25:
+            continue
+
+        label = "demain" if hours_away > 2 else "bientôt"
+        heure = sched.strftime('%Hh%M')
+
+        for rem in rems:
+            prenom = rem['name'].split()[0] if rem['name'] else "Participant"
+            html = f"""<div style="font-family:Arial,sans-serif;max-width:580px;background:#000;color:#fff;padding:32px;border-radius:8px;">
+<h2 style="color:#FFD700;margin-bottom:4px;">⏰ Rappel — Session {label}</h2>
+<p>Bonjour <strong>{prenom}</strong>,</p>
+<p>Votre prochaine session MADINI 2026 commence <strong>{label} à {heure} CAT (Bukavu/Goma)</strong>.</p>
+<div style="background:#111;border-left:4px solid #FFD700;padding:16px 20px;margin:20px 0;border-radius:4px;">
+  <p style="color:#FFD700;font-weight:bold;margin:0 0 8px;">{s['title']}</p>
+  <p style="color:#aaa;margin:0;font-size:13px;">Formateur : {s.get('host','Dr. Sapiens Ndatabaye')}</p>
+</div>
+{'<a href="' + s['zoom_url'] + '" style="display:inline-block;background:#FFD700;color:#000;font-weight:bold;padding:12px 28px;border-radius:4px;text-decoration:none;">➜ Rejoindre maintenant</a>' if s.get('zoom_url') else ''}
+<p style="color:#666;font-size:12px;margin-top:24px;">Xeltis Intelligence · sapiens@xeltis.org · +1 202 247 5623</p>
+</div>"""
+            _rq.post(
+                'https://api.resend.com/emails',
+                headers={'Authorization': f'Bearer {_resend_key}', 'Content-Type': 'application/json'},
+                json={
+                    'from': 'Xeltis Learning <sapiens@xeltis.org>',
+                    'to': [rem['email']],
+                    'subject': f"⏰ Rappel : {s['title']} — {label}",
+                    'html': html,
+                }
+            )
+            sent += 1
+
+    logger.info(f"Reminders sent: {sent}")
+    return jsonify({"sent": sent, "sessions_checked": len(sessions)})
+
 # ─── Startup: warm commodity price cache in background ───────────────────────
 # First Cloud Run request is otherwise very slow while IMF + ScraperAPI load.
 import threading as _threading
