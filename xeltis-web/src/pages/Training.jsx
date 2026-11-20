@@ -2732,7 +2732,6 @@ export default function Training() {
       <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: 'rgba(10,16,32,0.92)', backdropFilter: 'blur(24px) saturate(200%)', WebkitBackdropFilter: 'blur(24px) saturate(200%)', borderBottom: '1px solid rgba(0,158,219,0.12)', position: 'sticky', top: 0 }}>
         {/* Left: XELTIS Learning logo */}
         <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, textDecoration: 'none', flexShrink: 0 }}>
-          {/* Grey frosted container — multiply blends white bg away, gold mark stays */}
           <div style={{
             width: 40, height: 40, borderRadius: 10, flexShrink: 0, overflow: 'hidden',
             background: 'rgba(0,30,70,0.85)',

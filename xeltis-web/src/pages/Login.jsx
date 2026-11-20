@@ -8,6 +8,8 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
+  const [resendStatus, setResendStatus] = useState(''); // '' | 'sending' | 'sent' | 'error'
   const [lang, setLang] = useState('en');
 
   // Supabase reference from window (initialized in your main.jsx or index.html)
@@ -68,17 +70,37 @@ export default function Login() {
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      
+
       if (error) throw error;
-      
+
       if (data.session) {
-        navigate('/map'); // Success! Go to the Map
+        navigate('/map');
       }
     } catch (error) {
-      setErrorMsg(lang === 'fr' ? `Échec de la connexion: ${error.message}` : `Login failed: ${error.message}`);
+      const isUnconfirmed = error.message?.toLowerCase().includes('email not confirmed') ||
+                            error.message?.toLowerCase().includes('not confirmed');
+      if (isUnconfirmed) {
+        setUnconfirmedEmail(email);
+        setErrorMsg(lang === 'fr'
+          ? 'Votre email n\'est pas encore vérifié. Vérifiez votre boîte mail ou renvoyez le lien ci-dessous.'
+          : 'Your email is not verified yet. Check your inbox or resend the link below.');
+      } else {
+        setErrorMsg(lang === 'fr' ? `Échec de la connexion: ${error.message}` : `Login failed: ${error.message}`);
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResend = async () => {
+    if (!unconfirmedEmail || !supabase) return;
+    setResendStatus('sending');
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: unconfirmedEmail,
+      options: { emailRedirectTo: 'https://app.xeltis.org/email-verification' },
+    });
+    setResendStatus(error ? 'error' : 'sent');
   };
 
   return (
@@ -137,7 +159,31 @@ export default function Login() {
 
             {errorMsg && <div className="text-red-500 text-sm font-bold text-center">{errorMsg}</div>}
 
-            <button 
+            {unconfirmedEmail && (
+              <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-4 text-center">
+                <p className="text-xs text-gray-600 mb-3">
+                  {lang === 'fr' ? 'Renvoyez le lien de vérification à ' : 'Resend verification link to '}<strong>{unconfirmedEmail}</strong>
+                </p>
+                {resendStatus === 'sent' ? (
+                  <p className="text-green-600 text-sm font-bold">✓ {lang === 'fr' ? 'Email envoyé ! Vérifiez votre boîte.' : 'Email sent! Check your inbox.'}</p>
+                ) : resendStatus === 'error' ? (
+                  <p className="text-red-500 text-sm font-bold">{lang === 'fr' ? 'Échec de l\'envoi. Réessayez.' : 'Send failed. Please try again.'}</p>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={resendStatus === 'sending'}
+                    onClick={handleResend}
+                    className="bg-yellow-400 text-black text-sm font-bold px-5 py-2 rounded-full hover:bg-yellow-500 transition-colors disabled:opacity-60"
+                  >
+                    {resendStatus === 'sending'
+                      ? (lang === 'fr' ? 'Envoi…' : 'Sending…')
+                      : (lang === 'fr' ? 'Renvoyer l\'email de vérification' : 'Resend verification email')}
+                  </button>
+                )}
+              </div>
+            )}
+
+            <button
               type="submit" 
               disabled={loading}
               className="w-full bg-yellow-400 text-black font-bold py-3 rounded-full hover:bg-yellow-500 transition-colors shadow-md flex justify-center items-center"

@@ -6,6 +6,8 @@ export default function EmailVerification() {
   const navigate = useNavigate();
   const [status, setStatus] = useState('loading'); // loading | success | error | pending
   const [errorMsg, setErrorMsg] = useState('');
+  const [resendEmail, setResendEmail] = useState('');
+  const [resendStatus, setResendStatus] = useState('');
 
   useEffect(() => {
     const supabase = window.supabaseClient;
@@ -19,13 +21,11 @@ export default function EmailVerification() {
     const type         = params.get('type'); // signup | recovery | email_change
 
     if (!accessToken) {
-      // Could be a magic link that Supabase has already consumed — listen for auth event
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (session) {
           setStatus('success');
           setTimeout(() => navigate('/dashboard'), 2500);
         } else {
-          // Nothing in the URL and no session — user may have already verified
           setStatus('pending');
         }
       });
@@ -46,6 +46,18 @@ export default function EmailVerification() {
         }
       });
   }, []);
+
+  const handleResend = async () => {
+    if (!resendEmail) return;
+    const supabase = window.supabaseClient;
+    setResendStatus('sending');
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: resendEmail,
+      options: { emailRedirectTo: 'https://app.xeltis.org/email-verification' },
+    });
+    setResendStatus(error ? 'error' : 'sent');
+  };
 
   return (
     <div className="min-h-screen bg-black flex items-center justify-center px-4">
@@ -112,10 +124,35 @@ export default function EmailVerification() {
                 <p className="text-yellow-300 text-sm font-semibold mb-1">Vous ne trouvez pas l'email ?</p>
                 <ul className="text-gray-400 text-sm space-y-1 list-disc list-inside">
                   <li>Vérifiez votre dossier spam / courrier indésirable</li>
-                  <li>L'email provient de <span className="text-yellow-400">noreply@xeltis.org</span></li>
+                  <li>L'email provient de <span className="text-yellow-400">noreply@mail.xeltis.org</span></li>
                   <li>Le lien expire après 24 heures</li>
                 </ul>
               </div>
+
+              {/* Resend section */}
+              <div className="mb-4">
+                <p className="text-gray-400 text-sm mb-2">Renvoyer le lien de vérification :</p>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    placeholder="votre@email.com"
+                    value={resendEmail}
+                    onChange={e => setResendEmail(e.target.value)}
+                    className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                  />
+                  <button
+                    type="button"
+                    disabled={resendStatus === 'sending' || resendStatus === 'sent' || !resendEmail}
+                    onClick={handleResend}
+                    className="bg-yellow-400 text-black text-sm font-bold px-4 py-2 rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {resendStatus === 'sending' ? '…' : resendStatus === 'sent' ? '✓ Envoyé' : 'Renvoyer'}
+                  </button>
+                </div>
+                {resendStatus === 'error' && <p className="text-red-400 text-xs mt-1">Échec. Vérifiez l'adresse et réessayez.</p>}
+                {resendStatus === 'sent' && <p className="text-green-400 text-xs mt-1">Email renvoyé ! Vérifiez votre boîte (et les spams).</p>}
+              </div>
+
               <button
                 onClick={() => navigate('/login')}
                 className="w-full bg-yellow-400 text-black font-bold py-3 rounded-xl hover:bg-yellow-500 transition-all"
