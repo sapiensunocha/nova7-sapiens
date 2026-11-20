@@ -2727,13 +2727,12 @@ export default function Training() {
       {/* ── TOP HEADER (LinkedIn Learning style) ── */}
       <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(24px) saturate(200%)', WebkitBackdropFilter: 'blur(24px) saturate(200%)', borderBottom: '1px solid rgba(0,158,219,0.12)', position: 'sticky', top: 0 }}>
         {/* Left: XELTIS Learning logo */}
-        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1, flexShrink: 0 }}>
-            <span style={{ fontFamily: 'Roboto, sans-serif', fontWeight: 700, fontSize: 22, color: OCHA_BLUE, letterSpacing: '-1px' }}>X</span>
-            <span style={{ fontSize: 7.5, fontWeight: 500, letterSpacing: '0.18em', color: OCHA_MUTED, textTransform: 'uppercase' }}>LEARNING</span>
+        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
+          <img src="/xeltis-logo.png" alt="Xeltis" style={{ height: 34, width: 34, objectFit: 'contain' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+            <span style={{ fontFamily: 'Roboto, sans-serif', fontWeight: 700, fontSize: 15, color: '#1B1B1A', letterSpacing: '0.12em' }}>XELTIS</span>
+            <span style={{ fontSize: 9, fontWeight: 500, letterSpacing: '0.22em', color: OCHA_BLUE, textTransform: 'uppercase' }}>Learning</span>
           </div>
-          <div style={{ width: 1, height: 28, background: 'rgba(0,0,0,0.1)', margin: '0 4px' }} />
-          <span style={{ fontSize: 11, fontWeight: 500, color: OCHA_MUTED, letterSpacing: '0.05em' }}>MADINI 2026</span>
         </a>
 
         {/* Center: search */}
