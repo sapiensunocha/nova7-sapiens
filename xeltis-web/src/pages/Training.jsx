@@ -2735,7 +2735,7 @@ export default function Training() {
           {/* Grey frosted container — multiply blends white bg away, gold mark stays */}
           <div style={{
             width: 40, height: 40, borderRadius: 10, flexShrink: 0, overflow: 'hidden',
-            background: 'rgba(0,158,219,0.14)',
+            background: 'rgba(0,30,70,0.85)',
             backdropFilter: 'blur(8px)',
             WebkitBackdropFilter: 'blur(8px)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
