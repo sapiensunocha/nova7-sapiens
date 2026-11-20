@@ -934,12 +934,12 @@ export default function Training() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: LI_MUTED }} />
             <input
               className="w-full rounded-full pl-10 pr-10 py-3 text-sm outline-none transition-all"
-              style={{ background: 'rgba(255,255,255,0.8)', border: `1px solid ${GLASS_BORDER}`, color: LI_TEXT }}
+              style={{ background: 'rgba(255,255,255,0.9)', border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
               placeholder={t('training.search.placeholder')}
               value={searchInput}
               onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
               onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+              onBlur={e => { e.target.style.borderColor = LI_BORDER; setTimeout(() => setShowSuggestions(false), 150); }}
               onFocus={e => { e.target.style.borderColor = LI_BLUE; if (searchInput.length > 1) setShowSuggestions(true); }}
             />
             {(aiLoading && search) && (
@@ -975,7 +975,7 @@ export default function Training() {
                 <button key={chip}
                   onClick={() => commitSearch(chip)}
                   className="text-xs px-3 py-1.5 rounded-full transition-all"
-                  style={{ background: 'rgba(255,255,255,0.8)', border: `1px solid ${GLASS_BORDER}`, color: LI_TEXT }}
+                  style={{ background: 'rgba(255,255,255,0.9)', border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
                   onMouseOver={e => { e.currentTarget.style.borderColor = LI_BLUE; e.currentTarget.style.color = LI_BLUE; }}
                   onMouseOut={e => { e.currentTarget.style.borderColor = LI_BORDER; e.currentTarget.style.color = LI_TEXT; }}>
                   {chip}
@@ -2731,8 +2731,17 @@ export default function Training() {
       {/* ── TOP HEADER (LinkedIn Learning style) ── */}
       <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(24px) saturate(200%)', WebkitBackdropFilter: 'blur(24px) saturate(200%)', borderBottom: '1px solid rgba(0,158,219,0.12)', position: 'sticky', top: 0 }}>
         {/* Left: XELTIS Learning logo */}
-        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', flexShrink: 0 }}>
-          <img src="/xeltis-logo.png" alt="Xeltis" style={{ height: 38, width: 38, objectFit: 'contain', mixBlendMode: 'multiply' }} />
+        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, textDecoration: 'none', flexShrink: 0 }}>
+          {/* Grey frosted container — multiply blends white bg away, gold mark stays */}
+          <div style={{
+            width: 40, height: 40, borderRadius: 10, flexShrink: 0, overflow: 'hidden',
+            background: 'rgba(170,170,170,0.5)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <img src="/xeltis-logo.png" alt="Xeltis" style={{ width: 36, height: 36, objectFit: 'contain', mixBlendMode: 'multiply', display: 'block' }} />
+          </div>
           <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.22em', color: OCHA_BLUE, textTransform: 'uppercase' }}>Learning</span>
         </a>
 
@@ -2746,7 +2755,7 @@ export default function Training() {
             value={searchInput}
             onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
             onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
-            onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+            onBlur={e => { e.target.style.borderColor = LI_BORDER; setTimeout(() => setShowSuggestions(false), 150); }}
             onFocus={e => { e.target.style.borderColor = LI_BLUE; if (searchInput.length > 1) setShowSuggestions(true); }}
           />
           {/* Global autosuggest */}
@@ -2807,6 +2816,28 @@ export default function Training() {
           )}
         </main>
       </div>
+
+      {/* ── MOBILE BOTTOM NAV ── */}
+      {!selectedSession && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 safe-area-inset-bottom"
+          style={{ background: 'rgba(255,255,255,0.94)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', borderTop: '1px solid rgba(0,158,219,0.12)', boxShadow: '0 -4px 20px rgba(0,0,0,0.06)' }}>
+          <div className="flex">
+            {LI_NAV.map(({ id, icon: Icon, label }) => {
+              const active = liNavActive(id);
+              return (
+                <button key={id} onClick={() => setView(id)}
+                  className="flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all"
+                  style={{ color: active ? LI_BLUE : '#888', background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                  <Icon size={20} style={{ color: active ? LI_BLUE : '#999' }} />
+                  <span style={{ fontSize: 9, fontWeight: active ? 600 : 400, letterSpacing: '0.01em', color: active ? LI_BLUE : '#999' }}>
+                    {label.split(' ')[0]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* Profile panel */}
       {showProfile && (
