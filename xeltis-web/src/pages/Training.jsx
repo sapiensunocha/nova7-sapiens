@@ -1711,6 +1711,8 @@ export default function Training() {
     const s = selectedSession;
     if (!s) return null;
 
+    const zoomUrl = s.zoom_url || (s.zoom_meeting_id ? `https://zoom.us/j/${s.zoom_meeting_id}` : null);
+
     const DOC_ICONS = { slides: '🖥️', exercise: '✏️', template: '📄', reference: '📚', document: '📎' };
 
     const hubTabs = [
@@ -1782,15 +1784,85 @@ export default function Training() {
           {/* APERÇU */}
           {hubTab === 'overview' && (
             <div className="p-5 max-w-2xl mx-auto">
-              {scheduledDate && (
-                <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-xl px-4 py-3 mb-5 flex items-center gap-3">
-                  <span className="text-2xl">📅</span>
-                  <div>
-                    <p className="text-yellow-400 font-bold text-sm capitalize">{scheduledDate}</p>
-                    <p className="text-gray-400 text-xs">Heure Bukavu / Goma (CAT)</p>
+
+              {/* ── LIVE CTA ── */}
+              {s.is_live && zoomUrl && (
+                <div className="mb-5 rounded-2xl overflow-hidden border border-red-500/40"
+                  style={{ background: 'linear-gradient(135deg,#2a0a0a,#1a0010)' }}>
+                  <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+                    <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
+                    <div>
+                      <p className="text-red-400 font-bold text-sm">En direct maintenant</p>
+                      {s.participants_count > 0 && (
+                        <p className="text-gray-400 text-xs">{s.participants_count} participants connectés</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="px-4 pb-4">
+                    <a href={zoomUrl} target="_blank" rel="noreferrer"
+                      className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-white text-sm transition-all hover:opacity-90"
+                      style={{ background: 'linear-gradient(135deg,#dc2626,#9333ea)' }}>
+                      <Video className="w-4 h-4" />
+                      Regarder en direct
+                    </a>
                   </div>
                 </div>
               )}
+
+              {/* ── RECORDED CTA ── */}
+              {s.status === 'recorded' && (
+                <div className="mb-5 rounded-2xl overflow-hidden border border-green-500/30"
+                  style={{ background: 'linear-gradient(135deg,#0a1f0a,#0a1a0a)' }}>
+                  <div className="px-4 py-4">
+                    <p className="text-green-400 font-bold text-sm mb-1">Enregistrement disponible</p>
+                    {s.summary && <p className="text-gray-400 text-xs mb-3 line-clamp-2">{s.summary}</p>}
+                    <button onClick={() => setHubTab('recording')}
+                      className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-black text-sm transition-all hover:opacity-90"
+                      style={{ background: '#22c55e' }}>
+                      <Film className="w-4 h-4" />
+                      Regarder l'enregistrement
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ── UPCOMING CTA ── */}
+              {s.status === 'upcoming' && !s.is_live && (
+                <div className="mb-5 rounded-2xl border border-indigo-500/30 overflow-hidden"
+                  style={{ background: 'linear-gradient(135deg,#0d0d2a,#111128)' }}>
+                  <div className="px-4 py-4">
+                    {scheduledDate && (
+                      <div className="flex items-center gap-3 mb-3">
+                        <span className="text-2xl">📅</span>
+                        <div>
+                          <p className="text-indigo-300 font-bold text-sm capitalize">{scheduledDate}</p>
+                          <p className="text-gray-500 text-xs">Heure Bukavu / Goma (CAT)</p>
+                        </div>
+                      </div>
+                    )}
+                    {zoomUrl ? (
+                      <a href={zoomUrl} target="_blank" rel="noreferrer"
+                        className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-black text-sm mb-3 transition-all hover:opacity-90"
+                        style={{ background: '#FFD700' }}>
+                        <Video className="w-4 h-4" />
+                        Rejoindre via Zoom
+                      </a>
+                    ) : null}
+                    {userId && (
+                      <button onClick={() => requestReminder(s.id)}
+                        disabled={reminderDone[s.id]}
+                        className={`w-full text-sm py-3 rounded-xl font-bold transition-all border ${
+                          reminderDone[s.id]
+                            ? 'bg-green-500/20 text-green-400 border-green-500/30'
+                            : 'bg-transparent text-yellow-400 border-yellow-400/30 hover:bg-yellow-400/10'
+                        }`}>
+                        {reminderDone[s.id] ? '✓ Rappel activé' : '⏰ Recevoir un rappel automatique'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {s.description && (
                 <p className="text-gray-300 text-sm leading-relaxed mb-5">{s.description}</p>
               )}
@@ -1805,17 +1877,6 @@ export default function Training() {
                     <p className="text-gray-500 text-xs">Formateur</p>
                   </div>
                 </div>
-              )}
-              {s.status === 'upcoming' && !s.is_live && userId && (
-                <button onClick={() => requestReminder(s.id)}
-                  disabled={reminderDone[s.id]}
-                  className={`w-full text-sm py-3 rounded-xl font-bold transition-all ${
-                    reminderDone[s.id]
-                      ? 'bg-green-500/20 text-green-400'
-                      : 'bg-yellow-400/10 text-yellow-400 hover:bg-yellow-400/20'
-                  }`}>
-                  {reminderDone[s.id] ? '✓ Vous recevrez un rappel avant la session' : '⏰ Recevoir un rappel automatique'}
-                </button>
               )}
             </div>
           )}
@@ -1838,9 +1899,9 @@ export default function Training() {
                 </div>
               ) : null}
 
-              {s.zoom_url ? (
+              {zoomUrl ? (
                 <>
-                  <a href={s.zoom_url} target="_blank" rel="noreferrer"
+                  <a href={zoomUrl} target="_blank" rel="noreferrer"
                     className="flex items-center justify-center gap-2 w-full py-4 rounded-xl font-bold text-black text-base transition-all mb-5"
                     style={{ background: '#FFD700' }}>
                     <Video className="w-5 h-5" />
