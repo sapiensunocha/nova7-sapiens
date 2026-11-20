@@ -1977,52 +1977,86 @@ export default function Training() {
 
           {/* APERÇU */}
           {hubTab === 'overview' && (
-            <div className="p-5 max-w-5xl mx-auto">
+            <div className="max-w-5xl mx-auto">
+
+              {/* ── BIG VIDEO PLAYER (LinkedIn-style) ── */}
+              {(s.stream_url || s.recording_url) ? (
+                <div className="w-full overflow-hidden" style={{ background: '#000', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                  <div style={{ position: 'relative', paddingTop: '56.25%' }}>
+                    {s.is_live && s.stream_url ? (
+                      isDirectVideo(s.stream_url)
+                        ? <video src={s.stream_url} controls autoPlay className="absolute inset-0 w-full h-full" />
+                        : <iframe src={getVideoEmbed(s.stream_url)} title={s.title} className="absolute inset-0 w-full h-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ border: 'none' }} />
+                    ) : s.recording_url ? (
+                      isDirectVideo(s.recording_url)
+                        ? <video src={s.recording_url} controls className="absolute inset-0 w-full h-full" />
+                        : <iframe src={getVideoEmbed(s.recording_url)} title={s.title} className="absolute inset-0 w-full h-full" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ border: 'none' }} />
+                    ) : null}
+                    {s.is_live && (
+                      <div className="absolute top-4 left-4 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: '#dc2626', color: 'white', zIndex: 10 }}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" /> EN DIRECT
+                      </div>
+                    )}
+                  </div>
+                  {/* Under-player bar */}
+                  <div className="flex items-center justify-between px-5 py-3" style={{ background: 'rgba(10,16,32,0.95)' }}>
+                    <div>
+                      <p className="text-sm font-semibold text-white">{s.title}</p>
+                      {s.host && <p className="text-xs" style={{ color: LI_MUTED }}>{s.host}</p>}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {s.participants_count > 0 && (
+                        <span className="text-xs flex items-center gap-1" style={{ color: LI_MUTED }}>
+                          <Users size={12} /> {s.participants_count}
+                        </span>
+                      )}
+                      {s.is_live && zoomUrl && (
+                        <a href={zoomUrl} target="_blank" rel="noreferrer"
+                          className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold text-white"
+                          style={{ background: '#dc2626' }}>
+                          <Video size={12} /> Rejoindre Zoom
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : s.is_live && zoomUrl ? (
+                /* Live but no stream URL — big Zoom join box */
+                <div className="w-full flex flex-col items-center justify-center py-20" style={{ background: 'linear-gradient(135deg, rgba(220,38,38,0.15), rgba(0,0,0,0.6))', borderBottom: '1px solid rgba(220,38,38,0.3)' }}>
+                  <span className="w-4 h-4 rounded-full bg-red-500 animate-pulse mb-5" />
+                  <p className="text-white font-black text-2xl mb-1">En direct maintenant</p>
+                  {s.participants_count > 0 && <p className="text-sm mb-6" style={{ color: LI_MUTED }}>{s.participants_count} participants connectés</p>}
+                  <a href={zoomUrl} target="_blank" rel="noreferrer"
+                    className="flex items-center gap-2 px-8 py-3.5 rounded-full font-bold text-white text-base"
+                    style={{ background: '#dc2626', boxShadow: '0 0 32px rgba(220,38,38,0.4)' }}>
+                    <Video size={18} /> Rejoindre la session en direct
+                  </a>
+                </div>
+              ) : s.status === 'upcoming' ? (
+                /* Upcoming placeholder */
+                <div className="w-full flex flex-col items-center justify-center py-20" style={{ background: 'linear-gradient(135deg, rgba(0,46,110,0.4), rgba(0,0,0,0.5))', borderBottom: '1px solid rgba(0,158,219,0.2)' }}>
+                  <span className="text-6xl mb-5">📅</span>
+                  <p className="text-white font-black text-xl mb-2">Session à venir</p>
+                  {scheduledDate && <p className="text-base capitalize font-semibold mb-6" style={{ color: LI_BLUE }}>{scheduledDate} · CAT</p>}
+                  {userId && (
+                    <button onClick={() => requestReminder(s.id)} disabled={reminderDone[s.id]}
+                      className="flex items-center gap-2 px-7 py-3 rounded-full font-bold text-sm transition-all"
+                      style={reminderDone[s.id]
+                        ? { background: 'rgba(22,163,74,0.2)', color: '#4ade80', border: '1px solid rgba(22,163,74,0.4)' }
+                        : { background: 'rgba(0,158,219,0.15)', color: LI_BLUE, border: `1px solid ${LI_BLUE}40` }}>
+                      {reminderDone[s.id] ? '✓ Rappel activé' : '⏰ Me rappeler'}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              <div className="p-5">
               <div className="flex flex-col lg:flex-row gap-6">
                 {/* Left column */}
                 <div className="flex-1">
 
-              {/* ── LIVE CTA inline (redundant since hero has it, but keep for tab content) ── */}
-              {s.is_live && zoomUrl && (
-                <div className="mb-5 rounded-lg overflow-hidden" style={{ border: '1px solid rgba(220,38,38,0.4)', background: 'rgba(220,38,38,0.12)' }}>
-                  <div className="flex items-center gap-3 px-4 pt-4 pb-3">
-                    <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
-                    <div>
-                      <p className="font-semibold text-sm" style={{ color: '#dc2626' }}>En direct maintenant</p>
-                      {s.participants_count > 0 && (
-                        <p className="text-xs" style={{ color: LI_MUTED }}>{s.participants_count} participants connectés</p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="px-4 pb-4">
-                    <a href={zoomUrl} target="_blank" rel="noreferrer"
-                      className="flex items-center justify-center gap-2 w-full py-3 rounded-full font-semibold text-white text-sm transition-all"
-                      style={{ background: '#dc2626' }}>
-                      <Video className="w-4 h-4" />
-                      Regarder en direct
-                    </a>
-                  </div>
-                </div>
-              )}
-
-              {/* ── RECORDED CTA ── */}
-              {s.status === 'recorded' && (
-                <div className="mb-5 rounded-lg overflow-hidden" style={{ background: 'rgba(22,163,74,0.1)', border: '1px solid rgba(22,163,74,0.35)' }}>
-                  <div className="px-4 py-4">
-                    <p className="font-semibold text-sm mb-1" style={{ color: '#4ade80' }}>Enregistrement disponible</p>
-                    {s.summary && <p className="text-xs mb-3 line-clamp-2" style={{ color: LI_MUTED }}>{s.summary}</p>}
-                    <button onClick={() => setHubTab('recording')}
-                      className="flex items-center justify-center gap-2 w-full py-3 rounded-full font-semibold text-white text-sm transition-all"
-                      style={{ background: '#16a34a', color: 'white' }}>
-                      <Film className="w-4 h-4" />
-                      Regarder l'enregistrement
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* ── UPCOMING CTA ── */}
-              {s.status === 'upcoming' && !s.is_live && (
+              {/* ── UPCOMING reminder (only shown when no video placeholder above) ── */}
+              {s.status === 'upcoming' && !s.is_live && (s.stream_url || s.recording_url) && userId && (
                 <div className="mb-5 rounded-lg overflow-hidden" style={{ background: `${LI_BLUE}08`, border: `1px solid ${LI_BLUE}30` }}>
                   <div className="px-4 py-4">
                     {scheduledDate && (
@@ -2091,6 +2125,7 @@ export default function Training() {
                     )}
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           )}
