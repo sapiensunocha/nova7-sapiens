@@ -6,7 +6,8 @@ import {
   BookOpen, Layers, Video, Film, ClipboardList, Award,
   GraduationCap, Library, Bookmark, BookmarkCheck,
   Share2, MessageSquare, User, Shield, Play, ChevronLeft, Copy, Check as CheckIcon,
-  FileDown, FileText, FileSpreadsheet, Presentation
+  FileDown, FileText, FileSpreadsheet, Presentation,
+  Send, Users, Radio
 } from 'lucide-react';
 import '../styles/learning.css';
 
@@ -197,6 +198,19 @@ export default function Training() {
   const [aiHints,          setAiHints]        = useState(null);
   const [aiLoading,        setAiLoading]      = useState(false);
   const [newBadgeAlert,    setNewBadgeAlert]  = useState(null);
+
+  /* ── live chat ── */
+  const [chatSession,   setChatSession]   = useState(null);
+  const [chatMessages,  setChatMessages]  = useState([]);
+  const [chatInput,     setChatInput]     = useState('');
+  const chatBottomRef = useRef(null);
+
+  /* ── session hub ── */
+  const [selectedSession, setSelectedSession] = useState(null);
+  const [sessionDocs,     setSessionDocs]     = useState([]);
+  const [reminderDone,    setReminderDone]     = useState({});
+
+  const BACKEND_URL = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
   const [showShare,        setShowShare]      = useState(false);
   const [shareCopied,      setShareCopied]    = useState(false);
   const [discussInput,     setDiscussInput]   = useState('');
@@ -281,6 +295,64 @@ export default function Training() {
     }
     load();
   }, []);
+
+  /* ── realtime: live session state changes ── */
+  useEffect(() => {
+    const sub = supabase.channel('live-sessions-rt')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'learning_live_sessions' },
+        payload => setSessions(prev => prev.map(s => s.id === payload.new.id ? { ...s, ...payload.new } : s))
+      )
+      .subscribe();
+    return () => supabase.removeChannel(sub);
+  }, []);
+
+  /* ── realtime: live chat for active session ── */
+  useEffect(() => {
+    if (!chatSession) { setChatMessages([]); return; }
+    supabase.from('learning_chat_messages')
+      .select('*').eq('session_id', chatSession.id).order('created_at')
+      .then(({ data }) => setChatMessages(data || []));
+    const sub = supabase.channel(`chat-${chatSession.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'learning_chat_messages', filter: `session_id=eq.${chatSession.id}` },
+        payload => setChatMessages(prev => [...prev, payload.new])
+      )
+      .subscribe();
+    return () => supabase.removeChannel(sub);
+  }, [chatSession]);
+
+  /* ── auto-scroll chat to bottom ── */
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages]);
+
+  /* ── load session docs when hub opens ── */
+  useEffect(() => {
+    if (!selectedSession) return;
+    supabase.from('learning_session_documents')
+      .select('*').eq('session_id', selectedSession.id).order('created_at')
+      .then(({ data }) => setSessionDocs(data || []));
+    setChatSession(selectedSession);
+  }, [selectedSession?.id]);
+
+  async function requestReminder(sessionId) {
+    if (!userId) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    await fetch(`${BACKEND_URL}/api/learning/reminder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, email: user?.email || '', name: displayName, user_id: userId }),
+    });
+    setReminderDone(prev => ({ ...prev, [sessionId]: true }));
+  }
+
+  const sendChatMessage = useCallback(async (type = 'message') => {
+    if (!chatInput.trim() || !chatSession || !userId) return;
+    await supabase.from('learning_chat_messages').insert({
+      session_id: chatSession.id, user_id: userId,
+      display_name: displayName, content: chatInput.trim(), type
+    });
+    setChatInput('');
+  }, [chatInput, chatSession, userId, displayName]);
 
   /* ── award badge when course hits 100% ── */
   const checkAndAwardBadge = useCallback(async (courseId) => {
@@ -574,10 +646,10 @@ export default function Training() {
   ═══════════════════════════════════════ */
   if (loading) {
     return (
-      <div className="flex min-h-screen bg-black" style={{ fontFamily: 'Inter, sans-serif' }}>
+      <div className="flex min-h-screen bg-[#111216]" style={{ fontFamily: 'Inter, sans-serif' }}>
         <AppSidebar active="training" />
         <div className="lg:pl-64 flex-1">
-          <div className="pt-14 lg:pt-0 min-h-screen bg-black flex items-center justify-center">
+          <div className="pt-14 lg:pt-0 min-h-screen bg-[#111216] flex items-center justify-center">
             <div className="flex flex-col items-center gap-4 text-yellow-400">
               <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-yellow-400" />
               <p className="text-sm font-semibold">{t('training.loading')}</p>
@@ -1018,6 +1090,23 @@ export default function Training() {
     );
   };
 
+  /* ── COUNTDOWN (live-session timer, used inside PathView) ── */
+  const Countdown = ({ target }) => {
+    const [ms, setMs] = useState(() => Math.max(0, new Date(target) - Date.now()));
+    useEffect(() => {
+      const t = setInterval(() => setMs(Math.max(0, new Date(target) - Date.now())), 1000);
+      return () => clearInterval(t);
+    }, [target]);
+    if (ms <= 0) return <span className="text-green-400 font-bold">Maintenant</span>;
+    const totalSec = Math.floor(ms / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (d > 0) return <span>{d}j {h}h {String(m).padStart(2,'0')}min</span>;
+    return <span>{h > 0 ? `${h}h ` : ''}{String(m).padStart(2,'0')}:{String(s).padStart(2,'0')}</span>;
+  };
+
   /* ══════════════════════════════════════
      PATH VIEW
   ═══════════════════════════════════════ */
@@ -1036,6 +1125,14 @@ export default function Training() {
 
     // Resume: first incomplete lesson in path
     const firstIncomplete = pc.flatMap(c => courseLessons(c.id)).find(l => !progress.has(l.id));
+
+    const getLinkedSession = (courseIdx) => {
+      const num = courseIdx + 1;
+      return sessions.find(s => {
+        const m = s.title.match(/Session\s+(\d+)/i);
+        return m && parseInt(m[1]) === num;
+      });
+    };
 
     return (
       <div className="p-4 md:p-6 max-w-5xl">
@@ -1141,6 +1238,41 @@ export default function Training() {
                     ))}
                   </div>
                 )}
+                {/* Session strip */}
+                {(() => {
+                  const linked = getLinkedSession(ci);
+                  if (!linked) return null;
+                  if (linked.is_live) return (
+                    <button onClick={() => setSelectedSession(linked)}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full border-t border-red-500/20 bg-red-500/10 hover:bg-red-500/15 transition-colors text-left">
+                      <span className="flex items-center gap-1.5 flex-shrink-0">
+                        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                        <span className="text-[11px] font-bold text-red-400 tracking-widest uppercase">Live</span>
+                      </span>
+                      <span className="text-xs text-white flex-1">Session en direct — rejoindre maintenant</span>
+                      <span className="text-[11px] text-red-400 font-semibold">→</span>
+                    </button>
+                  );
+                  if (linked.status === 'upcoming') return (
+                    <button onClick={() => setSelectedSession(linked)}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full border-t border-indigo-500/20 bg-indigo-500/8 hover:bg-indigo-500/12 transition-colors text-left">
+                      <span className="text-[11px] font-semibold text-indigo-400 flex-shrink-0">📅 Session en direct</span>
+                      <span className="text-xs text-gray-300 flex-1 font-mono">
+                        <Countdown target={linked.scheduled_at} />
+                      </span>
+                      <span className="text-[11px] text-indigo-400">S'inscrire →</span>
+                    </button>
+                  );
+                  if (linked.status === 'recorded') return (
+                    <button onClick={() => setSelectedSession(linked)}
+                      className="flex items-center gap-3 px-4 py-2.5 w-full border-t border-green-500/20 bg-green-500/8 hover:bg-green-500/12 transition-colors text-left">
+                      <span className="text-[11px] font-semibold text-green-400 flex-shrink-0">▶ Enregistrement disponible</span>
+                      <span className="text-xs text-gray-400 flex-1">{linked.summary ? '+ Résumé IA disponible' : ''}</span>
+                      <span className="text-[11px] text-green-400">Voir →</span>
+                    </button>
+                  );
+                  return null;
+                })()}
               </div>
             );
           })}
@@ -1573,18 +1705,466 @@ export default function Training() {
   };
 
   /* ══════════════════════════════════════
+     SESSION HUB — full-screen panel
+  ═══════════════════════════════════════ */
+  const SessionHub = () => {
+    const s = selectedSession;
+    if (!s) return null;
+
+    const DOC_ICONS = { slides: '🖥️', exercise: '✏️', template: '📄', reference: '📚', document: '📎' };
+
+    const hubTabs = [
+      { id: 'overview',   label: 'Aperçu',         icon: '📋' },
+      { id: 'join',       label: 'Rejoindre',       icon: '📹' },
+      { id: 'chat',       label: 'Chat',            icon: '💬' },
+      { id: 'resources',  label: 'Ressources',      icon: '📁' },
+      { id: 'groups',     label: 'Groupes',         icon: '👥' },
+      ...(s.status === 'recorded' ? [{ id: 'recording', label: 'Enregistrement', icon: '▶️' }] : []),
+    ];
+
+    const defaultTab = s.is_live ? 'join' : s.status === 'recorded' ? 'recording' : 'overview';
+    const [hubTab, setHubTab] = useState(defaultTab);
+    const groups = s.breakout_rooms || [];
+
+    const scheduledDate = s.scheduled_at
+      ? new Date(s.scheduled_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lubumbashi' })
+      : null;
+
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-[#111216]">
+        {/* ── header ── */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-white/10 flex-shrink-0 bg-[#0d0d14]">
+          <button onClick={() => setSelectedSession(null)}
+            className="text-gray-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10 flex-shrink-0">
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          {s.is_live && (
+            <span className="flex items-center gap-1.5 flex-shrink-0">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              <span className="text-xs font-bold text-red-400 tracking-widest uppercase">Live</span>
+            </span>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-white text-sm truncate">{s.title}</p>
+            {s.host && <p className="text-[11px] text-gray-500 truncate">{s.host}</p>}
+          </div>
+          {s.status === 'upcoming' && !s.is_live && userId && (
+            <button onClick={() => requestReminder(s.id)}
+              disabled={reminderDone[s.id]}
+              className={`flex-shrink-0 text-xs px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                reminderDone[s.id]
+                  ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                  : 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 hover:bg-yellow-400/20'
+              }`}>
+              {reminderDone[s.id] ? '✓ Rappel activé' : '⏰ Me rappeler'}
+            </button>
+          )}
+        </div>
+
+        {/* ── tabs ── */}
+        <div className="flex border-b border-white/10 overflow-x-auto flex-shrink-0 bg-[#0d0d14]"
+          style={{ scrollbarWidth: 'none' }}>
+          {hubTabs.map(t => (
+            <button key={t.id} onClick={() => setHubTab(t.id)}
+              className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition-all ${
+                hubTab === t.id
+                  ? 'text-yellow-400 border-yellow-400 bg-yellow-400/5'
+                  : 'text-gray-500 border-transparent hover:text-gray-300'
+              }`}>
+              <span>{t.icon}</span>{t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* ── content ── */}
+        <div className="flex-1 overflow-y-auto">
+
+          {/* APERÇU */}
+          {hubTab === 'overview' && (
+            <div className="p-5 max-w-2xl mx-auto">
+              {scheduledDate && (
+                <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-xl px-4 py-3 mb-5 flex items-center gap-3">
+                  <span className="text-2xl">📅</span>
+                  <div>
+                    <p className="text-yellow-400 font-bold text-sm capitalize">{scheduledDate}</p>
+                    <p className="text-gray-400 text-xs">Heure Bukavu / Goma (CAT)</p>
+                  </div>
+                </div>
+              )}
+              {s.description && (
+                <p className="text-gray-300 text-sm leading-relaxed mb-5">{s.description}</p>
+              )}
+              {s.host && (
+                <div className="flex items-center gap-3 p-3 bg-white/5 rounded-xl mb-5">
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center text-black font-bold text-sm"
+                    style={{ background: '#FFD700' }}>
+                    {s.host.split(' ').map(w => w[0]).slice(0, 2).join('')}
+                  </div>
+                  <div>
+                    <p className="text-white text-sm font-semibold">{s.host}</p>
+                    <p className="text-gray-500 text-xs">Formateur</p>
+                  </div>
+                </div>
+              )}
+              {s.status === 'upcoming' && !s.is_live && userId && (
+                <button onClick={() => requestReminder(s.id)}
+                  disabled={reminderDone[s.id]}
+                  className={`w-full text-sm py-3 rounded-xl font-bold transition-all ${
+                    reminderDone[s.id]
+                      ? 'bg-green-500/20 text-green-400'
+                      : 'bg-yellow-400/10 text-yellow-400 hover:bg-yellow-400/20'
+                  }`}>
+                  {reminderDone[s.id] ? '✓ Vous recevrez un rappel avant la session' : '⏰ Recevoir un rappel automatique'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* REJOINDRE */}
+          {hubTab === 'join' && (
+            <div className="p-5 max-w-xl mx-auto">
+              {s.is_live ? (
+                <div className="mb-5 p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3">
+                  <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
+                  <div>
+                    <p className="text-red-400 font-bold text-sm">Session en direct maintenant</p>
+                    <p className="text-gray-400 text-xs">{s.participants_count > 0 ? `${s.participants_count} participants` : 'Rejoignez maintenant'}</p>
+                  </div>
+                </div>
+              ) : scheduledDate ? (
+                <div className="mb-5 p-4 bg-white/5 border border-white/10 rounded-xl">
+                  <p className="text-white font-semibold text-sm mb-1">Prochaine session</p>
+                  <p className="text-yellow-400 text-sm capitalize">{scheduledDate}</p>
+                </div>
+              ) : null}
+
+              {s.zoom_url ? (
+                <>
+                  <a href={s.zoom_url} target="_blank" rel="noreferrer"
+                    className="flex items-center justify-center gap-2 w-full py-4 rounded-xl font-bold text-black text-base transition-all mb-5"
+                    style={{ background: '#FFD700' }}>
+                    <Video className="w-5 h-5" />
+                    {s.is_live ? 'Rejoindre la session maintenant' : 'Rejoindre via Zoom'}
+                  </a>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-4 space-y-3">
+                    <p className="text-xs text-gray-400 font-semibold uppercase tracking-wide">Détails de connexion</p>
+                    {s.zoom_meeting_id && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-400 text-xs">ID de réunion</span>
+                        <span className="text-white text-sm font-mono font-bold tracking-widest">
+                          {String(s.zoom_meeting_id).replace(/(\d{3})(\d{4})(\d{4})/, '$1 $2 $3')}
+                        </span>
+                      </div>
+                    )}
+                    <div className="text-[11px] text-gray-500 pt-1 border-t border-white/5">
+                      Ouvrez Zoom et entrez l'ID pour rejoindre directement
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="text-center py-16 text-gray-500">
+                  <Video className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Lien Zoom à venir</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CHAT */}
+          {hubTab === 'chat' && (
+            <div className="flex flex-col h-full" style={{ height: 'calc(100vh - 112px)' }}>
+              <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2">
+                {chatMessages.length === 0 && (
+                  <p className="text-gray-600 text-xs text-center mt-16">
+                    {s.status === 'upcoming' ? 'Le chat s\'ouvrira lors de la session.' : 'Aucun message pour cette session.'}
+                  </p>
+                )}
+                {chatMessages.map(m => (
+                  <div key={m.id} className={`flex flex-col ${m.user_id === userId ? 'items-end' : 'items-start'}`}>
+                    {m.type === 'question' && (
+                      <span className="text-[9px] text-yellow-400 font-bold mb-0.5 px-1">❓ Question</span>
+                    )}
+                    <div className={`max-w-[80%] rounded-xl px-3 py-2 text-xs ${
+                      m.user_id === userId ? 'bg-yellow-400/20 text-yellow-100' : 'bg-white/10 text-gray-200'
+                    }`}>
+                      {m.user_id !== userId && <p className="text-[9px] font-bold text-gray-400 mb-0.5">{m.display_name}</p>}
+                      {m.content}
+                    </div>
+                  </div>
+                ))}
+                <div ref={chatBottomRef} />
+              </div>
+              {userId && (
+                <div className="p-3 border-t border-white/10 flex gap-2 bg-black flex-shrink-0">
+                  <input
+                    value={chatInput}
+                    onChange={e => setChatInput(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendChatMessage()}
+                    placeholder="Votre message…"
+                    className="flex-1 bg-white/10 text-white text-xs rounded-xl px-3 py-2.5 outline-none placeholder-gray-500 focus:ring-1 focus:ring-yellow-400/40"
+                  />
+                  <button onClick={() => sendChatMessage('question')} title="Poser une question"
+                    className="text-yellow-400 hover:text-yellow-300 px-1 transition-colors text-sm">❓</button>
+                  <button onClick={() => sendChatMessage()}
+                    disabled={!chatInput.trim()}
+                    className="bg-yellow-400 disabled:opacity-30 text-black rounded-xl p-2 hover:bg-yellow-300 transition-colors">
+                    <Send className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* RESSOURCES */}
+          {hubTab === 'resources' && (
+            <div className="p-5 max-w-2xl mx-auto">
+              {sessionDocs.length === 0 ? (
+                <div className="text-center py-16 text-gray-500">
+                  <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Aucune ressource pour l'instant</p>
+                  <p className="text-xs text-gray-600 mt-1">Les slides, exercices et modèles apparaîtront ici</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {['slides', 'exercise', 'document', 'template', 'reference'].map(type => {
+                    const typeDocs = sessionDocs.filter(d => d.type === type);
+                    if (!typeDocs.length) return null;
+                    const labels = { slides: 'Présentations', exercise: 'Exercices', document: 'Documents', template: 'Modèles', reference: 'Références' };
+                    return (
+                      <div key={type}>
+                        <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide mb-2">{labels[type]}</p>
+                        {typeDocs.map(doc => (
+                          <a key={doc.id} href={doc.url} target="_blank" rel="noreferrer"
+                            className="flex items-center gap-3 p-3 bg-white/5 border border-white/10 rounded-xl hover:border-yellow-400/30 hover:bg-yellow-400/5 transition-all mb-2">
+                            <span className="text-xl">{DOC_ICONS[doc.type] || '📎'}</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-white text-sm font-semibold truncate">{doc.title}</p>
+                              {doc.description && <p className="text-gray-500 text-xs truncate">{doc.description}</p>}
+                            </div>
+                            <FileDown className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                          </a>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* GROUPES / BREAKOUT ROOMS */}
+          {hubTab === 'groups' && (
+            <div className="p-5 max-w-2xl mx-auto">
+              {groups.length === 0 ? (
+                <div className="text-center py-16 text-gray-500">
+                  <Users className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Groupes à configurer</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs text-gray-500 mb-4">Sous-groupes de travail — sessions en salle de réunion séparée</p>
+                  {groups.map((g, i) => (
+                    <div key={i} className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
+                      <div className="flex items-center gap-3 px-4 py-3 border-b border-white/5"
+                        style={{ background: `hsl(${i * 51}, 60%, 15%)` }}>
+                        <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-black"
+                          style={{ background: '#FFD700' }}>{i + 1}</span>
+                        <p className="text-white text-sm font-semibold flex-1 truncate">{g.name}</p>
+                        <span className="text-[11px] text-gray-400">{g.members?.length || 0} membres</span>
+                      </div>
+                      {g.members?.length > 0 && (
+                        <div className="p-3 flex flex-wrap gap-1.5">
+                          {g.members.map((m, j) => (
+                            <span key={j} className="text-[11px] text-gray-300 bg-white/10 rounded-full px-2.5 py-0.5">{m}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ENREGISTREMENT */}
+          {hubTab === 'recording' && (
+            <div className="p-5 max-w-2xl mx-auto">
+              {s.recording_url ? (
+                <div className="mb-5">
+                  <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-white/10 mb-4">
+                    {isDirectVideo(s.recording_url) ? (
+                      <video src={s.recording_url} controls className="w-full h-full" />
+                    ) : (
+                      <iframe src={getVideoEmbed(s.recording_url)} title={s.title}
+                        className="w-full h-full" allow="autoplay; fullscreen" allowFullScreen />
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-10 text-gray-500 mb-5">
+                  <Film className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Enregistrement en cours de traitement</p>
+                </div>
+              )}
+              {s.summary && (
+                <div className="bg-white/5 border border-yellow-400/20 rounded-xl p-4 mb-4">
+                  <p className="text-yellow-400 font-bold text-xs mb-3 uppercase tracking-wide">📋 Résumé IA de la session</p>
+                  <div className="text-gray-300 text-sm leading-relaxed whitespace-pre-line">{s.summary}</div>
+                </div>
+              )}
+              {s.transcript && (
+                <details className="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
+                  <summary className="px-4 py-3 text-xs text-gray-400 font-semibold cursor-pointer hover:text-white select-none">
+                    📝 Transcription complète
+                  </summary>
+                  <div className="px-4 pb-4 text-xs text-gray-400 leading-relaxed whitespace-pre-line max-h-64 overflow-y-auto">
+                    {s.transcript}
+                  </div>
+                </details>
+              )}
+              {s.participants_count > 0 && (
+                <p className="text-xs text-gray-500 mt-4">👥 {s.participants_count} participants à cette session</p>
+              )}
+            </div>
+          )}
+
+        </div>
+      </div>
+    );
+  };
+
+  /* ══════════════════════════════════════
      LIVE VIEW
   ═══════════════════════════════════════ */
   const LiveView = () => {
-    const upcoming  = sessions.filter(s => s.status === 'upcoming');
-    const recorded  = sessions.filter(s => s.status === 'recorded');
+    const live     = sessions.filter(s => s.is_live);
+    const upcoming = sessions.filter(s => !s.is_live && s.status === 'upcoming');
+    const recorded = sessions.filter(s => s.status === 'recorded');
 
     return (
-      <div className="p-4 md:p-6 max-w-4xl">
+      <div className="p-4 md:p-6 max-w-5xl">
         <h1 className="text-xl font-black text-white mb-1">{t('training.live.title')}</h1>
         <p className="text-gray-400 text-sm mb-6">{t('training.live.subtitle')}</p>
 
-        {/* Embed area */}
+        {/* ── LIVE NOW ── */}
+        {live.map(s => (
+          <div key={s.id} className="mb-8 rounded-2xl overflow-hidden border border-red-500/40 bg-white/5">
+            {/* header */}
+            <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border-b border-red-500/20">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                <span className="text-xs font-bold text-red-400 tracking-widest uppercase">Live</span>
+              </span>
+              <button onClick={() => setSelectedSession(s)}
+                className="font-bold text-white text-sm flex-1 truncate text-left hover:text-yellow-400 transition-colors">
+                {s.title}
+              </button>
+              {s.participants_count > 0 && (
+                <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                  <Users className="w-3 h-3" />{s.participants_count}
+                </span>
+              )}
+            </div>
+
+            {/* stream + chat */}
+            <div className="flex flex-col lg:flex-row" style={{ minHeight: 420 }}>
+              {/* video */}
+              <div className="flex-1 bg-black">
+                {s.stream_url ? (
+                  <iframe
+                    src={getVideoEmbed(s.stream_url)}
+                    title={s.title}
+                    className="w-full h-full min-h-[260px]"
+                    allow="camera; microphone; autoplay; fullscreen"
+                    allowFullScreen
+                  />
+                ) : s.zoom_url ? (
+                  <div className="flex flex-col items-center justify-center h-full gap-4 p-8 text-center">
+                    <Radio className="w-10 h-10 text-red-400 animate-pulse" />
+                    <p className="text-white font-bold">Session en direct</p>
+                    <p className="text-gray-400 text-sm">Rejoignez via Zoom pour participer</p>
+                    <a href={s.zoom_url} target="_blank" rel="noreferrer"
+                      className="bg-red-500 hover:bg-red-400 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition-colors">
+                      Ouvrir Zoom
+                    </a>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-gray-600 p-8">
+                    <p className="text-sm">Flux en attente…</p>
+                  </div>
+                )}
+              </div>
+
+              {/* chat panel */}
+              <div className="w-full lg:w-80 flex flex-col border-t lg:border-t-0 lg:border-l border-white/10">
+                <div className="px-3 py-2 border-b border-white/10 flex items-center gap-2">
+                  <MessageSquare className="w-3.5 h-3.5 text-yellow-400" />
+                  <span className="text-xs font-bold text-white">Chat en direct</span>
+                  <span className="ml-auto text-[10px] text-gray-500">{chatMessages.filter(m => m.session_id === s.id).length} messages</span>
+                </div>
+
+                {/* messages */}
+                <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2" style={{ maxHeight: 320 }}>
+                  {chatSession?.id !== s.id && (
+                    <button
+                      onClick={() => setChatSession(s)}
+                      className="text-xs text-yellow-400 hover:text-yellow-300 underline self-center mt-4">
+                      Charger le chat
+                    </button>
+                  )}
+                  {chatSession?.id === s.id && chatMessages.length === 0 && (
+                    <p className="text-[11px] text-gray-600 text-center mt-8">Soyez le premier à écrire…</p>
+                  )}
+                  {chatSession?.id === s.id && chatMessages.map(m => (
+                    <div key={m.id} className={`flex flex-col ${m.user_id === userId ? 'items-end' : 'items-start'}`}>
+                      {m.type === 'question' && (
+                        <span className="text-[9px] text-yellow-400 font-bold mb-0.5 px-1">❓ Question</span>
+                      )}
+                      <div className={`max-w-[85%] rounded-xl px-3 py-1.5 text-xs ${
+                        m.user_id === userId
+                          ? 'bg-yellow-400/20 text-yellow-100'
+                          : 'bg-white/10 text-gray-200'
+                      }`}>
+                        {m.user_id !== userId && (
+                          <p className="text-[9px] font-bold text-gray-400 mb-0.5">{m.display_name}</p>
+                        )}
+                        {m.content}
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={chatBottomRef} />
+                </div>
+
+                {/* input */}
+                {chatSession?.id === s.id ? (
+                  <div className="p-2 border-t border-white/10 flex gap-2">
+                    <input
+                      value={chatInput}
+                      onChange={e => setChatInput(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendChatMessage()}
+                      placeholder="Message…"
+                      className="flex-1 bg-white/10 text-white text-xs rounded-lg px-3 py-2 outline-none placeholder-gray-500 focus:ring-1 focus:ring-yellow-400/40"
+                    />
+                    <button
+                      onClick={() => sendChatMessage('question')}
+                      title="Poser une question"
+                      className="text-yellow-400 hover:text-yellow-300 transition-colors px-1">
+                      ❓
+                    </button>
+                    <button
+                      onClick={() => sendChatMessage()}
+                      disabled={!chatInput.trim()}
+                      className="bg-yellow-400 disabled:opacity-30 text-black rounded-lg p-1.5 hover:bg-yellow-300 transition-colors">
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {/* ── embed area (recordings / zoom) ── */}
         {embedUrl && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-2">
@@ -1609,32 +2189,38 @@ export default function Training() {
           <div className="mb-8">
             <h2 className="text-sm font-bold text-white mb-3">{t('training.live.upcoming', { count: upcoming.length })}</h2>
             <div className="flex flex-col gap-3">
-              {upcoming.map(s => (
-                <div key={s.id} className="bg-white/5 border border-white/10 rounded-2xl p-4 hover:border-yellow-400/30 transition-all">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${s.color || '#6366F1'}20` }}>
-                      <Video className="w-6 h-6" style={{ color: s.color || '#6366F1' }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-white text-sm mb-0.5">{s.title}</p>
-                      {s.description && <p className="text-xs text-gray-400 mb-2">{s.description}</p>}
-                      <div className="flex flex-wrap gap-3 text-[11px] text-gray-500">
-                        {s.host && <span>{t('training.live.hostedBy', { host: s.host })}</span>}
-                        {s.scheduled_at && (
-                          <span>{new Date(s.scheduled_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} UTC</span>
+              {upcoming.map(s => {
+                const dateStr = s.scheduled_at
+                  ? new Date(s.scheduled_at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lubumbashi' })
+                  : null;
+                return (
+                  <button key={s.id} onClick={() => setSelectedSession(s)}
+                    className="bg-white/5 border border-white/10 rounded-2xl p-4 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition-all text-left w-full">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${s.color || '#6366F1'}20` }}>
+                        <Video className="w-6 h-6" style={{ color: s.color || '#6366F1' }} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-white text-sm mb-0.5">{s.title}</p>
+                        {s.description && <p className="text-xs text-gray-400 mb-2 line-clamp-2">{s.description}</p>}
+                        <div className="flex flex-wrap gap-3 text-[11px] text-gray-500">
+                          {s.host && <span>{s.host}</span>}
+                          {dateStr && <span>📅 {dateStr} CAT</span>}
+                          {reminderDone[s.id] && <span className="text-green-400">✓ Rappel activé</span>}
+                        </div>
+                      </div>
+                      <div className="flex-shrink-0 flex flex-col items-end gap-2">
+                        {s.zoom_url && (
+                          <span className="bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 text-[11px] font-semibold px-2.5 py-1 rounded-lg">
+                            Zoom prêt
+                          </span>
                         )}
+                        <span className="text-[10px] text-gray-600">Ouvrir →</span>
                       </div>
                     </div>
-                    {s.zoom_url && (
-                      <button
-                        onClick={() => { setEmbedUrl(s.zoom_url); setEmbedTitle(s.title); }}
-                        className="flex-shrink-0 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg hover:bg-indigo-500/30 transition-colors">
-                        {t('training.live.join')}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1644,27 +2230,31 @@ export default function Training() {
             <h2 className="text-sm font-bold text-white mb-3">{t('training.live.recordings', { count: recorded.length })}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {recorded.map(s => (
-                <div key={s.id} className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/30 transition-all">
+                <button key={s.id} onClick={() => setSelectedSession(s)}
+                  className="bg-white/5 border border-white/10 rounded-2xl overflow-hidden hover:border-yellow-400/30 hover:bg-yellow-400/5 transition-all text-left">
                   <div className="h-14 flex items-center justify-center" style={{ background: `${s.color || '#8B5CF6'}15` }}>
                     <Film className="w-6 h-6" style={{ color: s.color || '#8B5CF6' }} />
                   </div>
                   <div className="p-4">
                     <p className="font-bold text-white text-sm mb-1">{s.title}</p>
-                    {s.description && <p className="text-[11px] text-gray-400 mb-3 line-clamp-2">{s.description}</p>}
+                    {s.description && <p className="text-[11px] text-gray-400 mb-2 line-clamp-2">{s.description}</p>}
+                    {s.participants_count > 0 && (
+                      <p className="text-[10px] text-gray-500 mb-2">👥 {s.participants_count} participant{s.participants_count > 1 ? 's' : ''}</p>
+                    )}
                     <div className="flex items-center justify-between">
-                      {s.host && <span className="text-[10px] text-gray-500">{t('training.live.by', { host: s.host })}</span>}
-                      {s.recording_url ? (
-                        <button
-                          onClick={() => { setEmbedUrl(s.recording_url); setEmbedTitle(s.title); }}
-                          className="text-xs bg-yellow-400/10 text-yellow-400 border border-yellow-400/20 px-3 py-1.5 rounded-lg hover:bg-yellow-400/20 transition-colors font-semibold">
-                          {t('training.live.watch')}
-                        </button>
-                      ) : (
-                        <span className="text-[10px] text-gray-600">{t('training.live.comingSoon')}</span>
-                      )}
+                      {s.host && <span className="text-[10px] text-gray-500">{s.host}</span>}
+                      <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg ${
+                        s.recording_url
+                          ? 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/20'
+                          : 'text-gray-600'
+                      }`}>
+                        {s.recording_url ? '▶ Voir' : 'À venir'}
+                        {s.summary ? ' · 📋' : ''}
+                        {s.transcript ? ' · 📝' : ''}
+                      </span>
                     </div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -1828,7 +2418,7 @@ export default function Training() {
      RENDER
   ═══════════════════════════════════════ */
   return (
-    <div className="flex min-h-screen bg-black" style={{ fontFamily: 'Inter, sans-serif' }}>
+    <div className="flex min-h-screen bg-[#111216]" style={{ fontFamily: 'Inter, sans-serif' }}>
       <AppSidebar active="training" />
 
       <div className="lg:pl-64 flex-1 flex flex-col min-h-screen">
@@ -1846,6 +2436,9 @@ export default function Training() {
           </div>
         </div>
       </div>
+
+      {/* Session Hub overlay */}
+      {selectedSession && <SessionHub />}
 
       {/* Share modal */}
       {showShare && (

@@ -193,6 +193,512 @@ def learning_search():
         "level": None,
     })
 
+# ─── Zoom Webhook — auto-save recordings & AI summaries ─────────────────────
+import hmac as _hmac, hashlib as _hashlib, base64 as _b64, threading as _zh_thread
+
+_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '2PQ7fQ4eS4C7HhSiTHJFHg')
+_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   'Zr19rgQZQ4qmT_TMyi4mtw')
+_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  'w7JB2f87OONfwmPGeNQdEFx0y2n8mbxp')
+_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '_N8zHNpkTKqFDTAMRyarqQ')
+_SUPABASE_URL     = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
+_SUPABASE_SK      = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
+
+def _zoom_token():
+    import requests as _r
+    creds = _b64.b64encode(f"{_ZOOM_CLIENT_ID}:{_ZOOM_CLIENT_SEC}".encode()).decode()
+    resp = _r.post(
+        "https://zoom.us/oauth/token",
+        params={"grant_type": "account_credentials", "account_id": _ZOOM_ACCOUNT_ID},
+        headers={"Authorization": f"Basic {creds}"}
+    )
+    return resp.json().get("access_token")
+
+def _zoom_transcript(meeting_uuid, token):
+    import requests as _r, re as _re
+    uuid_enc = meeting_uuid.replace('/', '%2F').replace('+', '%2B') if '/' in meeting_uuid or '+' in meeting_uuid else meeting_uuid
+    recs = _r.get(
+        f"https://api.zoom.us/v2/meetings/{uuid_enc}/recordings",
+        headers={"Authorization": f"Bearer {token}"}
+    ).json()
+    for f in recs.get("recording_files", []):
+        if f.get("file_type") == "TRANSCRIPT":
+            raw = _r.get(f["download_url"], params={"access_token": token}).text
+            lines = [l.strip() for l in raw.split('\n')
+                     if l.strip() and 'WEBVTT' not in l and '-->' not in l
+                     and not _re.match(r'^\d{2}:\d{2}', l) and not _re.match(r'^\d+$', l)]
+            return ' '.join(lines)
+    return None
+
+def _zoom_recording_url(payload):
+    for f in payload.get("recording_files", []):
+        if f.get("file_type") in ("MP4", "M4A"):
+            return f.get("play_url") or f.get("download_url")
+    return None
+
+def _groq_summary(transcript, title):
+    try:
+        from groq import Groq as _G
+        for key in [os.getenv(k) for k in ['GROQ_API_KEY','GROK_API_KEY_2','GROK_API_KEY_MINERAL'] if os.getenv(k)]:
+            try:
+                resp = _G(api_key=key).chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=[{"role":"user","content":(
+                        f"You are a training coordinator summarising a session for participants.\n"
+                        f"Session: {title}\n\nTranscript:\n{transcript[:6000]}\n\n"
+                        "Write a structured summary in French with these sections:\n"
+                        "**Points clés** (5 bullet points max)\n"
+                        "**Ce qu'on a appris** (3 sentences)\n"
+                        "**Actions à retenir** (3 bullet points)\n"
+                        "Be concise, professional, in French."
+                    )}],
+                    max_tokens=600, temperature=0.3,
+                )
+                return resp.choices[0].message.content
+            except Exception: continue
+    except Exception: pass
+    return None
+
+def _process_zoom_recording(payload):
+    import requests as _r, json as _j
+    try:
+        meeting_id  = str(payload.get("id", ""))
+        meeting_uuid = payload.get("uuid", meeting_id)
+        topic       = payload.get("topic", "Session MADINI")
+        participants = payload.get("participant_count", 0)
+        token       = _zoom_token()
+        rec_url     = _zoom_recording_url(payload)
+        transcript  = _zoom_transcript(meeting_uuid, token)
+        summary     = _groq_summary(transcript, topic) if transcript else None
+
+        sb_headers = {
+            "apikey": _SUPABASE_SK,
+            "Authorization": f"Bearer {_SUPABASE_SK}",
+            "Content-Type": "application/json",
+            "Prefer": "return=minimal"
+        }
+        patch = {"status": "recorded"}
+        if rec_url:    patch["recording_url"]     = rec_url
+        if summary:    patch["summary"]            = summary
+        if participants: patch["participants_count"] = participants
+
+        _r.patch(
+            f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{meeting_id}",
+            headers=sb_headers, json=patch
+        )
+        logger.info(f"Zoom recording saved: meeting {meeting_id}, summary={'yes' if summary else 'no'}")
+
+        # Send recap emails to all session subscribers
+        sb2_r = _r.get(
+            f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{meeting_id}&select=id",
+            headers=sb_headers
+        )
+        if sb2_r.ok:
+            for row in sb2_r.json():
+                _send_recap(row['id'])
+    except Exception as e:
+        logger.error(f"Zoom recording processing error: {e}")
+
+@app.route('/api/zoom/webhook', methods=['POST'])
+def zoom_webhook():
+    import json as _j
+    body      = request.get_data(as_text=True)
+    timestamp = request.headers.get('x-zm-request-timestamp', '')
+    signature = request.headers.get('x-zm-signature', '')
+
+    # Verify signature
+    msg      = f"v0:{timestamp}:{body}"
+    expected = 'v0=' + _hmac.new(_ZOOM_HOOK_SECRET.encode(), msg.encode(), _hashlib.sha256).hexdigest()
+    if not _hmac.compare_digest(expected, signature):
+        return jsonify({"error": "invalid signature"}), 401
+
+    payload = _j.loads(body)
+    event   = payload.get("event")
+
+    # Zoom CRC validation handshake
+    if event == "endpoint.url_validation":
+        token = payload.get("payload", {}).get("plainToken", "")
+        hash_ = _hmac.new(_ZOOM_HOOK_SECRET.encode(), token.encode(), _hashlib.sha256).hexdigest()
+        return jsonify({"plainToken": token, "encryptedToken": hash_})
+
+    _sb_h = {
+        "apikey": _SUPABASE_SK,
+        "Authorization": f"Bearer {_SUPABASE_SK}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal"
+    }
+
+    if event == "meeting.started":
+        import requests as _rq
+        mid = str(payload.get("payload", {}).get("object", {}).get("id", ""))
+        if mid:
+            _rq.patch(
+                f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{mid}",
+                headers=_sb_h, json={"is_live": True, "status": "live"}
+            )
+            logger.info(f"Session LIVE: meeting {mid}")
+
+    elif event == "meeting.ended":
+        import requests as _rq
+        mid = str(payload.get("payload", {}).get("object", {}).get("id", ""))
+        if mid:
+            _rq.patch(
+                f"{_SUPABASE_URL}/rest/v1/learning_live_sessions?zoom_meeting_id=eq.{mid}",
+                headers=_sb_h, json={"is_live": False, "status": "recorded"}
+            )
+            logger.info(f"Session ended: meeting {mid}")
+
+    elif event == "recording.completed":
+        rec_payload = payload.get("payload", {}).get("object", {})
+        _zh_thread.Thread(target=_process_zoom_recording, args=(rec_payload,), daemon=True).start()
+
+    return jsonify({"status": "ok"})
+
+# ─── Zoom Web SDK signature ───────────────────────────────────────────────────
+import hmac as _sdk_hmac, hashlib as _sdk_hash, base64 as _sdk_b64, time as _sdk_time, json as _sdk_json
+
+@app.route('/api/zoom/signature', methods=['POST'])
+def zoom_sdk_signature():
+    body = request.get_json(silent=True) or {}
+    meeting_number = str(body.get('meetingNumber', ''))
+    role = int(body.get('role', 0))  # 0=participant, 1=host
+    if not meeting_number:
+        return jsonify({"error": "meetingNumber required"}), 400
+
+    iat = int(_sdk_time.time())
+    exp = iat + 60 * 60 * 2
+
+    header  = _sdk_b64.urlsafe_b64encode(_sdk_json.dumps({"alg":"HS256","typ":"JWT"}).encode()).decode().rstrip('=')
+    payload = _sdk_b64.urlsafe_b64encode(_sdk_json.dumps({
+        "sdkKey":    _ZOOM_CLIENT_ID,
+        "appKey":    _ZOOM_CLIENT_ID,
+        "mn":        meeting_number,
+        "role":      role,
+        "iat":       iat,
+        "exp":       exp,
+        "tokenExp":  exp,
+    }).encode()).decode().rstrip('=')
+
+    to_sign = f"{header}.{payload}"
+    sig     = _sdk_hmac.new(_ZOOM_CLIENT_SEC.encode(), to_sign.encode(), _sdk_hash.sha256).digest()
+    sig_b64 = _sdk_b64.urlsafe_b64encode(sig).decode().rstrip('=')
+
+    return jsonify({
+        "signature": f"{to_sign}.{sig_b64}",
+        "sdkKey":    _ZOOM_CLIENT_ID,
+    })
+
+# ─── Notification helpers ────────────────────────────────────────────────────
+import datetime as _ndt, base64 as _nbase64
+
+_RESEND_FROM  = 'Xeltis Learning <sapiens@xeltis.org>'
+_PLATFORM_URL = 'https://xeltis-frontend-382117221028.us-central1.run.app'
+
+_SB_H = lambda: {
+    "apikey": _SUPABASE_SK,
+    "Authorization": f"Bearer {_SUPABASE_SK}",
+    "Content-Type": "application/json",
+}
+
+def _sb_get(path):
+    import requests as _r
+    return _r.get(f"{_SUPABASE_URL}{path}", headers=_SB_H()).json()
+
+def _sb_post(path, data, prefer="return=minimal"):
+    import requests as _r
+    return _r.post(f"{_SUPABASE_URL}{path}", headers={**_SB_H(), "Prefer": prefer}, json=data)
+
+def _resend(to, subject, html, attachments=None):
+    import requests as _r
+    _key = os.getenv('RESEND_API_KEY', '')
+    if not _key:
+        return
+    payload = {'from': _RESEND_FROM, 'to': [to], 'subject': subject, 'html': html}
+    if attachments:
+        payload['attachments'] = attachments
+    _r.post('https://api.resend.com/emails',
+            headers={'Authorization': f'Bearer {_key}', 'Content-Type': 'application/json'},
+            json=payload)
+
+def _ics(session):
+    sched = _ndt.datetime.fromisoformat(session['scheduled_at'].replace('Z', '+00:00'))
+    end   = sched + _ndt.timedelta(hours=2)
+    zoom  = session.get('zoom_url', '')
+    desc  = (session.get('description', '') or '').replace('\n', '\\n')
+    return (
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Xeltis Intelligence//MADINI 2026//FR\r\n"
+        "CALSCALE:GREGORIAN\r\nMETHOD:REQUEST\r\n"
+        "BEGIN:VEVENT\r\n"
+        f"DTSTART:{sched.strftime('%Y%m%dT%H%M%SZ')}\r\n"
+        f"DTEND:{end.strftime('%Y%m%dT%H%M%SZ')}\r\n"
+        f"SUMMARY:{session['title']}\r\n"
+        f"DESCRIPTION:{desc}\r\n"
+        f"LOCATION:Zoom — {zoom}\r\n"
+        f"URL:{zoom}\r\n"
+        "ORGANIZER;CN=Xeltis Intelligence:mailto:sapiens@xeltis.org\r\n"
+        "STATUS:CONFIRMED\r\nSEQUENCE:0\r\n"
+        "END:VEVENT\r\nEND:VCALENDAR\r\n"
+    )
+
+def _ics_attachment(session):
+    content = _ics(session)
+    return [{"filename": "session_madini.ics",
+             "content": _nbase64.b64encode(content.encode()).decode(),
+             "content_type": "text/calendar"}]
+
+def _reminder_html(prenom, session, label, heure):
+    zoom_btn = (f'<a href="{session["zoom_url"]}" style="display:inline-block;background:#FFD700;'
+                f'color:#000;font-weight:bold;padding:14px 32px;border-radius:6px;text-decoration:none;'
+                f'font-size:15px;">➜ Rejoindre la session</a>') if session.get('zoom_url') else ''
+    return f"""<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;">
+  <div style="background:#000;padding:28px 32px;border-bottom:3px solid #FFD700;">
+    <h1 style="color:#FFD700;margin:0;font-size:18px;letter-spacing:1px;">MADINI 2026 — Formation IA &amp; Numérique</h1>
+  </div>
+  <div style="padding:28px 32px;background:#0a0a0a;">
+    <p style="color:#fff;font-size:15px;">Bonjour <strong>{prenom}</strong>,</p>
+    <p style="color:#ccc;font-size:14px;line-height:1.6;">
+      ⏰ Rappel : votre session MADINI commence <strong style="color:#FFD700;">{label} à {heure} CAT</strong>.
+    </p>
+    <div style="background:#111;border-left:4px solid #FFD700;padding:16px 20px;margin:20px 0;border-radius:4px;">
+      <p style="color:#FFD700;font-weight:bold;margin:0 0 6px;font-size:15px;">{session['title']}</p>
+      <p style="color:#aaa;margin:0;font-size:13px;">🎓 {session.get('host','Dr. Sapiens Ndatabaye')}</p>
+    </div>
+    <div style="text-align:center;margin:28px 0;">{zoom_btn}</div>
+    <p style="color:#555;font-size:12px;">
+      Xeltis Intelligence · <a href="mailto:sapiens@xeltis.org" style="color:#FFD700;">sapiens@xeltis.org</a> · +1 202 247 5623
+    </p>
+  </div>
+</div>"""
+
+# reminder windows: (type, min_hours, max_hours)
+_REMINDER_WINDOWS = [
+    ('24h', 23.0, 25.0),
+    ('6h',   5.5,  6.5),
+    ('5h',   4.5,  5.5),
+    ('4h',   3.5,  4.5),
+    ('3h',   2.5,  3.5),
+    ('2h',   1.5,  2.5),
+    ('1h',   0.5,  1.5),
+]
+
+def _is_sent(session_id, email, rtype):
+    rows = _sb_get(
+        f"/rest/v1/learning_reminder_sent?session_id=eq.{session_id}&email=eq.{email}&reminder_type=eq.{rtype}&select=id"
+    )
+    return bool(rows)
+
+def _mark_sent(session_id, email, rtype):
+    _sb_post("/rest/v1/learning_reminder_sent",
+             {"session_id": session_id, "email": email, "reminder_type": rtype},
+             prefer="resolution=ignore-duplicates,return=minimal")
+
+# ─── Learning: request + confirm reminder ────────────────────────────────────
+@app.route('/api/learning/reminder', methods=['POST'])
+def learning_reminder():
+    body       = request.get_json(silent=True) or {}
+    session_id = body.get('session_id', '')
+    email      = body.get('email', '').strip()
+    name       = body.get('name', '').strip()
+    user_id    = body.get('user_id', '')
+    if not session_id or not email:
+        return jsonify({"error": "session_id and email required"}), 400
+
+    _sb_post("/rest/v1/learning_session_reminders",
+             {"session_id": session_id, "email": email, "name": name, "user_id": user_id or None},
+             prefer="resolution=ignore-duplicates,return=minimal")
+
+    # Send immediate confirmation + calendar invite
+    rows = _sb_get(f"/rest/v1/learning_live_sessions?id=eq.{session_id}&select=*")
+    if rows:
+        s = rows[0]
+        prenom = name.split()[0] if name else "Participant"
+        sched  = _ndt.datetime.fromisoformat(s['scheduled_at'].replace('Z', '+00:00'))
+        date_fr = sched.strftime('%A %d %B %Y')
+        heure   = sched.astimezone(_ndt.timezone(
+            _ndt.timedelta(hours=2))).strftime('%Hh%M')  # CAT = UTC+2
+        zoom_btn = (f'<a href="{s["zoom_url"]}" style="display:inline-block;background:#FFD700;color:#000;'
+                    f'font-weight:bold;padding:14px 32px;border-radius:6px;text-decoration:none;">➜ Rejoindre via Zoom</a>'
+                    ) if s.get('zoom_url') else ''
+        html = f"""<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;">
+  <div style="background:#000;padding:28px 32px;border-bottom:3px solid #FFD700;">
+    <h1 style="color:#FFD700;margin:0;font-size:18px;">✅ Rappel activé — MADINI 2026</h1>
+  </div>
+  <div style="padding:28px 32px;background:#0a0a0a;">
+    <p style="color:#fff;">Bonjour <strong>{prenom}</strong>,</p>
+    <p style="color:#ccc;font-size:14px;line-height:1.6;">
+      Vous recevrez des rappels automatiques <strong style="color:#FFD700;">24h avant</strong>, puis
+      <strong style="color:#FFD700;">toutes les heures</strong> pendant les 6 heures précédant la session.
+    </p>
+    <div style="background:#111;border-left:4px solid #FFD700;padding:16px 20px;margin:20px 0;border-radius:4px;">
+      <p style="color:#FFD700;font-weight:bold;margin:0 0 6px;">{s['title']}</p>
+      <p style="color:#aaa;margin:0 0 4px;font-size:13px;">📅 {date_fr} à {heure} CAT (Bukavu/Goma)</p>
+      <p style="color:#aaa;margin:0;font-size:13px;">🎓 {s.get('host','Dr. Sapiens Ndatabaye')}</p>
+    </div>
+    <p style="color:#ccc;font-size:13px;">📎 L'événement est joint à cet email — ajoutez-le à votre calendrier.</p>
+    <div style="text-align:center;margin:28px 0;">{zoom_btn}</div>
+    <p style="color:#555;font-size:12px;">Xeltis Intelligence · sapiens@xeltis.org · +1 202 247 5623</p>
+  </div>
+</div>"""
+        _resend(email,
+                f"✅ Rappel activé : {s['title']}",
+                html,
+                attachments=_ics_attachment(s))
+    return jsonify({"ok": True})
+
+# ─── Learning: hourly reminder runner (Cloud Scheduler → every hour) ─────────
+@app.route('/api/learning/send-reminders', methods=['GET', 'POST'])
+def send_reminders():
+    now  = _ndt.datetime.now(_ndt.timezone.utc)
+    sb_h = {"apikey": _SUPABASE_SK, "Authorization": f"Bearer {_SUPABASE_SK}"}
+
+    # All upcoming sessions in the next 26h
+    window = now + _ndt.timedelta(hours=26)
+    sessions = _sb_get(
+        f"/rest/v1/learning_live_sessions"
+        f"?scheduled_at=gte.{now.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+        f"&scheduled_at=lte.{window.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+        f"&status=eq.upcoming&select=*"
+    )
+
+    sent = 0
+    for s in (sessions or []):
+        sched      = _ndt.datetime.fromisoformat(s['scheduled_at'].replace('Z', '+00:00'))
+        hours_away = (sched - now).total_seconds() / 3600
+
+        # Determine which reminder window we're in
+        rtype = None
+        for _rt, _lo, _hi in _REMINDER_WINDOWS:
+            if _lo <= hours_away <= _hi:
+                rtype = _rt
+                break
+        if not rtype:
+            continue
+
+        heure_cat = sched.astimezone(_ndt.timezone(_ndt.timedelta(hours=2))).strftime('%Hh%M')
+        label = "demain" if rtype == '24h' else f"dans {rtype}"
+
+        # Subscribers for this session
+        rems = _sb_get(f"/rest/v1/learning_session_reminders?session_id=eq.{s['id']}&select=email,name")
+        for rem in (rems or []):
+            if _is_sent(s['id'], rem['email'], rtype):
+                continue
+            prenom = rem['name'].split()[0] if rem['name'] else "Participant"
+            attach = _ics_attachment(s) if rtype == '24h' else None
+            _resend(rem['email'],
+                    f"⏰ Dans {rtype} : {s['title']}",
+                    _reminder_html(prenom, s, label, heure_cat),
+                    attachments=attach)
+            _mark_sent(s['id'], rem['email'], rtype)
+            sent += 1
+
+    logger.info(f"Reminders sent: {sent}")
+    return jsonify({"sent": sent, "sessions_checked": len(sessions or [])})
+
+# ─── Learning: post-event recap ───────────────────────────────────────────────
+def _send_recap(session_id):
+    import threading as _th
+    def _run():
+        rows = _sb_get(f"/rest/v1/learning_live_sessions?id=eq.{session_id}&select=*")
+        if not rows:
+            return
+        s    = rows[0]
+        docs = _sb_get(f"/rest/v1/learning_session_documents?session_id=eq.{session_id}&select=*") or []
+        rems = _sb_get(f"/rest/v1/learning_session_reminders?session_id=eq.{session_id}&select=email,name") or []
+
+        rec_btn = (f'<a href="{s["recording_url"]}" style="display:inline-block;background:#FFD700;color:#000;'
+                   f'font-weight:bold;padding:14px 32px;border-radius:6px;text-decoration:none;margin-bottom:16px;">▶ Voir l\'enregistrement</a>'
+                   ) if s.get('recording_url') else ''
+
+        docs_html = ''
+        if docs:
+            docs_html = '<h3 style="color:#FFD700;font-size:14px;margin-top:24px;">📁 Documents &amp; exercices</h3><ul style="color:#ccc;font-size:13px;padding-left:20px;">'
+            for d in docs:
+                docs_html += f'<li><a href="{d["url"]}" style="color:#FFD700;">{d["title"]}</a></li>'
+            docs_html += '</ul>'
+
+        summary_html = ''
+        if s.get('summary'):
+            summary_html = f'''<div style="background:#111;border-left:4px solid #FFD700;padding:16px 20px;margin:20px 0;border-radius:4px;">
+  <p style="color:#FFD700;font-weight:bold;margin:0 0 8px;font-size:13px;">📋 RÉSUMÉ IA</p>
+  <p style="color:#ccc;font-size:13px;line-height:1.6;white-space:pre-line;">{s["summary"]}</p>
+</div>'''
+
+        dl_guide = '''<div style="background:#0d0d0d;border:1px solid #333;padding:16px 20px;border-radius:6px;margin:20px 0;">
+  <p style="color:#FFD700;font-weight:bold;margin:0 0 8px;font-size:13px;">📥 Comment télécharger les documents</p>
+  <ol style="color:#ccc;font-size:13px;line-height:1.8;padding-left:18px;margin:0;">
+    <li>Ouvrez la plateforme : <a href="''' + _PLATFORM_URL + '''" style="color:#FFD700;">app.xeltis.org</a></li>
+    <li>Allez dans <strong>Formation → Séances en direct</strong></li>
+    <li>Cliquez sur la session → onglet <strong>Ressources</strong></li>
+    <li>Téléchargez slides, exercices et modèles</li>
+  </ol>
+</div>'''
+
+        for rem in rems:
+            if _is_sent(s['id'], rem['email'], 'recap'):
+                continue
+            prenom = rem['name'].split()[0] if rem['name'] else "Participant"
+            html = f"""<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;">
+  <div style="background:#000;padding:28px 32px;border-bottom:3px solid #FFD700;">
+    <h1 style="color:#FFD700;margin:0;font-size:18px;">📝 Récapitulatif — {s['title']}</h1>
+  </div>
+  <div style="padding:28px 32px;background:#0a0a0a;">
+    <p style="color:#fff;">Bonjour <strong>{prenom}</strong>,</p>
+    <p style="color:#ccc;font-size:14px;line-height:1.6;">
+      Merci d'avoir participé à la session d'aujourd'hui ! Voici votre récapitulatif complet.
+    </p>
+    {summary_html}
+    <div style="text-align:center;margin:24px 0;">{rec_btn}</div>
+    {docs_html}
+    {dl_guide}
+    <p style="color:#555;font-size:12px;margin-top:24px;">Xeltis Intelligence · sapiens@xeltis.org · +1 202 247 5623</p>
+  </div>
+</div>"""
+            _resend(rem['email'], f"📝 Récapitulatif : {s['title']}", html)
+            _mark_sent(s['id'], rem['email'], 'recap')
+
+    _th.Thread(target=_run, daemon=True).start()
+
+# ─── Learning: notify all subscribers of new activity ────────────────────────
+@app.route('/api/learning/notify-activity', methods=['POST'])
+def notify_activity():
+    body      = request.get_json(silent=True) or {}
+    atype     = body.get('type', '')       # 'new_session'|'new_course'|'new_doc'|'new_lesson'
+    title     = body.get('title', '')
+    subtitle  = body.get('subtitle', '')
+    url       = body.get('url', _PLATFORM_URL)
+    rtype_key = f"activity_{atype}"
+
+    icon_map = {'new_session': '📅', 'new_course': '📚', 'new_doc': '📎', 'new_lesson': '🎬'}
+    icon = icon_map.get(atype, '🔔')
+
+    subs = _sb_get("/rest/v1/learning_notification_subscribers?select=email,name")
+    sent = 0
+    for sub in (subs or []):
+        email  = sub['email']
+        prenom = (sub['name'] or '').split()[0] or 'Participant'
+        html   = f"""<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#000;border-radius:10px;overflow:hidden;">
+  <div style="background:#000;padding:24px 32px;border-bottom:3px solid #FFD700;">
+    <h1 style="color:#FFD700;margin:0;font-size:17px;">{icon} Nouveau contenu — MADINI 2026</h1>
+  </div>
+  <div style="padding:24px 32px;background:#0a0a0a;">
+    <p style="color:#fff;">Bonjour <strong>{prenom}</strong>,</p>
+    <div style="background:#111;border-left:4px solid #FFD700;padding:14px 18px;margin:16px 0;border-radius:4px;">
+      <p style="color:#FFD700;font-weight:bold;margin:0 0 4px;">{title}</p>
+      {f'<p style="color:#aaa;margin:0;font-size:13px;">{subtitle}</p>' if subtitle else ''}
+    </div>
+    <div style="text-align:center;margin:20px 0;">
+      <a href="{url}" style="display:inline-block;background:#FFD700;color:#000;font-weight:bold;padding:12px 28px;border-radius:6px;text-decoration:none;">
+        Accéder à la plateforme
+      </a>
+    </div>
+    <p style="color:#555;font-size:12px;">Xeltis Intelligence · sapiens@xeltis.org · +1 202 247 5623</p>
+  </div>
+</div>"""
+        _resend(email, f"{icon} {title} — MADINI 2026", html)
+        sent += 1
+
+    logger.info(f"Activity notification sent to {sent} subscribers")
+    return jsonify({"sent": sent, "type": atype})
+
 # ─── Startup: warm commodity price cache in background ───────────────────────
 # First Cloud Run request is otherwise very slow while IMF + ScraperAPI load.
 import threading as _threading

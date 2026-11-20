@@ -10,16 +10,33 @@ const countriesList = [
   "South Africa", "Spain", "Tanzania", "United Kingdom", "United States of America", "Zambia", "Zimbabwe"
 ];
 
-const miningRoles = [
-  "Artisanal Miner", "Industrial/International Mining Company", "Local Mining Company", 
-  "Geologist / Researcher", "Equipment Supplier", "Investor / Financier", 
-  "Logistics / Transport Provider", "Regulatory / Government Official"
+const orgRoles = [
+  "Artisan Minier / Mineur Artisanal",
+  "Entreprise Minière (Nationale ou Internationale)",
+  "Géologue / Chercheur",
+  "ONG / Association Humanitaire",
+  "INGO / Organisation Internationale Non-Gouvernementale",
+  "Organisation des Nations Unies / Agence Onusienne",
+  "Institut de Recherche / Université",
+  "Gouvernement / Autorité Publique",
+  "Bailleur de Fonds / Fondation",
+  "Consultant / Expert Indépendant",
+  "Journaliste / Média",
+  "Fournisseur d'Équipements / Services",
+  "Investisseur / Financier",
+  "Autre"
 ];
 
 const rolesRequiringCompanyDetails = [
-  "Industrial/International Mining Company", "Local Mining Company", 
-  "Equipment Supplier", "Investor / Financier", 
-  "Logistics / Transport Provider", "Regulatory / Government Official"
+  "Entreprise Minière (Nationale ou Internationale)",
+  "ONG / Association Humanitaire",
+  "INGO / Organisation Internationale Non-Gouvernementale",
+  "Organisation des Nations Unies / Agence Onusienne",
+  "Institut de Recherche / Université",
+  "Gouvernement / Autorité Publique",
+  "Bailleur de Fonds / Fondation",
+  "Fournisseur d'Équipements / Services",
+  "Investisseur / Financier"
 ];
 
 export default function Register() {
@@ -35,10 +52,10 @@ export default function Register() {
   // Form State
   const [formData, setFormData] = useState({
     fullName: '', email: '', phoneNumber: '', country: '', city: '', dateOfBirth: '',
-    password: '', confirmPassword: '', miningRole: '', companyName: '', companyType: '',
-    countryOfOperation: '', numEmployees: '', companyWebsite: '', mineralsExtracted: '',
-    operationsLocation: '', annualProduction: '', equipmentUsed: '', yearsInSector: '',
-    licenses: '', expertise: '', notificationMethod: 'Email', agreeTerms: false, 
+    password: '', confirmPassword: '', orgRole: '', companyName: '', companyType: '',
+    countryOfOperation: '', numEmployees: '', companyWebsite: '',
+    yearsInSector: '', licenses: '', expertise: '',
+    notificationMethod: 'Email', agreeTerms: false,
     agreePrivacy: false, dataVerification: false, interests: []
   });
 
@@ -68,9 +85,8 @@ export default function Register() {
             phone_number: formData.phoneNumber,
             city: formData.city,
             country: formData.country,
-            mining_role: formData.miningRole,
-            company_name: formData.companyName,
-            minerals_extracted: formData.mineralsExtracted
+            org_role: formData.orgRole,
+            company_name: formData.companyName
           }
         }
       });
@@ -106,7 +122,7 @@ export default function Register() {
         <div className="text-center mb-10">
           <img src="/xeltis-logo.png" alt="Xeltis" className="h-16 mx-auto mb-6" style={{ filter: 'brightness(0) invert(1)' }} />
           <h1 className="text-3xl font-bold text-white tracking-wide">Create Your Xeltis Account</h1>
-          <p className="text-gray-400 mt-2">Join the future of global mineral intelligence.</p>
+          <p className="text-gray-400 mt-2">Rejoignez la plateforme d'intelligence minière et humanitaire.</p>
         </div>
 
         {/* Main Form Container (Apple Glass Effect) */}
@@ -147,43 +163,40 @@ export default function Register() {
             </div>
 
             {/* SECTION 3 */}
-            <h2 className={sectionClass}>3. Mining Role</h2>
+            <h2 className={sectionClass}>3. Votre Profil</h2>
             <div>
-              <label className={labelClass}>Primary Role in the Industry</label>
-              <select required className={`${inputClass} appearance-none`} value={formData.miningRole} onChange={e => setFormData({...formData, miningRole: e.target.value})}>
-                <option value="" disabled>Select a role...</option>
-                {miningRoles.map(r => <option key={r} value={r} className="bg-gray-900">{r}</option>)}
+              <label className={labelClass}>Rôle / Type d'organisation</label>
+              <select required className={`${inputClass} appearance-none`} value={formData.orgRole} onChange={e => setFormData({...formData, orgRole: e.target.value})}>
+                <option value="" disabled>Sélectionnez un rôle...</option>
+                {orgRoles.map(r => <option key={r} value={r} className="bg-gray-900">{r}</option>)}
               </select>
             </div>
 
             {/* SECTION 4 (Conditional) */}
-            {rolesRequiringCompanyDetails.includes(formData.miningRole) && (
+            {rolesRequiringCompanyDetails.includes(formData.orgRole) && (
               <div className="animate-fade-in">
-                <h2 className={sectionClass}>4. Company Details</h2>
+                <h2 className={sectionClass}>4. Votre Organisation</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div><label className={labelClass}>Company Name</label><input type="text" className={inputClass} placeholder="GeoMining Corp" value={formData.companyName} onChange={e => setFormData({...formData, companyName: e.target.value})} /></div>
+                  <div><label className={labelClass}>Nom de l'organisation</label><input type="text" className={inputClass} placeholder="Ex: Oxfam, Barrick Gold, PNUD..." value={formData.companyName} onChange={e => setFormData({...formData, companyName: e.target.value})} /></div>
                   <div>
                     <label className={labelClass}>Company Type</label>
                     <select className={`${inputClass} appearance-none`} value={formData.companyType} onChange={e => setFormData({...formData, companyType: e.target.value})}>
                       <option value="" disabled>Select type</option>
-                      <option value="Private" className="bg-gray-900">Private</option>
-                      <option value="Public" className="bg-gray-900">Public</option>
-                      <option value="NGO" className="bg-gray-900">NGO</option>
-                      <option value="Government" className="bg-gray-900">Government</option>
+                      <option value="ONG / Association" className="bg-gray-900">ONG / Association</option>
+                      <option value="INGO" className="bg-gray-900">INGO</option>
+                      <option value="Entreprise Privée" className="bg-gray-900">Entreprise Privée</option>
+                      <option value="Institution Publique / Gouvernement" className="bg-gray-900">Institution Publique / Gouvernement</option>
+                      <option value="Organisation Internationale (ONU, etc.)" className="bg-gray-900">Organisation Internationale (ONU, etc.)</option>
+                      <option value="Institut de Recherche / Université" className="bg-gray-900">Institut de Recherche / Université</option>
+                      <option value="Fondation / Bailleur" className="bg-gray-900">Fondation / Bailleur</option>
+                      <option value="Autre" className="bg-gray-900">Autre</option>
                     </select>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* SECTION 5 */}
-            <h2 className={sectionClass}>5. Mining Activity</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div><label className={labelClass}>Minerals Extracted / Interested In</label><input type="text" required className={inputClass} placeholder="e.g. Gold, Copper, Lithium" value={formData.mineralsExtracted} onChange={e => setFormData({...formData, mineralsExtracted: e.target.value})} /></div>
-              <div><label className={labelClass}>Operations Location</label><input type="text" required className={inputClass} placeholder="GPS or Region" value={formData.operationsLocation} onChange={e => setFormData({...formData, operationsLocation: e.target.value})} /></div>
-            </div>
-
-            {/* SECTION 8: CONSENT */}
+            {/* CONSENT */}
             <h2 className={sectionClass}>Consent & Terms</h2>
             <div className="space-y-3">
               <label className="flex items-center gap-3 text-sm text-gray-300 cursor-pointer">
