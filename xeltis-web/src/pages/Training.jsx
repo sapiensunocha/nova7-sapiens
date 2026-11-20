@@ -23,11 +23,11 @@ const PRINT_STYLE = `@media print {
 
 /* ── OCHA / GLASS COLORS ──────────────────────────── */
 const LI_BLUE   = '#009EDB';
-const LI_BG     = 'transparent';
-const LI_WHITE  = 'rgba(255,255,255,0.65)';
+const LI_BG     = 'rgba(255,255,255,0.55)';  // glass surface for inputs/panels
+const LI_WHITE  = 'rgba(255,255,255,0.65)';  // glass card background
 const LI_TEXT   = '#1B1B1A';
 const LI_MUTED  = '#7C7067';
-const LI_BORDER = 'rgba(255,255,255,0.5)';
+const LI_BORDER = 'rgba(0,0,0,0.1)';         // visible border for inputs & panels
 const LI_HOVER  = 'rgba(0,158,219,0.08)';
 const OCHA_BLUE    = '#009EDB';
 const OCHA_DARK    = '#004987';
@@ -38,8 +38,8 @@ const OCHA_YELLOW  = '#FFC800';
 const OCHA_ORANGE  = '#F58220';
 const OCHA_RED     = '#ED1847';
 const OCHA_PURPLE  = '#A05FB4';
-const GLASS_CARD   = 'rgba(255,255,255,0.65)';
-const GLASS_BORDER = 'rgba(255,255,255,0.5)';
+const GLASS_CARD   = 'rgba(255,255,255,0.68)';
+const GLASS_BORDER = 'rgba(255,255,255,0.55)';
 const GLASS_SHADOW = '0 4px 20px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04)';
 
 /* ── HELPERS ──────────────────────────────────────── */
@@ -915,7 +915,7 @@ export default function Training() {
     if (paths.length === 0 && courses.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center gap-4 py-32" style={{ color: LI_MUTED }}>
-          <Library className="w-12 h-12" style={{ color: '#ccc' }} />
+          <Library className="w-12 h-12" style={{ color: `${OCHA_BLUE}50` }} />
           <p className="font-semibold" style={{ color: LI_TEXT }}>{t('training.empty.noContent')}</p>
           <p className="text-sm">{t('training.empty.noContentSub')}</p>
         </div>
@@ -934,12 +934,12 @@ export default function Training() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: LI_MUTED }} />
             <input
               className="w-full rounded-full pl-10 pr-10 py-3 text-sm outline-none transition-all"
-              style={{ background: 'rgba(255,255,255,0.8)', border: `1px solid ${GLASS_BORDER}`, color: LI_TEXT }}
+              style={{ background: 'rgba(255,255,255,0.9)', border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
               placeholder={t('training.search.placeholder')}
               value={searchInput}
               onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
               onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+              onBlur={e => { e.target.style.borderColor = LI_BORDER; setTimeout(() => setShowSuggestions(false), 150); }}
               onFocus={e => { e.target.style.borderColor = LI_BLUE; if (searchInput.length > 1) setShowSuggestions(true); }}
             />
             {(aiLoading && search) && (
@@ -975,7 +975,7 @@ export default function Training() {
                 <button key={chip}
                   onClick={() => commitSearch(chip)}
                   className="text-xs px-3 py-1.5 rounded-full transition-all"
-                  style={{ background: 'rgba(255,255,255,0.8)', border: `1px solid ${GLASS_BORDER}`, color: LI_TEXT }}
+                  style={{ background: 'rgba(255,255,255,0.9)', border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
                   onMouseOver={e => { e.currentTarget.style.borderColor = LI_BLUE; e.currentTarget.style.color = LI_BLUE; }}
                   onMouseOut={e => { e.currentTarget.style.borderColor = LI_BORDER; e.currentTarget.style.color = LI_TEXT; }}>
                   {chip}
@@ -1309,7 +1309,7 @@ export default function Training() {
                       <span className="text-xs" style={{ color: LI_MUTED }}>{ci + 1}</span>
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${LEVEL_CLS[c.level] || 'bg-gray-100 text-gray-600'}`}>{c.level}</span>
                     </div>
-                    <p className="font-bold text-sm" style={{ color: LI_TEXT }}>{c.title}</p>
+                    <p className="font-semibold text-sm" style={{ color: LI_TEXT }}>{c.title}</p>
                     <p className="text-[11px] mt-0.5 line-clamp-1" style={{ color: LI_MUTED }}>{c.description}</p>
                     <div className="flex items-center gap-3 mt-2">
                       <div className="flex-1 max-w-[200px]">
@@ -1409,7 +1409,7 @@ export default function Training() {
     if (!activeLesson) {
       return (
         <div className="flex flex-col items-center justify-center gap-4 py-32" style={{ color: LI_MUTED }}>
-          <GraduationCap className="w-10 h-10" style={{ color: '#ccc' }} />
+          <GraduationCap className="w-10 h-10" style={{ color: `${OCHA_BLUE}50` }} />
           <p className="font-semibold" style={{ color: LI_TEXT }}>{t('training.player.selectLesson')}</p>
         </div>
       );
@@ -1693,10 +1693,10 @@ export default function Training() {
             {contentTab === 'overview' && reviews.length > 0 && (
               <div className="mt-8 pt-6" style={{ borderTop: `1px solid ${LI_BORDER}` }}>
                 <div className="flex items-center gap-3 mb-5">
-                  <h3 className="font-bold text-sm" style={{ color: LI_TEXT }}>{t('training.player.learnerReviews')}</h3>
+                  <h3 className="font-semibold text-sm" style={{ color: LI_TEXT }}>{t('training.player.learnerReviews')}</h3>
                   {avgStars && (
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-sm" style={{ color: LI_BLUE }}>{avgStars}</span>
+                      <span className="font-semibold text-sm" style={{ color: LI_BLUE }}>{avgStars}</span>
                       <StarRow stars={Math.round(Number(avgStars))} />
                       <span className="text-xs" style={{ color: LI_MUTED }}>({reviews.length})</span>
                     </div>
@@ -1988,7 +1988,7 @@ export default function Training() {
                   <div className="flex items-center gap-3 px-4 pt-4 pb-3">
                     <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
                     <div>
-                      <p className="font-bold text-sm" style={{ color: '#dc2626' }}>En direct maintenant</p>
+                      <p className="font-semibold text-sm" style={{ color: '#dc2626' }}>En direct maintenant</p>
                       {s.participants_count > 0 && (
                         <p className="text-xs" style={{ color: LI_MUTED }}>{s.participants_count} participants connectés</p>
                       )}
@@ -2009,7 +2009,7 @@ export default function Training() {
               {s.status === 'recorded' && (
                 <div className="mb-5 rounded-lg overflow-hidden" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
                   <div className="px-4 py-4">
-                    <p className="font-bold text-sm mb-1" style={{ color: '#16a34a' }}>Enregistrement disponible</p>
+                    <p className="font-semibold text-sm mb-1" style={{ color: '#16a34a' }}>Enregistrement disponible</p>
                     {s.summary && <p className="text-xs mb-3 line-clamp-2" style={{ color: LI_MUTED }}>{s.summary}</p>}
                     <button onClick={() => setHubTab('recording')}
                       className="flex items-center justify-center gap-2 w-full py-3 rounded-full font-semibold text-white text-sm transition-all"
@@ -2102,7 +2102,7 @@ export default function Training() {
                 <div className="mb-5 p-4 rounded-xl flex items-center gap-3" style={{ background: '#fee2e2', border: '1px solid #fca5a5' }}>
                   <span className="w-3 h-3 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
                   <div>
-                    <p className="font-bold text-sm" style={{ color: '#dc2626' }}>Session en direct maintenant</p>
+                    <p className="font-semibold text-sm" style={{ color: '#dc2626' }}>Session en direct maintenant</p>
                     <p className="text-xs" style={{ color: LI_MUTED }}>{s.participants_count > 0 ? `${s.participants_count} participants` : 'Rejoignez maintenant'}</p>
                   </div>
                 </div>
@@ -2322,7 +2322,7 @@ export default function Training() {
     const recorded = sessions.filter(s => s.status === 'recorded');
 
     return (
-      <div className="p-4 md:p-6 max-w-5xl">
+      <div className="p-6 md:p-8 max-w-5xl">
         <h1 className="text-xl font-semibold mb-1" style={{ color: LI_TEXT }}>{t('training.live.title')}</h1>
         <p className="text-sm mb-6" style={{ color: LI_MUTED }}>{t('training.live.subtitle')}</p>
 
@@ -2463,7 +2463,7 @@ export default function Training() {
 
         {sessions.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 py-24" style={{ color: LI_MUTED }}>
-            <Video className="w-10 h-10" style={{ color: '#ccc' }} />
+            <Video className="w-10 h-10" style={{ color: `${OCHA_BLUE}50` }} />
             <p className="font-semibold" style={{ color: LI_TEXT }}>{t('training.live.noSessions')}</p>
             <p className="text-sm">{t('training.live.noSessionsSub')}</p>
           </div>
@@ -2488,7 +2488,7 @@ export default function Training() {
                         <Video className="w-6 h-6" style={{ color: LI_BLUE }} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-bold text-sm mb-0.5" style={{ color: LI_TEXT }}>{s.title}</p>
+                        <p className="font-semibold text-sm mb-0.5" style={{ color: LI_TEXT }}>{s.title}</p>
                         {s.description && <p className="text-xs mb-2 line-clamp-2" style={{ color: LI_MUTED }}>{s.description}</p>}
                         <div className="flex flex-wrap gap-3 text-[11px]" style={{ color: LI_MUTED }}>
                           {s.host && <span>{s.host}</span>}
@@ -2498,7 +2498,7 @@ export default function Training() {
                       </div>
                       <div className="flex-shrink-0 flex flex-col items-end gap-2">
                         {(s.zoom_url || s.zoom_meeting_id) && (
-                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded" style={{ background: `${LI_BLUE}10`, color: LI_BLUE, border: `1px solid ${LI_BLUE}30` }}>
+                          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: `${LI_BLUE}10`, color: LI_BLUE, border: `1px solid ${LI_BLUE}30` }}>
                             Zoom prêt
                           </span>
                         )}
@@ -2520,20 +2520,20 @@ export default function Training() {
                 <button key={s.id} onClick={() => setSelectedSession(s)}
                   className="rounded-lg overflow-hidden transition-all text-left"
                   style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}
-                  onMouseOver={e => e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'}
-                  onMouseOut={e => e.currentTarget.style.boxShadow = 'none'}>
+                  onMouseOver={e => { e.currentTarget.style.boxShadow = '0 8px 32px rgba(0,158,219,0.12), 0 2px 8px rgba(0,0,0,0.06)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                  onMouseOut={e => { e.currentTarget.style.boxShadow = GLASS_SHADOW; e.currentTarget.style.transform = 'none'; }}>
                   <div className="h-14 flex items-center justify-center" style={{ background: `${LI_BLUE}10` }}>
                     <Film className="w-6 h-6" style={{ color: LI_BLUE }} />
                   </div>
                   <div className="p-4">
-                    <p className="font-bold text-sm mb-1" style={{ color: LI_TEXT }}>{s.title}</p>
+                    <p className="font-semibold text-sm mb-1" style={{ color: LI_TEXT }}>{s.title}</p>
                     {s.description && <p className="text-[11px] mb-2 line-clamp-2" style={{ color: LI_MUTED }}>{s.description}</p>}
                     {s.participants_count > 0 && (
                       <p className="text-[10px] mb-2" style={{ color: LI_MUTED }}>👥 {s.participants_count} participant{s.participants_count > 1 ? 's' : ''}</p>
                     )}
                     <div className="flex items-center justify-between">
                       {s.host && <span className="text-[10px]" style={{ color: LI_MUTED }}>{s.host}</span>}
-                      <span className="text-[11px] font-semibold px-2.5 py-1 rounded"
+                      <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
                         style={s.recording_url ? { background: `${LI_BLUE}10`, color: LI_BLUE, border: `1px solid ${LI_BLUE}30` } : { color: LI_MUTED }}>
                         {s.recording_url ? '▶ Voir' : 'À venir'}
                         {s.summary ? ' · 📋' : ''}
@@ -2557,7 +2557,7 @@ export default function Training() {
     if (quizQuestions.length === 0) {
       return (
         <div className="flex flex-col items-center justify-center gap-4 py-32" style={{ color: LI_MUTED }}>
-          <ClipboardList className="w-10 h-10" style={{ color: '#ccc' }} />
+          <ClipboardList className="w-10 h-10" style={{ color: `${OCHA_BLUE}50` }} />
           <p className="font-semibold" style={{ color: LI_TEXT }}>{t('training.quiz.noAssessment')}</p>
           <p className="text-sm">{t('training.quiz.noAssessmentSub')}</p>
         </div>
@@ -2604,7 +2604,7 @@ export default function Training() {
             <button
               onClick={() => { setQuizIdx(0); setAnswers({}); setQuizDone(false); }}
               className="w-full font-semibold py-3 rounded text-sm transition-all"
-              style={{ background: 'transparent', border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
+              style={{ background: 'transparent', border: `1px solid ${LI_BORDER}`, color: LI_TEXT, borderRadius: 100 }}
               onMouseOver={e => { e.currentTarget.style.borderColor = LI_BLUE; e.currentTarget.style.color = LI_BLUE; }}
               onMouseOut={e => { e.currentTarget.style.borderColor = LI_BORDER; e.currentTarget.style.color = LI_TEXT; }}>
               {t('training.quiz.retry')}
@@ -2642,31 +2642,35 @@ export default function Training() {
     const opts = Array.isArray(q.options) ? q.options : (typeof q.options === 'object' ? Object.values(q.options) : []);
 
     return (
-      <div className="p-4 md:p-6 max-w-2xl mx-auto">
-        {/* Header */}
+      <div className="p-6 md:p-8 max-w-2xl mx-auto">
+        {/* Progress header */}
         <div className="flex items-center justify-between mb-6">
-          <div>
-            <p className="text-xs mb-0.5" style={{ color: LI_MUTED }}>{t('training.quiz.question', { current: quizIdx + 1, total })}</p>
-            <div className="w-48 h-1.5 rounded-full overflow-hidden" style={{ background: LI_BORDER }}>
-              <div className="h-full rounded-full transition-all" style={{ width: `${((quizIdx + 1) / total) * 100}%`, background: LI_BLUE }} />
+          <div className="flex-1">
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-xs font-medium" style={{ color: LI_MUTED }}>{t('training.quiz.question', { current: quizIdx + 1, total })}</p>
+              <p className="text-xs" style={{ color: LI_MUTED }}>{t('training.quiz.pass', { mark: passMark, total })}</p>
+            </div>
+            <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: 'rgba(0,158,219,0.12)' }}>
+              <div className="h-full rounded-full transition-all duration-300" style={{ width: `${((quizIdx + 1) / total) * 100}%`, background: LI_BLUE }} />
             </div>
           </div>
-          <span className="text-xs" style={{ color: LI_MUTED }}>{t('training.quiz.pass', { mark: passMark, total })}</span>
         </div>
 
-        <div className="rounded-lg p-6 mb-6" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
-          <p className="font-semibold text-base leading-snug mb-6" style={{ color: LI_TEXT }}>{q.question}</p>
-          <div className="flex flex-col gap-3">
+        <div className="rounded-lg p-6 mb-5" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
+          <p className="font-semibold text-base leading-relaxed mb-6" style={{ color: LI_TEXT }}>{q.question}</p>
+          <div className="flex flex-col gap-2.5">
             {opts.map((opt, oi) => {
               const selected = answers[quizIdx] === oi;
               return (
                 <button key={oi}
                   onClick={() => setAnswers(prev => ({ ...prev, [quizIdx]: oi }))}
-                  className="w-full text-left px-4 py-3 rounded text-sm font-medium transition-all"
+                  className="w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-all flex items-center gap-3"
                   style={selected
-                    ? { background: `${LI_BLUE}10`, border: `1.5px solid ${LI_BLUE}`, color: LI_BLUE }
-                    : { background: LI_BG, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}>
-                  <span className="inline-flex w-5 h-5 rounded-full border mr-2.5 items-center justify-center text-[10px] flex-shrink-0 font-bold"
+                    ? { background: `${LI_BLUE}12`, border: `1.5px solid ${LI_BLUE}`, color: LI_BLUE, boxShadow: `0 0 0 3px ${LI_BLUE}10` }
+                    : { background: LI_BG, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
+                  onMouseOver={e => { if (!selected) e.currentTarget.style.borderColor = `${LI_BLUE}50`; }}
+                  onMouseOut={e => { if (!selected) e.currentTarget.style.borderColor = LI_BORDER; }}>
+                  <span className="inline-flex w-6 h-6 rounded-full border items-center justify-center text-[11px] flex-shrink-0 font-semibold"
                     style={selected ? { background: LI_BLUE, borderColor: LI_BLUE, color: 'white' } : { borderColor: LI_BORDER, color: LI_MUTED }}>
                     {String.fromCharCode(65 + oi)}
                   </span>
@@ -2680,10 +2684,10 @@ export default function Training() {
         <div className="flex gap-3">
           {quizIdx > 0 && (
             <button onClick={() => setQuizIdx(i => i - 1)}
-              className="flex-1 py-3 rounded text-sm font-medium transition-all"
+              className="flex-1 py-2.5 rounded-full text-sm font-medium transition-all"
               style={{ background: 'transparent', border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
-              onMouseOver={e => e.currentTarget.style.borderColor = LI_BLUE}
-              onMouseOut={e => e.currentTarget.style.borderColor = LI_BORDER}>
+              onMouseOver={e => { e.currentTarget.style.borderColor = LI_BLUE; e.currentTarget.style.color = LI_BLUE; }}
+              onMouseOut={e => { e.currentTarget.style.borderColor = LI_BORDER; e.currentTarget.style.color = LI_TEXT; }}>
               {t('training.quiz.previous')}
             </button>
           )}
@@ -2691,7 +2695,7 @@ export default function Training() {
             <button
               onClick={() => setQuizIdx(i => i + 1)}
               disabled={answers[quizIdx] === undefined}
-              className="flex-1 font-bold py-3 rounded text-white transition disabled:opacity-40 text-sm"
+              className="flex-1 font-semibold py-2.5 rounded-full text-white transition disabled:opacity-40 text-sm"
               style={{ background: LI_BLUE }}
               onMouseOver={e => e.currentTarget.style.background = OCHA_DARK}
               onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
@@ -2701,7 +2705,7 @@ export default function Training() {
             <button
               onClick={() => setQuizDone(true)}
               disabled={answers[quizIdx] === undefined}
-              className="flex-1 font-bold py-3 rounded text-white transition disabled:opacity-40 text-sm"
+              className="flex-1 font-semibold py-2.5 rounded-full text-white transition disabled:opacity-40 text-sm"
               style={{ background: LI_BLUE }}
               onMouseOver={e => e.currentTarget.style.background = OCHA_DARK}
               onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
@@ -2727,13 +2731,18 @@ export default function Training() {
       {/* ── TOP HEADER (LinkedIn Learning style) ── */}
       <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: 'rgba(255,255,255,0.88)', backdropFilter: 'blur(24px) saturate(200%)', WebkitBackdropFilter: 'blur(24px) saturate(200%)', borderBottom: '1px solid rgba(0,158,219,0.12)', position: 'sticky', top: 0 }}>
         {/* Left: XELTIS Learning logo */}
-        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1, flexShrink: 0 }}>
-            <span style={{ fontFamily: 'Roboto, sans-serif', fontWeight: 700, fontSize: 22, color: OCHA_BLUE, letterSpacing: '-1px' }}>X</span>
-            <span style={{ fontSize: 7.5, fontWeight: 500, letterSpacing: '0.18em', color: OCHA_MUTED, textTransform: 'uppercase' }}>LEARNING</span>
+        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, textDecoration: 'none', flexShrink: 0 }}>
+          {/* Grey frosted container — multiply blends white bg away, gold mark stays */}
+          <div style={{
+            width: 40, height: 40, borderRadius: 10, flexShrink: 0, overflow: 'hidden',
+            background: 'rgba(170,170,170,0.5)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <img src="/xeltis-logo.png" alt="Xeltis" style={{ width: 36, height: 36, objectFit: 'contain', mixBlendMode: 'multiply', display: 'block' }} />
           </div>
-          <div style={{ width: 1, height: 28, background: 'rgba(0,0,0,0.1)', margin: '0 4px' }} />
-          <span style={{ fontSize: 11, fontWeight: 500, color: OCHA_MUTED, letterSpacing: '0.05em' }}>MADINI 2026</span>
+          <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.22em', color: OCHA_BLUE, textTransform: 'uppercase' }}>Learning</span>
         </a>
 
         {/* Center: search */}
@@ -2746,7 +2755,7 @@ export default function Training() {
             value={searchInput}
             onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
             onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
-            onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+            onBlur={e => { e.target.style.borderColor = LI_BORDER; setTimeout(() => setShowSuggestions(false), 150); }}
             onFocus={e => { e.target.style.borderColor = LI_BLUE; if (searchInput.length > 1) setShowSuggestions(true); }}
           />
           {/* Global autosuggest */}
@@ -2807,6 +2816,28 @@ export default function Training() {
           )}
         </main>
       </div>
+
+      {/* ── MOBILE BOTTOM NAV ── */}
+      {!selectedSession && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 safe-area-inset-bottom"
+          style={{ background: 'rgba(255,255,255,0.94)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', borderTop: '1px solid rgba(0,158,219,0.12)', boxShadow: '0 -4px 20px rgba(0,0,0,0.06)' }}>
+          <div className="flex">
+            {LI_NAV.map(({ id, icon: Icon, label }) => {
+              const active = liNavActive(id);
+              return (
+                <button key={id} onClick={() => setView(id)}
+                  className="flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all"
+                  style={{ color: active ? LI_BLUE : '#888', background: 'transparent', border: 'none', cursor: 'pointer' }}>
+                  <Icon size={20} style={{ color: active ? LI_BLUE : '#999' }} />
+                  <span style={{ fontSize: 9, fontWeight: active ? 600 : 400, letterSpacing: '0.01em', color: active ? LI_BLUE : '#999' }}>
+                    {label.split(' ')[0]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* Profile panel */}
       {showProfile && (
