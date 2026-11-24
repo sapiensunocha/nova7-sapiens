@@ -68,6 +68,9 @@ import Training from './pages/Training';
 import MadiniForm from './pages/MadiniForm';
 import MadiniLive from './pages/MadiniLive';
 
+// Pricing
+import Pricing from './pages/Pricing';
+
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
   if (!session) {
@@ -125,6 +128,7 @@ export default function App() {
         <Route path="/pitch-deck" element={<PitchDeck />} />
         <Route path="/madini" element={<MadiniForm />} />
         <Route path="/madini/live" element={<MadiniLive />} />
+        <Route path="/pricing" element={<Pricing />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />

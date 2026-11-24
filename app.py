@@ -3,11 +3,15 @@ import logging
 from flask import Flask, jsonify, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
+import stripe as _stripe
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("XELTIS_MASTER")
 
 load_dotenv()
+
+_stripe.api_key = os.getenv("STRIPE_SECRET_KEY", "")
+_STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "")
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
@@ -698,6 +702,253 @@ def notify_activity():
 
     logger.info(f"Activity notification sent to {sent} subscribers")
     return jsonify({"sent": sent, "type": atype})
+
+# ─── Stripe Payments ──────────────────────────────────────────────────────────
+
+# Map Stripe price IDs → plan names for subscription products.
+# Populated at startup from env vars written by setup_stripe_products.py.
+_SUBSCRIPTION_PLAN_MAP = {
+    os.getenv("STRIPE_PRICE_SCOUT",        ""): "scout",
+    os.getenv("STRIPE_PRICE_EXPLORER",     ""): "explorer",
+    os.getenv("STRIPE_PRICE_JUNIOR_MINER", ""): "junior_miner",
+}
+
+# Map Stripe price IDs → scan_type labels for one-time products.
+_SCAN_TYPE_MAP = {
+    os.getenv("STRIPE_PRICE_BASIC_SCAN",          ""): "basic",
+    os.getenv("STRIPE_PRICE_NI43101",             ""): "ni43101",
+    os.getenv("STRIPE_PRICE_JORC",                ""): "jorc",
+    os.getenv("STRIPE_PRICE_DUAL_STANDARD",       ""): "dual",
+    os.getenv("STRIPE_PRICE_POLYGON_SMALL",       ""): "polygon_small",
+    os.getenv("STRIPE_PRICE_POLYGON_MEDIUM",      ""): "polygon_medium",
+    os.getenv("STRIPE_PRICE_POLYGON_LARGE",       ""): "polygon_large",
+    os.getenv("STRIPE_PRICE_GROUND_TRUTH_LITE",   ""): "ground_truth_lite",
+    os.getenv("STRIPE_PRICE_GROUND_TRUTH_STANDARD", ""): "ground_truth_standard",
+}
+
+
+@app.route('/api/payments/create-checkout', methods=['POST'])
+def create_checkout():
+    """
+    Create a Stripe Checkout Session for a one-time purchase or subscription.
+
+    Request body (JSON):
+        price_id       – Stripe price ID (required)
+        success_url    – redirect after successful payment (required)
+        cancel_url     – redirect if the user cancels (required)
+        customer_email – pre-fill Checkout email field (optional)
+    """
+    body           = request.get_json(silent=True) or {}
+    price_id       = body.get("price_id", "").strip()
+    success_url    = body.get("success_url", "").strip()
+    cancel_url     = body.get("cancel_url", "").strip()
+    customer_email = body.get("customer_email", "").strip()
+
+    if not price_id:
+        return jsonify({"error": "price_id is required"}), 400
+    if not success_url or not cancel_url:
+        return jsonify({"error": "success_url and cancel_url are required"}), 400
+
+    # Determine whether this is a subscription or one-time line item
+    is_subscription = price_id in _SUBSCRIPTION_PLAN_MAP
+
+    session_kwargs = {
+        "line_items": [{"price": price_id, "quantity": 1}],
+        "mode": "subscription" if is_subscription else "payment",
+        "success_url": success_url,
+        "cancel_url": cancel_url,
+    }
+    if customer_email:
+        session_kwargs["customer_email"] = customer_email
+
+    try:
+        session = _stripe.checkout.Session.create(**session_kwargs)
+        return jsonify({"url": session.url, "session_id": session.id})
+    except _stripe.error.StripeError as exc:
+        logger.error(f"Stripe checkout error: {exc}")
+        return jsonify({"error": str(exc.user_message or exc)}), 400
+
+
+@app.route('/api/payments/webhook', methods=['POST'])
+def stripe_webhook():
+    """
+    Handle Stripe webhook events.
+
+    Supported events:
+        checkout.session.completed          → record subscription or scan credit
+        customer.subscription.updated       → sync plan / status changes
+        customer.subscription.deleted       → mark subscription canceled
+    """
+    import json as _j
+    import requests as _rq
+
+    payload   = request.get_data(as_text=False)
+    sig_header = request.headers.get("Stripe-Signature", "")
+
+    try:
+        event = _stripe.Webhook.construct_event(payload, sig_header, _STRIPE_WEBHOOK_SECRET)
+    except _stripe.error.SignatureVerificationError:
+        logger.warning("Stripe webhook: invalid signature")
+        return jsonify({"error": "invalid signature"}), 400
+    except Exception as exc:
+        logger.error(f"Stripe webhook parse error: {exc}")
+        return jsonify({"error": "bad payload"}), 400
+
+    sb_headers = {
+        "apikey": _SUPABASE_SK,
+        "Authorization": f"Bearer {_SUPABASE_SK}",
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+    }
+
+    # ── checkout.session.completed ────────────────────────────────────────────
+    if event["type"] == "checkout.session.completed":
+        obj   = event["data"]["object"]
+        email = obj.get("customer_email") or (obj.get("customer_details") or {}).get("email", "")
+        mode  = obj.get("mode")
+
+        if mode == "subscription":
+            sub_id    = obj.get("subscription")
+            cust_id   = obj.get("customer")
+            price_id  = ""
+            plan_name = ""
+
+            # Retrieve the subscription to get the price ID
+            if sub_id:
+                try:
+                    sub      = _stripe.Subscription.retrieve(sub_id)
+                    price_id = sub["items"]["data"][0]["price"]["id"]
+                    plan_name = _SUBSCRIPTION_PLAN_MAP.get(price_id, "")
+                    period_end_ts = sub.get("current_period_end")
+                    import datetime as _dt2
+                    period_end = (
+                        _dt2.datetime.utcfromtimestamp(period_end_ts).isoformat() + "Z"
+                        if period_end_ts else None
+                    )
+                except Exception as exc2:
+                    logger.error(f"Stripe sub retrieve error: {exc2}")
+                    plan_name  = ""
+                    period_end = None
+
+            if email and plan_name:
+                # Upsert into user_subscriptions (by stripe_subscription_id)
+                _rq.post(
+                    f"{_SUPABASE_URL}/rest/v1/user_subscriptions",
+                    headers={**sb_headers, "Prefer": "resolution=merge-duplicates,return=minimal",
+                             "on_conflict": "stripe_subscription_id"},
+                    json={
+                        "email":                  email,
+                        "stripe_customer_id":     cust_id,
+                        "stripe_subscription_id": sub_id,
+                        "plan":                   plan_name,
+                        "status":                 "active",
+                        "current_period_end":     period_end,
+                        "updated_at":             "now()",
+                    },
+                )
+                logger.info(f"Subscription recorded: {email} → {plan_name}")
+
+        elif mode == "payment":
+            # One-time purchase — record a scan credit
+            pi_id    = obj.get("payment_intent")
+            # Retrieve line items to find the price ID
+            try:
+                items    = _stripe.checkout.Session.list_line_items(obj["id"], limit=1)
+                price_id = items["data"][0]["price"]["id"] if items["data"] else ""
+            except Exception:
+                price_id = ""
+
+            scan_type = _SCAN_TYPE_MAP.get(price_id, "unknown")
+
+            if email:
+                _rq.post(
+                    f"{_SUPABASE_URL}/rest/v1/scan_credits",
+                    headers=sb_headers,
+                    json={
+                        "email":                    email,
+                        "scan_type":                scan_type,
+                        "stripe_payment_intent_id": pi_id,
+                    },
+                )
+                logger.info(f"Scan credit recorded: {email} → {scan_type}")
+
+    # ── customer.subscription.updated ─────────────────────────────────────────
+    elif event["type"] == "customer.subscription.updated":
+        sub       = event["data"]["object"]
+        sub_id    = sub["id"]
+        new_status = sub.get("status", "active")
+        price_id   = sub["items"]["data"][0]["price"]["id"]
+        plan_name  = _SUBSCRIPTION_PLAN_MAP.get(price_id, "")
+        import datetime as _dt3
+        period_end_ts = sub.get("current_period_end")
+        period_end = (
+            _dt3.datetime.utcfromtimestamp(period_end_ts).isoformat() + "Z"
+            if period_end_ts else None
+        )
+
+        _rq.patch(
+            f"{_SUPABASE_URL}/rest/v1/user_subscriptions"
+            f"?stripe_subscription_id=eq.{sub_id}",
+            headers=sb_headers,
+            json={
+                "status":               new_status,
+                "plan":                 plan_name,
+                "current_period_end":   period_end,
+                "updated_at":           "now()",
+            },
+        )
+        logger.info(f"Subscription updated: {sub_id} → {new_status} / {plan_name}")
+
+    # ── customer.subscription.deleted ─────────────────────────────────────────
+    elif event["type"] == "customer.subscription.deleted":
+        sub    = event["data"]["object"]
+        sub_id = sub["id"]
+        _rq.patch(
+            f"{_SUPABASE_URL}/rest/v1/user_subscriptions"
+            f"?stripe_subscription_id=eq.{sub_id}",
+            headers=sb_headers,
+            json={"status": "canceled", "updated_at": "now()"},
+        )
+        logger.info(f"Subscription canceled: {sub_id}")
+
+    return jsonify({"status": "ok"})
+
+
+@app.route('/api/payments/subscription-status', methods=['GET'])
+def subscription_status():
+    """
+    Return the current subscription plan and status for a given email.
+
+    Query params:
+        email – the user's email address
+
+    Response:
+        { plan: 'scout'|'explorer'|'junior_miner'|null,
+          status: 'active'|'canceled'|'past_due'|null }
+    """
+    import requests as _rq
+
+    email = request.args.get("email", "").strip()
+    if not email:
+        return jsonify({"error": "email query param required"}), 400
+
+    try:
+        resp = _rq.get(
+            f"{_SUPABASE_URL}/rest/v1/user_subscriptions"
+            f"?email=eq.{email}&status=eq.active&order=created_at.desc&limit=1&select=plan,status",
+            headers={
+                "apikey":        _SUPABASE_SK,
+                "Authorization": f"Bearer {_SUPABASE_SK}",
+            },
+        )
+        rows = resp.json()
+        if rows:
+            return jsonify({"plan": rows[0]["plan"], "status": rows[0]["status"]})
+    except Exception as exc:
+        logger.error(f"subscription_status DB error: {exc}")
+
+    return jsonify({"plan": None, "status": None})
+
 
 # ─── Startup: warm commodity price cache in background ───────────────────────
 # First Cloud Run request is otherwise very slow while IMF + ScraperAPI load.

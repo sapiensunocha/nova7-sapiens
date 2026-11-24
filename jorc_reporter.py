@@ -6,6 +6,7 @@ import logging
 import requests
 import random
 import re
+import anthropic
 from flask import Blueprint, request, jsonify
 from supabase import create_client, Client
 import ee
@@ -27,18 +28,36 @@ for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_K
         _groq_keys.append(_v)
 GROQ_API_KEY = _groq_keys[0] if _groq_keys else None
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY')
 HF_TOKEN = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
-MAX_PROMPT_CHARS = 18000
+MAX_PROMPT_CHARS = 50000
 
 def _call_ai_report(prompt: str) -> str:
-    """Multi-provider AI call: Gemini first (best for long reports) → Groq → HuggingFace."""
+    """Multi-provider AI call: Claude Opus first → Gemini second → Groq third → HuggingFace last."""
     p = prompt[:MAX_PROMPT_CHARS]
-    # Gemini first — highest output tokens, best for full technical reports
+    # Claude Opus first — largest context, highest quality
+    if ANTHROPIC_API_KEY:
+        try:
+            import anthropic as _anthropic
+            _client = _anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+            _msg = _client.messages.create(
+                model="claude-opus-4-7",
+                max_tokens=8192,
+                messages=[{"role": "user", "content": p}]
+            )
+            text = _msg.content[0].text or ""
+            if len(text) > 100:
+                logging.info("✅ AI via Claude Opus 4.7")
+                return text
+            logging.warning("⚠️ Claude returned short response, trying Gemini")
+        except Exception as e:
+            logging.warning(f"⚠️ Claude failed: {e}")
+    # Gemini second
     if GEMINI_API_KEY:
         try:
             import google.generativeai as genai
             genai.configure(api_key=GEMINI_API_KEY)
-            m = genai.GenerativeModel("gemini-1.5-flash")
+            m = genai.GenerativeModel("gemini-2.0-flash")
             resp = m.generate_content(p)
             text = resp.text or ""
             if len(text) > 100:
@@ -47,7 +66,7 @@ def _call_ai_report(prompt: str) -> str:
             logging.warning("⚠️ Gemini returned empty/short response, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
-    # Groq fallback
+    # Groq third
     for gkey in _groq_keys:
         for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
             try:
@@ -63,7 +82,7 @@ def _call_ai_report(prompt: str) -> str:
                 logging.warning(f"⚠️ Groq {model} returned empty response")
             except Exception as e:
                 logging.warning(f"⚠️ Groq {model} failed: {e}")
-    # HuggingFace
+    # HuggingFace last
     if HF_TOKEN:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
             try:

@@ -317,20 +317,21 @@ def chat_map():
         }}
         """
 
-        res = requests.post('http://localhost:11434/api/generate', 
-                            json={"model": "llama3", "prompt": prompt, "stream": False, "format": "json"}, 
-                            timeout=60)
-        
-        if res.status_code == 200:
-            raw_response = res.json()['response']
-            try:
-                cleaned_json = re.sub(r'```json\n|\n```|```', '', raw_response).strip()
-                json_data = json.loads(cleaned_json)
-                return jsonify(json_data)
-            except Exception:
-                return jsonify({"answer": f"<p>{raw_response}</p>", "sampling_points": []})
-        else:
-            return jsonify({"answer": "<p>Server LLM Error.</p>", "sampling_points": []})
+        if not ai_client:
+            return jsonify({"answer": "<p>AI client not initialized.</p>", "sampling_points": []})
+        groq_resp = ai_client.chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model="llama-3.1-8b-instant",
+            temperature=0.2,
+            max_tokens=1024,
+        )
+        raw_response = (groq_resp.choices[0].message.content or "").strip()
+        try:
+            cleaned_json = re.sub(r'```json\n|\n```|```', '', raw_response).strip()
+            json_data = json.loads(cleaned_json)
+            return jsonify(json_data)
+        except Exception:
+            return jsonify({"answer": f"<p>{raw_response}</p>", "sampling_points": []})
 
     except Exception as e:
         return jsonify({"answer": f"<p>Error: {str(e)}</p>", "sampling_points": []})
@@ -342,7 +343,7 @@ def fetch_infrastructure():
         lat = data.get("lat")
         lng = data.get("lng")
         
-        overpass_url = "[http://overpass-api.de/api/interpreter](http://overpass-api.de/api/interpreter)"
+        overpass_url = "https://overpass-api.de/api/interpreter"
         overpass_query = f"""
         [out:json][timeout:25];
         (
@@ -373,6 +374,17 @@ def compute_multimineral_proxies(aoi):
     try:
         # FIX 2: Scientific cloud-clearing. 3-year stack, 40% threshold, reduced to median composite.
         s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2021-01-01', '2024-12-31').filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 40)).median().clip(aoi)
+        # Check if S2 collection has valid data
+        try:
+            pixel_count = s2.reduceRegion(
+                reducer=ee.Reducer.count(), geometry=aoi, scale=60, maxPixels=1e6
+            ).getInfo()
+            b4_count = pixel_count.get("B4", 0) or 0
+            if b4_count < 10:
+                logging.warning(f"⚠️ Insufficient S2 data (only {b4_count} valid pixels) — cloud cover or no imagery")
+                return {"data_quality_warning": "insufficient_satellite_data", "valid_pixels": b4_count}
+        except Exception:
+            pass
         s1 = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi).filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')).filter(ee.Filter.eq('instrumentMode', 'IW')).select('VV').median().clip(aoi)
         
         b2, b3, b4, b8, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B11", "B12"]]
@@ -394,6 +406,14 @@ def compute_multimineral_proxies(aoi):
 
 def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary", calibration=None):
     if not stats: return {"Potential": "Low", "Confidence": 0, "Depth_Estimate": {}}
+    if stats.get("data_quality_warning"):
+        return {
+            "Potential": "Insufficient Data",
+            "Confidence": 0,
+            "DataQualityWarning": "Insufficient satellite coverage for this location (cloud cover, dense vegetation, or no imagery available). Results are not reliable. Try a different season or contact us for a Ground Truth field program.",
+            "Depth_Estimate": {},
+            "Indicators": {"Iron": 0, "Silica": 0, "Hydroxyl": 0, "Structure": 0}
+        }
     
     iron = stats.get("Iron_Oxide_Index", 0.1) or 0.1
     hydrox = stats.get("Hydroxyl_Index", 0) or 0
@@ -563,8 +583,8 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     confidence = min(94, max(12, int(raw_score * 0.8)))
     active_profile = f"{target_mineral.upper()} ({deposit_type.upper()})"
 
-    if calibration and calibration.get("is_calibrated"):
-        confidence = min(98, confidence + 20)
+    if calibration and calibration.get("is_calibrated") and calibration.get("calibration_quality", 0) > 0.5:
+        confidence = min(97, confidence + 5)
         active_profile += " 🟢 [LOCAL ÉTALON CALIBRATED]"
 
     # Deposit-model geometry for quick estimate (strike × width × depth × density)

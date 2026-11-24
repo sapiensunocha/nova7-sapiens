@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { BLOCK_TYPE_LABELS, BLOCK_TYPE_COLORS, fetchSkyholTracking } from '../services/marketplace';
 import AppSidebar from '../components/AppSidebar';
 
-const API = 'https://nova7-backend-382117221028.us-central1.run.app';
+const API = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
 
 const STATUS_COLORS = {
   pending_payment: 'bg-gray-500/20 text-gray-400',

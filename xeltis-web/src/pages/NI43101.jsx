@@ -5,7 +5,7 @@ import {
   BrainCircuit, Landmark, FileKey, Flag, Layers
 } from 'lucide-react';
 
-const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
+const API_URL = `${import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app'}/api`;
 
 export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, country, propertyName = '', analysisData, resourceEstimate, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');

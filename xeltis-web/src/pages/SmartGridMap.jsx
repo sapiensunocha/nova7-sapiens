@@ -12,7 +12,7 @@ import { requestInstitutionalCertification } from '../services/afrManager';
 import { hashBlock, getLastBlock, createBlock } from '../services/blockchain';
 import JORCReport from './JORC';
 import NI43101Report from './NI43101';
-const API_URL = 'https://nova7-backend-382117221028.us-central1.run.app/api';
+const API_URL = `${import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app'}/api`;
 const baseMaps = {
   satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   regional: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',

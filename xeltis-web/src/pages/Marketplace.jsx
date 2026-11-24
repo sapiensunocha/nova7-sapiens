@@ -602,7 +602,7 @@ function _generateLOAEmail_UNUSED({ item, lp, recipient, terms, refNum }) {
 </body></html>`;
 }
 
-const API_BASE = 'https://nova7-backend-382117221028.us-central1.run.app';
+const API_BASE = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
 
 // ─── DEAL TRACKING (localStorage) ────────────────────────────────────────────
 const DEALS_KEY = 'xeltis_deals';
