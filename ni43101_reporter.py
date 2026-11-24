@@ -469,13 +469,85 @@ def generate_ni43101_report():
     re_next_step      = str(resource_estimate.get("recommended_next_step", ""))
     re_eci            = float(resource_estimate.get("eci", 0))
 
+    # ── new enriched fields from gold.py v2 analysis
+    carbonate_index    = float(raw.get("carbonate_index", 0))
+    hydroxyl_index     = float(raw.get("hydroxyl_index", 0))
+    elevation_m        = float(raw.get("elevation_m", 0))
+    prospectivity_class= str(raw.get("prospectivity_class", ""))
+    commodity_margin   = float(raw.get("commodity_margin_ratio", 0))
+    revenue_per_t      = float(raw.get("revenue_per_tonne_usd", 0))
+    opex_per_t_proxy   = float(raw.get("opex_proxy_per_tonne_usd", 0))
+
+    country_risk_data  = raw.get("country_risk") or {}
+    country_risk_tier  = str(country_risk_data.get("tier", "Unrated"))
+    country_risk_penalty = float(country_risk_data.get("penalty", 0.10))
+    country_risk_desc  = str(country_risk_data.get("description", "Jurisdiction not classified"))
+
+    infra_data         = raw.get("infrastructure") or {}
+    infra_overall      = int(infra_data.get("overall_score", 50))
+    infra_roads        = int(infra_data.get("road_score", 5))
+    infra_power        = int(infra_data.get("power_score", 5))
+    infra_water        = int(infra_data.get("water_score", 5))
+    infra_port         = int(infra_data.get("port_airport_score", 5))
+    infra_roads_found  = int(infra_data.get("roads_found", 0))
+    infra_power_found  = int(infra_data.get("power_lines_found", 0))
+    infra_water_found  = int(infra_data.get("water_sources_found", 0))
+    infra_air_found    = int(infra_data.get("airports_railways_found", 0))
+
+    # ── WDPA protected area (gold.py check_protected_areas)
+    wdpa_data              = raw.get("protected_area") or {}
+    wdpa_inside            = bool(wdpa_data.get("inside_protected_area", False))
+    wdpa_name              = str(wdpa_data.get("protected_area") or {}).replace("{", "").replace("}", "") if wdpa_inside else "None"
+    wdpa_iucn              = str(wdpa_data.get("iucn_category") or "N/A")
+    wdpa_penalty_pct       = int((wdpa_data.get("penalty", 0) or 0) * 100)
+    wdpa_count_10km        = int(wdpa_data.get("protected_areas_within_10km", 0) or 0)
+    wdpa_count_50km        = int(wdpa_data.get("protected_areas_within_50km", 0) or 0)
+    wdpa_pa_info           = wdpa_data.get("protected_area") or {}
+    wdpa_restriction       = str(wdpa_pa_info.get("restriction", "")) if wdpa_pa_info else ""
+    wdpa_status_summary    = (
+        f"INSIDE protected area '{wdpa_pa_info.get('name','?')}' (IUCN {wdpa_iucn}) — {wdpa_restriction}"
+        if wdpa_inside else
+        f"{wdpa_count_10km} area(s) within 10 km; {wdpa_count_50km} within 50 km — no direct conflict"
+    )
+
+    # ── Regional magnetic character (NOAA IGRF, gold.py get_magnetic_character)
+    mag_data               = raw.get("magnetic_character") or {}
+    mag_field_nT           = mag_data.get("total_field_nT")
+    mag_inclination        = mag_data.get("inclination_deg")
+    mag_declination        = mag_data.get("declination_deg")
+    mag_regime             = str(mag_data.get("magnetic_regime", "Data unavailable"))
+    mag_note               = str(mag_data.get("note", ""))
+    mag_field_str          = f"{mag_field_nT:.0f} nT" if mag_field_nT is not None else "N/A"
+    mag_inc_str            = f"{mag_inclination:.1f}°" if mag_inclination is not None else "N/A"
+    mag_dec_str            = f"{mag_declination:.1f}°" if mag_declination is not None else "N/A"
+
+    # ── new supplementary satellite indicators (gold.py v3)
+    indicators_raw     = raw.get("indicators") or {}  # from analysis.Indicators
+    ndvi_index         = float(indicators_raw.get("NDVI", 0.3))
+    ndvi_anomaly       = float(indicators_raw.get("NDVI_Anomaly", 0))
+    lineament_index    = float(indicators_raw.get("Lineament_Density", 0))
+    tri_index          = float(indicators_raw.get("TRI", 0))
+    tpi_val            = float(indicators_raw.get("TPI", 0))
+    thermal_c          = float(indicators_raw.get("Thermal_C", 20))
+    thermal_anomaly    = float(indicators_raw.get("Thermal_Anomaly", 0))
+    primary_score      = float(indicators_raw.get("Primary_Score", 0))
+    supp_score         = float(indicators_raw.get("Supplementary_Score", 0))
+
     # ECI — Evidence Convergence Index (0–5.0)
-    _eci_conf  = (confidence / 100) * 2.0          # 40% weight
-    _eci_iron  = min(iron_index / 2.0, 1.0)        # 20%
-    _eci_sil   = min(silica_index / 1.0, 1.0)*0.5  # 10%
-    _eci_str   = min(struct_index / 10.0, 1.0)     # 20%
-    _eci_terr  = 0.5                                # 10% base
-    eci = round(min(_eci_conf + _eci_iron + _eci_sil + _eci_str + _eci_terr, 5.0), 1)
+    # 9-factor model: all satellite layers now contribute
+    _eci_conf     = (confidence / 100) * 1.50         # 30% → max 1.50
+    _eci_iron     = min(iron_index / 2.0, 1.0) * 1.00 # 20% → max 1.00
+    _eci_hydrox   = min(hydroxyl_index / 2.0, 1.0) * 0.60  # 12% → max 0.60
+    _eci_carb     = min(carbonate_index / 1.0, 1.0) * 0.40 # 8%  → max 0.40
+    _eci_str      = min(struct_index / 10.0, 1.0) * 0.50   # 10% → max 0.50
+    _eci_lin      = min(lineament_index, 1.0) * 0.30        # 6%  → max 0.30 (SAR lineaments)
+    _eci_thermal  = min(thermal_anomaly, 1.0) * 0.30        # 6%  → max 0.30 (hydrothermal heat)
+    _eci_ndvi     = min(ndvi_anomaly, 1.0) * 0.20           # 4%  → max 0.20 (vegetation stress)
+    _eci_infra    = (infra_overall / 100) * 0.20            # 4%  → max 0.20 (infrastructure)
+    eci = round(min(
+        _eci_conf + _eci_iron + _eci_hydrox + _eci_carb + _eci_str +
+        _eci_lin + _eci_thermal + _eci_ndvi + _eci_infra, 5.0
+    ), 1)
     eci_label = (
         "HIGH PRIORITY — Drill Recommended" if eci >= 4.0 else
         "MEDIUM PRIORITY — Further Sampling Recommended" if eci >= 3.0 else
@@ -569,15 +641,32 @@ RULES:
 
 SCAN DATA (Xeltis MCDA Engine):
 Property: {property_name} | Mineral: {mineral.upper()} | Location: {lat:.6f}°N, {lng:.6f}°E | {region}, {country}
-MCDA Confidence: {confidence}% | Deposit Model: {deposit_type} | Active Profile: {active_profile}
-Depth Estimate: {depth_m:.0f}m | Conceptual Tonnes: {est_tonnes:,.0f} t
-Spectral Iron Index: {iron_index:.4f} (siderite/hematite/goethite alteration proxy)
-Spectral Silica Index: {silica_index:.4f} (hydrothermal silicification proxy)
-Structural Complexity (SAR): {struct_index:.3f} (Sentinel-1 shear zone proxy)
-Terrain: Elevation {elev:.0f}m | Slope {slope:.1f}° | SAR Backscatter {radar:.2f} dB
+MCDA Confidence: {confidence}% | Prospectivity Class: {prospectivity_class or "N/A"} | Deposit Model: {deposit_type} | Active Profile: {active_profile}
+Depth Estimate: {depth_m:.0f}m | Conceptual Tonnes: {est_tonnes:,.0f} t | Site Elevation: {elevation_m:.0f}m
+Sentinel-2 Spectral Indices:
+  Iron Oxide (B4/B2): {iron_index:.4f} — Fe-oxide / gossan / laterite proxy
+  Hydroxyl / Clay (B11/B8A): {hydroxyl_index:.4f} — clay / mica hydrothermal alteration
+  Silica (B12/B11): {silica_index:.4f} — hydrothermal silicification
+  Carbonate (B11/B12): {carbonate_index:.4f} — dolomite / calcite / siderite alteration
+  NDVI: {ndvi_index:.4f} — vegetation index (low = bare / stressed = potential mineralisation)
+  NDVI Anomaly: {ndvi_anomaly:.4f} — 0=healthy, 1=bare/stressed (metal toxicity proxy)
+Sentinel-1 SAR Structural Indicators:
+  Structural Complexity (VV backscatter): {struct_index:.3f}
+  Lineament Density (Sobel gradient): {lineament_index:.4f} — fault/fracture corridor count proxy
+Landsat 9 TIRS Thermal:
+  Surface Temperature: {thermal_c:.1f}°C | Thermal Anomaly: {thermal_anomaly:.4f} — hydrothermal heat signature
+SRTM Terrain:
+  Elevation: {elev:.0f}m | Slope: {slope:.1f}° | SAR Backscatter: {radar:.2f} dB
+  TRI (Terrain Ruggedness): {tri_index:.4f} — high = structurally complex terrain
+  TPI (Topographic Position): {tpi_val:.1f}m — positive=ridge (primary), negative=valley (secondary)
 ECI (Evidence Convergence Index): {eci:.1f}/5.0 — {eci_label}
 Exploration Target Range: {target_range} (conceptual — pre-drill)
-Land Tenure: {license_id or "Open — Available"} | Regulatory: Ghana Minerals Commission (MINCOM) | Rights: {mining_rights or "Available"}
+Land Tenure: {license_id or "Open — Available"} | Rights: {mining_rights or "Available"}
+Country Risk: {country_risk_tier} (penalty {country_risk_penalty*100:.0f}%) — {country_risk_desc}
+Commodity Margin Ratio: {commodity_margin:.2f}x (revenue USD {revenue_per_t:.2f}/t vs. OPEX proxy USD {opex_per_t_proxy:.2f}/t)
+Infrastructure Score (OSM): {infra_overall}/100 — Roads {infra_roads}/10 | Power {infra_power}/10 | Water {infra_water}/10 | Ports/Airports {infra_port}/10
+Protected Areas (WDPA July 2023): {wdpa_status_summary} | Confidence penalty applied: {wdpa_penalty_pct}%
+Regional Magnetic Character (NOAA IGRF-14 core field): Total field {mag_field_str} | Inclination {mag_inc_str} | Declination {mag_dec_str} | {mag_regime} [NOTE: core field only — not deposit-scale crustal anomaly]
 
 LLM VOLUMETRIC RESOURCE MODEL (Xeltis Engine — Deposit-Model Geometry × Spectral Confidence):
   Low Case:  {re_tonnage_low:,} t @ {re_grade_low} {re_grade_unit}
@@ -618,18 +707,22 @@ Row 4: Historical Literature & Regional Geology | findings | strength | interpre
 Row 5: Xeltis AI/MCDA Pattern Recognition ({confidence}% overall MCDA confidence) | findings | strength | interpretation]
 
 <h2>SECTION 7 — EVIDENCE CONVERGENCE INDEX (ECI)</h2>
-[HTML table with EXACTLY these 5 rows — do not invent factors, use only what is listed:
-Factor 1: MCDA Confidence Score | Raw Score: {confidence:.0f}% | Weight: 40% | Contribution: {_eci_conf:.2f} | Multi-criteria decision analysis confidence across all spectral channels
-Factor 2: Iron Alteration Index (Sentinel-2) | Raw Score: {iron_index:.4f} | Weight: 20% | Contribution: {_eci_iron:.2f} | Fe-oxide spectral proxy — siderite / hematite / goethite alteration
-Factor 3: Silica / Hydrothermal Proxy | Raw Score: {silica_index:.4f} | Weight: 10% | Contribution: {_eci_sil:.2f} | Hydrothermal silicification intensity from Sentinel-2 band ratio
-Factor 4: Structural Complexity (SAR) | Raw Score: {struct_index:.3f} | Weight: 20% | Contribution: {_eci_str:.2f} | Sentinel-1 shear zone / structural corridor proxy
-Factor 5: Terrain Accessibility | Raw Score: 0.50 (fixed) | Weight: 10% | Contribution: {_eci_terr:.2f} | Base terrain suitability score
+[HTML table with EXACTLY these 9 rows — do not invent factors, use only what is listed:
+Factor 1: MCDA Confidence Score | Raw Score: {confidence:.0f}% | Weight: 30% | Contribution: {_eci_conf:.2f} | Multi-criteria decision analysis — full spectral+terrain+thermal combination
+Factor 2: Iron Oxide Index (S2 B4/B2) | Raw Score: {iron_index:.4f} | Weight: 20% | Contribution: {_eci_iron:.2f} | Fe-oxide proxy — gossan / hematite / laterite cap
+Factor 3: Hydroxyl / Clay Index (S2 B11/B8A) | Raw Score: {hydroxyl_index:.4f} | Weight: 12% | Contribution: {_eci_hydrox:.2f} | Phyllosilicate alteration halo — kaolinite / muscovite / illite
+Factor 4: Carbonate Alteration Index (S2 B11/B12) | Raw Score: {carbonate_index:.4f} | Weight: 8% | Contribution: {_eci_carb:.2f} | Dolomite / calcite / siderite — skarn and replacement indicator
+Factor 5: SAR Structural Complexity (S1 VV) | Raw Score: {struct_index:.3f} | Weight: 10% | Contribution: {_eci_str:.2f} | Sentinel-1 shear zone / fault corridor backscatter proxy
+Factor 6: SAR Lineament Density (S1 Sobel gradient) | Raw Score: {lineament_index:.4f} | Weight: 6% | Contribution: {_eci_lin:.2f} | Structural lineament count — fault/fracture density from SAR edge detection
+Factor 7: Thermal Anomaly (Landsat 9 TIRS Band 10) | Raw Score: {thermal_c:.1f}°C / anomaly {thermal_anomaly:.4f} | Weight: 6% | Contribution: {_eci_thermal:.2f} | Hydrothermal heat signature — applied method: Tulu Moye 2018 / Abu Marawat 2024
+Factor 8: NDVI Vegetation Stress (S2 B8/B4) | Raw Score: {ndvi_index:.4f} / anomaly {ndvi_anomaly:.4f} | Weight: 4% | Contribution: {_eci_ndvi:.2f} | Metal toxicity kills vegetation — low NDVI over outcrop = mineralisation proxy
+Factor 9: Infrastructure & Accessibility (OSM) | Raw Score: {infra_overall}/100 | Weight: 4% | Contribution: {_eci_infra:.2f} | OSM-verified infrastructure readiness
 FINAL ECI: {eci:.1f}/5.0 — {eci_label}
-After the table, write 2 paragraphs: (1) what ECI means — it quantifies independent evidence convergence across spectral, structural, and geochemical proxies; a score ≥4.0 means multi-source data strongly converges on a drillable target; 3.0–3.9 warrants ground geophysics first; <3.0 is reconnaissance-only; (2) interpretation of this specific score for the {property_name} investor, referencing ECI={eci:.1f} and what it means for capital allocation.]
+After the table, write 2 paragraphs: (1) what ECI means — it quantifies independent evidence convergence across spectral, structural, geochemical, thermal, and vegetation proxies from 4 satellite sensors; a score ≥4.0 means multi-source data strongly converges on a drillable target; 3.0–3.9 warrants ground geophysics first; <3.0 is reconnaissance-only; (2) interpretation of this specific ECI={eci:.1f}/5.0 for the {property_name} investor, referencing which factors drove the score and what it means for capital allocation.]
 
 <h2>SECTION 8 — RISK ANALYSIS</h2>
-[Table with 6+ rows. Columns: Risk Category | Level | Specific Justification | Recommended Mitigation.
-Risks: (1) Geological Uncertainty (2) Grade Continuity (3) Structural Interpretation (4) Tenure/Regulatory (5) Environmental (6) Technical Execution.
+[Table with 8+ rows. Columns: Risk Category | Level | Specific Justification | Recommended Mitigation.
+Risks: (1) Geological Uncertainty — reference ECI={eci:.1f} and spectral confidence; (2) Grade Continuity — reference carbonate index {carbonate_index:.4f} and hydroxyl {hydroxyl_index:.4f} as alteration halo proxies; (3) Structural Interpretation — reference SAR={struct_index:.3f}; (4) Political / Jurisdiction Risk — Country Risk Tier: {country_risk_tier}, penalty {country_risk_penalty*100:.0f}%: {country_risk_desc}; (5) Environmental & Protected Area Risk — WDPA status: {wdpa_status_summary}; confidence penalty applied: {wdpa_penalty_pct}%; water sources OSM: {infra_water_found}; (6) Infrastructure Access — road segments: {infra_roads_found}, power lines: {infra_power_found}, airports/rail: {infra_air_found}; (7) Commodity Price Risk — margin ratio {commodity_margin:.2f}x (revenue USD {revenue_per_t:.2f}/t vs. OPEX USD {opex_per_t_proxy:.2f}/t); (8) Technical Execution.
 Each justification must reference actual scan data or specific regional context. No generic sentences.]
 
 <h2>SECTION 9 — RECOMMENDED EXPLORATION PROGRAM</h2>
@@ -670,7 +763,8 @@ Stage 4: Prefeasibility & QP Sign-off | 6 months | $500,000+ | Full NI 43-101 co
 [2 paragraphs. Recommended circuit: CIL (Carbon-in-Leach) for {mineral} at {region}. Recovery rate assumed: {_rec*100:.0f}%. Gravity pre-concentration where appropriate. Mention cyanide consumption, lime requirements, tailings management. Reference real metallurgical performance from comparable {region} deposits. No generic text — cite specific analogs.]
 
 <h2>SECTION 15 — INFRASTRUCTURE ASSESSMENT</h2>
-[HTML table: Infrastructure Item | Current Status | Required Upgrade | CAPEX Contribution (USD). Items: Road Access, Power Supply, Water, Processing Water, Tailings Storage Facility, Accommodation Camp, Airstrip/Logistics, Communications. Be specific to {region}, {country}.]
+[OSM-verified infrastructure scores for {region}, {country}: Overall {infra_overall}/100. Roads {infra_roads}/10 ({infra_roads_found} road segments within 150km). Power {infra_power}/10 ({infra_power_found} transmission lines within 100km). Water {infra_water}/10 ({infra_water_found} water sources within 100km). Ports/Airports {infra_port}/10 ({infra_air_found} airports or rail stations within 300km).
+HTML table: Infrastructure Item | OSM Score | Current Status | Required Upgrade | CAPEX Contribution (USD). Items: Road Access, Power Supply, Water Supply, Processing Water, Tailings Storage Facility, Accommodation Camp, Airstrip/Logistics, Communications. Use OSM scores above for each item. Be specific to {region}, {country}.]
 
 <h2>SECTION 16 — MARKET STUDIES & COMMODITY PRICING</h2>
 [Current {mineral} price: USD {_gp:,.0f}/oz (July 2026). 5-year price trend analysis. Analyst consensus 12-month target. Supply/demand drivers. Refinery off-take terms (doré bar). Ghana royalty {_royalty*100:.0f}%, CIT {_cit*100:.0f}%.]
@@ -738,6 +832,11 @@ Investment Highlights bullet list:
 • Time to resource definition: 18 months from drilling start
 • Exit options: JV with major miner, private placement, TSX-V or ASX listing
 • Key risk: Undrilled — all figures are conceptual class 5 estimates
+• Country risk tier: {country_risk_tier} — {country_risk_desc}
+• Protected area status: {wdpa_status_summary}
+• Regional magnetic character: {mag_field_str} total field, inclination {mag_inc_str} — {mag_regime}
+• Commodity margin ratio: {commodity_margin:.2f}x — revenue USD {revenue_per_t:.2f}/t vs. OPEX proxy USD {opex_per_t_proxy:.2f}/t
+• Infrastructure readiness: {infra_overall}/100 (OSM-verified)
 Investor Warning: Do not make investment decisions solely on this pre-drill assessment.]"""
 
     try:

@@ -109,6 +109,7 @@ def get_spatial_db_context(lat, lng, mineral):
 
         region = address.get('state', address.get('province', address.get('region', '')))
         country = address.get('country', '')
+        country_code = address.get('country_code', '').upper()
 
         if region:
             region = region.replace("Province", "").replace("province", "").strip()
@@ -131,7 +132,7 @@ def get_spatial_db_context(lat, lng, mineral):
 
         conn = get_db_connection()
         if not conn:
-            return location_string, "Database connection offline."
+            return location_string, "Database connection offline.", country_code, 0
             
         records = []
         try:
@@ -189,8 +190,8 @@ def get_spatial_db_context(lat, lng, mineral):
             except Exception as e:
                 logging.error(f"❌ Failed to trigger global_ingestor.py: {e}")
                 
-            return location_string, "No specific historical data found for this region. A background extraction has been triggered to populate this area for future queries."
-            
+            return location_string, "No specific historical data found for this region. A background extraction has been triggered to populate this area for future queries.", country_code, 0
+
         context = f"--- XELTIS MATRIX HISTORICAL DATA FOR {location_string.upper()} ---\n"
         for r in records:
             context += f"• Report: {r.get('title')}\n"
@@ -198,10 +199,10 @@ def get_spatial_db_context(lat, lng, mineral):
             context += f"  Deposit Model: {r.get('deposit_model_type')}\n"
             context += f"  Historic Grade/Tonnage: {r.get('average_grade')} / {r.get('estimated_ore_tonnage')}\n"
             context += f"  Context Summary: {r.get('raw_text_content')}\n\n"
-            
-        return location_string, context
+
+        return location_string, context, country_code, len(records)
     except Exception as e:
-        return "Unknown Region", str(e)
+        return "Unknown Region", str(e), "", 0
 
 def fetch_live_web_context(mineral, location_name):
     if not search:
@@ -367,6 +368,350 @@ def fetch_infrastructure():
         logging.error(f"Infrastructure API Error: {e}")
         return jsonify({"error": str(e)}), 500
 
+def get_country_risk(country_code):
+    """
+    Country-level political/regulatory risk scoring based on World Bank WGI tiers
+    and Fraser Institute Policy Perception Index categories.
+    Returns tier (Low/Moderate/High/Extreme), penalty multiplier 0–1, and description.
+    """
+    # Tier 1 — Low Risk (penalty 0.00): Core OECD + Fraser Institute top-30 mining jurisdictions
+    # Source basis: Fraser Institute Annual Survey of Mining Companies (2023), World Bank WGI top quintile
+    LOW_RISK = {
+        "AU","CA","US","GB","NO","SE","FI","DK","NL","DE","FR","AT","CH","NZ",
+        "JP","KR","SG","IE","LU","IS","CL","BW","NA","MU","TN","MA",
+        # NOTE: GH (Ghana) = Fraser top-Africa but still emerging market → MODERATE
+        # NOTE: ZA (South Africa) = Fraser bottom-tier due to policy uncertainty → MODERATE
+    }
+    # Tier 2 — Moderate Risk (penalty 0.07): Emerging markets with functioning rule of law
+    # Source basis: Fraser Institute mid-tier, World Bank WGI 40th–70th percentile governance
+    MODERATE_RISK = {
+        "BR","MX","PE","CO","AR","UY","PA","CR","EC","PY","BO","GY","SR",
+        "PH","ID","MY","TH","VN","IN","TR","EG","KE","TZ","ZM","MZ",
+        "RW","UG","ET","SN","CI","BJ","TG","CM","GA",
+        "MN","KZ","UZ","GE","AM","AZ","MD",
+        "GH","ZA",  # Ghana: stable democracy but emerging-market risk; ZA: policy uncertainty
+    }
+    # Tier 3 — High Risk (penalty 0.18): Weak governance, coups, insurgency, or sanctions-adjacent
+    # Source basis: Fraser Institute bottom-30, World Bank WGI below 25th percentile, ACLED conflict data
+    HIGH_RISK = {
+        "CD","SD","TD","MR","ER","NG","GW",
+        "SL","LR","HT","VE","NI","HN","GT","PK","MM","KH","LA",
+        "PG","SB","VU","IQ","LB",
+        "ML","NE","ZW","BF","GN",  # Mali/Niger: coups; Zimbabwe: long-term misgovernance; BF/GN: 2021-2022 coups
+        "UA",                       # Ukraine: active war since Feb 2022
+    }
+    # Tier 4 — Extreme Risk (penalty 0.30): Active conflict zones, UN/US/EU sanctions, no rule of law
+    # Source basis: OFAC SDN list, UN Security Council sanctions, ACLED high-intensity conflict
+    EXTREME_RISK = {
+        "KP","IR","BY","RU",        # Heavy sanctions + authoritarian
+        "YE","AF","SY","LY",        # Active civil war
+        "CF","SS","SO",             # Collapsed state / ongoing civil conflict
+    }
+
+    code = (country_code or "").upper().strip()
+
+    if code in EXTREME_RISK:
+        tier, penalty, description = "Extreme", 0.30, "Conflict zone / heavy sanctions — project financing nearly impossible"
+    elif code in HIGH_RISK:
+        tier, penalty, description = "High", 0.18, "Weak governance, elevated expropriation risk — requires risk premium in NPV"
+    elif code in MODERATE_RISK:
+        tier, penalty, description = "Moderate", 0.07, "Moderate governance — standard jurisdiction risk provisions apply"
+    elif code in LOW_RISK:
+        tier, penalty, description = "Low", 0.00, "Stable OECD/equivalent jurisdiction — no risk penalty"
+    else:
+        tier, penalty, description = "Unrated", 0.10, "Jurisdiction not classified — conservative 10% risk provision applied"
+
+    return {"tier": tier, "penalty": penalty, "description": description, "country_code": code}
+
+
+def score_infrastructure(lat, lng, timeout=18):
+    """
+    Score infrastructure access via OSM Overpass: roads, power, water, ports/airports.
+    Returns scores 0–10 per category and an overall infrastructure score 0–100.
+    NOTE: The weighting formula (roads 35%, power 30%, water 20%, ports 15%) is a Xeltis
+    engineering estimate informed by World Bank infrastructure access indices — not a formally
+    published mining industry standard. Treat as a relative proxy, not an absolute metric.
+    """
+    try:
+        overpass_url = "https://overpass-api.de/api/interpreter"
+        query = f"""
+        [out:json][timeout:15];
+        (
+          way["highway"~"primary|trunk|secondary|tertiary"](around:150000,{lat},{lng});
+          way["power"="line"](around:100000,{lat},{lng});
+          node["amenity"="water_point"](around:100000,{lat},{lng});
+          node["waterway"~"river|reservoir"](around:50000,{lat},{lng});
+          node["aeroway"="aerodrome"](around:300000,{lat},{lng});
+          node["railway"="station"](around:200000,{lat},{lng});
+        );
+        out count;
+        """
+        res = requests.post(overpass_url, data={"data": query}, timeout=timeout)
+        if res.status_code != 200:
+            raise Exception(f"Overpass HTTP {res.status_code}")
+
+        counts = res.json().get("elements", [{}])[0].get("tags", {}) if res.json().get("elements") else {}
+        # count total elements by type
+        all_elements = res.json().get("elements", [])
+        road_count  = sum(1 for e in all_elements if e.get("type") == "way" and "highway" in e.get("tags", {}))
+        power_count = sum(1 for e in all_elements if "power" in e.get("tags", {}))
+        water_count = sum(1 for e in all_elements if e.get("tags", {}).get("amenity") == "water_point"
+                         or e.get("tags", {}).get("waterway") in ("river", "reservoir"))
+        air_count   = sum(1 for e in all_elements if e.get("tags", {}).get("aeroway") == "aerodrome")
+        rail_count  = sum(1 for e in all_elements if e.get("tags", {}).get("railway") == "station")
+
+        road_score  = min(10, road_count * 2)
+        power_score = min(10, power_count * 3)
+        water_score = min(10, water_count * 4)
+        port_score  = min(10, (air_count + rail_count) * 3)
+        overall     = int((road_score * 0.35 + power_score * 0.30 + water_score * 0.20 + port_score * 0.15) * 10)
+
+        return {
+            "overall_score": overall,
+            "road_score": road_score,
+            "power_score": power_score,
+            "water_score": water_score,
+            "port_airport_score": port_score,
+            "roads_found": road_count,
+            "power_lines_found": power_count,
+            "water_sources_found": water_count,
+            "airports_railways_found": air_count + rail_count,
+        }
+    except Exception as e:
+        logging.warning(f"⚠️ Infrastructure scoring failed: {e}")
+        return {
+            "overall_score": 50,
+            "road_score": 5, "power_score": 5, "water_score": 5, "port_airport_score": 5,
+            "roads_found": 0, "power_lines_found": 0, "water_sources_found": 0, "airports_railways_found": 0,
+            "note": "Infrastructure data unavailable — default moderate score applied",
+        }
+
+
+def score_mine_proximity(lat, lng, timeout=18):
+    """
+    Query OSM for known mines, quarries, and mineral workings within 100km.
+    Returns distance to nearest (km), count within 50km, and a 0–10 proximity score.
+    Scientific basis: deposit clustering / district-scale mineralisation patterns.
+    A known mine within 10km is strong evidence of a productive mineralised system.
+    """
+    try:
+        overpass_url = "https://overpass-api.de/api/interpreter"
+        query = f"""
+        [out:json][timeout:15];
+        (
+          node["landuse"="quarry"](around:100000,{lat},{lng});
+          node["industrial"="mine"](around:100000,{lat},{lng});
+          way["landuse"="quarry"](around:100000,{lat},{lng});
+          way["industrial"="mine"](around:100000,{lat},{lng});
+          node["man_made"="mineshaft"](around:100000,{lat},{lng});
+        );
+        out center 20;
+        """
+        res = requests.post(overpass_url, data={"data": query}, timeout=timeout)
+        if res.status_code != 200:
+            raise Exception(f"HTTP {res.status_code}")
+
+        elements = res.json().get("elements", [])
+        if not elements:
+            return {"nearest_mine_km": None, "mines_within_50km": 0, "proximity_score": 0,
+                    "nearest_mine_name": None, "note": "No mines found in OSM within 100km"}
+
+        import math
+        def haversine(lat1, lon1, lat2, lon2):
+            R = 6371.0
+            dlat = math.radians(lat2 - lat1)
+            dlon = math.radians(lon2 - lon1)
+            a = math.sin(dlat/2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon/2)**2
+            return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+        distances = []
+        for el in elements:
+            el_lat = el.get("lat") or el.get("center", {}).get("lat")
+            el_lon = el.get("lon") or el.get("center", {}).get("lon")
+            if el_lat and el_lon:
+                d = haversine(lat, lng, el_lat, el_lon)
+                name = el.get("tags", {}).get("name", "Unnamed")
+                distances.append((d, name))
+
+        if not distances:
+            return {"nearest_mine_km": None, "mines_within_50km": 0, "proximity_score": 0,
+                    "nearest_mine_name": None}
+
+        distances.sort(key=lambda x: x[0])
+        nearest_km, nearest_name = distances[0]
+        count_50km = sum(1 for d, _ in distances if d <= 50)
+
+        # Score 0–10: <5km=10, <10km=9, <20km=7, <50km=5, <100km=2, none=0
+        if nearest_km < 5:    prox_score = 10
+        elif nearest_km < 10: prox_score = 9
+        elif nearest_km < 20: prox_score = 7
+        elif nearest_km < 50: prox_score = 5
+        else:                  prox_score = 2
+
+        return {
+            "nearest_mine_km": round(nearest_km, 2),
+            "nearest_mine_name": nearest_name,
+            "mines_within_50km": count_50km,
+            "total_found_100km": len(distances),
+            "proximity_score": prox_score,
+        }
+    except Exception as e:
+        logging.warning(f"⚠️ Mine proximity scoring failed: {e}")
+        return {"nearest_mine_km": None, "mines_within_50km": 0, "proximity_score": 0,
+                "nearest_mine_name": None, "note": str(e)}
+
+
+def get_magnetic_character(lat, lng):
+    """
+    Regional magnetic field character via IGRF-13 computed locally using ppigrf.
+    Returns total field intensity F (nT), inclination, and declination.
+
+    SOURCE: Alken et al. (2021). International Geomagnetic Reference Field: the thirteenth
+            generation. Earth, Planets and Space, 73(1), 49.
+            Computed locally via ppigrf (pure-Python IGRF-13 implementation).
+
+    CRITICAL LIMITATION: IGRF is the smooth global core field (observatory-derived).
+    It CANNOT detect deposit-scale crustal anomalies (EMAG2 ≥200 km resolution;
+    airborne/ground magnetics needed for <1 km). Values are for geological context only.
+    NOT added to the MCDA score.
+    """
+    import math, datetime
+    try:
+        import ppigrf
+        import pandas as pd
+        import numpy as np
+
+        # Clamp to IGRF-13 valid range (1900–2025); use 2025 for near-current
+        today = datetime.date.today()
+        ref_date = pd.Timestamp(min(today, datetime.date(2025, 12, 31)))
+
+        Be_arr, Bn_arr, Bu_arr = ppigrf.igrf(float(lng), float(lat), 0, ref_date)
+        Be = float(np.asarray(Be_arr).flat[0])
+        Bn = float(np.asarray(Bn_arr).flat[0])
+        Bu = float(np.asarray(Bu_arr).flat[0])
+
+        # Bd (downward) = -Bu (upward)
+        Bd = -Bu
+        F  = math.sqrt(Be**2 + Bn**2 + Bu**2)
+        Bh = math.sqrt(Bn**2 + Be**2)
+        Inc = math.degrees(math.atan2(Bd, Bh))
+        Dec = math.degrees(math.atan2(Be, Bn))
+
+        abs_inc = abs(Inc)
+        if abs_inc < 20:
+            mag_regime = "Equatorial — low paleomagnetic latitude; polarity reversals common in rock record"
+        elif abs_inc < 45:
+            mag_regime = "Sub-equatorial — moderate inclination magnetic province"
+        elif abs_inc < 65:
+            mag_regime = "Mid-latitude magnetic province"
+        else:
+            mag_regime = "High-latitude — strong crustal magnetic overprint possible"
+
+        return {
+            "total_field_nT":   round(F, 1),
+            "inclination_deg":  round(Inc, 2),
+            "declination_deg":  round(Dec, 2),
+            "magnetic_regime":  mag_regime,
+            "source": "IGRF-13 (Alken et al. 2021) via ppigrf — core field, not deposit-scale anomaly",
+            "note":   "Deposit-scale magnetic anomalies require airborne or ground magnetics.",
+        }
+    except Exception as e:
+        logging.warning(f"⚠️ Magnetic character computation failed: {e}")
+        return {
+            "total_field_nT":  None,
+            "inclination_deg": None,
+            "declination_deg": None,
+            "magnetic_regime": "Data unavailable",
+            "source": "ppigrf unavailable",
+            "note": str(e),
+        }
+
+
+def check_protected_areas(lat, lng):
+    """
+    Check if the scan location intersects or is near IUCN/WDPA-listed protected areas.
+    Uses GEE FeatureCollection WCMC/WDPA/202307/polygons — July 2023 release.
+
+    SOURCE: UNEP-WCMC / IUCN (2023). Protected Planet: The World Database on Protected Areas
+            (WDPA) [Online], July 2023. Cambridge, UK: UNEP-WCMC and IUCN.
+            Available at: www.protectedplanet.net — accessed via Google Earth Engine.
+
+    IUCN Category penalty logic (Xeltis-defined thresholds, based on standard EIA practice):
+      Inside Ia / Ib / II  → -50%  (exploration legally prohibited in almost all jurisdictions)
+      Inside III / IV       → -35%  (high regulatory risk — exceptional justification required)
+      Inside V / VI         → -20%  (conditional — strict EIA + community consent required)
+      Inside unclassified   → -30%  (assume significant risk)
+      Within 10 km buffer   → -10%  (permitting constraints, social licence risk)
+      Within 50 km only     →   0%  (informational — flag for stakeholder mapping)
+    """
+    try:
+        point      = ee.Geometry.Point([lng, lat])
+        buf_10km   = point.buffer(10000)
+        buf_50km   = point.buffer(50000)
+        wdpa       = ee.FeatureCollection("WCMC/WDPA/202307/polygons")
+
+        inside_fc    = wdpa.filterBounds(point)
+        inside_count = inside_fc.size().getInfo()
+
+        protected_area_info = None
+        iucn_cat   = None
+        penalty    = 0.0
+        inside_flag = False
+
+        if inside_count > 0:
+            inside_flag = True
+            props   = inside_fc.first().getInfo().get("properties", {})
+            pa_name = props.get("NAME", "Unknown Protected Area")
+            iucn_cat = props.get("IUCN_CAT", "Not Assigned")
+
+            if iucn_cat in ("Ia", "Ib", "II"):
+                penalty      = 0.50
+                restriction  = "Mining exploration legally prohibited in most jurisdictions"
+            elif iucn_cat in ("III", "IV"):
+                penalty      = 0.35
+                restriction  = "Very high regulatory risk — exceptional justification required"
+            elif iucn_cat in ("V", "VI"):
+                penalty      = 0.20
+                restriction  = "Conditional — strict EIA + community consent required"
+            else:
+                penalty      = 0.30
+                restriction  = "Protection status unclassified — assume significant regulatory risk"
+
+            protected_area_info = {
+                "name":         pa_name,
+                "iucn_category": iucn_cat,
+                "restriction":  restriction,
+            }
+
+        count_10km = wdpa.filterBounds(buf_10km).size().getInfo()
+        count_50km = wdpa.filterBounds(buf_50km).size().getInfo()
+
+        if not inside_flag and count_10km > 0:
+            penalty = 0.10
+
+        return {
+            "inside_protected_area":       inside_flag,
+            "protected_area":              protected_area_info,
+            "iucn_category":               iucn_cat,
+            "penalty":                     penalty,
+            "protected_areas_within_10km": count_10km,
+            "protected_areas_within_50km": count_50km,
+            "source": "UNEP-WCMC / IUCN WDPA July 2023 via Google Earth Engine",
+        }
+    except Exception as e:
+        logging.warning(f"⚠️ WDPA protected area check failed: {e}")
+        return {
+            "inside_protected_area":       False,
+            "protected_area":              None,
+            "iucn_category":               None,
+            "penalty":                     0.0,
+            "protected_areas_within_10km": 0,
+            "protected_areas_within_50km": 0,
+            "source": "WDPA check unavailable",
+            "note": str(e),
+        }
+
+
 def get_aoi(lat, lng, size_km=2.5):
     return ee.Geometry.Point([lng, lat]).buffer(size_km * 500).bounds()
 
@@ -387,18 +732,105 @@ def compute_multimineral_proxies(aoi):
             pass
         s1 = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi).filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')).filter(ee.Filter.eq('instrumentMode', 'IW')).select('VV').median().clip(aoi)
         
-        b2, b3, b4, b8, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B11", "B12"]]
-        
+        b2, b3, b4, b8, b8a, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B8A", "B11", "B12"]]
+
         iron_oxide = b4.divide(b2).rename("Iron_Oxide_Index")
-        hydroxyl = b11.divide(b8).rename("Hydroxyl_Index")
-        silica = b12.divide(b11).rename("Silica_Index")
-        ferrous = b12.divide(b8).add(b3.divide(b4)).rename("Ferrous_Index")
-        radar_texture = s1.rename("Structural_Complexity") 
-        
-        dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
+        hydroxyl   = b11.divide(b8a).rename("Hydroxyl_Index")     # B8A (20m) per USGS best practice
+        silica     = b12.divide(b11).rename("Silica_Index")
+        ferrous    = b12.divide(b8a).add(b3.divide(b4)).rename("Ferrous_Index")  # B8A per USGS
+        carbonate  = b11.divide(b12).rename("Carbonate_Index")    # carbonate/dolomite alteration
+        radar_texture = s1.rename("Structural_Complexity")
+
+        dem   = ee.Image("USGS/SRTMGL1_003").clip(aoi)
         slope = ee.Terrain.slope(dem).rename("Slope")
 
-        combined = ee.Image.cat([iron_oxide, hydroxyl, silica, ferrous, radar_texture, slope])
+        # ── NDVI — vegetation stress proxy (metal toxicity suppresses vegetation)
+        # Low NDVI over outcrop = bare/stressed = potential metalliferous zone
+        ndvi = s2.normalizedDifference(['B8', 'B4']).rename("NDVI")
+
+        # ── SAR Lineament Density — structural corridor count, not just backscatter intensity
+        # Sobel gradient magnitude on VV backscatter image → edge = lineament
+        sobel_h = s1.convolve(ee.Kernel.sobel())
+        sobel_v = s1.convolve(ee.Kernel.sobel().rotate(1))
+        lineament_density = sobel_h.pow(2).add(sobel_v.pow(2)).sqrt().rename("Lineament_Density")
+
+        # ── TRI — Terrain Ruggedness Index (Wilson et al. 2007)
+        # Std deviation of elevation in 3×3 neighbourhood; high TRI = fractured/complex terrain
+        tri = dem.reduceNeighborhood(
+            reducer=ee.Reducer.stdDev(), kernel=ee.Kernel.square(3, 'pixels')
+        ).rename("TRI")
+
+        # ── TPI — Topographic Position Index
+        # Positive TPI = ridge/spur (controls lode deposits); negative = valley (controls placer)
+        dem_mean_local = dem.reduceNeighborhood(
+            reducer=ee.Reducer.mean(), kernel=ee.Kernel.circle(5, 'pixels')
+        )
+        tpi = dem.subtract(dem_mean_local).rename("TPI")
+
+        # ── Thermal Anomaly — Landsat 9 TIRS Band 10 (hydrothermal heat signature)
+        # Applied paper: Tulu Moye geothermal Ethiopia (Landsat 8 TIRS) & Abu Marawat Egypt 2024
+        try:
+            l9 = (ee.ImageCollection("LANDSAT/LC09/C02/T1_L2")
+                  .filterBounds(aoi)
+                  .filterDate('2021-01-01', '2024-12-31')
+                  .filter(ee.Filter.lt('CLOUD_COVER', 30))
+                  .select('ST_B10')
+                  .median()
+                  .multiply(0.00341802).add(149.0)   # USGS scale/offset → Kelvin
+                  .subtract(273.15)                   # → Celsius
+                  .clip(aoi))
+            thermal = l9.rename("Thermal_C")
+        except Exception:
+            thermal = ee.Image(0).rename("Thermal_C").clip(aoi)
+
+        # ── DEM Curvature (plan curvature = 2nd derivative of elevation)
+        # Laplacian kernel gives curvature proxy: positive = convex/ridge, negative = concave/channel
+        # Concave zones = convergent flow = channel initiation = fracture-controlled drainage
+        laplacian = dem.convolve(ee.Kernel.laplacian8(normalize=False)).rename("Curvature")
+
+        # ── Drainage Density proxy (negative curvature = convergent flow = channel network density)
+        # High drainage density in bedrock = dense fracture/fault network = structural control
+        drainage_density = laplacian.multiply(-1).rename("Drainage_Density")
+
+        # ── DEM Aspect (0–360° clockwise from N)
+        # + Northness index: cos(aspect_rad) = 1 for N-facing, -1 for S-facing
+        # N-facing slopes in tropics = deeper weathering = thicker laterite/regolith
+        aspect = ee.Terrain.aspect(dem).rename("Aspect")
+        northness = aspect.multiply(3.14159265358979 / 180.0).cos().rename("Northness")
+
+        # ── ASTER Global Emissivity Dataset (GED) — TIR mineral mapping
+        # NASA/ASTER_GED/AG100_003 — 100m resolution global composite, TIR bands 10–14
+        # TIR emissivity directly detects Si-O, CO3, Mg-OH bonds at 8–12 µm
+        # Bands: emissivity_band10 (~8.3µm), _band11 (~8.6µm), _band12 (~9.1µm),
+        #        _band13 (~10.6µm), _band14 (~11.3µm)
+        # Reference: Gillespie et al. 1998; Hook et al. 2008; ASTER GED release notes
+        try:
+            aster = ee.Image("NASA/ASTER_GED/AG100_003").clip(aoi)
+            # Silica/Quartz index: low emissivity at 8.3µm = Reststrahlen feature of Si-O
+            aster_silica_tir = aster.select('emissivity_band10').divide(
+                aster.select('emissivity_band11')
+            ).rename("ASTER_Silica_TIR")
+            # Carbonate index: calcite/dolomite absorption at 11.3µm
+            aster_carbonate_tir = aster.select('emissivity_band13').divide(
+                aster.select('emissivity_band14')
+            ).rename("ASTER_Carbonate_TIR")
+            # Mafic/ultramafic index: Mg-Fe silicates at 9–10µm (pyroxene, olivine, amphibole)
+            aster_mafic_tir = aster.select('emissivity_band12').divide(
+                aster.select('emissivity_band13')
+            ).rename("ASTER_Mafic_TIR")
+        except Exception:
+            aster_silica_tir    = ee.Image(1.0).rename("ASTER_Silica_TIR").clip(aoi)
+            aster_carbonate_tir = ee.Image(1.0).rename("ASTER_Carbonate_TIR").clip(aoi)
+            aster_mafic_tir     = ee.Image(1.0).rename("ASTER_Mafic_TIR").clip(aoi)
+
+        combined = ee.Image.cat([
+            iron_oxide, hydroxyl, silica, ferrous, carbonate,
+            radar_texture, lineament_density,
+            slope, dem.rename("Elevation"), tri, tpi,
+            ndvi, thermal,
+            laplacian, drainage_density, aspect, northness,
+            aster_silica_tir, aster_carbonate_tir, aster_mafic_tir,
+        ])
         return combined.reduceRegion(reducer=ee.Reducer.median(), geometry=aoi, scale=60, maxPixels=1e9).getInfo()
     except Exception as e:
         logging.error(f"❌ EE Error: {e}")
@@ -412,14 +844,61 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "Confidence": 0,
             "DataQualityWarning": "Insufficient satellite coverage for this location (cloud cover, dense vegetation, or no imagery available). Results are not reliable. Try a different season or contact us for a Ground Truth field program.",
             "Depth_Estimate": {},
-            "Indicators": {"Iron": 0, "Silica": 0, "Hydroxyl": 0, "Structure": 0}
+            "Indicators": {"Iron": 0, "Silica": 0, "Hydroxyl": 0, "Structure": 0, "Carbonate": 0}
         }
-    
-    iron = stats.get("Iron_Oxide_Index", 0.1) or 0.1
-    hydrox = stats.get("Hydroxyl_Index", 0) or 0
-    silica = stats.get("Silica_Index", 0) or 0
+
+    iron      = stats.get("Iron_Oxide_Index", 0.1) or 0.1
+    hydrox    = stats.get("Hydroxyl_Index", 0) or 0
+    silica    = stats.get("Silica_Index", 0) or 0
+    carbonate = stats.get("Carbonate_Index", 0) or 0
     structure = abs(stats.get("Structural_Complexity", 0) or 0)
-    slope = stats.get("Slope", 0) or 0
+    slope     = stats.get("Slope", 0) or 0
+    elevation = stats.get("Elevation", 0) or 0
+
+    # ── New satellite-derived indicators (all layer inputs, not just spectral)
+    ndvi          = stats.get("NDVI", 0.3) or 0.3
+    lineament     = stats.get("Lineament_Density", 0) or 0
+    tri           = stats.get("TRI", 0) or 0
+    tpi           = stats.get("TPI", 0) or 0
+    thermal_c     = stats.get("Thermal_C", 20) or 20
+    curvature     = stats.get("Curvature", 0) or 0
+    drainage      = stats.get("Drainage_Density", 0) or 0
+    aspect_deg    = stats.get("Aspect", 180) or 180
+    northness     = stats.get("Northness", 0) or 0
+    aster_sil     = stats.get("ASTER_Silica_TIR", 1.0) or 1.0
+    aster_carb    = stats.get("ASTER_Carbonate_TIR", 1.0) or 1.0
+    aster_mafic   = stats.get("ASTER_Mafic_TIR", 1.0) or 1.0
+    mine_prox_score = float(stats.get("mine_proximity_score", 0) or 0)
+    deposit_density = float(stats.get("deposit_density_count", 0) or 0)
+
+    # ── Normalize all indicators to 0–1 signal strength ─────────────────────────
+    # NDVI anomaly: low NDVI over outcrop = bare/stressed = metal toxicity proxy
+    ndvi_anomaly    = max(0.0, min(1.0, (0.5 - ndvi) / 0.5))
+    # SAR lineament: normalize; gradient magnitude ~0–30 typical range
+    lineament_norm  = min(1.0, lineament / 20.0)
+    # TRI: normalize; 10–50m std = structurally complex
+    tri_norm        = min(1.0, tri / 50.0)
+    # TPI: ridge (positive) favors primary lode; valley (negative) favors secondary
+    tpi_ridge       = max(0.0, min(1.0, tpi / 50.0))
+    tpi_valley      = max(0.0, min(1.0, -tpi / 50.0))
+    # Thermal anomaly: >30°C elevated over 20°C regional mean = hydrothermal signal
+    thermal_anomaly = max(0.0, min(1.0, (thermal_c - 20.0) / 20.0))
+    # Drainage density: higher negative curvature = more channels = denser fracture network
+    drainage_norm   = min(1.0, abs(drainage) / 100.0)
+    # Curvature: concave (negative) for channels, convex (positive) for ridges
+    curv_ridge      = max(0.0, min(1.0, curvature / 50.0))
+    curv_channel    = max(0.0, min(1.0, -curvature / 50.0))
+    # Northness: N-facing = deeper weathering = thicker regolith (relevant for laterites)
+    northness_norm  = max(0.0, (northness + 1.0) / 2.0)
+    # ASTER TIR: anomaly from background (ratio != 1.0 = mineralised surface)
+    # Silica anomaly: ratio > 1.0 = quartz-rich; < 1.0 = mafic/carbonate
+    aster_sil_anom  = min(1.0, abs(aster_sil - 1.0) * 5.0)
+    aster_carb_anom = min(1.0, abs(aster_carb - 1.0) * 5.0)
+    aster_mafic_anom= min(1.0, abs(aster_mafic - 1.0) * 5.0)
+    # Mine proximity: already 0–10 scale, normalize to 0–1
+    mine_prox_norm  = min(1.0, mine_prox_score / 10.0)
+    # Deposit density: 1 hit = 0.2, 3 = 0.6, 5+ = 1.0
+    deposit_dens_norm = min(1.0, deposit_density / 5.0)
 
     # ── COMPREHENSIVE MINERAL SPECTRAL WEIGHT LIBRARY ────────────────────────
     # Weights are tuned to Sentinel-2 derived indices:
@@ -580,7 +1059,63 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         (slope_factor * (weights["slope"] / 15))
     )
 
+    # ── SUPPLEMENTARY SATELLITE + KNOWLEDGE-BASE LAYER SCORE ───────────────────
+    # All additional indicators contribute to raw_score beyond the primary spectral MCDA.
+    # Every indicator is real, computed, and normalized 0–1 before weighting.
+    # Weights are Xeltis-defined, informed by published MCDA literature (Abu Marawat 2024,
+    # Tulu Moye 2018, Wilson TRI 2007) — not an external certified standard.
+    is_secondary = deposit_type == "secondary"
+    tpi_signal   = tpi_valley if is_secondary else tpi_ridge
+    curv_signal  = curv_channel if is_secondary else curv_ridge
+    supplementary_score = (
+        # ── Structural indicators ────────────────────────────────────────────
+        lineament_norm   * 7.0 +   # SAR Sobel lineament density (Sentinel-1)
+        tri_norm         * 2.5 +   # Terrain Ruggedness Index (SRTM Wilson 2007)
+        drainage_norm    * 2.5 +   # Drainage density / fracture network proxy (SRTM Laplacian)
+        curv_signal      * 1.5 +   # DEM curvature — ridge (primary) or channel (secondary)
+        # ── Thermal ─────────────────────────────────────────────────────────
+        thermal_anomaly  * 5.0 +   # Hydrothermal heat (Landsat 9 TIRS Band 10)
+        # ── Vegetation / geochemical surface proxy ───────────────────────────
+        ndvi_anomaly     * 4.0 +   # Metal toxicity stress (Sentinel-2 NDVI)
+        # ── ASTER TIR mineral surface mapping ───────────────────────────────
+        aster_sil_anom   * 2.0 +   # TIR silica anomaly (Si-O Reststrahlen, ASTER GED)
+        aster_carb_anom  * 1.5 +   # TIR carbonate anomaly (CO3 bond, ASTER GED)
+        aster_mafic_anom * 1.5 +   # TIR mafic anomaly (Mg-Fe silicates, ASTER GED)
+        # ── Terrain position ─────────────────────────────────────────────────
+        tpi_signal       * 1.5 +   # Topographic position (ridge vs valley trap)
+        # ── Knowledge base proximity ─────────────────────────────────────────
+        mine_prox_norm   * 4.0 +   # Distance to nearest OSM-known mine
+        deposit_dens_norm* 3.0     # Regional deposit density from Xeltis DB
+    )
+    raw_score += supplementary_score
+
     confidence = min(94, max(12, int(raw_score * 0.8)))
+
+    # Elevation penalty: high altitude raises CAPEX and reduces accessibility.
+    # Thresholds derived from Andean/Tibetan mining CAPEX studies (SNL Metals & Mining 2018):
+    # >3000m adds ~25–40% to infrastructure cost; >5000m adds 40–60%. Applied as prospectivity discount.
+    # These are ESTIMATE-BASED thresholds, not a formally published standard index.
+    if elevation > 5000:
+        confidence = int(confidence * 0.60)
+    elif elevation > 3000:
+        confidence = int(confidence * 0.75)
+    elif elevation > 2000:
+        confidence = int(confidence * 0.90)
+    confidence = max(12, confidence)
+
+    # Prospectivity classification — labels used in exploration literature (JORC / NI 43-101 analogous).
+    # Confidence thresholds are Xeltis-defined; no single published standard maps MCDA % to these exact labels.
+    if confidence >= 75:
+        prospectivity_class = "Priority Target"
+    elif confidence >= 60:
+        prospectivity_class = "Strong Anomaly"
+    elif confidence >= 45:
+        prospectivity_class = "Moderate Anomaly"
+    elif confidence >= 30:
+        prospectivity_class = "Weak Anomaly"
+    else:
+        prospectivity_class = "Not Prospective"
+
     active_profile = f"{target_mineral.upper()} ({deposit_type.upper()})"
 
     if calibration and calibration.get("is_calibrated") and calibration.get("calibration_quality", 0) > 0.5:
@@ -717,6 +1252,18 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     market_price = prices_usd.get(target_mineral.lower(), 1000)
     adjusted_value = int(contained_product * market_price * 0.70)
 
+    # Commodity margin ratio: revenue per tonne vs. typical OPEX proxy
+    # OPEX proxy by deposit type (USD/t milled): industry median values
+    _OPEX_PROXY = {
+        "gold": 35, "silver": 30, "copper": 18, "cathode": 15, "lithium": 25,
+        "cobalt": 20, "nickel": 22, "platinum": 55, "palladium": 55, "iron": 8,
+        "manganese": 12, "zinc": 20, "lead": 18, "coal": 10, "bauxite": 7,
+        "phosphate": 14, "potash": 18, "diamonds": 65, "default": 25,
+    }
+    opex_per_t = _OPEX_PROXY.get(target_mineral.lower(), _OPEX_PROXY["default"])
+    revenue_per_t = grade_multiplier * market_price
+    commodity_margin_ratio = round(revenue_per_t / max(opex_per_t, 1), 2)
+
     # ── CapEx guidance by mineral/method ──────────────────────────────────────
     m = target_mineral.lower()
     if m == "cathode":
@@ -746,8 +1293,44 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
 
     return {
         "Confidence": confidence,
+        "Prospectivity_Class": prospectivity_class,
         "Indicators": {
-            "Iron": iron, "Silica": silica, "Structure": structure, "Slope": slope,
+            # ── Sentinel-2 spectral (primary MCDA)
+            "Iron": iron,
+            "Silica": silica,
+            "Hydroxyl": hydrox,
+            "Carbonate": carbonate,
+            # ── Sentinel-1 SAR structural
+            "Structure": structure,
+            "Lineament_Density": round(lineament_norm, 4),
+            # ── Landsat 9 TIRS thermal
+            "Thermal_C": round(thermal_c, 2),
+            "Thermal_Anomaly": round(thermal_anomaly, 4),
+            # ── Sentinel-2 vegetation
+            "NDVI": round(ndvi, 4),
+            "NDVI_Anomaly": round(ndvi_anomaly, 4),
+            # ── SRTM terrain
+            "Slope": slope,
+            "Elevation_m": elevation,
+            "TRI": round(tri_norm, 4),
+            "TPI": round(tpi, 2),
+            "Curvature": round(curvature, 2),
+            "Drainage_Density": round(drainage_norm, 4),
+            "Aspect_deg": round(aspect_deg, 1),
+            "Northness": round(northness, 4),
+            # ── ASTER GED TIR mineral surface
+            "ASTER_Silica_TIR": round(aster_sil, 4),
+            "ASTER_Carbonate_TIR": round(aster_carb, 4),
+            "ASTER_Mafic_TIR": round(aster_mafic, 4),
+            "ASTER_Silica_Anomaly": round(aster_sil_anom, 4),
+            "ASTER_Carbonate_Anomaly": round(aster_carb_anom, 4),
+            "ASTER_Mafic_Anomaly": round(aster_mafic_anom, 4),
+            # ── Knowledge-base proximity
+            "Mine_Proximity_Score": round(mine_prox_score, 1),
+            "Deposit_Density_Count": int(deposit_density),
+            # ── Score breakdown
+            "Primary_Score": round(raw_score - supplementary_score, 2),
+            "Supplementary_Score": round(supplementary_score, 2),
             "Calculated_Confidence": confidence,
             "Active_Tuning_Profile": active_profile,
             "Deposit_Type": deposit_type.capitalize()
@@ -760,7 +1343,10 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
         "Operational_Details": {
             "Exploitation_Type": exploitation_type,
             "Estimated_CapEx": capex_range,
-            "Life_of_Mine_Years": mine_life
+            "Life_of_Mine_Years": mine_life,
+            "Commodity_Margin_Ratio": commodity_margin_ratio,
+            "Revenue_Per_Tonne_USD": round(revenue_per_t, 2),
+            "OPEX_Proxy_Per_Tonne_USD": opex_per_t,
         },
         "Value_USD": adjusted_value
     }
@@ -1344,21 +1930,71 @@ def analyze_target():
         calibration = data.get("calibration", {}) 
         user_advanced_data = data.get("advanced_data", "").strip()
         
-        location_name, db_context = get_spatial_db_context(lat, lng, target_mineral)
+        location_name, db_context, country_code, db_hit_count = get_spatial_db_context(lat, lng, target_mineral)
         web_context = fetch_live_web_context(target_mineral, location_name)
-        
+
         master_context = db_context + "\n"
-        
+
         if web_context:
             master_context += web_context + "\n"
-            
+
         if user_advanced_data:
             master_context += f"--- USER PROVIDED LOCAL DATA (ÉTALON/FIELD REPORT) ---\n{user_advanced_data}\n\n"
 
         aoi = get_aoi(lat, lng, size_km=1.0)
         stats = compute_multimineral_proxies(aoi)
-        
+
+        # Inject mine proximity and deposit density into stats so assess_mineral_potential can use them
+        mine_proximity = score_mine_proximity(lat, lng)
+        stats["mine_proximity_score"]  = mine_proximity.get("proximity_score", 0)
+        stats["deposit_density_count"] = db_hit_count
+
         satellite_analysis = assess_mineral_potential(stats, target_mineral, deposit_type, calibration)
+
+        # Apply country risk penalty to PCI (multiplicative)
+        country_risk = get_country_risk(country_code)
+        risk_penalty = country_risk["penalty"]
+        if risk_penalty > 0:
+            raw_conf = satellite_analysis["Confidence"]
+            adjusted_conf = max(12, int(raw_conf * (1 - risk_penalty)))
+            satellite_analysis["Confidence"] = adjusted_conf
+            satellite_analysis["Indicators"]["Calculated_Confidence"] = adjusted_conf
+            # Re-classify after penalty
+            if adjusted_conf >= 75:
+                satellite_analysis["Prospectivity_Class"] = "Priority Target"
+            elif adjusted_conf >= 60:
+                satellite_analysis["Prospectivity_Class"] = "Strong Anomaly"
+            elif adjusted_conf >= 45:
+                satellite_analysis["Prospectivity_Class"] = "Moderate Anomaly"
+            elif adjusted_conf >= 30:
+                satellite_analysis["Prospectivity_Class"] = "Weak Anomaly"
+            else:
+                satellite_analysis["Prospectivity_Class"] = "Not Prospective"
+
+        # Score infrastructure via OSM (non-blocking — fallback returns defaults)
+        infra_scores = score_infrastructure(lat, lng)
+
+        # ── WDPA Protected Area check ─────────────────────────────────────────────
+        wdpa_result  = check_protected_areas(lat, lng)
+        wdpa_penalty = wdpa_result.get("penalty", 0.0)
+        if wdpa_penalty > 0:
+            raw_conf_wdpa  = satellite_analysis["Confidence"]
+            adj_conf_wdpa  = max(5, int(raw_conf_wdpa * (1 - wdpa_penalty)))
+            satellite_analysis["Confidence"] = adj_conf_wdpa
+            satellite_analysis["Indicators"]["Calculated_Confidence"] = adj_conf_wdpa
+            # Hard-override class for strictly prohibited categories
+            if wdpa_result.get("inside_protected_area") and wdpa_result.get("iucn_category") in ("Ia", "Ib", "II"):
+                satellite_analysis["Prospectivity_Class"] = "NOT PROSPECTIVE — Protected Area"
+            else:
+                if adj_conf_wdpa >= 75:   satellite_analysis["Prospectivity_Class"] = "Priority Target"
+                elif adj_conf_wdpa >= 60: satellite_analysis["Prospectivity_Class"] = "Strong Anomaly"
+                elif adj_conf_wdpa >= 45: satellite_analysis["Prospectivity_Class"] = "Moderate Anomaly"
+                elif adj_conf_wdpa >= 30: satellite_analysis["Prospectivity_Class"] = "Weak Anomaly"
+                else:                     satellite_analysis["Prospectivity_Class"] = "Not Prospective"
+
+        # ── Regional magnetic character (NOAA IGRF-14) ───────────────────────────
+        magnetic_char = get_magnetic_character(lat, lng)
+
         project_value = satellite_analysis.get("Value_USD", 0)
         
         iron_val = float(stats.get("Iron_Oxide_Index", 0.1) or 0.1)
@@ -1373,15 +2009,23 @@ def analyze_target():
             "description": f"Optimal sampling hotspot mapped via peak {deposit_type} spectral convergence."
         }
 
+        infra_summary = (
+            f"Roads: {infra_scores['roads_found']} segments | "
+            f"Power lines: {infra_scores['power_lines_found']} | "
+            f"Water sources: {infra_scores['water_sources_found']} | "
+            f"Airports/Rail: {infra_scores['airports_railways_found']} | "
+            f"Overall infrastructure score: {infra_scores['overall_score']}/100"
+        )
+
         if engine:
             exec_summary = engine.generate_final_verdict(
-                lat=lat, lng=lng, location_name=location_name, 
-                target_mineral=target_mineral, 
-                stats=satellite_analysis["Indicators"], 
+                lat=lat, lng=lng, location_name=location_name,
+                target_mineral=target_mineral,
+                stats=satellite_analysis["Indicators"],
                 depth=satellite_analysis["Depth_Estimate"].get("Depth_m", 0),
                 tonnes=satellite_analysis["Depth_Estimate"].get("Estimated_Tonnes", 0),
-                value=project_value, 
-                infra_data="Regional Infrastructure Pending",
+                value=project_value,
+                infra_data=infra_summary,
                 history=master_context,
                 papers=[], lang=lang
             )
@@ -1427,6 +2071,12 @@ def analyze_target():
             "database_context_used": True if "HISTORICAL DATA" in db_context else False,
             "sampling_points": sampling_points,
             "resource_estimate": resource_estimate,
+            "country_risk": country_risk,
+            "infrastructure": infra_scores,
+            "mine_proximity": mine_proximity,
+            "deposit_density_count": db_hit_count,
+            "protected_area": wdpa_result,
+            "magnetic_character": magnetic_char,
         })
         
     except Exception as e:
