@@ -3,7 +3,7 @@ import axios from 'axios';
 // Single source of truth — works in local dev (Vite proxy) and production (absolute URL)
 export const API_BASE = typeof window !== 'undefined' && window.location.hostname === 'localhost'
   ? ''  // Vite dev proxy handles /api → backend
-  : 'https://nova7-backend-382117221028.us-central1.run.app';
+  : (import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app');
 
 const http = axios.create({
   baseURL: `${API_BASE}/api`,

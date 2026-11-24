@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import AppSidebar from '../components/AppSidebar';
 
-const API = 'https://nova7-backend-382117221028.us-central1.run.app';
+const API = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
 
 const STATUS_META = {
   pending_payment:    { label: 'Awaiting Payment',   color: '#F59E0B', icon: <Clock size={14}/> },

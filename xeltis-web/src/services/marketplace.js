@@ -1,4 +1,4 @@
-const API_BASE = 'https://nova7-backend-382117221028.us-central1.run.app';
+const API_BASE = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
 
 // ── Listing CRUD ─────────────────────────────────────────────────────────────
 

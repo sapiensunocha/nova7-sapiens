@@ -6,6 +6,7 @@ import logging
 import requests
 import random
 import re
+import anthropic
 from flask import Blueprint, request, jsonify
 from supabase import create_client, Client
 import ee
@@ -27,18 +28,36 @@ for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_K
         _groq_keys.append(_v)
 GROQ_API_KEY = _groq_keys[0] if _groq_keys else None
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY')
 HF_TOKEN = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
-MAX_PROMPT_CHARS = 18000
+MAX_PROMPT_CHARS = 50000
 
 def _call_ai_report(prompt: str) -> str:
-    """Multi-provider AI call: Gemini first (best for long reports) → Groq → HuggingFace."""
+    """Multi-provider AI call: Claude Opus first → Gemini second → Groq third → HuggingFace last."""
     p = prompt[:MAX_PROMPT_CHARS]
-    # Gemini first — highest output tokens, best for full technical reports
+    # Claude Opus first — largest context, highest quality
+    if ANTHROPIC_API_KEY:
+        try:
+            import anthropic as _anthropic
+            _client = _anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+            _msg = _client.messages.create(
+                model="claude-opus-4-7",
+                max_tokens=8192,
+                messages=[{"role": "user", "content": p}]
+            )
+            text = _msg.content[0].text or ""
+            if len(text) > 100:
+                logging.info("✅ AI via Claude Opus 4.7")
+                return text
+            logging.warning("⚠️ Claude returned short response, trying Gemini")
+        except Exception as e:
+            logging.warning(f"⚠️ Claude failed: {e}")
+    # Gemini second
     if GEMINI_API_KEY:
         try:
             import google.generativeai as genai
             genai.configure(api_key=GEMINI_API_KEY)
-            m = genai.GenerativeModel("gemini-1.5-flash")
+            m = genai.GenerativeModel("gemini-2.0-flash")
             resp = m.generate_content(p)
             text = resp.text or ""
             if len(text) > 100:
@@ -47,7 +66,7 @@ def _call_ai_report(prompt: str) -> str:
             logging.warning("⚠️ Gemini returned empty/short response, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
-    # Groq fallback
+    # Groq third
     for gkey in _groq_keys:
         for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
             try:
@@ -63,7 +82,7 @@ def _call_ai_report(prompt: str) -> str:
                 logging.warning(f"⚠️ Groq {model} returned empty response")
             except Exception as e:
                 logging.warning(f"⚠️ Groq {model} failed: {e}")
-    # HuggingFace
+    # HuggingFace last
     if HF_TOKEN:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:
             try:
@@ -168,13 +187,63 @@ def generate_jorc_report():
     target_mineral = data.get("mineral", "gold")
 
     # Pre-computed scan values from the frontend (avoids re-analysis at wrong coordinates)
-    confidence     = float(data.get("confidence", 0) or 0)
-    depth_m        = float(data.get("depth_m", 0) or 0)
-    estimated_t    = float(data.get("estimated_tonnes", 0) or 0)
-    iron_index     = float(data.get("iron_index", 0) or 0)
-    silica_index   = float(data.get("silica_index", 0) or 0)
-    structure_index= float(data.get("structure_index", 0) or 0)
-    deposit_type   = data.get("deposit_type", "Primary Hard Rock") or "Primary Hard Rock"
+    confidence      = float(data.get("confidence", 0) or 0)
+    depth_m         = float(data.get("depth_m", 0) or 0)
+    estimated_t     = float(data.get("estimated_tonnes", 0) or 0)
+    iron_index      = float(data.get("iron_index", 0) or 0)
+    silica_index    = float(data.get("silica_index", 0) or 0)
+    structure_index = float(data.get("structure_index", 0) or 0)
+    deposit_type    = data.get("deposit_type", "Primary Hard Rock") or "Primary Hard Rock"
+
+    # New enriched fields from gold.py v2
+    hydroxyl_index      = float(data.get("hydroxyl_index", 0) or 0)
+    carbonate_index     = float(data.get("carbonate_index", 0) or 0)
+    elevation_m         = float(data.get("elevation_m", 0) or 0)
+    prospectivity_class = str(data.get("prospectivity_class", "") or "")
+    commodity_margin    = float(data.get("commodity_margin_ratio", 0) or 0)
+    revenue_per_t       = float(data.get("revenue_per_tonne_usd", 0) or 0)
+    opex_per_t_proxy    = float(data.get("opex_proxy_per_tonne_usd", 0) or 0)
+
+    country_risk_data   = data.get("country_risk") or {}
+    country_risk_tier   = str(country_risk_data.get("tier", "Unrated"))
+    country_risk_penalty= float(country_risk_data.get("penalty", 0.10))
+    country_risk_desc   = str(country_risk_data.get("description", "Jurisdiction not classified"))
+
+    infra_data          = data.get("infrastructure") or {}
+    infra_overall       = int(infra_data.get("overall_score", 50))
+    infra_roads         = int(infra_data.get("road_score", 5))
+    infra_power         = int(infra_data.get("power_score", 5))
+    infra_water         = int(infra_data.get("water_score", 5))
+    infra_port          = int(infra_data.get("port_airport_score", 5))
+    infra_roads_found   = int(infra_data.get("roads_found", 0))
+    infra_power_found   = int(infra_data.get("power_lines_found", 0))
+    infra_water_found   = int(infra_data.get("water_sources_found", 0))
+    infra_air_found     = int(infra_data.get("airports_railways_found", 0))
+
+    # ── WDPA protected area (gold.py check_protected_areas)
+    wdpa_data              = data.get("protected_area") or {}
+    wdpa_inside            = bool(wdpa_data.get("inside_protected_area", False))
+    wdpa_penalty_pct       = int((wdpa_data.get("penalty", 0) or 0) * 100)
+    wdpa_count_10km        = int(wdpa_data.get("protected_areas_within_10km", 0) or 0)
+    wdpa_count_50km        = int(wdpa_data.get("protected_areas_within_50km", 0) or 0)
+    wdpa_pa_info           = wdpa_data.get("protected_area") or {}
+    wdpa_iucn              = str(wdpa_data.get("iucn_category") or "N/A")
+    wdpa_restriction       = str(wdpa_pa_info.get("restriction", "")) if wdpa_pa_info else ""
+    wdpa_status_summary    = (
+        f"INSIDE protected area '{wdpa_pa_info.get('name','?')}' (IUCN {wdpa_iucn}) — {wdpa_restriction}"
+        if wdpa_inside else
+        f"{wdpa_count_10km} area(s) within 10 km; {wdpa_count_50km} within 50 km — no direct conflict"
+    )
+
+    # ── Regional magnetic character (NOAA IGRF, gold.py get_magnetic_character)
+    mag_data               = data.get("magnetic_character") or {}
+    mag_field_nT           = mag_data.get("total_field_nT")
+    mag_inclination        = mag_data.get("inclination_deg")
+    mag_declination        = mag_data.get("declination_deg")
+    mag_regime             = str(mag_data.get("magnetic_regime", "Data unavailable"))
+    mag_field_str          = f"{mag_field_nT:.0f} nT" if mag_field_nT is not None else "N/A"
+    mag_inc_str            = f"{mag_inclination:.1f}°" if mag_inclination is not None else "N/A"
+    mag_dec_str            = f"{mag_declination:.1f}°" if mag_declination is not None else "N/A"
 
     region, country, geo_matrix_data = fetch_historical_jorc_data(lat, lng, target_mineral)
     terrain_data = get_live_terrain_data(lat, lng)
@@ -184,15 +253,22 @@ def generate_jorc_report():
     scan_context = ""
     if confidence > 0:
         scan_context = f"""
-    PRE-COMPUTED AI SCAN DATA (satellite spectral analysis already performed):
-    MCDA Overall Confidence: {confidence:.1f}%
-    Fe-Oxide Spectral Index (Iron): {iron_index:.4f}
-    Silicification Index (Silica): {silica_index:.4f}
-    SAR Structural Complexity: {structure_index:.4f}
-    Estimated Mineral Depth: {depth_m:.1f} m
+    PRE-COMPUTED AI SCAN DATA (Xeltis MCDA Engine v2 — satellite spectral analysis):
+    MCDA Overall Confidence: {confidence:.1f}% | Prospectivity Class: {prospectivity_class or "N/A"}
+    Fe-Oxide Index (B4/B2): {iron_index:.4f} — Fe-oxide / gossan / laterite proxy
+    Hydroxyl Index (B11/B8A): {hydroxyl_index:.4f} — clay / mica / hydrothermal alteration (corrected B8A)
+    Silicification Index (B12/B11): {silica_index:.4f} — hydrothermal silica proxy
+    Carbonate Index (B11/B12): {carbonate_index:.4f} — dolomite / calcite / siderite proxy
+    SAR Structural Complexity: {structure_index:.4f} — Sentinel-1 shear zone proxy
+    Estimated Mineral Depth: {depth_m:.1f} m | Site Elevation: {elevation_m:.0f} m
     Estimated Resource Tonnage: {estimated_t:,.0f} t
     Deposit Classification: {deposit_type}
-    USE THESE EXACT VALUES in the AI Metrics table — do NOT synthesize different numbers.
+    Country Risk: {country_risk_tier} (penalty {country_risk_penalty*100:.0f}%) — {country_risk_desc}
+    Commodity Margin Ratio: {commodity_margin:.2f}x (revenue USD {revenue_per_t:.2f}/t vs. OPEX proxy USD {opex_per_t_proxy:.2f}/t)
+    Infrastructure Score (OSM): {infra_overall}/100 — Roads {infra_roads}/10 | Power {infra_power}/10 | Water {infra_water}/10 | Ports/Airports {infra_port}/10
+    Protected Areas (WDPA July 2023): {wdpa_status_summary} | Confidence penalty: {wdpa_penalty_pct}%
+    Regional Magnetic Character (NOAA IGRF-14): Total field {mag_field_str} | Inclination {mag_inc_str} | Declination {mag_dec_str} | {mag_regime} [core field — not deposit-scale crustal anomaly]
+    USE THESE EXACT VALUES in all tables — do NOT synthesize different numbers.
 """
 
     # ── FINANCIAL MODEL (pre-feasibility class) ───────────────────────────────────
@@ -362,13 +438,27 @@ def generate_jorc_report():
     <h3>19. Investment Highlights & Deal Terms</h3>
     <ul>
     <li>Best-case in-situ value (pre-recovery): USD {int(estimated_t * _g_best / 31.1035 * _gp):,} at {_gp:,.0f}/oz (conceptual)</li>
-    <li>ECI Confidence: {confidence:.0f}% MCDA — multi-satellite convergent signal</li>
-    <li>Deposit depth {depth_m:.0f}m — amenable to open pit or shallow underground</li>
-    <li>Ghana jurisdiction: stable mining code, MINCOM licensing, free repatriation of profits</li>
+    <li>MCDA Confidence: {confidence:.0f}% | Prospectivity Class: {prospectivity_class or "N/A"} — multi-satellite convergent signal</li>
+    <li>Spectral suite: Iron {iron_index:.4f} | Hydroxyl {hydroxyl_index:.4f} | Silica {silica_index:.4f} | Carbonate {carbonate_index:.4f} | SAR {structure_index:.4f}</li>
+    <li>Deposit depth {depth_m:.0f}m (site elevation {elevation_m:.0f}m) — amenable to open pit or shallow underground</li>
+    <li>Country risk: {country_risk_tier} — {country_risk_desc}</li>
+    <li>Protected area status: {wdpa_status_summary}</li>
+    <li>Regional magnetic character (IGRF-14): {mag_field_str} total field | {mag_regime}</li>
+    <li>Commodity margin ratio: {commodity_margin:.2f}x (revenue USD {revenue_per_t:.2f}/t vs. OPEX proxy USD {opex_per_t_proxy:.2f}/t)</li>
+    <li>Infrastructure readiness: {infra_overall}/100 (OSM-verified) — Roads {infra_roads}/10 | Power {infra_power}/10 | Water {infra_water}/10 | Ports/Airports {infra_port}/10</li>
     <li>Recommended deal entry: Earn-in agreement, farm-in at exploration stage</li>
     <li>Target: 43-101 / JORC Inferred Resource definition within 18 months of drilling start</li>
     <li>Exit options: JV with major, outright sale, IPO on TSX-V or ASX after resource definition</li>
     </ul>
+
+    <h3>20. Country Risk & Political Feasibility</h3>
+    <p><b>Jurisdiction:</b> {country} | <b>Risk Tier:</b> {country_risk_tier} | <b>Confidence Penalty Applied:</b> {country_risk_penalty*100:.0f}%</p>
+    <p>{country_risk_desc}. Investors should consult Fraser Institute Policy Perception Index and World Bank WGI for current-year updates. Standard mitigation includes political risk insurance (MIGA/OPIC), joint-venture structures with local partners, and stabilisation clauses in mineral agreements.</p>
+
+    <h3>21. Environmental & Social Screening</h3>
+    <p><b>Site elevation:</b> {elevation_m:.0f}m. <b>Water sources within 100km (OSM):</b> {infra_water_found}. An Environmental and Social Impact Assessment (ESIA) is required before any drilling programme under IFC Performance Standards and host-country mining code.</p>
+    <p><b>WDPA Protected Area Screening (UNEP-WCMC / IUCN, July 2023):</b> {wdpa_status_summary}. Confidence adjustment applied: {wdpa_penalty_pct}%. Protected areas within 10 km: {wdpa_count_10km}; within 50 km: {wdpa_count_50km}. {"This location falls INSIDE a designated protected area — legal exploration may be prohibited. Independent legal counsel and regulatory pre-clearance are required before any field programme." if wdpa_inside else "No direct spatial conflict identified, but social-licence and buffer-zone obligations apply. Confirm current WDPA boundaries with host-country authorities prior to any ground disturbance."}</p>
+    <p>Additional screening items: surface water catchments, community land rights (FPIC protocol), and acid rock drainage potential based on sulphide mineralogy.</p>
     """
 
     try:

@@ -7,6 +7,7 @@ import os
 import json
 import logging
 import requests
+import anthropic
 from datetime import datetime
 from flask import Blueprint, request, jsonify
 from supabase import create_client, Client
@@ -85,18 +86,37 @@ def _geo_ctx(lat, lng, mineral):
 
 
 def _ai(prompt: str) -> str:
-    p = prompt[:18000]
+    p = prompt[:50000]
     _groq_keys = []
     for _k in ['GROK_API_KEY_2', 'GROQ_API_KEY', 'GROK_API_KEY_MINERAL', 'GROQ_API_KEY_3', 'GROQ_API_KEY_4']:
         _v = os.getenv(_k)
         if _v and _v not in _groq_keys:
             _groq_keys.append(_v)
+    anthropic_key = os.getenv('ANTHROPIC_API_KEY')
     gemini_key = os.getenv('GEMINI_API_KEY')
+    # Claude Opus first — largest context, highest quality
+    if anthropic_key:
+        try:
+            import anthropic as _anthropic
+            _client = _anthropic.Anthropic(api_key=anthropic_key)
+            _msg = _client.messages.create(
+                model="claude-opus-4-7",
+                max_tokens=8192,
+                messages=[{"role": "user", "content": p}]
+            )
+            text = _msg.content[0].text or ""
+            if len(text) > 100:
+                logging.info("✅ AI via Claude Opus 4.7")
+                return text
+            logging.warning("⚠️ Claude returned short response, trying Gemini")
+        except Exception as e:
+            logging.warning(f"⚠️ Claude failed: {e}")
+    # Gemini second
     if gemini_key:
         try:
             import google.generativeai as genai
             genai.configure(api_key=gemini_key)
-            m = genai.GenerativeModel("gemini-1.5-flash")
+            m = genai.GenerativeModel("gemini-2.0-flash")
             resp = m.generate_content(p)
             text = resp.text or ""
             if len(text) > 100:
@@ -105,6 +125,7 @@ def _ai(prompt: str) -> str:
             logging.warning("⚠️ Gemini returned empty, trying Groq")
         except Exception as e:
             logging.warning(f"⚠️ Gemini failed: {e}")
+    # Groq third
     for gkey in _groq_keys:
         for model, max_tok in [("openai/gpt-oss-120b", 4000), ("qwen/qwen3.8-27b", 900), ("allam-2-7b", 800)]:
             try:
@@ -119,6 +140,7 @@ def _ai(prompt: str) -> str:
                 logging.warning(f"⚠️ Groq {model} returned empty response")
             except Exception as e:
                 logging.warning(f"⚠️ Groq {model} failed: {e}")
+    # HuggingFace last
     hf_token = os.getenv('HF_TOKEN') or os.getenv('HUGGINGFACE_API_KEY')
     if hf_token:
         for hf_model in ["mistralai/Mistral-7B-Instruct-v0.3", "HuggingFaceH4/zephyr-7b-beta"]:

@@ -8,7 +8,7 @@ import {
 import AppSidebar from '../components/AppSidebar';
 import { MINERAL_COLORS, MINERAL_EMOJIS } from '../services/marketplace';
 
-const API = 'https://nova7-backend-382117221028.us-central1.run.app';
+const API = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 const StarRating = ({ rating = 0, size = 14, showCount, count }) => (

@@ -88,53 +88,53 @@ def analyze_location():
         dem = ee.Image('USGS/SRTMGL1_003')
         hillshade = ee.Terrain.hillshade(dem.updateMask(dem.gt(0))).clip(aoi)
 
-        # Proximity Analysis using USGS MRDS
-        mrds = ee.FeatureCollection('USGS/MRDS/mrds_data')
-        gold_deposits = mrds.filter(ee.Filter.stringContains('commodity_1', 'Gold'))
-        
-        def add_distance(feature):
-            return feature.set('distance_from_target', target_point.distance(feature.geometry()))
-        
-        nearest_deposit = gold_deposits.map(add_distance).sort('distance_from_target').first()
-        
-        # Lithology Analysis
-        glim = ee.Image('users/arjenhaag/glim_all_litho').select('b1').clip(aoi)
-        litho_code = glim.reduceRegion(reducer=ee.Reducer.mode(), geometry=target_point, scale=1000).get('b1')
-        
-        litho_dict = {
-            1: 'Unconsolidated sediments', 2: 'Siliciclastic sedimentary rocks', 3: 'Carbonate sedimentary rocks',
-            4: 'Evaporite sedimentary rocks', 5: 'Metamorphic - low grade', 6: 'Metamorphic - medium grade',
-            7: 'Metamorphic - high grade', 8: 'Metamorphic - high pressure', 9: 'Plutonic - felsic',
-            10: 'Plutonic - mafic', 11: 'Volcanic - felsic', 12: 'Volcanic - mafic',
-            13: 'Volcanic - intermediate', 14: 'Pyroclastic rocks', 15: 'Water', 16: 'Ice', 17: 'No data'
-        }
+        # Proximity Analysis via OpenStreetMap Overpass (MRDS GEE asset no longer available)
+        proximity_result = {"found": False, "message": "Proximity data not available for this location."}
+        try:
+            overpass_url = "https://overpass-api.de/api/interpreter"
+            overpass_query = f"""
+            [out:json][timeout:15];
+            (
+              node["landuse"="quarry"](around:100000,{lat},{lng});
+              node["industrial"="mine"](around:100000,{lat},{lng});
+              way["landuse"="quarry"](around:100000,{lat},{lng});
+            );
+            out center 5;
+            """
+            osm_res = requests.get(overpass_url, params={'data': overpass_query}, timeout=20)
+            if osm_res.status_code == 200:
+                elements = osm_res.json().get('elements', [])
+                if elements:
+                    el = elements[0]
+                    el_lat = el.get('lat') or el.get('center', {}).get('lat', lat)
+                    el_lng = el.get('lon') or el.get('center', {}).get('lon', lng)
+                    dist_km = ((el_lat - lat)**2 + (el_lng - lng)**2)**0.5 * 111
+                    name = el.get('tags', {}).get('name', 'Unnamed mining site')
+                    proximity_result = {"found": True, "name": name,
+                                        "distance_km": f"{dist_km:.2f}", "source": "OpenStreetMap"}
+        except Exception:
+            pass
 
-        # --- GATHER AND FORMAT RESULTS ---
-        nearest_info_server = nearest_deposit.getInfo() if nearest_deposit else None
-        litho_code_val = litho_code.getInfo()
-        geology_description = litho_dict.get(litho_code_val, "Geology data not available") if litho_code_val is not None else "Geology data not available"
-
-        proximity_result = {"found": False, "message": "No known gold deposits found nearby in the MRDS database."}
-        
-        if nearest_info_server:
-            dist_meters = nearest_info_server['properties']['distance_from_target']
-            coords = nearest_info_server['geometry']['coordinates']
-            
-            # Distance and Bearing math
-            lat2, lon2, lat1, lon1 = map(math.radians, [coords[1], coords[0], lat, lng])
-            dLon = lon2 - lon1
-            y = math.sin(dLon) * math.cos(lat2)
-            x = math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(dLon)
-            bearing_deg = (math.degrees(math.atan2(y, x)) + 360) % 360
-            dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
-            direction = dirs[round(bearing_deg / 22.5) % 16]
-            
-            proximity_result = {
-                "found": True,
-                "name": nearest_info_server['properties']['site_name'],
-                "distance_km": f"{(dist_meters / 1000):.2f}",
-                "direction": direction
-            }
+        # Lithology from DEM-derived terrain classification (GLiM asset no longer accessible)
+        try:
+            elev_val = dem.reduceRegion(
+                reducer=ee.Reducer.mean(), geometry=target_point, scale=90, maxPixels=1e6
+            ).getInfo().get('elevation', 0) or 0
+            slope_val = ee.Terrain.slope(dem).reduceRegion(
+                reducer=ee.Reducer.mean(), geometry=target_point, scale=90, maxPixels=1e6
+            ).getInfo().get('slope', 0) or 0
+            if elev_val > 2500:
+                geology_description = "High-altitude terrain — likely metamorphic or intrusive crystalline basement"
+            elif elev_val > 1000 and slope_val > 15:
+                geology_description = "Elevated dissected terrain — probable metamorphic or volcanic lithology"
+            elif elev_val > 500 and slope_val > 8:
+                geology_description = "Moderate elevation — possible sedimentary or low-grade metamorphic rocks"
+            elif slope_val < 3:
+                geology_description = "Flat low-lying terrain — likely unconsolidated sediments or alluvial cover"
+            else:
+                geology_description = "Mixed terrain signature — geological character requires field verification"
+        except Exception:
+            geology_description = "Terrain analysis unavailable"
 
         # Generate Map Tile URLs
         alteration_map_id = alteration_composite.getMapId({'min': 0.8, 'max': 2.5})
@@ -145,7 +145,7 @@ def analyze_location():
             "status": "success",
             "inputCoordinates": {"lat": lat, "lng": lng},
             "results": {
-                "geologicalSetting": {"description": geology_description, "source": "GLiM Global Lithology (Coarse Scale)"},
+                "geologicalSetting": {"description": geology_description, "source": "DEM-derived terrain classification (SRTM 90m)"},
                 "structuralControls": {"description": "Linear features in the hillshade may indicate faults or fractures."},
                 "hydrothermalAlteration": {
                     "description": "Composite highlights mineral groups associated with gold.",

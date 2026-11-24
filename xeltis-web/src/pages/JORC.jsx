@@ -90,7 +90,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
     try {
       // 🟢 FIX: Use Absolute URLs to point directly to Google Cloud!
       const [jorcResponse, cadastreResponse] = await Promise.all([
-        fetch('https://nova7-backend-382117221028.us-central1.run.app/api/generate_jorc_report', {
+        fetch(`${import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app'}/api/generate_jorc_report`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -104,7 +104,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
             deposit_type: analysisData?.Indicators?.Deposit_Type || 'Primary Hard Rock',
           })
         }),
-        fetch('https://nova7-backend-382117221028.us-central1.run.app/api/cadastre', {
+        fetch(`${import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app'}/api/cadastre`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lat, lng, country: country || "Ghana" })
