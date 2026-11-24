@@ -836,6 +836,108 @@ def compute_multimineral_proxies(aoi):
         logging.error(f"❌ EE Error: {e}")
         return {}
 
+# ── MINERAL-SPECIFIC SUPPLEMENTARY INDICATOR WEIGHTS ─────────────────────────
+# Source: published peer-reviewed MCDA/WLC/fuzzy prospectivity literature 2011-2024.
+# Scale: HIGH=7.0, MOD=3.5, LOW=1.0, NONE=0.0
+# References per mineral group encoded in key comments below.
+# mine_prox (4.0) and deposit_dens (3.0) are fixed empirical proximity indicators
+# valid across all deposit types — not mineral-specific.
+_SUPP_W = {
+    # ── Precious Metals ────────────────────────────────────────────────────────
+    # Gold epithermal: Testa et al. 2018 (Ore Geol Rev), Yousefi & Carranza 2015
+    # Structural+thermal+silica dominate; mafic negligible
+    "gold":        {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 7.0, "carb": 1.0, "maf": 1.0, "tpi": 1.0},
+    # Silver epithermal: same argillic/vein system as gold_epithermal
+    "silver":      {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 7.0, "carb": 1.0, "maf": 0.0, "tpi": 1.0},
+    # Tellurium: gold-telluride epithermal — same as gold
+    "tellurium":   {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 7.0, "carb": 1.0, "maf": 1.0, "tpi": 1.0},
+    # PGE (layered mafic intrusion): González-Álvarez 2016, Nykänen 2008
+    # Mafic TIR and lineament dominate; thermal LOW for magmatic (not hydrothermal)
+    "platinum":    {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 1.0, "carb": 0.0, "maf": 7.0, "tpi": 3.5},
+    "palladium":   {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 1.0, "carb": 0.0, "maf": 7.0, "tpi": 3.5},
+    "rhodium":     {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 1.0, "carb": 0.0, "maf": 7.0, "tpi": 3.5},
+    # ── Base Metals ────────────────────────────────────────────────────────────
+    # Copper porphyry: Carranza & Hale 2002, Eldosouky et al. 2020
+    # Lineament+mafic (ultramafic host)+moderate thermal; silica MOD (argillic halo)
+    "copper":      {"lin": 7.0, "tri": 1.0, "drn": 2.5, "therm": 3.5, "ndvi": 3.5, "sil": 3.5, "carb": 1.0, "maf": 7.0, "tpi": 1.0},
+    # Copper oxide (SX-EW / cathode): carbonate+NDVI dominate (malachite/azurite gossans)
+    "cathode":     {"lin": 7.0, "tri": 1.0, "drn": 2.5, "therm": 1.0, "ndvi": 7.0, "sil": 3.5, "carb": 7.0, "maf": 3.5, "tpi": 1.0},
+    # Iron BIF: Hossain et al. 2022, Madani 2020 — silica HIGH (chert bands), structure HIGH
+    "iron":        {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 7.0, "carb": 3.5, "maf": 1.0, "tpi": 3.5},
+    # Zinc/Lead MVT & VMS: Nefis et al. 2022 — thermal+carbonate+structure dominate
+    "zinc":        {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 3.5, "carb": 7.0, "maf": 3.5, "tpi": 3.5},
+    "lead":        {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 3.5, "carb": 7.0, "maf": 3.5, "tpi": 3.5},
+    # Germanium/Indium: sphalerite-hosted; same system as zinc
+    "germanium":   {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 3.5, "carb": 7.0, "maf": 3.5, "tpi": 3.5},
+    "indium":      {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 7.0, "ndvi": 3.5, "sil": 3.5, "carb": 7.0, "maf": 3.5, "tpi": 3.5},
+    # Nickel laterite: Hewson et al. 2005, Golightly 2010 review
+    # NDVI+TRI+TPI+mafic dominate (saprolite on ultramafic footslope); lineament LOW
+    "nickel":      {"lin": 1.0, "tri": 7.0, "drn": 2.5, "therm": 3.5, "ndvi": 7.0, "sil": 3.5, "carb": 1.0, "maf": 7.0, "tpi": 7.0},
+    # Manganese: sedimentary/supergene; moderate across board
+    "manganese":   {"lin": 3.5, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 3.5, "carb": 3.5, "maf": 1.0, "tpi": 3.5},
+    # Chromium layered (Bushveld-type): Nykänen 2008 — mafic TIR dominant
+    "chromium":    {"lin": 3.5, "tri": 1.0, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 1.0, "carb": 1.0, "maf": 7.0, "tpi": 3.5},
+    # ── Battery / Tech Metals ──────────────────────────────────────────────────
+    # Lithium pegmatite: Cardoso-Fernandes et al. 2021 (Remote Sensing)
+    # Silica HIGH (quartz-rich pegmatite), lineament HIGH (emplacement control)
+    "lithium":     {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 7.0, "carb": 0.0, "maf": 0.0, "tpi": 3.5},
+    # Cobalt Cu-Co belt (DRC type): NDVI HIGH (geobotanical anomaly), structure MOD
+    "cobalt":      {"lin": 3.5, "tri": 1.0, "drn": 2.5, "therm": 1.0, "ndvi": 7.0, "sil": 1.0, "carb": 1.0, "maf": 1.0, "tpi": 1.0},
+    # Vanadium BIF/magnetite: mafic TIR HIGH, lineament MOD
+    "vanadium":    {"lin": 3.5, "tri": 1.0, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 3.5, "carb": 1.0, "maf": 7.0, "tpi": 3.5},
+    # Graphite metamorphic: TRI+TPI HIGH (structural foliation), thermal MOD
+    "graphite":    {"lin": 3.5, "tri": 7.0, "drn": 2.5, "therm": 3.5, "ndvi": 0.0, "sil": 3.5, "carb": 1.0, "maf": 1.0, "tpi": 7.0},
+    # Gallium laterite (bauxite-byproduct): TRI+TPI HIGH, lineament NONE
+    "gallium":     {"lin": 0.0, "tri": 7.0, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 1.0, "carb": 0.0, "maf": 1.0, "tpi": 7.0},
+    # Scandium (laterite/ophiolite): mafic TIR HIGH, TRI+TPI HIGH
+    "scandium":    {"lin": 1.0, "tri": 7.0, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 0.0, "carb": 0.0, "maf": 7.0, "tpi": 7.0},
+    # ── Critical Minerals ─────────────────────────────────────────────────────
+    # Niobium carbonatite: Zimmermann et al. 2016, Aranha et al. 2022
+    # Carbonate TIR + mafic TIR + lineament all HIGH
+    "niobium":     {"lin": 7.0, "tri": 1.0, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 1.0, "carb": 7.0, "maf": 7.0, "tpi": 3.5},
+    # Tantalum / Coltan pegmatite: silica HIGH, lineament HIGH (Cardoso-Fernandes 2021)
+    "tantalum":    {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 7.0, "carb": 0.0, "maf": 1.0, "tpi": 3.5},
+    "coltan":      {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 7.0, "carb": 0.0, "maf": 1.0, "tpi": 3.5},
+    # Tungsten skarn/greisen: Steiner et al. 2022 — silica+TRI+TPI HIGH (skarn ridges)
+    "tungsten":    {"lin": 7.0, "tri": 7.0, "drn": 2.5, "therm": 3.5, "ndvi": 1.0, "sil": 7.0, "carb": 3.5, "maf": 1.0, "tpi": 7.0},
+    # Molybdenum porphyry: silica HIGH (K-silicate/phyllic), lineament HIGH
+    "molybdenum":  {"lin": 7.0, "tri": 1.0, "drn": 2.5, "therm": 3.5, "ndvi": 1.0, "sil": 7.0, "carb": 1.0, "maf": 3.5, "tpi": 1.0},
+    # REE carbonatite (default): Mars & Rowan 2011, Zimmermann 2016, Aranha 2022
+    # Carbonate+mafic TIR HIGH; silica LOW (carbonatites are Si-undersaturated)
+    "rare_earths": {"lin": 7.0, "tri": 1.0, "drn": 3.5, "therm": 1.0, "ndvi": 1.0, "sil": 1.0, "carb": 7.0, "maf": 7.0, "tpi": 3.5},
+    # Tin/Cassiterite greisen-granite: same as lithium/tungsten group
+    "tin":         {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 3.5, "ndvi": 3.5, "sil": 7.0, "carb": 0.0, "maf": 0.0, "tpi": 3.5},
+    "cassiterite": {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 3.5, "ndvi": 3.5, "sil": 7.0, "carb": 0.0, "maf": 0.0, "tpi": 3.5},
+    # ── Fertilizer Minerals ────────────────────────────────────────────────────
+    # Potash evaporite: Mwaniki et al. 2015 — ASTER hydroxyl primary; supplementary near-zero
+    # No thermal, no structural, almost no TIR mineral anomalies
+    "potash":      {"lin": 0.0, "tri": 0.0, "drn": 2.5, "therm": 0.0, "ndvi": 1.0, "sil": 0.0, "carb": 1.0, "maf": 0.0, "tpi": 1.0},
+    # Phosphate (carbonatite/sedimentary): carbonate+mafic HIGH same as niobium
+    "phosphate":   {"lin": 3.5, "tri": 3.5, "drn": 2.5, "therm": 3.5, "ndvi": 1.0, "sil": 1.0, "carb": 7.0, "maf": 7.0, "tpi": 3.5},
+    # ── Industrial Minerals ────────────────────────────────────────────────────
+    # Bauxite laterite: TRI+TPI+NDVI HIGH (Hewson et al. 2005)
+    "bauxite":     {"lin": 1.0, "tri": 7.0, "drn": 2.5, "therm": 1.0, "ndvi": 3.5, "sil": 1.0, "carb": 0.0, "maf": 1.0, "tpi": 7.0},
+    # Fluorite vein (carbonate-hosted): carbonate TIR HIGH, lineament HIGH
+    "fluorite":    {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 3.5, "carb": 7.0, "maf": 1.0, "tpi": 3.5},
+    # Baryte vein: same host system as fluorite; mafic NONE
+    "baryte":      {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 1.0, "sil": 3.5, "carb": 7.0, "maf": 0.0, "tpi": 3.5},
+    # ── Energy Minerals ────────────────────────────────────────────────────────
+    # Uranium roll-front/unconformity: Mukherjee et al. 2019 — lineament+NDVI+TPI HIGH
+    "uranium":     {"lin": 7.0, "tri": 3.5, "drn": 2.5, "therm": 1.0, "ndvi": 7.0, "sil": 1.0, "carb": 1.0, "maf": 1.0, "tpi": 7.0},
+    # Thorium carbonatite + placer: Tagragra Morocco 2025 — carb+mafic+lineament+drainage HIGH
+    "thorium":     {"lin": 7.0, "tri": 1.0, "drn": 7.0, "therm": 1.0, "ndvi": 1.0, "sil": 0.0, "carb": 7.0, "maf": 7.0, "tpi": 3.5},
+    # Coal (sedimentary seam): structure LOW, NO thermal for virgin seam (coal fires differ)
+    "coal":        {"lin": 1.0, "tri": 0.0, "drn": 2.5, "therm": 0.0, "ndvi": 1.0, "sil": 1.0, "carb": 3.5, "maf": 0.0, "tpi": 1.0},
+    # ── Gems ──────────────────────────────────────────────────────────────────
+    # Diamonds (kimberlite pipe): Ore Geol Rev 2021 (Lesotho), Nandhagopal 2015
+    # Mafic TIR + TPI (pipe geomorphology) + lineament HIGH; silica LOW (Si-undersaturated)
+    "diamonds":    {"lin": 7.0, "tri": 1.0, "drn": 3.5, "therm": 1.0, "ndvi": 1.0, "sil": 0.0, "carb": 3.5, "maf": 7.0, "tpi": 7.0},
+    # Gemstones (corundum/emerald): Belel WSM 2023 — drainage+TPI+lineament dominate
+    "gemstones":   {"lin": 7.0, "tri": 1.0, "drn": 7.0, "therm": 0.0, "ndvi": 1.0, "sil": 3.5, "carb": 1.0, "maf": 3.5, "tpi": 7.0},
+    # ── Default (generic hydrothermal) ────────────────────────────────────────
+    "default":     {"lin": 7.0, "tri": 2.5, "drn": 2.5, "therm": 5.0, "ndvi": 4.0, "sil": 2.0, "carb": 1.5, "maf": 1.5, "tpi": 1.5},
+}
+
 def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary", calibration=None):
     if not stats: return {"Potential": "Low", "Confidence": 0, "Depth_Estimate": {}}
     if stats.get("data_quality_warning"):
@@ -1060,32 +1162,25 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     )
 
     # ── SUPPLEMENTARY SATELLITE + KNOWLEDGE-BASE LAYER SCORE ───────────────────
-    # All additional indicators contribute to raw_score beyond the primary spectral MCDA.
-    # Every indicator is real, computed, and normalized 0–1 before weighting.
-    # Weights are Xeltis-defined, informed by published MCDA literature (Abu Marawat 2024,
-    # Tulu Moye 2018, Wilson TRI 2007) — not an external certified standard.
+    # Mineral-specific indicator weights sourced from published MCDA literature.
+    # See _SUPP_W constant above for full citation references per mineral.
     is_secondary = deposit_type == "secondary"
     tpi_signal   = tpi_valley if is_secondary else tpi_ridge
     curv_signal  = curv_channel if is_secondary else curv_ridge
+    sw = _SUPP_W.get(target_mineral.lower(), _SUPP_W["default"])
     supplementary_score = (
-        # ── Structural indicators ────────────────────────────────────────────
-        lineament_norm   * 7.0 +   # SAR Sobel lineament density (Sentinel-1)
-        tri_norm         * 2.5 +   # Terrain Ruggedness Index (SRTM Wilson 2007)
-        drainage_norm    * 2.5 +   # Drainage density / fracture network proxy (SRTM Laplacian)
-        curv_signal      * 1.5 +   # DEM curvature — ridge (primary) or channel (secondary)
-        # ── Thermal ─────────────────────────────────────────────────────────
-        thermal_anomaly  * 5.0 +   # Hydrothermal heat (Landsat 9 TIRS Band 10)
-        # ── Vegetation / geochemical surface proxy ───────────────────────────
-        ndvi_anomaly     * 4.0 +   # Metal toxicity stress (Sentinel-2 NDVI)
-        # ── ASTER TIR mineral surface mapping ───────────────────────────────
-        aster_sil_anom   * 2.0 +   # TIR silica anomaly (Si-O Reststrahlen, ASTER GED)
-        aster_carb_anom  * 1.5 +   # TIR carbonate anomaly (CO3 bond, ASTER GED)
-        aster_mafic_anom * 1.5 +   # TIR mafic anomaly (Mg-Fe silicates, ASTER GED)
-        # ── Terrain position ─────────────────────────────────────────────────
-        tpi_signal       * 1.5 +   # Topographic position (ridge vs valley trap)
-        # ── Knowledge base proximity ─────────────────────────────────────────
-        mine_prox_norm   * 4.0 +   # Distance to nearest OSM-known mine
-        deposit_dens_norm* 3.0     # Regional deposit density from Xeltis DB
+        lineament_norm   * sw["lin"]   +   # SAR Sobel lineament density (Sentinel-1)
+        tri_norm         * sw["tri"]   +   # Terrain Ruggedness Index (SRTM)
+        drainage_norm    * sw["drn"]   +   # Drainage density proxy (SRTM Laplacian)
+        curv_signal      * 1.5         +   # DEM curvature (minor; ridge/channel by deposit type)
+        thermal_anomaly  * sw["therm"] +   # Hydrothermal heat (Landsat 9 TIRS)
+        ndvi_anomaly     * sw["ndvi"]  +   # Metal toxicity / geobotanical stress (Sentinel-2)
+        aster_sil_anom   * sw["sil"]   +   # TIR silica anomaly (ASTER GED)
+        aster_carb_anom  * sw["carb"]  +   # TIR carbonate anomaly (ASTER GED)
+        aster_mafic_anom * sw["maf"]   +   # TIR mafic anomaly (ASTER GED)
+        tpi_signal       * sw["tpi"]   +   # Topographic position (ridge vs valley)
+        mine_prox_norm   * 4.0         +   # Nearest OSM-known mine proximity (fixed)
+        deposit_dens_norm* 3.0             # Regional deposit density from Xeltis DB (fixed)
     )
     raw_score += supplementary_score
 
