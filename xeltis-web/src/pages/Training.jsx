@@ -730,36 +730,36 @@ export default function Training() {
     (view === 'course' && navId === 'mylearning');
 
   const LILeftSidebar = () => (
-    <aside className="hidden md:flex flex-col flex-shrink-0 w-64 bg-black border-r border-white/10 h-full overflow-y-auto">
+    <aside className="hidden md:flex flex-col flex-shrink-0 w-64 bg-black border-r border-white/10 h-full">
 
-      {/* Logo — same as AppSidebar */}
-      <div className="px-6 py-5 border-b border-white/10">
+      {/* Logo — identical to AppSidebar */}
+      <div className="px-6 py-5 border-b border-white/10 flex items-center">
         <img src="/xeltis-logo.png" alt="Xeltis" className="h-10" style={{ filter: 'brightness(0) invert(1)' }} />
       </div>
 
-      {/* User card — same as AppSidebar profile card */}
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10">
-        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 flex items-center justify-center text-yellow-400 font-black text-lg flex-shrink-0">
-          {displayName?.[0]?.toUpperCase() || 'U'}
+      {/* Profile card — identical structure to AppSidebar */}
+      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10 hover:bg-white/5 transition-colors">
+        <div className="relative flex-shrink-0">
+          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 flex items-center justify-center text-yellow-400 font-black text-lg">
+            {displayName?.[0]?.toUpperCase() || 'U'}
+          </div>
+          <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-black" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-white text-sm font-bold truncate">{displayName}</p>
-          <div className="flex items-center justify-between mt-0.5">
-            <p className="text-gray-500 text-xs">{i18n.language === 'fr' ? 'Progression' : 'Progress'}</p>
-            <span className="text-yellow-400 text-xs font-bold">{overallPct}%</span>
-          </div>
-          <ProgBar pct={overallPct} color="#eab308" h="h-1" />
+          <p className="text-gray-500 text-xs truncate mt-0.5">{i18n.language === 'fr' ? 'Apprenant' : 'Learner'}</p>
+          <p className="text-yellow-400 text-[10px] truncate mt-0.5">{overallPct}% {i18n.language === 'fr' ? 'complété' : 'complete'}</p>
         </div>
       </div>
 
-      {/* Nav — same sizing as AppSidebar */}
+      {/* Nav — identical sizing to AppSidebar */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
         {LI_NAV.map(({ id, icon: Icon, label }) => {
-          const active = liNavActive(id);
+          const isActive = liNavActive(id);
           return (
             <button key={id} onClick={() => setView(id)}
               className={`flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left ${
-                active
+                isActive
                   ? 'bg-yellow-400 text-black font-bold shadow-md'
                   : 'text-gray-400 hover:bg-white/10 hover:text-white'
               }`}>
@@ -769,21 +769,30 @@ export default function Training() {
           );
         })}
 
-        {/* Topics divider */}
-        <div className="pt-3 pb-1">
-          <p className="text-[11px] font-semibold uppercase tracking-widest px-3 text-gray-600">
+        <div className="pt-3 pb-1 px-3">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-600">
             {i18n.language === 'fr' ? 'Thèmes' : 'Topics'}
           </p>
         </div>
         {LI_TOPICS.map(({ label, icon: Icon }) => (
-          <button key={label}
-            onClick={() => commitSearch(label)}
+          <button key={label} onClick={() => commitSearch(label)}
             className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium w-full text-left transition-all text-gray-400 hover:bg-white/10 hover:text-white">
             {Icon && <Icon size={18} />}
             {label}
           </button>
         ))}
       </nav>
+
+      {/* Sign out — identical to AppSidebar */}
+      <div className="p-4 border-t border-white/10">
+        <button
+          onClick={async () => { await supabase.auth.signOut(); window.location.href = '/login'; }}
+          className="flex items-center gap-3 p-3 w-full rounded-xl text-sm text-red-400 hover:bg-red-500/10 transition-all"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          {i18n.language === 'fr' ? 'Déconnexion' : 'Sign Out'}
+        </button>
+      </div>
     </aside>
   );
 
