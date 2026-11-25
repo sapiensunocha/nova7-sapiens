@@ -733,14 +733,25 @@ export default function Training() {
     <aside className="hidden md:flex flex-col flex-shrink-0 w-64 bg-black border-r border-white/10 h-full">
 
       {/* Logo — identical to AppSidebar */}
-      <div className="px-6 py-5 border-b border-white/10 flex items-center">
+      <div className="px-6 py-5 border-b border-white/10 flex justify-between items-center">
         <img src="/xeltis-logo.png" alt="Xeltis" className="h-10" style={{ filter: 'brightness(0) invert(1)' }} />
       </div>
 
       {/* Profile card — identical structure to AppSidebar */}
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10 hover:bg-white/5 transition-colors">
+      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10 hover:bg-white/5 transition-colors group">
         <div className="relative flex-shrink-0">
-          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 flex items-center justify-center text-yellow-400 font-black text-lg">
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={displayName}
+              className="w-11 h-11 rounded-full object-cover border-2 border-yellow-400/60 group-hover:border-yellow-400 transition-colors"
+              onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
+            />
+          ) : null}
+          <div
+            className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 group-hover:border-yellow-400 flex items-center justify-center text-yellow-400 font-black text-lg transition-colors"
+            style={{ display: avatarUrl ? 'none' : 'flex' }}
+          >
             {displayName?.[0]?.toUpperCase() || 'U'}
           </div>
           <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-black" />
