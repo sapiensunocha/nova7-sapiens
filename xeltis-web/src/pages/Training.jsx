@@ -228,9 +228,17 @@ export default function Training() {
   const chatBottomRef = useRef(null);
 
   /* ── session hub ── */
-  const [selectedSession, setSelectedSession] = useState(null);
-  const [sessionDocs,     setSessionDocs]     = useState([]);
-  const [reminderDone,    setReminderDone]     = useState({});
+  const [selectedSession,    setSelectedSession]    = useState(null);
+  const [sessionDocs,        setSessionDocs]        = useState([]);
+  const [reminderDone,       setReminderDone]       = useState({});
+  const [sessionSections,    setSessionSections]    = useState([]);
+  const [exercises,          setExercises]          = useState([]);
+  const [exerciseAnswers,    setExerciseAnswers]    = useState({});
+  const [submittedExercises, setSubmittedExercises] = useState(new Set());
+  const [sessionQuiz,        setSessionQuiz]        = useState([]);
+  const [sessionQuizIdx,     setSessionQuizIdx]     = useState(0);
+  const [sessionQuizAnswers, setSessionQuizAnswers] = useState({});
+  const [sessionQuizDone,    setSessionQuizDone]    = useState(false);
 
   const BACKEND_URL = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
   const [showShare,        setShowShare]      = useState(false);
@@ -356,12 +364,24 @@ export default function Training() {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatMessages]);
 
-  /* ── load session docs when hub opens ── */
+  /* ── load session docs, sections, exercises, quiz when hub opens ── */
   useEffect(() => {
     if (!selectedSession) return;
-    supabase.from('learning_session_documents')
-      .select('*').eq('session_id', selectedSession.id).order('created_at')
-      .then(({ data }) => setSessionDocs(data || []));
+    const sid = selectedSession.id;
+    Promise.all([
+      supabase.from('learning_session_documents').select('*').eq('session_id', sid).order('created_at'),
+      supabase.from('learning_session_sections').select('*').eq('session_id', sid).order('sort_order'),
+      supabase.from('learning_exercises').select('*').eq('session_id', sid).order('sort_order'),
+      supabase.from('learning_quiz_questions').select('*').eq('session_id', sid).order('sort_order'),
+    ]).then(([{ data: docs }, { data: secs }, { data: exs }, { data: qs }]) => {
+      setSessionDocs(docs || []);
+      setSessionSections(secs || []);
+      setExercises(exs || []);
+      setSessionQuiz(qs || []);
+      setSessionQuizIdx(0);
+      setSessionQuizAnswers({});
+      setSessionQuizDone(false);
+    });
     setChatSession(selectedSession);
   }, [selectedSession?.id]);
 
@@ -1872,12 +1892,17 @@ export default function Training() {
 
     const DOC_ICONS = { slides: '🖥️', exercise: '✏️', template: '📄', reference: '📚', document: '📎' };
 
+    const [expandedSecs, setExpandedSecs] = useState({});
+
     const hubTabs = [
-      { id: 'overview',   label: 'Aperçu',         icon: '📋' },
-      { id: 'join',       label: 'Rejoindre',       icon: '📹' },
-      { id: 'chat',       label: 'Chat',            icon: '💬' },
-      { id: 'resources',  label: 'Ressources',      icon: '📁' },
-      { id: 'groups',     label: 'Groupes',         icon: '👥' },
+      { id: 'overview',   label: 'Aperçu',           icon: '📋' },
+      { id: 'sections',   label: 'Modules',           icon: '🎬' },
+      { id: 'exercises',  label: 'Exercices',         icon: '✏️' },
+      { id: 'assessment', label: 'Évaluation',        icon: '📊' },
+      { id: 'join',       label: 'Rejoindre',         icon: '📹' },
+      { id: 'chat',       label: 'Chat',              icon: '💬' },
+      { id: 'resources',  label: 'Ressources',        icon: '📁' },
+      { id: 'groups',     label: 'Groupes',           icon: '👥' },
       ...(s.status === 'recorded' ? [{ id: 'recording', label: 'Enregistrement', icon: '▶️' }] : []),
     ];
 
@@ -1964,6 +1989,16 @@ export default function Training() {
                       : { background: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.3)' }}>
                     {reminderDone[s.id] ? '✓ Rappel activé' : '⏰ Me rappeler'}
                   </button>
+                )}
+                {s.presentation_url && (
+                  <a href={s.presentation_url} target="_blank" rel="noreferrer"
+                    className="mt-2 flex items-center justify-center gap-2 text-sm font-semibold px-6 py-2 rounded-full w-full transition-all"
+                    style={{ background: 'rgba(255,255,255,0.1)', color: 'white', border: '1px solid rgba(255,255,255,0.3)' }}
+                    onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.2)'}
+                    onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}>
+                    <FileDown className="w-4 h-4" />
+                    Télécharger la présentation
+                  </a>
                 )}
               </div>
             </div>
@@ -2308,6 +2343,237 @@ export default function Training() {
                     </div>
                   ))}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* MODULES / SECTIONS */}
+          {hubTab === 'sections' && (
+            <div className="p-5 max-w-3xl mx-auto">
+              {sessionSections.length === 0 ? (
+                <div className="text-center py-16" style={{ color: LI_MUTED }}>
+                  <Monitor className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Modules vidéo à venir</p>
+                  <p className="text-xs mt-1">Les modules seront disponibles après la session</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {sessionSections.map((sec, i) => {
+                    const expanded = !!expandedSecs[sec.id];
+                    return (
+                      <div key={sec.id} className="rounded-xl overflow-hidden" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
+                        <button onClick={() => setExpandedSecs(prev => ({ ...prev, [sec.id]: !prev[sec.id] }))} className="w-full flex items-center gap-3 px-4 py-3 text-left" style={{ borderBottom: expanded ? `1px solid ${LI_BORDER}` : 'none' }}>
+                          <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style={{ background: LI_BLUE }}>{i + 1}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold truncate" style={{ color: LI_TEXT }}>{sec.title}</p>
+                            <p className="text-xs" style={{ color: LI_MUTED }}>{sec.duration_min} min</p>
+                          </div>
+                          {sec.video_url && <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: `${LI_BLUE}20`, color: LI_BLUE }}>Vidéo</span>}
+                          <span style={{ color: LI_MUTED, fontSize: 12 }}>{expanded ? '▲' : '▼'}</span>
+                        </button>
+                        {expanded && (
+                          <div className="px-4 pb-4 pt-3">
+                            {sec.content && <p className="text-sm leading-relaxed mb-4" style={{ color: LI_TEXT }}>{sec.content}</p>}
+                            {sec.video_url && (
+                              <div className="rounded-lg overflow-hidden aspect-video" style={{ background: '#000' }}>
+                                {isDirectVideo(sec.video_url)
+                                  ? <video src={sec.video_url} controls className="w-full h-full" />
+                                  : <iframe src={getVideoEmbed(sec.video_url)} title={sec.title} className="w-full h-full" allow="autoplay; fullscreen" allowFullScreen style={{ border: 'none' }} />
+                                }
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* EXERCICES */}
+          {hubTab === 'exercises' && (
+            <div className="p-5 max-w-2xl mx-auto">
+              {exercises.length === 0 ? (
+                <div className="text-center py-16" style={{ color: LI_MUTED }}>
+                  <PenLine className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Exercices à venir</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {exercises.map(ex => {
+                    const submitted = submittedExercises.has(ex.id);
+                    const fields = ex.fields || [];
+                    return (
+                      <div key={ex.id} className="rounded-xl overflow-hidden" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
+                        <div className="px-5 py-4" style={{ borderBottom: `1px solid ${LI_BORDER}`, background: `${LI_BLUE}08` }}>
+                          <p className="font-semibold text-sm" style={{ color: LI_TEXT }}>{ex.title}</p>
+                          {ex.description && <p className="text-xs mt-1" style={{ color: LI_MUTED }}>{ex.description}</p>}
+                        </div>
+                        <div className="p-5">
+                          {ex.instructions && (
+                            <p className="text-xs mb-4 leading-relaxed" style={{ color: LI_MUTED }}>{ex.instructions}</p>
+                          )}
+                          {submitted ? (
+                            <div className="text-center py-6">
+                              <span className="text-3xl">✅</span>
+                              <p className="text-sm font-semibold mt-2" style={{ color: OCHA_GREEN }}>Exercice soumis avec succès</p>
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              {fields.map(f => (
+                                <div key={f.key}>
+                                  <label className="block text-xs font-semibold mb-1.5" style={{ color: LI_TEXT }}>
+                                    {f.label}{f.required && <span style={{ color: OCHA_RED }}> *</span>}
+                                  </label>
+                                  {f.type === 'select' ? (
+                                    <select
+                                      value={exerciseAnswers[ex.id]?.[f.key] || ''}
+                                      onChange={e => setExerciseAnswers(prev => ({ ...prev, [ex.id]: { ...prev[ex.id], [f.key]: e.target.value } }))}
+                                      className="w-full text-xs rounded-lg px-3 py-2 outline-none"
+                                      style={{ background: LI_BG, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}>
+                                      <option value="">— Choisir —</option>
+                                      {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
+                                    </select>
+                                  ) : f.type === 'textarea' ? (
+                                    <textarea
+                                      rows={4}
+                                      value={exerciseAnswers[ex.id]?.[f.key] || ''}
+                                      onChange={e => setExerciseAnswers(prev => ({ ...prev, [ex.id]: { ...prev[ex.id], [f.key]: e.target.value } }))}
+                                      placeholder={f.placeholder || ''}
+                                      className="w-full text-xs rounded-lg px-3 py-2 outline-none resize-none"
+                                      style={{ background: LI_BG, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }} />
+                                  ) : (
+                                    <input
+                                      type={f.type || 'text'}
+                                      value={exerciseAnswers[ex.id]?.[f.key] || ''}
+                                      onChange={e => setExerciseAnswers(prev => ({ ...prev, [ex.id]: { ...prev[ex.id], [f.key]: e.target.value } }))}
+                                      placeholder={f.placeholder || ''}
+                                      className="w-full text-xs rounded-lg px-3 py-2 outline-none"
+                                      style={{ background: LI_BG, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }} />
+                                  )}
+                                </div>
+                              ))}
+                              {userId && (
+                                <button
+                                  onClick={async () => {
+                                    const { error } = await supabase.from('learning_exercise_submissions').insert({
+                                      exercise_id: ex.id,
+                                      user_id: userId,
+                                      answers: exerciseAnswers[ex.id] || {},
+                                    });
+                                    if (!error) setSubmittedExercises(prev => new Set([...prev, ex.id]));
+                                  }}
+                                  className="w-full py-2.5 rounded-lg font-semibold text-sm text-white transition-all"
+                                  style={{ background: LI_BLUE }}
+                                  onMouseOver={e => e.currentTarget.style.background = '#004182'}
+                                  onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
+                                  Soumettre l'exercice
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ÉVALUATION */}
+          {hubTab === 'assessment' && (
+            <div className="p-5 max-w-xl mx-auto">
+              {sessionQuiz.length === 0 ? (
+                <div className="text-center py-16" style={{ color: LI_MUTED }}>
+                  <ClipboardList className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">Questions d'évaluation à venir</p>
+                </div>
+              ) : sessionQuizDone ? (
+                (() => {
+                  const correct = sessionQuiz.filter(q => sessionQuizAnswers[q.id] === q.correct_answer).length;
+                  const pct = Math.round((correct / sessionQuiz.length) * 100);
+                  return (
+                    <div className="text-center py-10">
+                      <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-black"
+                        style={{ background: pct >= 70 ? `${OCHA_GREEN}20` : `${OCHA_ORANGE}20`, color: pct >= 70 ? OCHA_GREEN : OCHA_ORANGE, border: `3px solid ${pct >= 70 ? OCHA_GREEN : OCHA_ORANGE}` }}>
+                        {pct}%
+                      </div>
+                      <p className="font-bold text-lg mb-1" style={{ color: LI_TEXT }}>
+                        {pct >= 70 ? 'Excellente maîtrise !' : 'Continuez à réviser'}
+                      </p>
+                      <p className="text-sm mb-6" style={{ color: LI_MUTED }}>{correct}/{sessionQuiz.length} bonnes réponses</p>
+                      <div className="space-y-3 text-left mb-6">
+                        {sessionQuiz.map((q, i) => {
+                          const chosen = sessionQuizAnswers[q.id];
+                          const ok = chosen === q.correct_answer;
+                          return (
+                            <div key={q.id} className="rounded-lg p-3" style={{ background: ok ? `${OCHA_GREEN}10` : `${OCHA_RED}10`, border: `1px solid ${ok ? OCHA_GREEN : OCHA_RED}30` }}>
+                              <p className="text-xs font-semibold mb-1" style={{ color: ok ? OCHA_GREEN : OCHA_RED }}>{ok ? '✓' : '✗'} Q{i + 1}. {q.question}</p>
+                              {!ok && <p className="text-xs" style={{ color: LI_MUTED }}>Bonne réponse : <span style={{ color: OCHA_GREEN }}>{q.correct_answer}</span></p>}
+                              {q.explanation && <p className="text-xs mt-1 italic" style={{ color: LI_MUTED }}>{q.explanation}</p>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <button onClick={() => { setSessionQuizIdx(0); setSessionQuizAnswers({}); setSessionQuizDone(false); }}
+                        className="px-6 py-2 rounded-full text-sm font-semibold text-white"
+                        style={{ background: LI_BLUE }}>
+                        Recommencer
+                      </button>
+                    </div>
+                  );
+                })()
+              ) : (
+                (() => {
+                  const q = sessionQuiz[sessionQuizIdx];
+                  const opts = [q.option_a, q.option_b, q.option_c, q.option_d].filter(Boolean);
+                  const chosen = sessionQuizAnswers[q.id];
+                  return (
+                    <div>
+                      <div className="flex items-center justify-between mb-6">
+                        <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: LI_MUTED }}>
+                          Question {sessionQuizIdx + 1} / {sessionQuiz.length}
+                        </p>
+                        <div className="flex gap-1">
+                          {sessionQuiz.map((_, i) => (
+                            <span key={i} className="w-2 h-2 rounded-full" style={{ background: i === sessionQuizIdx ? LI_BLUE : i < sessionQuizIdx ? OCHA_GREEN : LI_BORDER }} />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-base font-semibold mb-6 leading-snug" style={{ color: LI_TEXT }}>{q.question}</p>
+                      <div className="space-y-3 mb-8">
+                        {opts.map(opt => (
+                          <button key={opt} onClick={() => setSessionQuizAnswers(prev => ({ ...prev, [q.id]: opt }))}
+                            className="w-full text-left px-4 py-3 rounded-lg text-sm transition-all"
+                            style={{
+                              background: chosen === opt ? `${LI_BLUE}20` : GLASS_CARD,
+                              border: `1px solid ${chosen === opt ? LI_BLUE : GLASS_BORDER}`,
+                              color: LI_TEXT,
+                              backdropFilter: 'blur(16px)',
+                            }}>
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        disabled={!chosen}
+                        onClick={() => {
+                          if (sessionQuizIdx < sessionQuiz.length - 1) {
+                            setSessionQuizIdx(i => i + 1);
+                          } else {
+                            setSessionQuizDone(true);
+                          }
+                        }}
+                        className="w-full py-3 rounded-full font-semibold text-sm text-white disabled:opacity-30 transition-all"
+                        style={{ background: LI_BLUE }}>
+                        {sessionQuizIdx < sessionQuiz.length - 1 ? 'Question suivante' : 'Voir les résultats'}
+                      </button>
+                    </div>
+                  );
+                })()
               )}
             </div>
           )}
