@@ -730,50 +730,60 @@ export default function Training() {
     (view === 'course' && navId === 'mylearning');
 
   const LILeftSidebar = () => (
-    <aside className="hidden md:flex flex-col flex-shrink-0 w-56 bg-black border-r border-white/10 h-full overflow-y-auto">
-      <nav className="py-4 px-2 flex flex-col gap-0.5">
-        {LI_NAV.map(({ id, icon: Icon, label }) => {
-          const active = liNavActive(id);
-          return (
-            <button key={id} onClick={() => setView(id)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all w-full text-left ${
-                active
-                  ? 'bg-yellow-400/15 text-yellow-400 font-bold'
-                  : 'text-gray-400 hover:text-white hover:bg-white/8 font-medium'
-              }`}>
-              <Icon size={16} className={active ? 'text-yellow-400' : 'text-gray-500'} style={{ flexShrink: 0 }} />
-              {label}
-            </button>
-          );
-        })}
-      </nav>
-      <div className="px-2 py-3 border-t border-white/10">
-        <p className="text-[11px] font-semibold uppercase tracking-widest px-3 mb-1.5 text-gray-600">
-          {i18n.language === 'fr' ? 'Thèmes' : 'Topics'}
-        </p>
-        {LI_TOPICS.map(({ label }) => (
-          <button key={label}
-            onClick={() => commitSearch(label)}
-            className="flex items-center px-3 py-2 rounded-xl text-[13px] w-full text-left transition-all text-gray-400 hover:text-white hover:bg-white/8">
-            {label}
-          </button>
-        ))}
+    <aside className="hidden md:flex flex-col flex-shrink-0 w-64 bg-black border-r border-white/10 h-full overflow-y-auto">
+
+      {/* Logo — same as AppSidebar */}
+      <div className="px-6 py-5 border-b border-white/10">
+        <img src="/xeltis-logo.png" alt="Xeltis" className="h-10" style={{ filter: 'brightness(0) invert(1)' }} />
       </div>
-      <div className="p-4 mt-auto border-t border-white/10">
-        <div className="flex items-center gap-2.5 mb-2">
-          <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-black flex-shrink-0 bg-yellow-400">
-            {displayName?.[0]?.toUpperCase() || 'U'}
-          </div>
-          <span className="text-[13px] font-semibold truncate text-white">{displayName}</span>
+
+      {/* User card — same as AppSidebar profile card */}
+      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10">
+        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 flex items-center justify-center text-yellow-400 font-black text-lg flex-shrink-0">
+          {displayName?.[0]?.toUpperCase() || 'U'}
         </div>
-        <div className="mt-1">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] text-gray-500">{i18n.language === 'fr' ? 'Progression' : 'Progress'}</span>
-            <span className="text-[11px] font-semibold text-yellow-400">{overallPct}%</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-white text-sm font-bold truncate">{displayName}</p>
+          <div className="flex items-center justify-between mt-0.5">
+            <p className="text-gray-500 text-xs">{i18n.language === 'fr' ? 'Progression' : 'Progress'}</p>
+            <span className="text-yellow-400 text-xs font-bold">{overallPct}%</span>
           </div>
           <ProgBar pct={overallPct} color="#eab308" h="h-1" />
         </div>
       </div>
+
+      {/* Nav — same sizing as AppSidebar */}
+      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+        {LI_NAV.map(({ id, icon: Icon, label }) => {
+          const active = liNavActive(id);
+          return (
+            <button key={id} onClick={() => setView(id)}
+              className={`flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left ${
+                active
+                  ? 'bg-yellow-400 text-black font-bold shadow-md'
+                  : 'text-gray-400 hover:bg-white/10 hover:text-white'
+              }`}>
+              <Icon size={18} />
+              {label}
+            </button>
+          );
+        })}
+
+        {/* Topics divider */}
+        <div className="pt-3 pb-1">
+          <p className="text-[11px] font-semibold uppercase tracking-widest px-3 text-gray-600">
+            {i18n.language === 'fr' ? 'Thèmes' : 'Topics'}
+          </p>
+        </div>
+        {LI_TOPICS.map(({ label, icon: Icon }) => (
+          <button key={label}
+            onClick={() => commitSearch(label)}
+            className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium w-full text-left transition-all text-gray-400 hover:bg-white/10 hover:text-white">
+            {Icon && <Icon size={18} />}
+            {label}
+          </button>
+        ))}
+      </nav>
     </aside>
   );
 
