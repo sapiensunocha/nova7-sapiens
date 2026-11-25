@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useTranslation } from 'react-i18next';
+import AppSidebar from '../components/AppSidebar';
 import {
   BookOpen, Layers, Video, Film, ClipboardList, Award,
   GraduationCap, Library, Bookmark, BookmarkCheck,
@@ -697,10 +698,10 @@ export default function Training() {
   ═══════════════════════════════════════ */
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center" style={{ background: 'linear-gradient(135deg, #060d1f 0%, #0a1628 50%, #060e1e 100%)', fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, sans-serif' }}>
-        <div className="flex flex-col items-center gap-4" style={{ color: LI_BLUE }}>
-          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2" style={{ borderColor: LI_BLUE }} />
-          <p className="text-sm font-semibold" style={{ color: LI_MUTED }}>{t('training.loading')}</p>
+      <div className="flex min-h-screen items-center justify-center bg-black">
+        <div className="flex flex-col items-center gap-4 text-yellow-400">
+          <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-yellow-400" />
+          <p className="text-sm font-semibold text-gray-500">{t('training.loading')}</p>
         </div>
       </div>
     );
@@ -730,52 +731,48 @@ export default function Training() {
     (view === 'course' && navId === 'mylearning');
 
   const LILeftSidebar = () => (
-    <aside className="hidden md:flex flex-col flex-shrink-0" style={{ width: 220, background: 'rgba(10,16,32,0.90)', backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px)', borderRight: '1px solid rgba(255,255,255,0.4)', minHeight: '100vh' }}>
+    <aside className="hidden md:flex flex-col flex-shrink-0 w-56 bg-black border-r border-white/10 h-full overflow-y-auto">
       <nav className="py-4 px-2 flex flex-col gap-0.5">
         {LI_NAV.map(({ id, icon: Icon, label }) => {
           const active = liNavActive(id);
           return (
             <button key={id} onClick={() => setView(id)}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all w-full text-left"
-              style={{
-                background: active ? 'rgba(0,158,219,0.16)' : 'transparent',
-                color: active ? LI_BLUE : '#404040',
-                fontWeight: active ? 600 : 400,
-              }}>
-              <Icon size={16} style={{ color: active ? LI_BLUE : '#888', flexShrink: 0 }} />
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all w-full text-left ${
+                active
+                  ? 'bg-yellow-400/15 text-yellow-400 font-bold'
+                  : 'text-gray-400 hover:text-white hover:bg-white/8 font-medium'
+              }`}>
+              <Icon size={16} className={active ? 'text-yellow-400' : 'text-gray-500'} style={{ flexShrink: 0 }} />
               {label}
             </button>
           );
         })}
       </nav>
-      <div className="px-2 py-3" style={{ borderTop: `1px solid ${LI_BORDER}` }}>
-        <p className="text-[11px] font-semibold uppercase tracking-widest px-3 mb-1.5" style={{ color: '#999' }}>
+      <div className="px-2 py-3 border-t border-white/10">
+        <p className="text-[11px] font-semibold uppercase tracking-widest px-3 mb-1.5 text-gray-600">
           {i18n.language === 'fr' ? 'Thèmes' : 'Topics'}
         </p>
         {LI_TOPICS.map(({ label }) => (
           <button key={label}
             onClick={() => commitSearch(label)}
-            className="flex items-center px-3 py-2 rounded-lg text-[13px] w-full text-left transition-all"
-            style={{ color: '#404040', fontWeight: 400 }}
-            onMouseOver={e => { e.currentTarget.style.background = 'rgba(0,158,219,0.16)'; e.currentTarget.style.color = LI_BLUE; }}
-            onMouseOut={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#404040'; }}>
+            className="flex items-center px-3 py-2 rounded-xl text-[13px] w-full text-left transition-all text-gray-400 hover:text-white hover:bg-white/8">
             {label}
           </button>
         ))}
       </div>
-      <div className="p-4 mt-auto" style={{ borderTop: `1px solid ${LI_BORDER}` }}>
+      <div className="p-4 mt-auto border-t border-white/10">
         <div className="flex items-center gap-2.5 mb-2">
-          <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-white flex-shrink-0" style={{ background: LI_BLUE }}>
+          <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-black flex-shrink-0 bg-yellow-400">
             {displayName?.[0]?.toUpperCase() || 'U'}
           </div>
-          <span className="text-[13px] font-semibold truncate" style={{ color: LI_TEXT }}>{displayName}</span>
+          <span className="text-[13px] font-semibold truncate text-white">{displayName}</span>
         </div>
         <div className="mt-1">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px]" style={{ color: LI_MUTED }}>{i18n.language === 'fr' ? 'Progression' : 'Progress'}</span>
-            <span className="text-[11px] font-semibold" style={{ color: LI_BLUE }}>{overallPct}%</span>
+            <span className="text-[11px] text-gray-500">{i18n.language === 'fr' ? 'Progression' : 'Progress'}</span>
+            <span className="text-[11px] font-semibold text-yellow-400">{overallPct}%</span>
           </div>
-          <ProgBar pct={overallPct} color={LI_BLUE} h="h-1" />
+          <ProgBar pct={overallPct} color="#eab308" h="h-1" />
         </div>
       </div>
     </aside>
@@ -3038,81 +3035,17 @@ export default function Training() {
      RENDER — LinkedIn Learning standalone layout
   ═══════════════════════════════════════ */
   return (
-    <div className="flex flex-col min-h-screen" style={{ fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, sans-serif', background: 'linear-gradient(135deg, #060d1f 0%, #0a1628 50%, #060e1e 100%)', minHeight: '100vh' }}>
+    <div className="flex min-h-screen bg-black text-white font-sans">
 
-      {/* ── TOP HEADER (LinkedIn Learning style) ── */}
-      <header className="flex-shrink-0 h-14 flex items-center px-4 md:px-6 gap-4 z-30" style={{ background: 'rgba(10,16,32,0.92)', backdropFilter: 'blur(24px) saturate(200%)', WebkitBackdropFilter: 'blur(24px) saturate(200%)', borderBottom: '1px solid rgba(0,158,219,0.12)', position: 'sticky', top: 0 }}>
-        {/* Left: XELTIS Learning logo */}
-        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, textDecoration: 'none', flexShrink: 0 }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 10, flexShrink: 0, overflow: 'hidden',
-            background: 'rgba(0,30,70,0.85)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <img src="/xeltis-logo.png" alt="Xeltis" style={{ width: 32, height: 32, objectFit: 'contain', filter: 'brightness(0) invert(1)', display: 'block' }} />
-          </div>
-          <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.22em', color: OCHA_BLUE, textTransform: 'uppercase' }}>Learning</span>
-        </a>
+      <AppSidebar active="training" />
 
-        {/* Center: search */}
-        <div className="flex-1 max-w-md mx-auto relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: LI_MUTED }} />
-          <input
-            className="w-full rounded-full pl-9 pr-4 py-1.5 text-sm outline-none transition-all"
-            style={{ background: LI_BG, border: `1px solid ${LI_BORDER}`, color: LI_TEXT }}
-            placeholder={t('training.search.placeholder')}
-            value={searchInput}
-            onChange={e => { setSearchInput(e.target.value); setShowSuggestions(true); }}
-            onKeyDown={e => { if (e.key === 'Enter') commitSearch(); if (e.key === 'Escape') clearSearch(); }}
-            onBlur={e => { e.target.style.borderColor = LI_BORDER; setTimeout(() => setShowSuggestions(false), 150); }}
-            onFocus={e => { e.target.style.borderColor = LI_BLUE; if (searchInput.length > 1) setShowSuggestions(true); }}
-          />
-          {/* Global autosuggest */}
-          {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 mt-1 rounded-lg overflow-hidden z-50 shadow-xl" style={{ background: GLASS_CARD, backdropFilter: 'blur(16px) saturate(180%)', WebkitBackdropFilter: 'blur(16px) saturate(180%)', border: `1px solid ${GLASS_BORDER}`, boxShadow: GLASS_SHADOW }}>
-              {suggestions.map((s, i) => (
-                <button key={i} onMouseDown={() => commitSearch(s)}
-                  className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-3 transition-colors"
-                  style={{ color: LI_TEXT, borderBottom: i < suggestions.length - 1 ? `1px solid ${LI_BORDER}` : 'none' }}
-                  onMouseOver={e => e.currentTarget.style.background = LI_HOVER}
-                  onMouseOut={e => e.currentTarget.style.background = 'transparent'}>
-                  <Search className="w-3.5 h-3.5 flex-shrink-0" style={{ color: LI_MUTED }} />
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Right: user avatar + overall progress */}
-        <div className="flex items-center gap-3 flex-shrink-0">
-          <span className="hidden md:flex items-center gap-1.5 text-xs" style={{ color: LI_MUTED }}>
-            <span style={{ color: LI_BLUE, fontWeight: 700 }}>{overallPct}%</span> complété
-          </span>
-          <button
-            onClick={() => setShowProfile(v => !v)}
-            style={{ position: 'relative', flexShrink: 0, cursor: 'pointer', background: 'none', border: 'none', padding: 0 }}
-            title="Mon profil">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt={displayName} style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: `2px solid ${OCHA_BLUE}` }} />
-            ) : (
-              <div style={{ width: 34, height: 34, borderRadius: '50%', background: OCHA_BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: 'white', border: `2px solid rgba(0,158,219,0.3)` }}>
-                {displayName?.[0]?.toUpperCase() || 'U'}
-              </div>
-            )}
-          </button>
-        </div>
-      </header>
-
-      {/* ── BODY: left sidebar + main content ── */}
-      <div className="flex flex-1 min-h-0">
-        {/* Left sidebar — hidden when session is selected (session takes over full content) */}
+      {/* ── BODY: app sidebar offset + training inner nav + content ── */}
+      <div className="lg:ml-64 flex flex-1 h-screen page-main">
+        {/* Training-specific left nav — hidden when session is selected */}
         {!selectedSession && <LILeftSidebar />}
 
         {/* Main content */}
-        <main className={`flex-1 flex flex-col min-h-0 min-w-0 ${view === 'course' && activeLesson && !selectedSession ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <main className={`flex-1 flex flex-col min-w-0 ${view === 'course' && activeLesson && !selectedSession ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {selectedSession ? (
             <SessionHub />
           ) : (
@@ -3130,17 +3063,15 @@ export default function Training() {
 
       {/* ── MOBILE BOTTOM NAV ── */}
       {!selectedSession && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 safe-area-inset-bottom"
-          style={{ background: 'rgba(10,16,32,0.96)', backdropFilter: 'blur(20px) saturate(180%)', WebkitBackdropFilter: 'blur(20px) saturate(180%)', borderTop: '1px solid rgba(0,158,219,0.12)', boxShadow: '0 -4px 20px rgba(0,0,0,0.06)' }}>
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 safe-area-inset-bottom bg-black/95 backdrop-blur border-t border-white/10">
           <div className="flex">
             {LI_NAV.map(({ id, icon: Icon, label }) => {
               const active = liNavActive(id);
               return (
                 <button key={id} onClick={() => setView(id)}
-                  className="flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all"
-                  style={{ color: active ? LI_BLUE : '#888', background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                  <Icon size={20} style={{ color: active ? LI_BLUE : '#999' }} />
-                  <span style={{ fontSize: 9, fontWeight: active ? 600 : 400, letterSpacing: '0.01em', color: active ? LI_BLUE : '#999' }}>
+                  className="flex-1 flex flex-col items-center gap-0.5 py-2.5 transition-all">
+                  <Icon size={20} className={active ? 'text-yellow-400' : 'text-gray-500'} />
+                  <span className={`text-[9px] font-${active ? 'bold' : 'normal'} ${active ? 'text-yellow-400' : 'text-gray-500'}`}>
                     {label.split(' ')[0]}
                   </span>
                 </button>
