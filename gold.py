@@ -2581,6 +2581,80 @@ def scan_history():
         return jsonify([])
 
 
+@app.route('/api/global_scan_stats', methods=['GET'])
+def global_scan_stats():
+    """Return aggregated global scan statistics for the intelligence dashboard."""
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+        cur.execute("""
+            SELECT
+                COUNT(*)                              AS total_scans,
+                COUNT(DISTINCT user_email)            AS unique_users,
+                COUNT(DISTINCT mineral)               AS minerals_mapped,
+                COALESCE(SUM(value_usd), 0)::float    AS total_value
+            FROM scan_records
+        """)
+        agg = dict(cur.fetchone())
+
+        cur.execute("""
+            SELECT mineral, COUNT(*) AS cnt
+            FROM scan_records
+            WHERE mineral IS NOT NULL
+            GROUP BY mineral
+            ORDER BY cnt DESC
+            LIMIT 20
+        """)
+        minerals = {r['mineral']: r['cnt'] for r in cur.fetchall()}
+
+        cur.execute("""
+            SELECT lat, lng, mineral, confidence, location_name, created_at
+            FROM scan_records
+            WHERE lat IS NOT NULL AND lng IS NOT NULL
+            ORDER BY created_at DESC
+            LIMIT 2000
+        """)
+        points = []
+        for r in cur.fetchall():
+            row = dict(r)
+            row['created_at'] = row['created_at'].isoformat() if row['created_at'] else ''
+            row['lat'] = float(row['lat']) if row['lat'] is not None else None
+            row['lng'] = float(row['lng']) if row['lng'] is not None else None
+            row['confidence'] = float(row['confidence']) if row['confidence'] is not None else None
+            points.append(row)
+
+        cur.execute("""
+            SELECT location_name, mineral, confidence, value_usd, created_at
+            FROM scan_records
+            ORDER BY created_at DESC
+            LIMIT 20
+        """)
+        recent = []
+        for r in cur.fetchall():
+            row = dict(r)
+            row['created_at'] = row['created_at'].isoformat() if row['created_at'] else ''
+            row['value_usd'] = float(row['value_usd']) if row['value_usd'] is not None else 0
+            row['confidence'] = float(row['confidence']) if row['confidence'] is not None else 0
+            recent.append(row)
+
+        cur.close()
+        conn.close()
+
+        return jsonify({
+            'total_scans':    int(agg['total_scans']),
+            'unique_users':   int(agg['unique_users']),
+            'minerals_mapped': int(agg['minerals_mapped']),
+            'total_value':    float(agg['total_value']),
+            'minerals':       minerals,
+            'points':         points,
+            'recent':         recent,
+        })
+    except Exception as e:
+        logging.error(f'global_scan_stats error: {e}')
+        return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0, 'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
+
+
 @app.route('/api/publish_scan', methods=['POST'])
 def publish_scan():
     """Mark a scan record as published and return a public shareable token."""
