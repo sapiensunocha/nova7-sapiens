@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useTranslation } from 'react-i18next';
-import AppSidebar from '../components/AppSidebar';
 import {
   BookOpen, Layers, Video, Film, ClipboardList, Award,
   GraduationCap, Library, Bookmark, BookmarkCheck,
@@ -3037,10 +3036,8 @@ export default function Training() {
   return (
     <div className="flex min-h-screen bg-black text-white font-sans">
 
-      <AppSidebar active="training" />
-
-      {/* ── BODY: app sidebar offset + training inner nav + content ── */}
-      <div className="lg:ml-64 flex flex-1 h-screen page-main">
+      {/* ── BODY: training inner nav + content ── */}
+      <div className="flex flex-1 h-screen">
         {/* Training-specific left nav — hidden when session is selected */}
         {!selectedSession && <LILeftSidebar />}
 
