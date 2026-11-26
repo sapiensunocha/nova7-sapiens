@@ -8,7 +8,8 @@ import {
   FileDown, FileText, FileSpreadsheet, Presentation,
   Send, Users, Radio,
   Home, CalendarDays, BookMarked, Target, BarChart3, Tag,
-  Monitor, PenLine, ArrowLeft, X as XIcon, Search
+  Monitor, PenLine, ArrowLeft, X as XIcon, Search,
+  Sparkles, Bot, ChevronDown, Loader2, RotateCcw
 } from 'lucide-react';
 import '../styles/learning.css';
 
@@ -250,8 +251,52 @@ export default function Training() {
   const [userEmail,        setUserEmail]      = useState('');
   const [showProfile,      setShowProfile]    = useState(false);
 
+  /* ── Xeltis AI chatbot ── */
+  const [aiOpen,           setAiOpen]         = useState(false);
+  const [aiMessages,       setAiMessages]     = useState([]);
+  const [aiInput,          setAiInput]        = useState('');
+  const [aiSending,        setAiSending]      = useState(false);
+  const [aiSessionCtx,     setAiSessionCtx]   = useState(false);
+  const aiBottomRef = useRef(null);
+  const aiInputRef  = useRef(null);
+
   const noteDebounceRef   = useRef(null);
   const searchDebounceRef = useRef(null);
+
+  /* ── Xeltis AI: scroll to bottom on new message ── */
+  useEffect(() => {
+    aiBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [aiMessages, aiSending]);
+
+  /* ── Xeltis AI: send message ── */
+  async function sendAiMessage(text) {
+    const content = (text || aiInput).trim();
+    if (!content || aiSending) return;
+    setAiInput('');
+    const userMsg = { role: 'user', content };
+    const history = [...aiMessages, userMsg];
+    setAiMessages(history);
+    setAiSending(true);
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/ai/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: history.map(m => ({ role: m.role, content: m.content })),
+          session_context: aiSessionCtx
+            ? 'User is attending MADINI Session 03 — Word & PowerPoint augmented by AI. Files available: 01_Donnees_MADINI.xlsx, 02_Notes_terrain.docx, 03_Rapport_octobre.docx, 04_Rapport_novembre_V1.docx, 04_Rapport_novembre_V2.docx, 05_Modele_rapport.docx.'
+            : '',
+        }),
+      });
+      const data = await res.json();
+      setAiMessages(prev => [...prev, { role: 'assistant', content: data.content || data.error || 'Erreur inattendue.' }]);
+    } catch {
+      setAiMessages(prev => [...prev, { role: 'assistant', content: '⚠️ Connexion impossible au serveur. Réessaie.' }]);
+    } finally {
+      setAiSending(false);
+      setTimeout(() => aiInputRef.current?.focus(), 50);
+    }
+  }
 
   /* ── print style injection ── */
   useEffect(() => {
@@ -3218,6 +3263,270 @@ export default function Training() {
           </button>
         </div>
       )}
+
+      {/* ── XELTIS AI FLOATING BUTTON ───────────────────────────────────────── */}
+      <button
+        onClick={() => setAiOpen(o => !o)}
+        title="Xeltis AI"
+        style={{
+          position: 'fixed', bottom: 24, right: 24, zIndex: 200,
+          display: 'flex', alignItems: 'center', gap: 8,
+          padding: '12px 20px', borderRadius: 100,
+          background: aiOpen
+            ? 'rgba(0,158,219,0.95)'
+            : 'linear-gradient(135deg, #009EDB 0%, #0070a8 100%)',
+          color: '#fff', fontWeight: 700, fontSize: 14,
+          boxShadow: '0 4px 24px rgba(0,158,219,0.5), 0 2px 8px rgba(0,0,0,0.4)',
+          border: 'none', cursor: 'pointer',
+          transition: 'all 0.2s',
+          transform: aiOpen ? 'scale(0.96)' : 'scale(1)',
+        }}
+        onMouseOver={e => { if (!aiOpen) e.currentTarget.style.transform = 'scale(1.04)'; }}
+        onMouseOut={e => { if (!aiOpen) e.currentTarget.style.transform = 'scale(1)'; }}
+      >
+        <Sparkles size={16} />
+        Xeltis AI
+        {aiOpen ? <ChevronDown size={14} /> : null}
+      </button>
+
+      {/* ── XELTIS AI CHAT PANEL ────────────────────────────────────────────── */}
+      {aiOpen && (
+        <div style={{
+          position: 'fixed', bottom: 80, right: 24, zIndex: 199,
+          width: 400, maxWidth: 'calc(100vw - 32px)',
+          height: 580, maxHeight: 'calc(100vh - 100px)',
+          display: 'flex', flexDirection: 'column',
+          borderRadius: 20, overflow: 'hidden',
+          background: 'rgba(10,20,35,0.97)',
+          backdropFilter: 'blur(20px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+          border: '1px solid rgba(0,158,219,0.3)',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,158,219,0.1)',
+        }}>
+
+          {/* Header */}
+          <div style={{
+            padding: '16px 20px 14px', flexShrink: 0,
+            background: 'linear-gradient(135deg, rgba(0,158,219,0.2) 0%, rgba(0,112,168,0.1) 100%)',
+            borderBottom: '1px solid rgba(0,158,219,0.2)',
+            display: 'flex', alignItems: 'center', gap: 12,
+          }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 10, flexShrink: 0,
+              background: 'linear-gradient(135deg, #009EDB, #0070a8)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Bot size={18} color="#fff" />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>Xeltis AI</div>
+              <div style={{ fontSize: 11, color: 'rgba(0,158,219,0.9)', marginTop: 1 }}>
+                MADINI Session · 26 Nov 2026
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {aiMessages.length > 0 && (
+                <button
+                  onClick={() => setAiMessages([])}
+                  title="Réinitialiser"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4, borderRadius: 6 }}
+                  onMouseOver={e => e.currentTarget.style.color = '#fff'}
+                  onMouseOut={e => e.currentTarget.style.color = 'rgba(255,255,255,0.4)'}
+                >
+                  <RotateCcw size={14} />
+                </button>
+              )}
+              <button
+                onClick={() => setAiOpen(false)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4, borderRadius: 6 }}
+                onMouseOver={e => e.currentTarget.style.color = '#fff'}
+                onMouseOut={e => e.currentTarget.style.color = 'rgba(255,255,255,0.4)'}
+              >
+                <XIcon size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* MADINI context toggle */}
+          <div style={{ padding: '10px 16px', flexShrink: 0, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+            <button
+              onClick={() => setAiSessionCtx(v => !v)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '6px 12px', borderRadius: 100, border: 'none', cursor: 'pointer',
+                background: aiSessionCtx ? 'rgba(0,158,219,0.2)' : 'rgba(255,255,255,0.05)',
+                color: aiSessionCtx ? '#009EDB' : 'rgba(255,255,255,0.4)',
+                fontSize: 11, fontWeight: 600, transition: 'all 0.2s',
+              }}
+            >
+              <div style={{
+                width: 8, height: 8, borderRadius: '50%',
+                background: aiSessionCtx ? '#009EDB' : 'rgba(255,255,255,0.2)',
+                boxShadow: aiSessionCtx ? '0 0 6px #009EDB' : 'none',
+                transition: 'all 0.2s',
+              }} />
+              Contexte MADINI Session 03
+            </button>
+          </div>
+
+          {/* Messages */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 8px' }}>
+            {aiMessages.length === 0 && (
+              <div>
+                <div style={{ textAlign: 'center', marginBottom: 20 }}>
+                  <div style={{
+                    width: 52, height: 52, borderRadius: 16, margin: '0 auto 12px',
+                    background: 'linear-gradient(135deg, rgba(0,158,219,0.2), rgba(0,112,168,0.1))',
+                    border: '1px solid rgba(0,158,219,0.3)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    <Sparkles size={22} color="#009EDB" />
+                  </div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                    Bonjour ! Je suis Xeltis AI.
+                  </div>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', lineHeight: 1.5 }}>
+                    Testez toutes les commandes de la session d'aujourd'hui. Activez le <strong style={{ color: 'rgba(0,158,219,0.8)' }}>Contexte MADINI</strong> ci-dessus pour des réponses ancrées dans vos données d'exercice.
+                  </div>
+                </div>
+                {/* Suggested prompts */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {[
+                    { emoji: '📊', label: 'Rédige un rapport MADINI', prompt: 'Rédige un rapport MADINI à partir des chiffres fournis. Sépare les faits des recommandations. Calcule les taux et cite les sources.' },
+                    { emoji: '🔍', label: 'Détecte les incohérences V1 / V2', prompt: 'Compare le rapport V1 et V2 du MADINI. Liste toutes les différences de chiffres, dates et engagements. Cite les passages exacts et propose la correction.' },
+                    { emoji: '📝', label: 'Résumé exécutif (150 mots)', prompt: 'Rédige un résumé exécutif de 150 mots maximum à partir des données MADINI de novembre. Inclus : réalisations clés, indicateurs financiers, difficultés et recommandations.' },
+                    { emoji: '📑', label: 'Plan 6 diapositives PowerPoint', prompt: 'Transforme le rapport MADINI en plan de 6 diapositives PowerPoint avec des titres conclusifs, des notes orales et les sources pour chaque slide.' },
+                    { emoji: '🧮', label: 'Vérifie tous les taux', prompt: 'Vérifie tous les taux de réalisation du rapport MADINI (ateliers, participants, budget, plaintes). Montre le calcul pour chacun et signale toute erreur.' },
+                  ].map(({ emoji, label, prompt }) => (
+                    <button
+                      key={label}
+                      onClick={() => sendAiMessage(prompt)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        padding: '9px 14px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'rgba(255,255,255,0.03)', color: 'rgba(255,255,255,0.75)',
+                        fontSize: 12, fontWeight: 500, cursor: 'pointer', textAlign: 'left',
+                        transition: 'all 0.15s',
+                      }}
+                      onMouseOver={e => { e.currentTarget.style.background = 'rgba(0,158,219,0.1)'; e.currentTarget.style.borderColor = 'rgba(0,158,219,0.3)'; }}
+                      onMouseOut={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}
+                    >
+                      <span style={{ fontSize: 16, flexShrink: 0 }}>{emoji}</span>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {aiMessages.map((msg, i) => (
+              <div key={i} style={{
+                display: 'flex', flexDirection: msg.role === 'user' ? 'row-reverse' : 'row',
+                gap: 8, marginBottom: 12,
+              }}>
+                {msg.role === 'assistant' && (
+                  <div style={{
+                    width: 28, height: 28, borderRadius: 8, flexShrink: 0, marginTop: 2,
+                    background: 'linear-gradient(135deg, #009EDB, #0070a8)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                    <Bot size={14} color="#fff" />
+                  </div>
+                )}
+                <div style={{
+                  maxWidth: '82%',
+                  padding: '10px 14px',
+                  borderRadius: msg.role === 'user' ? '16px 4px 16px 16px' : '4px 16px 16px 16px',
+                  background: msg.role === 'user'
+                    ? 'linear-gradient(135deg, #009EDB, #0070a8)'
+                    : 'rgba(255,255,255,0.07)',
+                  color: '#fff',
+                  fontSize: 13, lineHeight: 1.6,
+                  whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                  border: msg.role === 'assistant' ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                }}>
+                  {msg.content}
+                </div>
+              </div>
+            ))}
+
+            {aiSending && (
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+                  background: 'linear-gradient(135deg, #009EDB, #0070a8)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <Bot size={14} color="#fff" />
+                </div>
+                <div style={{
+                  padding: '10px 14px', borderRadius: '4px 16px 16px 16px',
+                  background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.08)',
+                  display: 'flex', alignItems: 'center', gap: 6,
+                }}>
+                  <Loader2 size={14} color="#009EDB" style={{ animation: 'spin 1s linear infinite' }} />
+                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Xeltis AI réfléchit…</span>
+                </div>
+              </div>
+            )}
+            <div ref={aiBottomRef} />
+          </div>
+
+          {/* Input */}
+          <div style={{
+            padding: '12px 16px', flexShrink: 0,
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            background: 'rgba(0,0,0,0.3)',
+          }}>
+            <div style={{
+              display: 'flex', gap: 8, alignItems: 'flex-end',
+              background: 'rgba(255,255,255,0.06)', borderRadius: 14,
+              border: '1px solid rgba(255,255,255,0.1)', padding: '8px 8px 8px 14px',
+            }}>
+              <textarea
+                ref={aiInputRef}
+                rows={1}
+                value={aiInput}
+                onChange={e => {
+                  setAiInput(e.target.value);
+                  e.target.style.height = 'auto';
+                  e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAiMessage(); }
+                }}
+                placeholder="Pose ta question ou colle tes données…"
+                style={{
+                  flex: 1, background: 'none', border: 'none', outline: 'none', resize: 'none',
+                  color: '#fff', fontSize: 13, lineHeight: 1.5, maxHeight: 120, overflowY: 'auto',
+                  fontFamily: 'inherit',
+                }}
+              />
+              <button
+                onClick={() => sendAiMessage()}
+                disabled={!aiInput.trim() || aiSending}
+                style={{
+                  width: 32, height: 32, borderRadius: 8, border: 'none', cursor: 'pointer', flexShrink: 0,
+                  background: aiInput.trim() && !aiSending
+                    ? 'linear-gradient(135deg, #009EDB, #0070a8)'
+                    : 'rgba(255,255,255,0.08)',
+                  color: aiInput.trim() && !aiSending ? '#fff' : 'rgba(255,255,255,0.3)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <Send size={14} />
+              </button>
+            </div>
+            <div style={{ marginTop: 6, fontSize: 10, color: 'rgba(255,255,255,0.2)', textAlign: 'center' }}>
+              Entrée pour envoyer · Maj+Entrée pour nouvelle ligne
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Spin animation for loader */}
+      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }
