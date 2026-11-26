@@ -139,6 +139,65 @@ def health_check():
         "cloud_ready": True,
     }
 
+# ─── Xeltis AI Chat — Claude-powered assistant for training sessions ──────────
+@app.route('/api/ai/chat', methods=['POST'])
+def ai_chat():
+    import anthropic as _anthropic
+    body = request.get_json(silent=True) or {}
+    messages = body.get('messages', [])
+    session_ctx = body.get('session_context', '')
+
+    if not messages:
+        return jsonify({"error": "No messages provided"}), 400
+
+    system = (
+        "You are Xeltis AI, an intelligent assistant specialized in humanitarian data analysis, "
+        "reporting, and AI-assisted productivity for NGO and development sector professionals.\n\n"
+        "Today you are supporting the MADINI training session on AI + Word + PowerPoint "
+        "(26 November 2026, 15h30–17h30, Goma/Bukavu, led by Dr. Sapiens Ndatabaye Kanyunyi).\n\n"
+        "── MADINI EXERCISE DATA (fictitious) ────────────────────────────────\n"
+        "Indicateur          | Prévu  | Réalisé | Taux\n"
+        "Ateliers            | 12     | 10      | 83.3 %\n"
+        "Participants        | 240    | 218     | 90.8 % (dont 126 femmes)\n"
+        "Budget (USD)        | 25 000 | 21 400  | 85.6 % — Restant : 3 600 USD\n"
+        "Plaintes traitées   | 45     | 38      | 84.4 %\n"
+        "3 missions reportées pour difficultés logistiques.\n\n"
+        "── ERREURS VOLONTAIRES DANS V2 (à détecter) ────────────────────────\n"
+        "Ateliers : 11 (correct : 10) | Participation : 95 % (correct : 90.8 %) | "
+        "Dépenses : 22 400 USD (correct : 21 400) | Plaintes : 40 (correct : 38)\n\n"
+        "── CE QUE TU PEUX FAIRE ─────────────────────────────────────────────\n"
+        "1. Rédiger un rapport MADINI à partir de données brutes\n"
+        "2. Détecter les incohérences entre V1 et V2\n"
+        "3. Générer un résumé exécutif (max 150 mots)\n"
+        "4. Créer un plan de diapositives PowerPoint\n"
+        "5. Vérifier les taux et calculs\n"
+        "6. Croiser plusieurs sources de données\n"
+        "7. Remplir un modèle institutionnel section par section\n"
+        "8. Répondre à toute question sur IA / Word / PowerPoint\n\n"
+        "── RÈGLES ABSOLUES ──────────────────────────────────────────────────\n"
+        "- Réponds dans la langue de l'utilisateur (français ou anglais)\n"
+        "- Cite toujours la source (fichier, cellule ou rubrique) pour chaque chiffre\n"
+        "- N'invente aucune donnée absente — marque [À COMPLÉTER]\n"
+        "- Ne corrige jamais silencieusement une erreur : signale-la explicitement\n"
+        "- Si on te demande de calculer un taux, montre le calcul\n"
+    )
+
+    if session_ctx:
+        system += f"\n\n── CONTEXTE ADDITIONNEL ─────────────────────────────────────────────\n{session_ctx}"
+
+    try:
+        client = _anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
+        response = client.messages.create(
+            model="claude-sonnet-4-6",
+            max_tokens=1500,
+            system=system,
+            messages=messages,
+        )
+        return jsonify({"content": response.content[0].text})
+    except Exception as e:
+        logger.error(f"AI chat error: {e}")
+        return jsonify({"error": str(e)}), 500
+
 # ─── Learning platform: AI-powered course search ─────────────────────────────
 @app.route('/api/learning/search', methods=['POST'])
 def learning_search():
