@@ -76,7 +76,7 @@ export default function Register() {
     try {
       // Removed the unused 'data' variable to satisfy ESLint
       const { error } = await supabase.auth.signUp({
-        email: formData.email,
+        email: formData.email.trim().toLowerCase(),
         password: formData.password,
         options: {
           emailRedirectTo: 'https://app.xeltis.org/email-verification',
