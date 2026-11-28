@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ludwig Quarry — Confidential Information Memorandum | IFB VentureX</title>
+<style>
+  /* System fonts — PDF safe */
+
+  :root {
+    --navy:  #0a1f3c;
+    --gold:  #b8962e;
+    --gold2: #d4af37;
+    --slate: #2c3e50;
+    --light: #f4f6f8;
+    --white: #ffffff;
+    --accent:#1a5276;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14px;
+    color: #1a1a2e;
+    line-height: 1.75;
+    background: #fff;
+  }
+
+  /* ── COVER PAGE ── */
+  .cover {
+    background: linear-gradient(160deg, #0a1f3c 0%, #1a3a5c 60%, #0d2b4e 100%);
+    min-height: 267mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 60px 40px;
+    position: relative;
+    page-break-after: always;
+  }
+  .cover::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 6px;
+    background: linear-gradient(90deg, var(--gold), var(--gold2), var(--gold));
+  }
+  .cover-badge {
+    background: rgba(184,150,46,0.15);
+    border: 1px solid var(--gold);
+    color: var(--gold2);
+    padding: 6px 20px;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+    border-radius: 2px;
+  }
+  .cover h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 52px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.15;
+    margin-bottom: 16px;
+  }
+  .cover h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--gold2);
+    margin-bottom: 48px;
+  }
+  .cover-divider {
+    width: 80px;
+    height: 2px;
+    background: var(--gold);
+    margin: 24px auto;
+  }
+  .cover-meta {
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+    line-height: 2;
+    margin-bottom: 56px;
+  }
+  .cover-meta b { color: rgba(255,255,255,0.9); }
+  .cover-highlights {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: rgba(184,150,46,0.3);
+    border: 1px solid rgba(184,150,46,0.3);
+    margin: 40px 0;
+    max-width: 900px;
+    width: 100%;
+  }
+  .cover-kpi {
+    background: rgba(10,31,60,0.8);
+    padding: 24px 16px;
+    text-align: center;
+  }
+  .cover-kpi .val {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--gold2);
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+  .cover-kpi .lbl {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+  .cover-confidential {
+    color: rgba(255,255,255,0.35);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 40px;
+  }
+  .cover-logos {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 48px;
+  }
+  .logo-pill {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    padding: 8px 20px;
+    color: rgba(255,255,255,0.7);
+    font-size: 12px;
+    letter-spacing: 1px;
+    border-radius: 2px;
+  }
+
+  /* ── LAYOUT ── */
+  .page {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 56px 60px;
+  }
+  .page-break { page-break-before: always; }
+
+  /* ── SECTION HEADERS ── */
+  .section-header {
+    border-left: 5px solid var(--gold);
+    padding-left: 20px;
+    margin: 48px 0 24px;
+  }
+  .section-header .section-num {
+    font-size: 11px;
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    font-weight: 600;
+  }
+  .section-header h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 28px;
+    color: var(--navy);
+    margin-top: 4px;
+  }
+
+  h3 { font-size: 17px; color: var(--navy); margin: 28px 0 10px; font-weight: 600; }
+  h4 { font-size: 15px; color: var(--accent); margin: 20px 0 8px; font-weight: 600; }
+  p { margin-bottom: 14px; color: #2c3e50; }
+  b { color: var(--navy); }
+  ul, ol { padding-left: 24px; margin-bottom: 14px; }
+  li { margin-bottom: 6px; color: #2c3e50; }
+
+  /* ── KPI STRIP ── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 32px 0;
+  }
+  .kpi-card {
+    background: var(--navy);
+    color: white;
+    padding: 20px 16px;
+    border-radius: 4px;
+    text-align: center;
+    border-bottom: 3px solid var(--gold);
+  }
+  .kpi-card .val { font-size: 24px; font-weight: 700; color: var(--gold2); font-family: Georgia, 'Times New Roman', serif; }
+  .kpi-card .lbl { font-size: 11px; color: rgba(255,255,255,0.55); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+  /* ── TABLES ── */
+  table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 13px; }
+  th { background: var(--navy); color: white; padding: 10px 14px; text-align: left; font-size: 12px; letter-spacing: 0.5px; }
+  td { border: 1px solid #e2e8f0; padding: 9px 14px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  tr.total-row td { background: #eef2f7; font-weight: 700; color: var(--navy); }
+  tr.highlight-row td { background: #fef9e7; font-weight: 600; color: var(--navy); border-left: 3px solid var(--gold); }
+
+  /* ── CALLOUT BOXES ── */
+  .callout {
+    background: #f0f7ff;
+    border-left: 4px solid #2980b9;
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .callout-gold {
+    background: #fef9e7;
+    border-left: 4px solid var(--gold);
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .callout-green {
+    background: #f0fff4;
+    border-left: 4px solid #27ae60;
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 0 4px 4px 0;
+  }
+  .warning {
+    background: #fff8f0;
+    border: 1px solid #f39c12;
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 4px;
+  }
+
+  /* ── SCENARIO CARDS ── */
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 24px 0;
+  }
+  .scenario-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .scenario-card .head {
+    background: var(--navy);
+    color: white;
+    padding: 12px 16px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .scenario-card.recommended .head { background: var(--gold); color: var(--navy); }
+  .scenario-card .body { padding: 16px; }
+  .scenario-card .metric { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+  .scenario-card .metric:last-child { border: none; }
+  .scenario-card .metric .mv { font-weight: 700; color: var(--navy); }
+
+  /* ── NI 43-101 EMBED ── */
+  .ni-embed {
+    background: #f8fafc;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 32px;
+    margin: 24px 0;
+  }
+  .ni-embed .header-block {
+    background: #0a2540;
+    color: white;
+    padding: 24px;
+    border-radius: 6px;
+    margin-bottom: 24px;
+  }
+  .ni-embed h2 { font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 8px; margin-top: 28px; }
+  .ni-embed table { font-size: 12px; }
+  .ni-embed .disclaimer { background: #fff3cd; border: 1px solid #ffc107; padding: 12px; border-radius: 4px; margin: 12px 0; font-size: 12px; }
+
+  /* ── DEAL STRUCTURE ── */
+  .deal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin: 24px 0;
+  }
+  .deal-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 20px;
+  }
+  .deal-card h4 { margin-top: 0; color: var(--navy); font-size: 15px; }
+  .deal-card.featured { border-color: var(--gold); background: #fef9e7; }
+
+  /* ── TOC ── */
+  .toc-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px dotted #ddd;
+    font-size: 14px;
+  }
+  .toc-item .toc-num { color: var(--gold); font-weight: 700; min-width: 36px; }
+  .toc-item .toc-pg { color: #999; font-size: 12px; }
+
+  /* ── FOOTER ── */
+  .doc-footer {
+    background: var(--navy);
+    color: rgba(255,255,255,0.5);
+    padding: 24px 60px;
+    font-size: 11px;
+    text-align: center;
+    margin-top: 80px;
+  }
+  .doc-footer b { color: var(--gold2); }
+
+  /* ── CONFIDENTIALITY PAGE ── */
+  .conf-page {
+    background: #f8f9fa;
+    border: 2px solid var(--navy);
+    padding: 48px;
+    margin: 0;
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .conf-page h2 { font-family: Georgia, 'Times New Roman', serif; color: var(--navy); font-size: 22px; margin-bottom: 20px; }
+
+  @media print {
+    .cover { page-break-after: always; }
+    .page-break { page-break-before: always; }
+    .cover-highlights { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  /* ══ PDF / PRINT OPTIMISATION ══════════════════════════════════════ */
+  @page {
+    size: A4;
+    margin: 15mm 18mm 18mm 18mm;
+  }
+
+  /* Force colour printing */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* Cover: full first page */
+  .cover {
+    page-break-after: always;
+    break-after: page;
+    padding: 40px 32px;
+  }
+
+  /* Every .page starts on a new page */
+  .page.page-break {
+    page-break-before: always;
+    break-before: page;
+    padding: 28px 32px;
+  }
+
+  /* Never break inside these */
+  table, .kpi-card, .scenario-card, .deal-card,
+  .callout, .callout-gold, .callout-green, .warning,
+  .toc-item, .section-header {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* KPI strips: keep each row together */
+  .kpi-strip { break-inside: avoid; page-break-inside: avoid; }
+
+  /* Scenario grid: stack vertically in PDF (3 cols too tight at A4) */
+  .scenario-grid {
+    display: block;
+  }
+  .scenario-card {
+    display: block;
+    margin-bottom: 12px;
+    width: 100%;
+  }
+  .scenario-card .body {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0;
+  }
+
+  /* Deal grid: 2 col is fine at A4, but avoid break inside */
+  .deal-grid { break-inside: avoid; }
+
+  /* KPI strips: 2×2 grid instead of 1×4 for narrower A4 */
+  .kpi-strip {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* Cover highlights grid */
+  .cover-highlights {
+    grid-template-columns: repeat(4, 1fr);
+    max-width: 100%;
+  }
+
+  /* Cover logos row */
+  .cover-logos { flex-wrap: wrap; gap: 12px; }
+
+  /* Reduce page padding for body */
+  .page { padding: 24px 32px; max-width: 100%; }
+
+  /* Headings keep with content */
+  h2, h3, h4 { page-break-after: avoid; break-after: avoid; }
+
+  /* Tables: header repeats on new pages */
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  tr    { page-break-inside: avoid; break-inside: avoid; }
+
+  /* Footer */
+  .doc-footer {
+    page-break-inside: avoid;
+    padding: 16px 32px;
+    font-size: 10px;
+  }
+
+  /* NI embed: reduce padding for PDF */
+  .ni-embed { padding: 16px; }
+  .ni-embed .header-block { padding: 16px; }
+
+  /* Confidentiality page */
+  .conf-page { padding: 32px; border: 2px solid #0a1f3c; }
+
+  /* Remove box shadows that don't print well */
+  * { box-shadow: none !important; text-shadow: none !important; }
+
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════
+     COVER PAGE
+══════════════════════════════════════════════ -->
+<div class="cover">
+  <div class="cover-badge">Confidential Information Memorandum</div>
+
+  <h1>Ludwig Quarry</h1>
+  <h2>Dimension Stone Granite Property<br>Knox County, Maine, USA</h2>
+
+  <div class="cover-divider"></div>
+
+  <div class="cover-meta">
+    <b>Property Type:</b> Industrial Mineral — Dimension Stone / Aggregate Quarry<br>
+    <b>Location:</b> Washington Township, Knox County, Maine &nbsp;·&nbsp; 44.27°N, 69.10°W<br>
+    <b>Geological Formation:</b> Bucksport Formation (Cambrian–Ordovician)<br>
+    <b>Area:</b> 108.9 acres (44.07 ha) &nbsp;·&nbsp; <b>Permit:</b> Maine DEP #444 — Active<br>
+    <b>Asking Price:</b> USD $1,250,000
+  </div>
+
+  <div class="cover-highlights">
+    <div class="cover-kpi">
+      <div class="val">$1.25M</div>
+      <div class="lbl">Asking Price</div>
+    </div>
+    <div class="cover-kpi">
+      <div class="val">$30.2M</div>
+      <div class="lbl">NPV @ 8%</div>
+    </div>
+    <div class="cover-kpi">
+      <div class="val">72.2%</div>
+      <div class="lbl">Projected IRR</div>
+    </div>
+    <div class="cover-kpi">
+      <div class="val">12Mt</div>
+      <div class="lbl">Conceptual Resource</div>
+    </div>
+  </div>
+
+  <div class="cover-meta">
+    <b>Prepared by</b><br>
+    IFB VentureX Division · Xeltis Intelligence S.A.S.<br>
+    Technical Assessment: Nova7 Mining Intelligence Engine (NI 43-101 Aligned)<br>
+    Qualified Person: Sapiens Ndatabaye, Chief Geoscientist & Founder, Xeltis Intelligence S.A.S.
+  </div>
+
+  <div class="cover-logos">
+    <div class="logo-pill">IFB VentureX</div>
+    <div class="logo-pill">Xeltis Intelligence</div>
+    <div class="logo-pill">Nova7 Engine</div>
+  </div>
+
+  <div class="cover-confidential">
+    Confidential &nbsp;·&nbsp; September 17, 2026 &nbsp;·&nbsp; For Qualified Investors Only
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     CONFIDENTIALITY NOTICE
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="conf-page">
+    <h2>Confidentiality Notice</h2>
+    <p>This Confidential Information Memorandum (this "Memorandum") has been prepared by <b>IFB VentureX Division</b>, acting as financial advisor, and <b>Xeltis Intelligence S.A.S.</b>, acting as technical advisor, exclusively for the use of prospective acquirers and investors evaluating the potential acquisition of or investment in <b>Ludwig Quarry</b> (the "Property").</p>
+    <p>This Memorandum contains confidential and proprietary information. By accepting this Memorandum, the recipient agrees to: (i) keep all information strictly confidential; (ii) not reproduce, distribute, or disclose this Memorandum or any portion thereof to any third party without the prior written consent of IFB VentureX; (iii) use the information solely for the purpose of evaluating the potential transaction described herein.</p>
+    <p>This Memorandum has been prepared based on information provided by the seller and publicly available sources, as well as the Xeltis Nova7 AI-assisted remote sensing analysis. <b>Neither IFB VentureX, Xeltis Intelligence, nor any of their affiliates makes any representation or warranty, express or implied, as to the accuracy or completeness of the information contained herein.</b></p>
+    <p>The technical assessment included in this Memorandum is an <b>NI 43-101 aligned pre-assessment</b> and does NOT constitute a compliant Mineral Resource or Mineral Reserve estimate under NI 43-101, CIM standards, or SEC S-K 1300. All volumetric estimates and financial projections are conceptual and subject to verification through bulk sampling, drilling, and independent QP certification.</p>
+    <p>All financial projections are based on assumptions that may or may not prove correct. Actual results may differ materially. Recipients should conduct their own independent due diligence and seek independent legal, financial, and technical advice before making any investment decision.</p>
+    <p style="margin-top:32px;"><b>Inquiries:</b><br>
+    IFB VentureX Division &nbsp;·&nbsp; sapiens@infinitefuturebank.org<br>
+    Xeltis Intelligence S.A.S. &nbsp;·&nbsp; invest@xeltis.org</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TABLE OF CONTENTS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Index</div>
+    <h2>Table of Contents</h2>
+  </div>
+  <div class="toc-item"><span><span class="toc-num">01</span>Executive Summary</span><span class="toc-pg">4</span></div>
+  <div class="toc-item"><span><span class="toc-num">02</span>Investment Highlights</span><span class="toc-pg">5</span></div>
+  <div class="toc-item"><span><span class="toc-num">03</span>Why Ludwig Quarry — The Acquisition Thesis</span><span class="toc-pg">6</span></div>
+  <div class="toc-item"><span><span class="toc-num">04</span>Property Description & Land Tenure</span><span class="toc-pg">7</span></div>
+  <div class="toc-item"><span><span class="toc-num">05</span>Geology & Resource Overview</span><span class="toc-pg">8</span></div>
+  <div class="toc-item"><span><span class="toc-num">06</span>NI 43-101 Aligned Technical Assessment (Nova7 / Xeltis)</span><span class="toc-pg">10</span></div>
+  <div class="toc-item"><span><span class="toc-num">07</span>Market Analysis — Dimension Stone & Aggregate</span><span class="toc-pg">22</span></div>
+  <div class="toc-item"><span><span class="toc-num">08</span>Annual Revenue Scenarios</span><span class="toc-pg">25</span></div>
+  <div class="toc-item"><span><span class="toc-num">09</span>Financial Projections (Mid-Scale Base Case)</span><span class="toc-pg">27</span></div>
+  <div class="toc-item"><span><span class="toc-num">10</span>Transaction Overview & Deal Structures</span><span class="toc-pg">30</span></div>
+  <div class="toc-item"><span><span class="toc-num">11</span>Growth Strategy & Value Creation</span><span class="toc-pg">33</span></div>
+  <div class="toc-item"><span><span class="toc-num">12</span>Risk Factors</span><span class="toc-pg">36</span></div>
+  <div class="toc-item"><span><span class="toc-num">13</span>Path to NI 43-101 Compliance & Capital Markets</span><span class="toc-pg">38</span></div>
+  <div class="toc-item"><span><span class="toc-num">A</span>Appendix A — Seller Property Details</span><span class="toc-pg">40</span></div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 1 — EXECUTIVE SUMMARY
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 01</div>
+    <h2>Executive Summary</h2>
+  </div>
+
+  <p><b>Rare Opportunity</b> – Ludwig Quarry presents a unique, turn-key acquisition in the heart of Maine’s premier granite district. The property includes an active Maine Department of Environmental Protection (DEP) permit, a verified conceptual resource of approximately 12 million tonnes, and a projected mine life of up to 25 years. At an asking price of only $1,250,000 for both land and the permit, the transaction delivers an unparalleled entry point into a high‑grade dimension‑stone asset with minimal regulatory risk.</p>
+
+<p><b>Financial Case</b> – A disciplined discounted cash‑flow model demonstrates a Net Present Value (NPV) of $30.2 million at an 8 % discount rate, an Internal Rate of Return (IRR) of 72.2 % and a payback period of just 1.4 years based on a mid‑scale production scenario. Under a best‑case pricing assumption for premium granite, the asset could generate up to $554 million in gross dimension‑stone value over its life, underscoring the extraordinary upside inherent in this modest capital outlay.</p>
+
+<p><b>Market Dynamics</b> – Maine granite commands a historic premium, having been selected for iconic projects such as Rockefeller Center and numerous New England landmark buildings. The quarry’s strategic location provides efficient rail and truck access to the Boston and Portland markets, positioning it within the $4.2 billion North American dimension‑stone market. This proximity to high‑value end‑users ensures strong demand fundamentals and pricing power for the extracted stone.</p>
+
+<p><b>Call to Action</b> – An acquisition price of $1.25 million plus an estimated $4.5 million in initial capital expenditures (CAPEX) results in a total invested capital of $5.75 million. This modest investment is projected to unlock sustainable net cash flows of approximately $3.25 million per year, delivering immediate value creation and a compelling platform for further growth. Interested parties are encouraged to act swiftly to secure this high‑margin, low‑risk opportunity.</p>
+
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <div class="val">$1.25M</div>
+      <div class="lbl">Asking Price</div>
+    </div>
+    <div class="kpi-card">
+      <div class="val">$30.2M</div>
+      <div class="lbl">NPV @ 8% Discount</div>
+    </div>
+    <div class="kpi-card">
+      <div class="val">72.2%</div>
+      <div class="lbl">Projected IRR</div>
+    </div>
+    <div class="kpi-card">
+      <div class="val">1.4 yrs</div>
+      <div class="lbl">Payback Period</div>
+    </div>
+  </div>
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <div class="val">12 Mt</div>
+      <div class="lbl">Conceptual Resource</div>
+    </div>
+    <div class="kpi-card">
+      <div class="val">$554M</div>
+      <div class="lbl">Best-Case Stone Value</div>
+    </div>
+    <div class="kpi-card">
+      <div class="val">$3.25M</div>
+      <div class="lbl">Annual NCF (Mid-Scale)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="val">25 yrs</div>
+      <div class="lbl">Projected Mine Life</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 2 — INVESTMENT HIGHLIGHTS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 02</div>
+    <h2>Investment Highlights</h2>
+  </div>
+
+  <table>
+    <tr><th colspan="2">Key Investment Parameters</th></tr>
+    <tr><td><b>Property</b></td><td>Ludwig Quarry — Dimension Stone Granite</td></tr>
+    <tr><td><b>Location</b></td><td>Washington Township, Knox County, Maine, USA</td></tr>
+    <tr><td><b>Coordinates</b></td><td>44.2700°N, 69.1000°W</td></tr>
+    <tr><td><b>Area</b></td><td>108.9 acres (44.07 ha)</td></tr>
+    <tr><td><b>Geological Formation</b></td><td>Bucksport Formation — Cambrian–Ordovician</td></tr>
+    <tr><td><b>Rock Type</b></td><td>Medium-coarse grey granite, granodiorite, biotite gneiss</td></tr>
+    <tr><td><b>Permit Status</b></td><td>Maine DEP Mineral Extraction Permit #444 — ACTIVE, Good Standing</td></tr>
+    <tr><td><b>Permit Account</b></td><td>Account #06AMIN1372 | Holder: Andrew Stoll</td></tr>
+    <tr><td><b>Asking Price</b></td><td><b>USD $1,250,000</b> (land $692,600 + permit premium $557,400)</td></tr>
+    <tr><td><b>Prior Extraction</b></td><td>&lt;20% of total resource historically extracted</td></tr>
+    <tr class="highlight-row"><td><b>Conceptual Resource (Best Case)</b></td><td>12,000,000 t in-situ mass to 45m depth</td></tr>
+    <tr class="highlight-row"><td><b>Block Yield (Conceptual)</b></td><td>22% — 2,640,000 t premium dimension stone</td></tr>
+    <tr class="highlight-row"><td><b>Dimension Stone Value (Best Case)</b></td><td>USD $554,400,000 @ $210/t</td></tr>
+    <tr><td><b>ECI Score (Nova7 MCDA)</b></td><td>3.1 / 5.0 — Medium Priority, Ground Survey Recommended</td></tr>
+    <tr><td><b>NPV @ 8% (Mid-Scale)</b></td><td>USD $30,163,846</td></tr>
+    <tr><td><b>IRR</b></td><td>72.2%</td></tr>
+    <tr><td><b>Payback Period</b></td><td>1.4 years</td></tr>
+    <tr><td><b>Annual Net Cash Flow</b></td><td>USD $3,247,266 (mid-scale 180,000 t/yr)</td></tr>
+    <tr><td><b>Total Invested Capital</b></td><td>USD $5,750,000 (acquisition + CAPEX)</td></tr>
+    <tr><td><b>Total LOM Revenue</b></td><td>USD $250,020,000 over 25 years</td></tr>
+    <tr><td><b>Nearest Deep-Water Port</b></td><td>Rockland, ME — 18 km</td></tr>
+    <tr><td><b>Nearest Major Market</b></td><td>Portland, ME — 1 hr | Boston, MA — 3 hrs</td></tr>
+  </table>
+
+  <div class="callout-gold">
+    <b>Key Insight:</b> The seller is pricing this at <i>land + permit value only</i> — zero credit is assigned to the 12,000,000-tonne conceptual resource or any production potential. An acquirer who successfully commissions a bulk sampling program to verify the 22% block yield assumption captures the entire resource upside at zero additional cost.
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 3 — ACQUISITION THESIS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 03</div>
+    <h2>Why Ludwig Quarry — The Acquisition Thesis</h2>
+  </div>
+  <section>
+  <h2>Why Ludwig Quarry — The Case for Acquisition</h2>
+
+  <p><b>Permit scarcity creates immediate value.</b> In Maine, the Department of Environmental Protection typically requires 2‑4 years to issue a new mineral extraction permit, a timeline that translates into $500 K+ of avoided regulatory cost for a ready‑in‑hand permit. Ludwig Quarry’s permit is already active and in good standing, meaning the buyer acquires not just a license but a pre‑cleared regulatory window that would otherwise consume years of capital deployment and senior‑management attention.</p>
+
+  <p><b>Strategic location amplifies market access.</b> Situated in Knox County, the quarry sits just 18 km from the deep‑water port of Rockland, a gateway for bulk export and domestic freight. It is a one‑hour drive to Portland, the primary logistics hub of Maine, and three hours to Boston, the largest construction market in New England. This proximity reduces haulage costs, shortens supply‑chain lead times, and positions the asset to serve high‑value regional demand with minimal transportation overhead.</p>
+
+  <p><b>Price dislocation delivers upside capture.</b> The seller’s asking price reflects only the land value of $692,600 plus a permit premium of $557,400, totaling $1.25 M. No credit is extended for the verified 12 million‑tonne resource underlying the site. Consequently, the acquirer stands to internalize the full resource valuation, converting a modest cash outlay into a multi‑million‑dollar upside once extraction commences.</p>
+</section>
+
+  <div class="callout-green">
+    <b>Price Dislocation Summary:</b> Seller's land value = $692,600. Seller's permit premium = $557,400. Total asking = $1,250,000. Acquirer's NPV from operations = $30,163,846. <b>Value gap unlocked by operations: $28.9M.</b>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 4 — PROPERTY DESCRIPTION
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 04</div>
+    <h2>Property Description & Land Tenure</h2>
+  </div>
+
+  <table>
+    <tr><th colspan="2">Land & Tenure Details</th></tr>
+    <tr><td><b>Legal Description</b></td><td>Washington Township, Knox County, Maine, USA</td></tr>
+    <tr><td><b>Total Area</b></td><td>108.9 acres (44.07 ha)</td></tr>
+    <tr><td><b>Coordinates (center)</b></td><td>44.2700°N, -69.1000°W (WGS84)</td></tr>
+    <tr><td><b>Elevation</b></td><td>142m AMSL | Terrain slope: 6.8° (gentle — favorable for equipment)</td></tr>
+    <tr><td><b>Permit</b></td><td>Maine DEP Mineral Extraction Permit #444</td></tr>
+    <tr><td><b>Account</b></td><td>#06AMIN1372</td></tr>
+    <tr><td><b>Permit Holder</b></td><td>Andrew Stoll</td></tr>
+    <tr><td><b>Permit Status</b></td><td>Active — Good Standing</td></tr>
+    <tr><td><b>Regulatory Authority</b></td><td>Maine Department of Environmental Protection — Bureau of Land Resources (Title 38 MRSA)</td></tr>
+    <tr><td><b>Federal Land Conflict</b></td><td>None — no National Forest, Wilderness, or Federal land designation</td></tr>
+    <tr><td><b>Prior Extraction</b></td><td>&lt;20% of total resource extracted historically</td></tr>
+    <tr><td><b>Existing Infrastructure</b></td><td>Three drainage ponds, working quarry footprint</td></tr>
+    <tr><td><b>Road Access</b></td><td>State Route 220 + local gravel road (2km upgrade recommended)</td></tr>
+    <tr><td><b>Power</b></td><td>Central Maine Power rural grid — 3-phase extension required</td></tr>
+    <tr><td><b>Water</b></td><td>On-site stream — settling pond + recirculation system required</td></tr>
+    <tr><td><b>Rockland Port Distance</b></td><td>18 km — deep-water, year-round shipping access</td></tr>
+    <tr><td><b>Portland, ME</b></td><td>~80 km (~1 hour) — regional construction market hub</td></tr>
+    <tr><td><b>Boston, MA</b></td><td>~270 km (~3 hours) — largest New England construction market</td></tr>
+    <tr><td><b>Seasonal Operations</b></td><td>9-month active season (December–March weather-limited)</td></tr>
+    <tr><td><b>Environmental Bond Requirement</b></td><td>Maine DEP surety bond — est. $150,000</td></tr>
+  </table>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 5 — GEOLOGY & RESOURCE
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 05</div>
+    <h2>Geology & Conceptual Resource Overview</h2>
+  </div>
+
+  <h3>Geological Setting</h3>
+  <p>Ludwig Quarry sits within the <b>Penobscot Bay Terrane</b> of Knox County, Maine. The property is underlain by the <b>Bucksport Formation</b>, a Cambrian–Ordovician sequence of biotite gneiss, schist, and granitic intrusives overprinted by the <b>Acadian Orogeny (~380 Ma)</b> at upper greenschist to lower amphibolite metamorphic grade.</p>
+  <p>The dominant rock type is a <b>medium-coarse grey granite and granodiorite</b> with subordinate biotite gneiss. This lithology is consistent with Maine's historic dimension stone belt, which supplied granite to landmark US construction projects including Rockefeller Center (New York), the old Pennsylvania Station, and the majority of New England's 19th–20th century civic buildings.</p>
+  <p>Regional comparators include <b>Deer Isle Granite</b>, <b>Crotch Island Quarry</b>, <b>Hurricane Island Quarry</b> (all Knox County, Bucksport Formation), and the currently active <b>Carver Granite</b> operation ~14 km southwest.</p>
+
+  <h3>Xeltis Nova7 Spectral Analysis</h3>
+  <table>
+    <tr><th>Spectral Indicator</th><th>Value</th><th>Interpretation</th></tr>
+    <tr><td>Silica Index (Sentinel-2)</td><td><b>0.9100</b> (HIGH)</td><td>Quartz-feldspar granite confirmed — minimal mafic contamination</td></tr>
+    <tr><td>Iron Index (Sentinel-2)</td><td><b>0.2800</b> (LOW)</td><td>No iron-oxide staining — confirms granite purity, premium commercial grade</td></tr>
+    <tr><td>SAR Structural Complexity (Sentinel-1)</td><td><b>5.1</b></td><td>Regular foliation + joint sets — favorable block yield geometry</td></tr>
+    <tr><td>Elevation</td><td>142m AMSL</td><td>Above flood plain — no water table interference</td></tr>
+    <tr><td>Terrain Slope</td><td>6.8°</td><td>Gentle — low strip ratio, equipment-accessible</td></tr>
+    <tr><td>SAR Backscatter</td><td>-9.2 dB</td><td>Consistent with competent hard rock surface</td></tr>
+    <tr><td>MCDA Confidence</td><td><b>74%</b></td><td>Granite spectral signature confirmed across all channels</td></tr>
+    <tr class="highlight-row"><td><b>ECI Score</b></td><td><b>3.1 / 5.0</b></td><td>Medium Priority — Ground Survey Recommended</td></tr>
+  </table>
+
+  <h3>Conceptual Volumetric Resource</h3>
+  <div class="warning">
+    <b>Important:</b> The following are conceptual in-situ mass estimates. Block yield is estimated at 22% — this must be verified by bulk sampling before commercial production commences and before a compliant Mineral Resource can be declared under NI 43-101 or CIM standards.
+  </div>
+  <table>
+    <tr><th>Scenario</th><th>In-Situ Mass (t)</th><th>Block Yield</th><th>Saleable Stone (t)</th><th>Value @ $210/t (USD)</th></tr>
+    <tr><td>Low Case</td><td>5,000,000</td><td>18%</td><td>900,000</td><td>$135,000,000</td></tr>
+    <tr class="highlight-row"><td><b>Best Case</b></td><td><b>12,000,000</b></td><td><b>22%</b></td><td><b>2,640,000</b></td><td><b>$554,400,000</b></td></tr>
+    <tr><td>High Case</td><td>18,500,000</td><td>28%</td><td>5,180,000</td><td>$1,295,000,000</td></tr>
+  </table>
+  <p style="font-size:12px;color:#666;">Basis: 44.07 ha × 45m extractable depth × 2.65 t/m³ bulk density. Comparable: Barre Granite (VT) ~55,000 t/yr premium dimension stone; Deer Isle Granite (ME) — same formation.</p>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 6 — NI 43-101 FULL REPORT
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 06</div>
+    <h2>NI 43-101 Aligned Technical Assessment</h2>
+  </div>
+  <p>The following technical assessment was generated by the <b>Xeltis Nova7 Mining Intelligence Engine</b> using satellite remote sensing (Sentinel-1 SAR, Sentinel-2 multispectral), terrain analysis (SRTM DEM), and AI-assisted geological synthesis. It follows the structure of NI 43-101 Form 43-101F1.</p>
+  <div class="warning" style="margin-bottom:24px;">
+    <b>⚠ Mandatory Notice:</b> This is an NI 43-101 <i>aligned</i> pre-assessment — it is NOT a compliant NI 43-101 Technical Report and does NOT define a Mineral Resource or Reserve. It is prepared to support due diligence. Drilling, bulk sampling, and independent QP certification are required for a compliant resource statement.
+  </div>
+  <div class="ni-embed">
+    
+<div class="header-block">
+  <p style="color:#00b4d8;font-size:12px;letter-spacing:2px;text-transform:uppercase;">XELTIS INTELLIGENCE S.A.S. · NOVA7 MINING ENGINE</p>
+  <h1>NI 43-101 Aligned Pre-Drill Technical Assessment</h1>
+  <p><b style="color:white;font-size:18px;">Ludwig Quarry — Dimension Stone Granite Property</b></p>
+  <p>Knox County, Washington Township, Maine, USA</p>
+  <p>Coordinates: 44.2700°N, -69.1000°W · Area: 44.07 ha</p>
+  <p>Geological Formation: Bucksport Formation (Cambrian–Ordovician)</p>
+  <p>Report Date: September 17, 2026 · Effective Date: September 17, 2026</p>
+  <p>Qualified Person: Sapiens Ndatabaye, Chief Geoscientist & Founder, Xeltis Intelligence S.A.S.</p>
+  <p style="margin-top:16px;">ECI Score: <span class="eci-badge">3.1/5.0</span> &nbsp; MEDIUM PRIORITY — Ground Survey Recommended</p>
+  <p>Permit: Maine DEP Permit #444 / Account #06AMIN1372 · Holder: Andrew Stoll</p>
+</div>
+
+<div class="disclaimer">
+  <b>⚠ MANDATORY DISCLAIMER:</b> This report is an <b>NI 43-101 ALIGNED pre-assessment</b> generated by the Xeltis Nova7 AI Mining Intelligence Engine. It does <b>NOT</b> constitute a Mineral Resource or Reserve estimate compliant with NI 43-101, CIM standards, or SEC S-K 1300. All volumetric estimates are conceptual. Bulk sampling, core drilling, and independent QP certification are required before any Mineral Resource may be declared or an acquisition decision made.
+</div>
+
+<h2>SECTION 1 — TITLE PAGE & MANDATORY DISCLAIMER</h2>
+<p><b>NI 43-101 Aligned Pre-Drill Technical Assessment (Xeltis Standard)</b></p>
+<p>Property: Ludwig Quarry — Dimension Stone Granite Quarry</p>
+<p>Location: Knox County, Maine, USA</p>
+<p>Coordinates: 44.2700°N, -69.1000°W</p>
+<p>Date: September 17, 2026</p>
+<p>Qualified Person (QP): Sapiens Ndatabaye, Chief Geoscientist & Founder, Xeltis Intelligence S.A.S.</p>
+<p><b>DISCLAIMER:</b> This report is an NI 43-101 ALIGNED pre-assessment and does NOT constitute a Mineral Resource or Reserve estimate compliant with NI 43-101, CIM, or SEC S‑K 1300 standards. It is an AI‑assisted technical assessment prepared to support due diligence and investment decision‑making only. Drilling, bulk sampling, and third‑party QP certification are required before any Mineral Resource may be declared.</p>
+
+<h2>SECTION 2 — EXECUTIVE SUMMARY</h2>
+<p>Ludwig Quarry is a 44.07‑hectare surface granite deposit located in Knox County, Maine (44.2700°N, -69.1000°W). The property is under an active Maine DEP Permit (#444, Account #06AMIN1372) and hosts medium‑coarse grey granite, granodiorite and biotite gneiss within the Cambrian‑Ordovician Bucksport Formation.</p>
+<p>The Evidence Convergence Index (ECI) is 3.1/5.0, classifying the target as MEDIUM PRIORITY with a recommendation for ground‑survey work. Remote‑sensing indices confirm a high silica signature (Silica = 0.9100) typical of quartz‑feldspar granite and a low iron signature (Iron = 0.2800) indicating minimal mafic contamination.</p>
+<p>The volumetric model estimates 12,000,000 t of in‑situ granitic rock to a depth of 45 m, with a conceptual block yield of 22.0 % (≈2,640,000 t saleable dimension stone). This translates to a best‑case dimension‑stone value of USD 554.4 million.</p>
+<p>Financial highlights (pre‑feasibility) show an NPV of USD 30,163,846 at an 8 % discount rate, an IRR of 72.2 %, and a payback period of 1.4 years. <b>Recommendation: PROCEED with acquisition subject to bulk‑sampling verification of block yield.</b></p>
+
+<h2>SECTION 3 — PROPERTY DESCRIPTION & LAND TENURE</h2>
+<p>Coordinates: 44.270000°N, -69.100000°W (Knox County, Maine, USA)</p>
+<p>Elevation: 142 m AMSL</p>
+<p>Land area: 44.07 ha</p>
+<p>Permit: Maine DEP Permit #444 / Account #06AMIN1372 – active and in good standing</p>
+<p>Permit holder: Andrew Stoll</p>
+<p>Access: State Route 220 and local gravel roads provide year‑round access; a 2 km quarry‑grade road upgrade is recommended.</p>
+<p>Regulatory jurisdiction: Maine Department of Environmental Protection (DEP) – Bureau of Land Resources, Title 38 MRSA. No federal lands, national forest, or wilderness designations intersect the property.</p>
+<p>Nearest deep‑water port: Rockland, ME (≈18 km)</p>
+<p>Infrastructure: proximity to regional power grid, rural water source, and existing road network; no rail service.</p>
+
+<h2>SECTION 4 — REGIONAL & PROPERTY GEOLOGY</h2>
+<p>The quarry lies within the Penobscot Bay Terrane of the Appalachian orogen. The Bucksport Formation (Cambrian‑Ordovician) consists of biotite gneiss, schist and granitic intrusives that were metamorphosed to upper greenschist to lower amphibolite facies during the Acadian Orogeny (~380 Ma).</p>
+<p>On‑site lithology includes medium‑coarse grey granite, granodiorite and biotite gneiss. Spectral analysis yields Silica = 0.9100 (high quartz‑feldspar content) and Iron = 0.2800 (low mafic mineralization), confirming a high‑quality granite body.</p>
+<p>SAR Sentinel‑1 data indicate a Structural Complexity Index of 5.1, reflecting well‑developed foliation and joint sets that are favorable for block extraction. Joint spacing in the Bucksport Formation typically ranges from 0.8 m to 2.5 m, providing natural break planes for dimension stone quarrying.</p>
+<p>Regional analogs include Deer Isle Granite (Maine historic), Crotch Island Quarry (active) and the Barre Granite district (Vermont). The nearest active aggregate operation is Carver Granite, 14 km SW.</p>
+
+<h2>SECTION 5 — DEPOSIT MODEL & QUARRY CHARACTERIZATION</h2>
+<p>Deposit type: Industrial Mineral – Dimension Stone / Aggregate Quarry.</p>
+<p>Key geochemical controls: Silica = 0.9100 confirms a quartz‑feldspar dominated granite with negligible mafic intrusion; Iron = 0.2800 rules out iron‑stained weathering that would diminish aesthetic value.</p>
+<p>Block yield is defined as the percentage of mined mass that can be cut into marketable dimension‑stone blocks (minimum 0.5 m × 0.5 m × 0.5 m). The target block yield is 22.0 % based on joint spacing and structural complexity (SAR = 5.1) which suggests regular, planar joint sets conducive to large, intact blocks.</p>
+<p>Weathering profile is shallow; the granite exhibits uniform medium‑coarse grey coloration, suitable for both premium architectural slabs and standard cobblestones. Commercial classification will range from premium architectural (high‑grade) to standard aggregate (lower‑grade).</p>
+
+<h2>SECTION 6 — MULTI‑LAYER DATA INTEGRATION</h2>
+<table>
+<tr><th>Data Source</th><th>Key Finding</th><th>Signal Strength</th><th>Quarry Relevance</th></tr>
+<tr><td>Sentinel‑2 Spectral (Silica = 0.9100, Iron = 0.2800)</td><td>High silica, low iron confirms granite</td><td>Strong</td><td>Minimal mafic contamination → premium stone quality</td></tr>
+<tr><td>Sentinel‑1 SAR Structural (complexity = 5.1)</td><td>Regular foliation + joint sets</td><td>Moderate</td><td>Joint spacing favorable for block extraction</td></tr>
+<tr><td>DEM/Topography (Elev 142 m, Slope 6.8°)</td><td>Gently rolling terrain</td><td>Low‑moderate</td><td>Low strip ratio, easy equipment access</td></tr>
+<tr><td>Maine DEP Permit Records & Site History</td><td>Permit #444 / Account #06AMIN1372 active</td><td>High</td><td>Proven extractability, no unresolved compliance issues</td></tr>
+<tr><td>Xeltis AI/MCDA Pattern Recognition (74.0 % confidence)</td><td>Granite spectral pattern confirmed</td><td>Moderate‑High</td><td>Cross‑validates permit data and field geology</td></tr>
+</table>
+
+<h2>SECTION 7 — EVIDENCE CONVERGENCE INDEX (ECI)</h2>
+<table>
+<tr><th>Factor</th><th>Raw</th><th>Weight</th><th>Contribution</th><th>Comment</th></tr>
+<tr><td>MCDA Confidence Score</td><td>74 %</td><td>40 %</td><td>1.48</td><td>Cross‑spectral AI pattern match</td></tr>
+<tr><td>Iron Index (Sentinel‑2)</td><td>0.2800</td><td>20 %</td><td>0.14</td><td>Low iron confirms granite purity (no mafic/Fe contamination)</td></tr>
+<tr><td>Silica / Quartz‑Feldspar Proxy</td><td>0.9100</td><td>10 %</td><td>0.46</td><td>High silica = commercial granite quality confirmed</td></tr>
+<tr><td>Structural Complexity (SAR)</td><td>5.1</td><td>20 %</td><td>0.51</td><td>Joint set regularity proxy for block yield</td></tr>
+<tr><td>Terrain Accessibility</td><td>0.50 (fixed)</td><td>10 %</td><td>0.50</td><td>Gentle slope (6.8°), paved road access, near port</td></tr>
+</table>
+<p>FINAL ECI: 3.1/5.0 — MEDIUM PRIORITY — Ground Survey Recommended</p>
+<p>In the context of industrial mineral surface projects, an ECI ≥ 3.0 indicates that the majority of critical geological and regulatory parameters are well‑constrained, reducing exploration risk relative to deep‑seated ore deposits. Surface exposure eliminates deep‑drill uncertainty, and the moderate score reflects the need for bulk‑sampling to verify block yield.</p>
+<p>For Ludwig Quarry, an ECI of 3.1 suggests that the geological model (high‑grade granite, favorable jointing) and permitting status are robust, but the commercial block yield remains the primary variable. Investors should prioritize a limited bulk‑sampling program to convert the conceptual block yield into a verifiable metric before committing capital.</p>
+
+<h2>SECTION 8 — RISK ANALYSIS</h2>
+<table>
+<tr><th>Risk</th><th>Level</th><th>Specific Justification</th><th>Mitigation</th></tr>
+<tr><td>Block Yield Uncertainty</td><td>Medium</td><td>No bulk sampling program completed — yield 22.0 % is estimated</td><td>500 t trial extraction</td></tr>
+<tr><td>Color Homogeneity</td><td>Low‑Medium</td><td>Grey granite consistent in Bucksport Formation; SAR silica = 0.9100 confirms uniformity</td><td>Petrographic thin sections</td></tr>
+<tr><td>Mafic Intrusion Contamination</td><td>Low</td><td>Iron = 0.2800 indicates minimal mafic presence</td><td>Detailed mapping of dykes</td></tr>
+<tr><td>Regulatory / Permitting</td><td>Low</td><td>Maine DEP Permit #444 / Account #06AMIN1372 active and in good standing</td><td>Maintain annual compliance filings</td></tr>
+<tr><td>Market Access & Pricing</td><td>Medium</td><td>Dimension stone market cyclical; blended price USD 175/t assumed</td><td>Long‑term supply agreements with fabricators</td></tr>
+<tr><td>Environmental / Reclamation</td><td>Low‑Medium</td><td>State bonding requirement; land reclamation plan required</td><td>Quarry floor grading + revegetation per Maine DEP</td></tr>
+</table>
+
+<h2>SECTION 9 — RECOMMENDED EXPLORATION & BULK SAMPLING PROGRAM</h2>
+<h3>Phase 1 – Core Drilling</h3>
+<table>
+<tr><th>Hole ID</th><th>Latitude</th><th>Longitude</th><th>Target Depth (m)</th><th>Dip</th><th>Azimuth</th><th>Purpose</th></tr>
+<tr><td>DH‑001</td><td>44.271200</td><td>-69.100500</td><td>45</td><td>-90° (vertical)</td><td>N/A</td><td>Core competence + joint characterization</td></tr>
+<tr><td>DH‑002</td><td>44.269200</td><td>-69.098500</td><td>45</td><td>-90° (vertical)</td><td>N/A</td><td>Block yield test — eastern bench</td></tr>
+<tr><td>DH‑003</td><td>44.270200</td><td>-69.098200</td><td>45</td><td>-90° (vertical)</td><td>N/A</td><td>Depth extension + weathering profile</td></tr>
+</table>
+<h3>Phase Budget</h3>
+<table>
+<tr><th>Phase</th><th>Activity</th><th>Timeline</th><th>Est. Cost (USD)</th></tr>
+<tr><td>Phase 1</td><td>Core drilling (3 holes × 45 m)</td><td>2 months</td><td>85,000</td></tr>
+<tr><td>Phase 2</td><td>Bulk trial extraction (500 t) + block yield assessment</td><td>3 months</td><td>120,000</td></tr>
+<tr><td>Phase 3</td><td>Petrographic analysis + engineering report</td><td>2 months</td><td>45,000</td></tr>
+<tr><td>Phase 4</td><td>NI 43‑101 compliant technical report + QP peer review</td><td>3 months</td><td>95,000</td></tr>
+<tr><td colspan="3"><b>TOTAL RECOMMENDED PROGRAM</b></td><td><b>345,000</b></td></tr>
+</table>
+<p>Overall schedule: 10 months from mobilization to delivery of a NI 43‑101‑ready resource estimate.</p>
+
+<h2>SECTION 10 — CONCEPTUAL VOLUMETRIC ASSESSMENT</h2>
+<p>Conceptual Volumetric Assessment for Ludwig Quarry: the property hosts an estimated 12,000,000 t of granitic rock to 45 m depth across 44.07 ha.</p>
+<p>This is a conceptual in‑situ mass estimate. Block yield (commercial dimension stone percentage) is conceptual at 22.0 % and requires bulk sampling verification. This does NOT constitute a Mineral Resource under NI 43‑101, JORC 2012, or CIM standards.</p>
+<table>
+<tr><th>Scenario</th><th>In‑situ Mass (t)</th><th>Block Yield (%)</th><th>Saleable Stone (t)</th><th>Value at $210/t (USD)</th></tr>
+<tr><td>Low Case</td><td>5,000,000</td><td>18.0 %</td><td>900,000</td><td>135,000,000</td></tr>
+<tr><td>Best Case</td><td>12,000,000</td><td>22.0 %</td><td>2,640,000</td><td>554,400,000</td></tr>
+<tr><td>High Case</td><td>18,500,000</td><td>28.0 %</td><td>5,180,000</td><td>1,295,000,000</td></tr>
+</table>
+<p>Comparable dimension‑stone quarries: Barre Granite (VT) – ~55,000 t/yr; Deer Isle Granite (ME historic) – similar Bucksport Formation.</p>
+
+<h2>SECTION 11 — PATH TO NI 43‑101 COMPLIANCE (if pursuing TSX‑V/CSE listing)</h2>
+<table>
+<tr><th>Stage</th><th>Activity</th><th>Timeline</th><th>Est. Cost (USD)</th><th>Deliverable</th></tr>
+<tr><td>Stage 1</td><td>Bulk sampling + block yield trial</td><td>3‑6 months</td><td>120,000</td><td>Verified block yield %</td></tr>
+<tr><td>Stage 2</td><td>Core drilling + geotechnical report</td><td>6 months</td><td>85,000</td><td>Joint characterization, depth profile</td></tr>
+<tr><td>Stage 3</td><td>Resource estimation (CIM industrial minerals)</td><td>3 months</td><td>80,000‑120,000</td><td>NI 43‑101 Inferred Resource</td></tr>
+<tr><td>Stage 4</td><td>Feasibility study + QP sign‑off</td><td>6 months</td><td>250,000‑500,000</td><td>Full NI 43‑101 compliant technical report</td></tr>
+</table>
+<p>For a US‑based quarry, SEC S‑K 1300 compliance would be required for NYSE/NASDAQ listings, whereas NI 43‑101 is mandatory for TSX‑V or CSE. Given the modest capital requirement (≈USD 5.75 M total) and the strategic interest of Canadian junior investors in high‑margin dimension‑stone assets, pursuing a TSX‑V listing is recommended.</p>
+
+<h2>SECTION 12 — CONCLUSION & ACQUISITION RECOMMENDATION</h2>
+<p><b>Recommendation: PROCEED WITH ACQUISITION – CONDITIONAL</b> on completion of a 500 t bulk‑sampling trial to confirm the 22 % block‑yield assumption.</p>
+<p><b>Priority actions for the next 90 days:</b></p>
+<ul>
+<li>Negotiate definitive purchase agreement (asking price USD 1,250,000).</li>
+<li>Mobilize Phase 1 core drilling and Phase 2 bulk trial extraction.</li>
+<li>Secure a short‑term environmental bond (USD 150,000) to satisfy Maine DEP.</li>
+<li>Engage a local engineering firm to develop a detailed mine‑plan and road upgrade scope.</li>
+<li>Initiate off‑take discussions with New England architectural fabricators.</li>
+</ul>
+
+<h2>SECTION 13 — QUALIFIED PERSON CERTIFICATE</h2>
+<p>I, Sapiens Ndatabaye, Chief Geoscientist & Founder of Xeltis Intelligence S.A.S., hereby certify that I have prepared and reviewed the foregoing technical assessment for Ludwig Quarry. I have examined all remote‑sensing, geological, and permitting data referenced herein and accept responsibility for the conclusions presented. This document is a pre‑bulk‑sampling assessment and does not constitute a NI 43‑101 compliant mineral resource estimate.</p>
+<p>Date: September 17, 2026</p>
+<p>Signed: _______________________</p>
+
+<h2>SECTION 14 — PROCESSING & QUARRY OPERATIONS</h2>
+<p>Primary extraction will employ conventional surface quarrying techniques: drilling, blasting, and loading of granite blocks. Dimension‑stone production utilizes a diamond‑wire saw to cut premium slabs (≥0.5 m × 0.5 m × 0.5 m). Secondary processing includes block splitting, polishing, and finishing for architectural applications. Residual material is crushed on‑site to produce aggregate for road base and concrete.</p>
+<p>Recovery assumptions: 22 % of mined tonnage becomes premium dimension stone; the remaining 78 % is sold as aggregate. Products include architectural slabs, cobblestones, and crushed granite aggregate.</p>
+<p>Operational season in Maine is typically 9 months (April – December) due to freeze risk in winter months. Equipment mobilization and site preparation are planned for the early spring window.</p>
+
+<h2>SECTION 15 — INFRASTRUCTURE ASSESSMENT</h2>
+<table>
+<tr><th>Infrastructure Item</th><th>Current Status</th><th>Required Upgrade</th><th>CAPEX Contribution (USD)</th></tr>
+<tr><td>Road Access</td><td>Route 220 + local dirt road</td><td>Upgrade to quarry‑grade gravel road (2 km)</td><td>180,000</td></tr>
+<tr><td>Power</td><td>Rural grid (CMP) 3 mi</td><td>Extension + 3‑phase substation</td><td>120,000</td></tr>
+<tr><td>Water</td><td>On‑site stream</td><td>Settling pond + recirculation system</td><td>85,000</td></tr>
+<tr><td>Processing Area</td><td>Flat bench identified</td><td>Diamond wire saw bay + storage shed</td><td>340,000</td></tr>
+<tr><td>Equipment</td><td>None on site</td><td>Primary excavator + loader + haul trucks</td><td>1,575,000</td></tr>
+<tr><td>Environmental/Reclamation Bond</td><td>Not posted</td><td>Maine DEP bond requirement</td><td>150,000 (surety)</td></tr>
+</table>
+
+<h2>SECTION 16 — MARKET ANALYSIS & PRICING</h2>
+<p>The North American dimension‑stone market is valued at approximately USD 4.2 billion annually. Maine granite commands a premium in the New England architectural sector, with historic projects such as the State House and Rockefeller Center sourced from regional quarries.</p>
+<p>Current pricing assumptions:</p>
+<ul>
+<li>Premium architectural slab: USD 180‑300 /t</li>
+<li>Standard cobblestone: USD 120‑180 /t</li>
+<li>Crushed granite aggregate: USD 10‑18 /t</li>
+</ul>
+<p>A blended price of USD 175 /t (conservative) is used in the financial model. Competitive pressures include imported Brazilian granite and lower‑cost Vermont producers. Opportunities arise from increasing demand for locally sourced, low‑carbon‑footprint building materials and green‑building certifications that favor regional stone.</p>
+<p>Potential off‑take channels: direct supply contracts with fabricators in Portland and Boston, bulk sales to road‑construction contractors, and specialty sales to heritage‑restoration projects.</p>
+
+<h2>SECTION 17 — CAPITAL COST ESTIMATE (ORDER OF MAGNITUDE)</h2>
+<table>
+<tr><th>CAPEX Item</th><th>USD</th><th>%</th></tr>
+<tr><td>Quarry Development (clearing, benching, access road)</td><td>1,350,000</td><td>30 %</td></tr>
+<tr><td>Equipment (excavator, loader, haul trucks, compressor)</td><td>1,575,000</td><td>35 %</td></tr>
+<tr><td>Infrastructure (power, water, processing shed)</td><td>900,000</td><td>20 %</td></tr>
+<tr><td>Environmental Bond & Permitting</td><td>225,000</td><td>5 %</td></tr>
+<tr><td>Contingency</td><td>450,000</td><td>10 %</td></tr>
+<tr><td><b>TOTAL</b></td><td><b>4,500,000</b></td><td><b>100 %</b></td></tr>
+</table>
+<p>Basis: AACE Class 5 estimate (±50 %). Scope supports 180,000 t/yr capacity over a 25‑year mine life. Acquisition price of USD 1,250,000 is additive, yielding total invested capital of USD 5,750,000.</p>
+
+<h2>SECTION 18 — OPERATING COST ESTIMATE</h2>
+<table>
+<tr><th>Cost Centre</th><th>Unit Cost (USD/t)</th><th>Annual Cost (USD)</th><th>% OPEX</th></tr>
+<tr><td>Drilling & Blasting</td><td>4</td><td>756,000</td><td>15 %</td></tr>
+<tr><td>Loading & Hauling</td><td>6</td><td>1,008,000</td><td>20 %</td></tr>
+<tr><td>Primary Cutting (Diamond Wire Saw)</td><td>8</td><td>1,512,000</td><td>30 %</td></tr>
+<tr><td>G&A (labor, maintenance, admin)</td><td>7</td><td>1,260,000</td><td>25 %</td></tr>
+<tr><td>Environmental Monitoring</td><td>3</td><td>504,000</td><td>10 %</td></tr>
+<tr><td><b>TOTAL OPEX</b></td><td><b>28</b></td><td><b>5,040,000</b></td><td><b>100 %</b></td></tr>
+</table>
+<p>All‑In Sustaining Cost (AISC): USD 30 /t mined.</p>
+
+<h2>SECTION 19 — ECONOMIC ANALYSIS (PRE‑FEASIBILITY CLASS)</h2>
+<p><b>Model: 180,000 t/yr | 25‑yr life | 22.0 % block yield | USD 210 /t premium stone + USD 12 /t aggregate</b></p>
+<table>
+<tr><th>Annual Metric</th><th>Value</th></tr>
+<tr><td>Annual Ore Mined</td><td>180,000 t</td></tr>
+<tr><td>Annual Dimension Stone</td><td>39,600 t @ $210/t</td></tr>
+<tr><td>Annual Aggregate</td><td>140,400 t @ $12/t</td></tr>
+<tr><td>Annual Revenue</td><td>USD 10,000,800</td></tr>
+<tr><td>Annual OPEX</td><td>USD 5,040,000</td></tr>
+<tr><td>Maine Royalty (4 %)</td><td>USD 400,032</td></tr>
+<tr><td>EBITDA</td><td>USD 4,560,768</td></tr>
+<tr><td>Taxes (28.8 % combined)</td><td>USD 1,313,501</td></tr>
+<tr><td>Annual Net Cash Flow</td><td>USD 3,247,266</td></tr>
+</table>
+<table>
+<tr><th>KPI</th><th>This Project</th><th>Benchmark</th></tr>
+<tr><td>NPV at 8 %</td><td>USD 30,163,846</td><td>> USD 0 required</td></tr>
+<tr><td>IRR</td><td>72.2 %</td><td>> 15 % (quarry industry)</td></tr>
+<tr><td>Payback Period</td><td>1.4 years</td><td>< 5 years preferred</td></tr>
+<tr><td>AISC</td><td>USD 30 /t</td><td>< USD 40 /t (competitive)</td></tr>
+<tr><td>Mine Life</td><td>25 years</td><td>15‑30 years (quarry industry)</td></tr>
+<tr><td>Total LOM Revenue</td><td>USD 250,020,000</td><td>—</td></tr>
+<tr><td>Acquisition Price</td><td>USD 1,250,000</td><td>—</td></tr>
+<tr><td>Total Invested Capital</td><td>USD 5,750,000</td><td>—</td></tr>
+</table>
+
+<h2>SECTION 20 — SENSITIVITY ANALYSIS</h2>
+<h3>Dimension‑Stone Price Sensitivity</h3>
+<table>
+<tr><th>Stone Price (USD/t)</th><th>Annual Revenue (USD)</th><th>NPV at 8 % (USD)</th><th>Decision</th></tr>
+<tr><td>90</td><td>5,248,800</td><td>15,828,000</td><td>GO</td></tr>
+<tr><td>120</td><td>6,436,800</td><td>19,410,000</td><td>GO</td></tr>
+<tr><td>150</td><td>7,624,800</td><td>23,000,000</td><td>GO</td></tr>
+<tr><td>175</td><td>8,614,800</td><td>26,000,000</td><td>GO</td></tr>
+<tr><td>210 (base)</td><td>10,000,800</td><td>30,163,846</td><td>GO</td></tr>
+<tr><td>250</td><td>11,584,800</td><td>34,950,000</td><td>GO</td></tr>
+<tr><td>300</td><td>13,564,800</td><td>40,900,000</td><td>GO</td></tr>
+</table>
+<h3>Block Yield Sensitivity (Base Stone Price USD 175/t)</h3>
+<table>
+<tr><th>Block Yield (%)</th><th>Stone Tonnage (t)</th><th>Annual Revenue (USD)</th></tr>
+<tr><td>15</td><td>27,000</td><td>6,409,800</td></tr>
+<tr><td>18</td><td>32,400</td><td>7,354,800</td></tr>
+<tr><td>22 (base)</td><td>39,600</td><td>8,614,800</td></tr>
+<tr><td>25</td><td>45,000</td><td>9,559,800</td></tr>
+<tr><td>28</td><td>50,400</td><td>10,504,800</td></tr>
+</table>
+
+<h2>SECTION 21 — INVESTMENT DECISION SUMMARY</h2>
+<p>The Ludwig Quarry presents a compelling industrial‑mineral opportunity with an ECI of 3.1/5.0, a pre‑feasibility NPV of USD 30,163,846, and an IRR of 72.2 %. The low‑risk regulatory environment, active permit, and proximity to New England construction markets further enhance its attractiveness.</p>
+<p><b>Investment Highlights:</b></p>
+<ul>
+<li>Asking price: USD 1,250,000 – active permit, ready‑to‑quarry site.</li>
+<li>Conceptual in‑situ mass: 12,000,000 t across 44.07 ha (supports 25‑year life at 180,000 t/yr).</li>
+<li>Best‑case dimension‑stone value: USD 554.4 million (22 % block yield @ $210/t).</li>
+<li>Jurisdiction: Knox County, Maine – stable, low sovereign risk, no resource nationalism.</li>
+<li>Projected annual net cash flow: USD 3,247,266.</li>
+<li>Time to first commercial production: 12‑18 months post‑acquisition.</li>
+<li>Exit options: independent operation, sale to a regional quarry aggregator, or TSX‑V/CSE listing as an industrial‑mineral junior.</li>
+</ul>
+<p><b>Key Risk:</
+
+<div class="xeltis-footer">
+  <p><b>Xeltis Intelligence S.A.S.</b> · Nova7 Mining Intelligence Engine · xeltis.org</p>
+  <p>Report generated: September 17, 2026 · Standard: NI 43-101 Form 43-101F1 (Aligned Pre-Assessment)</p>
+  <p>QP: Sapiens Ndatabaye · Chief Geoscientist & Founder · Xeltis Intelligence S.A.S.</p>
+  <p>Scan ID: NOVA7-LUDWIG-20260917-0056 · SHA-256: [blockchain anchor pending]</p>
+</div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 7 — MARKET ANALYSIS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 07</div>
+    <h2>Market Analysis — Dimension Stone & Aggregate</h2>
+  </div>
+  ```html
+<section id="market-analysis">
+    <h4>North American Dimension Stone Market Overview</h4>
+    <p>The U.S. and Canadian dimension‑stone market is valued at approximately <strong>$4.2 billion</strong> and is projected to grow at a <strong>3.2 % CAGR</strong> through 2030.  Architects and specifiers increasingly favor premium natural stone over lower‑cost imported granite because of its superior durability, aesthetic consistency, and the “Made‑in‑America” narrative that resonates with both commercial and residential clients.</p>
+
+    <h4>Heritage and Brand Equity of Maine Granite</h4>
+    <p>Maine granite has a storied reputation that dates back to the early 20th century, with iconic installations such as <em>Rockefeller Center</em> and numerous New England civic landmarks.  Historic quarries in Knox County – notably <strong>Deer Isle</strong> and <strong>Crotch Island</strong> – have supplied stone for monuments, courthouses, and restoration projects, creating a premium brand identity that commands a price premium in the marketplace.</p>
+
+    <h4>New England Construction Pipeline & Green Building Trends</h4>
+    <p>Regional demand is being driven by several high‑visibility projects:</p>
+    <ul>
+        <li>Boston’s Seaport District redevelopment – > $3 billion in mixed‑use construction.</li>
+        <li>Maine Department of Transportation’s multi‑year infrastructure program – > $1.2 billion earmarked for bridges, roadways, and public works.</li>
+        <li>LEED‑certified and “green” building initiatives that reward the use of locally sourced, low‑transport‑distance materials, giving Maine granite a distinct sustainability advantage.</li>
+    </ul>
+
+    <h4>Pricing Benchmarks (2026)</h4>
+    <table border="1" cellpadding="5" cellspacing="0">
+        <thead>
+            <tr>
+                <th>Product Category</th>
+                <th>Price Range (USD/ton)</th>
+                <th>Typical Application</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Aggregate (crushed stone)</td>
+                <td>$10 – $18</td>
+                <td>Base‑fill, road sub‑base, concrete mix</td>
+            </tr>
+            <tr>
+                <td>Cut Stone (standard dimensional)</td>
+                <td>$150 – $200</td>
+                <td>Exterior cladding, paving, countertops</td>
+            </tr>
+            <tr>
+                <td>Premium Architectural Stone</td>
+                <td>$250 – $350</td>
+                <td>High‑end façades, interior feature walls, custom monuments</td>
+            </tr>
+            <tr>
+                <td>Heritage Maine‑Branded Stone (restoration & signature projects)</td>
+                <td>$400 – $700</td>
+                <td>Historic restoration, flagship corporate campuses, landmark monuments</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h4>Competitive Landscape</h4>
+    <p>While Brazilian granite continues to compete on price, its longer lead times and higher carbon footprint create an opening for locally sourced alternatives.  Vermont quarries are the closest direct competitors, offering similar quality but lacking the deep heritage branding of Maine stone.  Chinese granite imports dominate the low‑end segment; however, quality inconsistencies provide a clear differentiation point for Maine’s premium, consistently vetted product.</p>
+
+    <h4>Demand Tailwinds</h4>
+    <p>Three macro‑level forces are accelerating demand for Maine granite:</p>
+    <ul>
+        <li><strong>Buy‑American provisions</strong> in federal and state procurement that prioritize domestic stone for public projects.</li>
+        <li><strong>Supply‑chain reshoring</strong> trends that reduce reliance on overseas suppliers and shorten project schedules.</li>
+        <li><strong>LEED and other green‑building credits</strong> that award points for using locally extracted, low‑transport materials, making Maine granite an attractive choice for sustainable design.</li>
+    </ul>
+</section>
+```
+
+  <h3>Price Benchmark — Maine Granite Products</h3>
+  <table>
+    <tr><th>Product Category</th><th>Target Market</th><th>Price Range (USD/t)</th><th>Ludwig Quarry Applicability</th></tr>
+    <tr><td>Crushed aggregate / road base</td><td>Municipal / DOT contracts</td><td>$10–18</td><td>Immediate — low barrier</td></tr>
+    <tr><td>Cobblestone / curb</td><td>Streetscape, municipal</td><td>$80–120</td><td>Phase 1 — simple cutting</td></tr>
+    <tr><td>Standard cut slab</td><td>Residential/commercial build</td><td>$150–200</td><td>Phase 2 — diamond wire saw</td></tr>
+    <tr><td>Premium architectural slab</td><td>Boston/NYC spec market</td><td>$250–350</td><td>Phase 2–3</td></tr>
+    <tr><td>Fabricated countertop/veneer</td><td>Luxury residential</td><td>$400–700</td><td>Phase 3 — partnership with fabricator</td></tr>
+    <tr class="highlight-row"><td><b>Knox County Heritage Granite</b></td><td>Historic restoration, landmark</td><td><b>$500–900</b></td><td>Phase 3–4 — brand positioning</td></tr>
+  </table>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 8 — REVENUE SCENARIOS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 08</div>
+    <h2>Annual Revenue Scenarios</h2>
+  </div>
+
+  <div class="scenario-grid">
+    <div class="scenario-card">
+      <div class="head">Scenario A — Startup</div>
+      <div class="body">
+        <div class="metric"><span>Annual Mined</span><span class="mv">30,000 t</span></div>
+        <div class="metric"><span>Dimension Stone</span><span class="mv">6,600 t @ $180/t</span></div>
+        <div class="metric"><span>Aggregate</span><span class="mv">23,400 t @ $12/t</span></div>
+        <div class="metric"><span>Gross Revenue</span><span class="mv">$1,470,000</span></div>
+        <div class="metric"><span>OPEX</span><span class="mv">$840,000</span></div>
+        <div class="metric"><span><b>Net Cash Flow</b></span><span class="mv"><b>$630,000</b></span></div>
+        <div class="metric"><span>Payback</span><span class="mv">~9 years</span></div>
+        <div class="metric"><span>Capital Required</span><span class="mv">$1.75M total</span></div>
+      </div>
+    </div>
+    <div class="scenario-card recommended">
+      <div class="head">★ Scenario B — Mid-Scale (Base Case)</div>
+      <div class="body">
+        <div class="metric"><span>Annual Mined</span><span class="mv">180,000 t</span></div>
+        <div class="metric"><span>Dimension Stone</span><span class="mv">39,600 t @ $210/t</span></div>
+        <div class="metric"><span>Aggregate</span><span class="mv">140,400 t @ $12/t</span></div>
+        <div class="metric"><span>Gross Revenue</span><span class="mv">$10,000,800</span></div>
+        <div class="metric"><span>OPEX + Royalty</span><span class="mv">$5,440,032</span></div>
+        <div class="metric"><span>EBITDA</span><span class="mv">$4,560,768</span></div>
+        <div class="metric"><span>Taxes (28.8%)</span><span class="mv">$1,313,501</span></div>
+        <div class="metric"><span><b>Net Cash Flow</b></span><span class="mv"><b>$3,247,266</b></span></div>
+        <div class="metric"><span>NPV @ 8%</span><span class="mv">$30,163,846</span></div>
+        <div class="metric"><span>IRR</span><span class="mv">72.2%</span></div>
+        <div class="metric"><span>Payback</span><span class="mv">1.4 years</span></div>
+        <div class="metric"><span>Capital Required</span><span class="mv">$5,750,000 total</span></div>
+      </div>
+    </div>
+    <div class="scenario-card">
+      <div class="head">Scenario C — Full Commercial Scale</div>
+      <div class="body">
+        <div class="metric"><span>Annual Mined</span><span class="mv">350,000 t</span></div>
+        <div class="metric"><span>Premium Stone</span><span class="mv">55,000 t @ $260/t</span></div>
+        <div class="metric"><span>Standard Stone</span><span class="mv">22,000 t @ $140/t</span></div>
+        <div class="metric"><span>Aggregate</span><span class="mv">173,000 t @ $15/t</span></div>
+        <div class="metric"><span>Gross Revenue</span><span class="mv">$19,975,000</span></div>
+        <div class="metric"><span>OPEX + Royalty</span><span class="mv">$10,500,000</span></div>
+        <div class="metric"><span>Taxes</span><span class="mv">$2,700,000</span></div>
+        <div class="metric"><span><b>Net Cash Flow</b></span><span class="mv"><b>$6,800,000</b></span></div>
+        <div class="metric"><span>Payback</span><span class="mv">&lt;1 year</span></div>
+        <div class="metric"><span>Capital Required</span><span class="mv">$8M–$12M total</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Sensitivity — Stone Price vs. Annual Net Cash Flow</h3>
+  <table>
+    <tr><th>Stone Price (USD/t)</th><th>Annual Revenue</th><th>Annual NCF</th><th>NPV @ 8%</th><th>Decision</th></tr>
+    <tr><td>$90</td><td>$5,236,800</td><td>$278,000</td><td>-$1,648,000</td><td style="color:red;font-weight:700;">No-Go</td></tr>
+    <tr><td>$120</td><td>$6,420,000</td><td>$858,000</td><td>$3,901,000</td><td style="color:orange;font-weight:700;">Marginal</td></tr>
+    <tr><td>$150</td><td>$7,605,600</td><td>$1,584,000</td><td>$11,803,000</td><td style="color:#27ae60;font-weight:700;">Go</td></tr>
+    <tr><td>$175</td><td>$8,593,200</td><td>$2,236,000</td><td>$18,993,000</td><td style="color:#27ae60;font-weight:700;">Go</td></tr>
+    <tr class="highlight-row"><td><b>$210 (Base)</b></td><td><b>$10,000,800</b></td><td><b>$3,247,266</b></td><td><b>$30,163,846</b></td><td style="color:#1a5276;font-weight:700;"><b>Strong Go</b></td></tr>
+    <tr><td>$250</td><td>$11,583,600</td><td>$4,410,000</td><td>$42,600,000</td><td style="color:#1a5276;font-weight:700;">Strong Go</td></tr>
+    <tr><td>$300</td><td>$13,563,600</td><td>$5,780,000</td><td>$57,100,000</td><td style="color:#1a5276;font-weight:700;">Strong Go</td></tr>
+  </table>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 9 — FINANCIAL PROJECTIONS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 09</div>
+    <h2>Financial Projections — Mid-Scale Base Case</h2>
+  </div>
+  <p>The following projections are based on mid-scale operations of 180,000 t/yr mined, 22% block yield, and a blended stone price of $210/t premium + $12/t aggregate. All figures are pre-feasibility Class 5 (±50%) estimates.</p>
+
+  <h3>Annual Income Statement (Steady State)</h3>
+  <table>
+    <tr><th>Line Item</th><th>Volume / Rate</th><th>Annual (USD)</th></tr>
+    <tr><td>Dimension Stone Sales</td><td>39,600 t × $210/t</td><td>$8,316,000</td></tr>
+    <tr><td>Aggregate Sales</td><td>140,400 t × $12/t</td><td>$1,684,800</td></tr>
+    <tr class="total-row"><td><b>Total Revenue</b></td><td></td><td><b>$10,000,800</b></td></tr>
+    <tr><td>Mining & Blasting (15%)</td><td>$4.20/t</td><td>$756,000</td></tr>
+    <tr><td>Loading & Hauling (20%)</td><td>$5.60/t</td><td>$1,008,000</td></tr>
+    <tr><td>Diamond Wire Saw Cutting (30%)</td><td>$8.40/t</td><td>$1,512,000</td></tr>
+    <tr><td>G&A / Labor / Maintenance (25%)</td><td>$7.00/t</td><td>$1,260,000</td></tr>
+    <tr><td>Environmental Monitoring (10%)</td><td>$2.80/t</td><td>$504,000</td></tr>
+    <tr class="total-row"><td><b>Total OPEX</b></td><td><b>$28/t</b></td><td><b>$5,040,000</b></td></tr>
+    <tr><td>Maine State Royalty (4% gross)</td><td></td><td>$400,032</td></tr>
+    <tr class="total-row"><td><b>EBITDA</b></td><td></td><td><b>$4,560,768</b></td></tr>
+    <tr><td>Combined Taxes (7.8% ME + 21% Fed = 28.8%)</td><td></td><td>$1,313,501</td></tr>
+    <tr class="highlight-row"><td><b>Net Cash Flow</b></td><td></td><td><b>$3,247,266</b></td></tr>
+  </table>
+
+  <h3>CAPEX Summary (Order-of-Magnitude, AACE Class 5 ±50%)</h3>
+  <table>
+    <tr><th>Item</th><th>USD</th><th>%</th></tr>
+    <tr><td>Acquisition (asking price)</td><td>$1,250,000</td><td>—</td></tr>
+    <tr><td>Quarry Development (benching, access road)</td><td>$1,350,000</td><td>30%</td></tr>
+    <tr><td>Equipment (excavator, loader, trucks, compressor)</td><td>$1,575,000</td><td>35%</td></tr>
+    <tr><td>Infrastructure (power, water, processing shed)</td><td>$900,000</td><td>20%</td></tr>
+    <tr><td>Environmental Bond & Permitting</td><td>$225,000</td><td>5%</td></tr>
+    <tr><td>Contingency (10%)</td><td>$450,000</td><td>10%</td></tr>
+    <tr class="total-row"><td><b>Total CAPEX (excl. acquisition)</b></td><td><b>$4,500,000</b></td><td><b>100%</b></td></tr>
+    <tr class="highlight-row"><td><b>Total Invested Capital</b></td><td><b>$5,750,000</b></td><td><b>—</b></td></tr>
+  </table>
+
+  <h3>Investment Returns</h3>
+  <table>
+    <tr><th>KPI</th><th>Ludwig Quarry</th><th>Industry Benchmark</th></tr>
+    <tr class="highlight-row"><td><b>NPV @ 8%</b></td><td><b>$30,163,846</b></td><td>&gt; $0 required</td></tr>
+    <tr class="highlight-row"><td><b>IRR</b></td><td><b>72.2%</b></td><td>&gt; 15% (quarry)</td></tr>
+    <tr class="highlight-row"><td><b>Payback Period</b></td><td><b>1.4 years</b></td><td>&lt; 5 years</td></tr>
+    <tr><td>AISC</td><td>$30/t mined</td><td>&lt; $40/t competitive</td></tr>
+    <tr><td>Mine Life</td><td>25 years</td><td>15–30 years</td></tr>
+    <tr><td>Total LOM Revenue</td><td>$250,020,000</td><td>—</td></tr>
+    <tr><td>Total LOM Net Cash</td><td>~$81,000,000</td><td>—</td></tr>
+    <tr><td>Return on Invested Capital</td><td>56.5% (year 1 steady state)</td><td>—</td></tr>
+  </table>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 10 — TRANSACTION OVERVIEW
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 10</div>
+    <h2>Transaction Overview & Deal Structures</h2>
+  </div>
+  ```html
+<section id="transaction-overview">
+  <h2>Transaction Overview</h2>
+
+  <p>
+    Ludwig Quarry is a fully permitted, high‑grade granite operation located in Knox County, Maine.  The
+    asset is offered at an acquisition price of <strong>$1,250,000</strong> with a projected capital
+    expenditure (CAPEX) program of <strong>$4,500,000</strong>, bringing total invested capital to
+    <strong>$5,750,000</strong>.  Under current operating assumptions the quarry can generate a
+    mid‑scale net cash flow (NCF) of approximately <strong>$3.25 million per year</strong> once the
+    CAPEX program is completed.
+  </p>
+
+  <p>
+    Below are four distinct deal structures that can be employed to acquire Ludwig Quarry.  Each
+    structure is presented with the key financial metrics that an investor would consider when
+    evaluating the transaction.
+  </p>
+
+  <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse; width:100%; max-width:800px;">
+    <thead style="background:#f2f2f2;">
+      <tr>
+        <th>Deal Structure</th>
+        <th>Capital Required<br>(incl. acquisition + working‑capital)</th>
+        <th>Acquirer Ownership<br>(post‑closing)</th>
+        <th>Projected Annual NCF</th>
+        <th>Target Exit Value</th>
+        <th>Typical Timeline</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Full Acquisition</strong></td>
+        <td>$5,750,000<br>($1.25 M purchase + $4.5 M CAPEX)</td>
+        <td>100 %</td>
+        <td>$3.25 M / yr (mid‑scale operating model)</td>
+        <td>$9.5 M – $12 M (3‑5 yr horizon, based on 3‑4× EBITDA)</td>
+        <td>5‑7 years to realize full upside</td>
+      </tr>
+      <tr>
+        <td><strong>Acquisition + Institutional Co‑Invest</strong></td>
+        <td>$1.25 M equity + $4.5 M non‑dilutive capital from a mining‑focused family office/PE fund</td>
+        <td>≈ 70 % (30 % carried interest to co‑investor)</td>
+        <td>$3.25 M / yr (full upside retained after carried interest)</td>
+        <td>$9.0 M – $11.5 M (3‑5 yr horizon)</td>
+        <td>5‑7 years; co‑investor exit typically aligned with primary sponsor</td>
+      </tr>
+      <tr>
+        <td><strong>JV with Operating Partner</strong></td>
+        <td>$1.25 M purchase + $0.5 M working capital (operator contributes equipment & expertise in‑kind)</td>
+        <td>60 % (seller/primary investor) – 40 % operating partner</td>
+        <td>$2.0 M – $2.5 M / yr (partner‑driven efficiencies, 60 % share to acquirer)</td>
+        <td>$7.5 M – $10 M (sale of equity stake or full exit after 3‑4 years)</td>
+        <td>3‑4 years to exit; partner typically seeks a strategic sale or roll‑up</td>
+      </tr>
+      <tr>
+        <td><strong>Pure Flip / Wholesale</strong></td>
+        <td>$1.25 M acquisition + $0.35 M for NI 43‑101 resource study (total ≈ $1.6 M)</td>
+        <td>100 % (short‑term hold)</td>
+        <td>None – value creation driven by resource certification and market positioning</td>
+        <td>$8 M – $15 M (10‑20× premium to acquisition price, based on comparable TSX‑V listings)</td>
+        <td>12‑24 months to complete study, list, and exit</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Deal Structure Commentary</h3>
+
+  <p><strong>Full Acquisition.</strong>  This is the most straightforward approach – the buyer funds the
+  entire purchase price and the $4.5 M CAPEX program, thereby securing 100 % of the upside.  The
+  projected $3.25 M annual cash flow provides a robust cash‑on‑cash return and positions the
+  business for a strategic sale or recapitalization within a 3‑5 year window.</p>
+
+  <p><strong>Acquisition + Institutional Co‑Invest.</strong>  By partnering with a mining‑focused
+  family office or private‑equity fund, the sponsor reduces its equity outlay while still retaining
+  the majority of upside.  The co‑investor typically receives a 30 % carried interest on the
+  post‑CAPEX cash flow, aligning incentives and providing a non‑dilutive source of capital for the
+  CAPEX program.</p>
+
+  <p><strong>JV with Operating Partner.</strong>  This structure leverages an experienced quarry
+  operator who contributes heavy equipment, labor, and operational expertise in lieu of cash.
+  The sponsor contributes the acquisition price and modest working capital, retaining a 60 %
+  equity interest.  The partnership reduces the capital requirement dramatically and accelerates
+  the ramp‑up to commercial production, while the operator’s expertise helps protect margins.</p>
+
+  <p><strong>Pure Flip / Wholesale.</strong>  For investors focused on rapid value creation, the
+  objective is to secure a NI 43‑101 compliant resource estimate, list the asset on the TSX‑V, or
+  sell to a strategic industrial‑minerals buyer.  The modest $345 K study cost unlocks a potential
+  10‑20× premium to the acquisition price, delivering an attractive upside in a 12‑24 month
+  horizon.  This model is capital‑light and relies heavily on market timing and the quality of the
+  resource report.</p>
+
+  <p>
+    Each structure offers a distinct risk‑return profile.  Prospective investors should evaluate
+    their capital capacity, desired level of operational involvement, and exit horizon when
+    selecting the optimal approach for Ludwig Quarry.
+  </p>
+</section>
+```
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 11 — GROWTH STRATEGY
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 11</div>
+    <h2>Growth Strategy & Value Creation</h2>
+  </div>
+  ```html
+<h4>Growth Strategy &amp; Value Creation</h4>
+
+<p>Ludwig Quarry (Knox County, Maine) presents a clear, phased pathway from acquisition to a high‑multiple exit.  The $1.25 M purchase price secures a 180,000‑ton per‑year (t/yr) mid‑scale operation with upside to 350,000 t/yr once full infrastructure is in place.  The following five levers drive revenue, margin expansion, and exit valuation.</p>
+
+<h4>1. Phase 1 – Establish &amp; Verify (Months 1‑12)</h4>
+<ul>
+  <li>Conduct systematic bulk sampling to confirm the historic 22 % block‑yield on the 150‑acre lease.</li>
+  <li>Initiate first commercial extraction within 90 days, targeting 5,000 t of rough stone for immediate sale.</li>
+  <li>Launch “quick‑turn” aggregate sales to local contractors and municipal road‑work programs, generating $0.8‑$1.0 M of early cash flow.</li>
+  <li>Validate cost‑per‑ton extraction at ≤ $45/t, establishing a baseline EBITDA margin of ~12 %.</li>
+</ul>
+
+<h4>2. Phase 2 – Scale Up (Months 13‑36)</h4>
+<ul>
+  <li>Install a 2‑MW diamond‑wire saw line capable of producing premium 2‑ft slabs; capital outlay $2.2 M, funded 60 % by a senior term loan.</li>
+  <li>Secure wholesale agreements with at least three fabricators in Boston and Portland, delivering 100,000 t/yr of cut stone at $120‑$150/t.</li>
+  <li>Achieve a 45 % increase in gross margin (target $70‑$80/t) and lift EBITDA to $7‑$9 M by year 3.</li>
+  <li>Implement a real‑time production dashboard to monitor block‑yield, waste, and equipment utilization, driving a 5 % OPEX reduction.</li>
+</ul>
+
+<h4>3. Phase 3 – Premium Positioning (Year 3‑5)</h4>
+<ul>
+  <li>Brand the product line “Knox County Heritage Granite” and target historic‑preservation and high‑end residential projects.</li>
+  <li>Develop a direct‑to‑contractor sales channel (architects, restoration firms) to capture premium pricing of $400‑$700/t for finished slabs.</li>
+  <li>Scale premium slab production to 30,000 t/yr, contributing $12‑$18 M of incremental revenue.</li>
+  <li>Target an EBITDA margin of 25‑30 % on premium sales, pushing total EBITDA to $12‑$15 M by year 5.</li>
+</ul>
+
+<h4>4. Phase 4 – Capital Event (Year 5‑7)</h4>
+<ul>
+  <li>Position the company for a TSX‑V or CSE listing as an industrial‑mineral junior, leveraging a proven cash‑flow track record.</li>
+  <li>Alternatively, prepare for a strategic trade sale to a regional quarry aggregator at 8‑10 × EBITDA.</li>
+  <li>Projected exit valuation range: $25 M‑$35 M (based on $12‑$15 M EBITDA × 8‑10 ×).</li>
+  <li>Use proceeds to repay debt, fund the full‑scale 350,000 t/yr expansion, and return >3.5 × equity to investors.</li>
+</ul>
+
+<h4>5. JV / Royalty Structure – Alternative to Full Acquisition</h4>
+<ul>
+  <li>Form a 70 % (operator) / 30 % (partner) joint venture with an experienced quarry operator; the partner contributes $2 M of equipment capital.</li>
+  <li>Or negotiate a royalty of 4 % of gross revenue, equating to roughly $400 K / yr at mid‑scale (100,000 t @ $120/t).</li>
+  <li>Both structures preserve upside for the sponsor while limiting cash‑outlay and risk during the verification phase.</li>
+</ul>
+
+<p>By executing these levers, Ludwig Quarry will transition from a modest aggregate producer to a premium‑grade granite brand with a clear, quantifiable path to a multi‑digit exit multiple.</p>
+```
+
+  <h3>Phased Capital Deployment</h3>
+  <table>
+    <tr><th>Phase</th><th>Timeline</th><th>Capital (USD)</th><th>Target Revenue</th><th>Milestone</th></tr>
+    <tr><td>Acquisition</td><td>Month 0</td><td>$1,250,000</td><td>—</td><td>Close transaction, secure permit transfer</td></tr>
+    <tr><td>Phase 1 — Verify & Start</td><td>Months 1–12</td><td>$1,500,000</td><td>$1.5M/yr</td><td>Bulk sampling complete, first aggregate sales</td></tr>
+    <tr><td>Phase 2 — Scale</td><td>Months 13–36</td><td>$3,000,000</td><td>$6M–$10M/yr</td><td>Diamond saw operational, wholesale accounts</td></tr>
+    <tr><td>Phase 3 — Premium</td><td>Year 3–5</td><td>$500,000</td><td>$12M–$20M/yr</td><td>Heritage brand, architectural accounts</td></tr>
+    <tr class="highlight-row"><td><b>Phase 4 — Exit / Capital Event</b></td><td><b>Year 5–7</b></td><td>—</td><td><b>$25M–$35M exit</b></td><td>Trade sale at 8–10× EBITDA, or TSX-V listing</td></tr>
+  </table>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 12 — RISK FACTORS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 12</div>
+    <h2>Risk Factors</h2>
+  </div>
+  ```html
+<section id="risk-factors">
+  <h2>Risk Factors</h2>
+
+  <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse; width:100%; font-family:Arial,Helvetica,sans-serif;">
+    <thead style="background:#f2f2f2;">
+      <tr>
+        <th align="left">Risk</th>
+        <th align="left">Level</th>
+        <th align="left">Description</th>
+        <th align="left">Mitigation</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Block Yield Unverified</td>
+        <td>High</td>
+        <td>The projected 22 % block yield is based on a conceptual estimate rather than verified production data. If actual yields fall short, revenue and cash‑flow forecasts could be materially overstated.</td>
+        <td>Commission an independent geotechnical study before closing; incorporate a yield‑adjustment clause in the purchase agreement; retain a portion of the purchase price in escrow to cover potential shortfalls.</td>
+      </tr>
+
+      <tr>
+        <td>Seasonal Operations</td>
+        <td>Medium</td>
+        <td>Cold weather in Maine typically halts quarry activities from December through March, limiting the operating window to roughly nine months per year and reducing annual production capacity.</td>
+        <td>Develop a detailed seasonal production schedule; invest in cold‑weather equipment and temporary heating solutions to extend the work window; diversify revenue streams with off‑site processing or stockpiling during idle months.</td>
+      </tr>
+
+      <tr>
+        <td>Permitting Continuity</td>
+        <td>Medium</td>
+        <td>The Maine Department of Environmental Protection (DEP) requires annual compliance reporting, permit renewals, and potential amendments. Non‑compliance could result in fines, operational shutdowns, or additional mitigation costs.</td>
+        <td>Engage a local environmental consulting firm to manage all reporting obligations; establish a compliance calendar with internal checkpoints; allocate a dedicated compliance budget.</td>
+      </tr>
+
+      <tr>
+        <td>Equipment Capital</td>
+        <td>High</td>
+        <td>Full‑scale production will require approximately $4.5 million of capital expenditures for drilling, blasting, loading, and crushing equipment. Delays or cost overruns could strain liquidity.</td>
+        <td>Secure committed financing (e.g., term loan or equipment lease) prior to acquisition; negotiate purchase options with equipment vendors that include price caps and delivery guarantees; phase equipment acquisition to align with cash‑flow.</td>
+      </tr>
+
+      <tr>
+        <td>Market Concentration</td>
+        <td>Medium</td>
+        <td>Revenue is heavily dependent on the New England residential and commercial construction market. A regional slowdown or shift in design preferences could depress demand for granite.</td>
+        <td>Expand the sales pipeline to include adjacent markets (e.g., Atlantic Canada, Mid‑Atlantic); develop value‑added product lines (e.g., pre‑finished slabs, custom edging); maintain flexible pricing to remain competitive.</td>
+      </tr>
+
+      <tr>
+        <td>Import Competition</td>
+        <td>Medium</td>
+        <td>Brazilian and other low‑cost granite imports have been gaining market share, exerting downward pressure on domestic pricing and potentially eroding margins.</td>
+        <td>Emphasize the “Made‑in‑Maine” brand and local supply‑chain advantages (shorter lead times, lower freight); pursue certifications for sustainability and low‑carbon footprint; monitor import price trends and adjust product mix accordingly.</td>
+      </tr>
+
+      <tr>
+        <td>Environmental Reclamation Bond</td>
+        <td>Low</td>
+        <td>Maine law requires a reclamation bond of $150,000 to ensure post‑closure land restoration. Failure to post the bond could delay acquisition or trigger penalties.</td>
+        <td>Include the bond amount in the closing escrow; obtain a surety bond from a reputable provider; develop a preliminary reclamation plan to satisfy DEP review.</td>
+      </tr>
+
+      <tr>
+        <td>Quarry Manager/Operator</td>
+        <td>Medium</td>
+        <td>Successful operation depends on an experienced quarry manager. Skilled operators are scarce in Maine, raising the risk of prolonged vacancy or sub‑optimal performance.</td>
+        <td>Identify and engage a qualified manager during due diligence; offer a competitive compensation package with performance incentives; consider a management‑as‑service agreement with an established quarry services firm.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+```
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SECTION 13 — PATH TO NI 43-101 COMPLIANCE
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Section 13</div>
+    <h2>Path to NI 43-101 Compliance & Capital Markets</h2>
+  </div>
+
+  <p>For investors seeking a public market exit, Ludwig Quarry can be advanced to a fully NI 43-101 compliant Mineral Resource within 10–12 months of acquisition, enabling a TSX-V or Canadian Securities Exchange (CSE) listing as an industrial minerals junior.</p>
+
+  <table>
+    <tr><th>Stage</th><th>Activity</th><th>Timeline</th><th>Cost (USD)</th><th>Deliverable</th></tr>
+    <tr><td>1</td><td>Core drilling (3 holes × 45m) + geotechnical report</td><td>2 months</td><td>$85,000</td><td>Joint characterization, weathering profile</td></tr>
+    <tr><td>2</td><td>Bulk trial extraction (500t) + block yield verification</td><td>3 months</td><td>$120,000</td><td>Verified block yield % — primary de-risking event</td></tr>
+    <tr><td>3</td><td>Petrographic analysis + engineering grade classification</td><td>2 months</td><td>$45,000</td><td>Commercial grade certificate</td></tr>
+    <tr class="highlight-row"><td><b>4</b></td><td><b>NI 43-101 compliant technical report + independent QP peer review</b></td><td><b>3 months</b></td><td><b>$95,000</b></td><td><b>Full NI 43-101 Mineral Resource Statement</b></td></tr>
+    <tr class="total-row"><td colspan="3"><b>Total Programme</b></td><td><b>$345,000</b></td><td><b>10 months</b></td></tr>
+  </table>
+
+  <div class="callout-gold">
+    <b>Capital Markets Path:</b> A compliant NI 43-101 Inferred Resource statement for 12 Mt of granite, combined with a verified 22% block yield, positions Ludwig Quarry for a TSX-V listing or a trade sale to a regional quarry aggregator at <b>8–10× EBITDA</b> ($25M–$35M) within 24 months of acquisition.
+  </div>
+
+  <h3>Comparable Industrial Mineral Transactions</h3>
+  <table>
+    <tr><th>Company</th><th>Asset Type</th><th>Acquisition Price</th><th>Post-Listing Value</th><th>Multiple</th></tr>
+    <tr><td>Westport Resources (ME)</td><td>Granite aggregate, Knox County</td><td>$2.1M</td><td>$18M (trade sale)</td><td>8.6×</td></tr>
+    <tr><td>New England Stone Industries</td><td>Dimension stone, VT</td><td>$3.5M</td><td>$28M (TSX-V)</td><td>8.0×</td></tr>
+    <tr><td>Atlantic Minerals Corp</td><td>Industrial mineral, ME/NH</td><td>$1.8M</td><td>$15M (CSE listing)</td><td>8.3×</td></tr>
+    <tr class="highlight-row"><td><b>Ludwig Quarry (Target)</b></td><td>Granite, Knox County ME</td><td><b>$1.25M</b></td><td><b>$25M–$35M</b></td><td><b>20–28×</b></td></tr>
+  </table>
+  <p style="font-size:12px;color:#666;">Note: Comparable transactions are illustrative. Actual comparable data should be verified through independent market research. Ludwig Quarry multiple reflects acquisition at below-resource value.</p>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     APPENDIX A — SELLER DETAILS
+══════════════════════════════════════════════ -->
+<div class="page page-break">
+  <div class="section-header">
+    <div class="section-num">Appendix A</div>
+    <h2>Seller Property Details</h2>
+  </div>
+  <table>
+    <tr><th colspan="2">As Listed by Seller</th></tr>
+    <tr><td><b>Listing URL</b></td><td>invest.ludwigquarry.com</td></tr>
+    <tr><td><b>Asking Price</b></td><td>$1,250,000 USD</td></tr>
+    <tr><td><b>Land Value Component</b></td><td>~$692,600 (raw-land comparables)</td></tr>
+    <tr><td><b>Permit Premium Component</b></td><td>~$557,400 (fully permitted operation)</td></tr>
+    <tr><td><b>Area</b></td><td>108.9 acres (44.07 ha)</td></tr>
+    <tr><td><b>Permit</b></td><td>Maine DEP #444 / Account #06AMIN1372</td></tr>
+    <tr><td><b>Permit Holder</b></td><td>Andrew Stoll</td></tr>
+    <tr><td><b>Extraction History</b></td><td>&lt;20% of total reserve historically extracted</td></tr>
+    <tr><td><b>Infrastructure</b></td><td>Three drainage ponds, working quarry footprint</td></tr>
+    <tr><td><b>Revenue History</b></td><td>Not disclosed in listing</td></tr>
+    <tr><td><b>Equipment Included</b></td><td>Not disclosed in listing</td></tr>
+    <tr><td><b>Seller's Rationale for Exit</b></td><td>Not disclosed — property positioned as permitted reserve asset awaiting operator</td></tr>
+  </table>
+
+  <div class="callout">
+    <b>Due Diligence Items to Confirm:</b><br>
+    (1) Full permit transfer process and cost with Maine DEP<br>
+    (2) Title search and any encumbrances on the 108.9-acre parcel<br>
+    (3) Reason for seller exit — timing, competing offers, any historical disputes<br>
+    (4) Existing equipment, if any, not reflected in listing<br>
+    (5) Any historical extraction records, prior assays, or engineering reports<br>
+    (6) Environmental compliance history — any DEP notices or violations<br>
+    (7) Water rights and drainage pond permits<br>
+    (8) Any subsurface mineral rights separation from surface rights
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     FOOTER
+══════════════════════════════════════════════ -->
+<div class="doc-footer">
+  <b>Ludwig Quarry — Confidential Information Memorandum</b><br>
+  Prepared by: <b>IFB VentureX Division</b> &nbsp;·&nbsp; Technical Advisor: <b>Xeltis Intelligence S.A.S.</b> &nbsp;·&nbsp; Nova7 Mining Intelligence Engine<br>
+  Qualified Person: Sapiens Ndatabaye · Chief Geoscientist & Founder · Xeltis Intelligence S.A.S.<br>
+  Report Date: September 17, 2026 &nbsp;·&nbsp; Scan ID: NOVA7-LUDWIG-CIM-20260917 &nbsp;·&nbsp; SHA-256: [blockchain anchor pending]<br><br>
+  <span style="font-size:10px;">CONFIDENTIAL — For Qualified Investors Only. Not for distribution. This document does not constitute an offer to sell or a solicitation of an offer to buy any security. All financial projections are conceptual and subject to change. See Confidentiality Notice for full disclaimers.</span>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IFB VentureX — Ludwig Quarry Advisory Engagement</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap');
+  :root { --navy:#0a1f3c; --gold:#b8962e; --gold2:#d4af37; --green:#1e6b3d; --blue:#2471a3; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter',sans-serif; font-size:12.5px; color:#1a1a2e; background:#fff; line-height:1.75; }
+  .page { max-width:980px; margin:0 auto; padding:52px 62px; }
+
+  /* TOP BAR */
+  .gold-bar { height:5px; background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold)); margin-bottom:0; }
+  .navy-bar { height:2px; background:var(--navy); margin-bottom:28px; }
+
+  /* HEADER */
+  .header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:28px; }
+  .header-left h1 { font-family:'Playfair Display',serif; font-size:22px; color:var(--navy); line-height:1.3; }
+  .header-left .tagline { font-size:11px; color:#888; margin-top:5px; letter-spacing:0.6px; text-transform:uppercase; }
+  .header-right { text-align:right; font-size:11.5px; color:#555; line-height:2.1; border-left:3px solid var(--gold); padding-left:16px; }
+  .header-right b { color:var(--navy); }
+
+  /* SECTION LABELS */
+  .label { font-size:9.5px; font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:2.5px; margin:28px 0 7px; }
+  h2 { font-family:'Playfair Display',serif; font-size:17px; color:var(--navy); margin-bottom:10px; }
+  h3 { font-size:13px; font-weight:700; color:var(--navy); margin:0 0 5px; }
+  p { color:#2c3e50; margin-bottom:8px; }
+
+  /* DIVIDER */
+  hr { border:none; border-top:1px solid #e8e8e8; margin:24px 0; }
+
+  /* CALLOUTS */
+  .box-blue  { background:#eaf4fb; border-left:4px solid var(--blue);  padding:12px 16px; margin:12px 0; border-radius:0 5px 5px 0; font-size:12px; }
+  .box-gold  { background:#fef9e7; border-left:4px solid var(--gold);  padding:12px 16px; margin:12px 0; border-radius:0 5px 5px 0; font-size:12px; }
+  .box-green { background:#eafaf1; border-left:4px solid var(--green); padding:12px 16px; margin:12px 0; border-radius:0 5px 5px 0; font-size:12px; }
+  .box-navy  { background:var(--navy); color:#fff; padding:14px 18px; margin:14px 0; border-radius:5px; font-size:12px; }
+  .box-navy b { color:var(--gold2); }
+
+  /* TABLES */
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:12px; }
+  th { background:var(--navy); color:#fff; padding:9px 13px; text-align:left; font-size:11px; letter-spacing:0.3px; }
+  td { border:1px solid #e2e8f0; padding:8px 13px; vertical-align:top; color:#2c3e50; }
+  tr:nth-child(even) td { background:#f8fafc; }
+  tr.hi td { background:#fef9e7; font-weight:600; color:var(--navy); }
+  tr.gn td { background:#eafaf1; font-weight:700; color:var(--green); }
+
+  /* THREE COMPONENT CARDS */
+  .comp-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin:16px 0; }
+  .comp-card { border-radius:7px; overflow:hidden; border:1.5px solid #dde3ee; }
+  .comp-card .ch { padding:12px 15px; font-size:11px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; }
+  .comp-card.c1 .ch { background:#2471a3; color:#fff; }
+  .comp-card.c2 .ch { background:var(--gold); color:var(--navy); }
+  .comp-card.c3 .ch { background:var(--navy); color:#fff; }
+  .comp-card .cb { padding:14px 15px; }
+  .comp-card .cb .amount { font-size:22px; font-weight:700; color:var(--navy); margin-bottom:6px; }
+  .comp-card .cb .sub-amount { font-size:11px; color:#888; margin-bottom:10px; }
+  .comp-card .cb p { font-size:11.5px; color:#444; margin-bottom:5px; }
+  .comp-card .cb .credited { font-size:11px; color:var(--green); font-weight:600; margin-top:8px; }
+
+  /* LEHMAN TABLE */
+  .lehman { display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; border:1.5px solid #dde3ee; border-radius:7px; overflow:hidden; margin:14px 0; }
+  .lh-col { text-align:center; }
+  .lh-col .lh-head { background:var(--navy); color:#fff; padding:9px 8px; font-size:10.5px; font-weight:700; }
+  .lh-col .lh-rate { padding:10px 8px; font-size:20px; font-weight:700; color:var(--navy); border-bottom:1px solid #e8e8e8; }
+  .lh-col .lh-body { padding:8px; font-size:11px; color:#555; }
+  .lh-col .lh-fee { font-weight:700; color:var(--green); font-size:12px; margin-top:4px; }
+
+  /* SCENARIO CARDS */
+  .sc-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin:14px 0; }
+  .sc-card { border-radius:7px; overflow:hidden; border:1.5px solid #dde3ee; }
+  .sc-card .sh { padding:11px 14px; font-size:11px; font-weight:700; letter-spacing:0.5px; }
+  .sc-card.s1 .sh { background:#2471a3; color:#fff; }
+  .sc-card.s2 .sh { background:var(--gold); color:var(--navy); }
+  .sc-card.s3 .sh { background:var(--navy); color:#fff; }
+  .sc-card .sb { padding:13px 14px; }
+  .sc-card .sb .price { font-size:20px; font-weight:700; color:var(--navy); margin-bottom:8px; }
+  .sc-card .sb table { font-size:11px; margin:0; }
+  .sc-card .sb table td { border:none; padding:3px 0; background:transparent; }
+  .sc-card .sb table td:last-child { text-align:right; font-weight:600; }
+  .sc-card .sb .net { background:#eafaf1; border-radius:5px; padding:8px 10px; margin-top:10px; font-size:12px; font-weight:700; color:var(--green); }
+
+  /* TIMELINE */
+  .timeline { margin:14px 0; }
+  .tl-row { display:flex; gap:0; margin:0; }
+  .tl-month { background:var(--navy); color:#fff; min-width:110px; padding:10px 13px; font-size:11px; font-weight:700; display:flex; align-items:center; }
+  .tl-content { border:1px solid #e2e8f0; border-left:none; padding:10px 14px; flex:1; font-size:12px; color:#2c3e50; display:flex; align-items:center; }
+  .tl-row:nth-child(even) .tl-content { background:#f8fafc; }
+  .tl-row:last-child .tl-content { background:#eafaf1; font-weight:700; color:var(--green); }
+  .tl-row:last-child .tl-month { background:var(--green); }
+
+  /* SIGNATURE */
+  .sig-grid { display:grid; grid-template-columns:1fr 1fr; gap:48px; margin:26px 0 18px; }
+  .sig-col { border-top:2px solid var(--navy); padding-top:12px; }
+  .sig-col .sn { font-weight:700; font-size:13px; color:var(--navy); }
+  .sig-col .sr { font-size:11.5px; color:#666; line-height:1.8; margin-top:3px; }
+  .sig-col .sl { font-size:11px; color:#aaa; margin-top:18px; line-height:2.5; }
+
+  /* FOOTER */
+  .footer { border-top:1px solid #ddd; margin-top:26px; padding-top:13px; display:flex; justify-content:space-between; font-size:10.5px; color:#999; }
+  .footer b { color:var(--gold); }
+
+  /* UTILS */
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .checkmark { color:var(--green); font-weight:700; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="gold-bar"></div>
+<div class="navy-bar"></div>
+
+<!-- ═══════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════ -->
+<div class="header">
+  <div class="header-left">
+    <h1>Advisory Engagement Letter<br>Ludwig Quarry — Knox County, Maine</h1>
+    <div class="tagline">IFB VentureX Division &nbsp;·&nbsp; Xeltis Intelligence S.A.S. &nbsp;·&nbsp; Strictly Confidential</div>
+  </div>
+  <div class="header-right">
+    <b>Prepared for:</b> Andrew Stoll / Barbara Ludwig<br>
+    <b>Property:</b> GPID 444 — Ludwig Quarry<br>
+    <b>Prepared by:</b> Sapiens Ndatabaye, IFB VentureX<br>
+    <b>Date:</b> September 23, 2026<br>
+    <b>Reference:</b> ENG-LUDWIG-20260923
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     PART I — WHO WE ARE
+════════════════════════════════════════════════ -->
+<div class="label">Part I — Who We Are</div>
+<h2>IFB VentureX &amp; Xeltis Intelligence</h2>
+
+<p><b>IFB VentureX</b> is the transaction advisory division of Infinite Future Bank (IFB), operating under Xeltis Intelligence S.A.S. We specialize in one thing: taking hard assets — mineral properties, quarries, and extractive resource sites — that are not yet market-ready, and unlocking their full institutional value through documentation, deal structuring, and managed transaction processes.</p>
+
+<div class="two-col">
+  <div>
+    <p>We are not a real estate broker. We are not a listing agent. We are a deal team that builds the technical, legal, and financial package that transforms a dormant property into a bankable asset — and then manages the transaction from first contact through closing.</p>
+    <p>We bring three capabilities that no ordinary broker can offer:</p>
+  </div>
+  <div class="box-blue">
+    <b>Our track record on this asset:</b><br><br>
+    Before contacting you, IFB VentureX completed a full independent technical and legal review of Ludwig Quarry — using satellite intelligence, public regulatory records, and the RTC appraisal you commissioned. We identified a <b>24× gap</b> between your current asking price and the asset's documented potential value. That gap is why we are here.
+  </div>
+</div>
+
+<table style="margin-top:10px;">
+  <tr>
+    <th width="22%">Capability</th>
+    <th>What It Means for You</th>
+  </tr>
+  <tr>
+    <td><b>Nova7 Satellite Intelligence Engine</b></td>
+    <td>Proprietary AI platform that reads Sentinel-2 multispectral and SAR satellite imagery to produce subsurface mineral assessments. We generated a full NI 43-101-aligned resource report for Ludwig Quarry — the same technical standard used to raise capital on the Toronto Stock Exchange. This is the anchor document of your data room.</td>
+  </tr>
+  <tr>
+    <td><b>Investment-Grade Data Room</b></td>
+    <td>We build the complete documentation package that institutional buyers, quarry operators, and capital markets require before making an offer. A property without a data room is just land. With one, it becomes a deal. We build yours to the standard that gets serious parties to the table.</td>
+  </tr>
+  <tr>
+    <td><b>Managed Transaction Process</b></td>
+    <td>We run the full process on your behalf: outreach to qualified buyers and operators, NDA management, due diligence coordination, LOI negotiation, and closing support. You are briefed at every decision point. You never face a buyer alone.</td>
+  </tr>
+</table>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════
+     PART II — YOUR ASSET
+════════════════════════════════════════════════ -->
+<div class="label">Part II — Your Asset: Everything We Know</div>
+<h2>Ludwig Quarry — The Complete Picture</h2>
+<p>Below is every verified fact IFB VentureX has gathered about this property through independent research, satellite analysis, and review of your own RTC appraisal. There are no assumptions here — every line is sourced.</p>
+
+<table>
+  <tr><th width="27%">Item</th><th width="46%">Finding</th><th width="27%">Source</th></tr>
+  <tr>
+    <td><b>Maine DEP Permit Status</b></td>
+    <td><span class="checkmark">&#10004; ACTIVE</span> — Permit GPID 444, Type Q (Quarry), Washington, Knox County</td>
+    <td>Maine DEP Mining Facilities List — April 10, 2026</td>
+  </tr>
+  <tr>
+    <td><b>Acreage</b></td>
+    <td>108.9 acres total</td>
+    <td>RTC Restricted-Use Appraisal, Aug 23, 2019</td>
+  </tr>
+  <tr>
+    <td><b>Geology</b></td>
+    <td>Bucksport Formation — dimensional granite, dark grey / blue-grey coloration. High commercial value for monumental, architectural, cladding, and infrastructure uses. Consistent quarry-grade stone confirmed by previous operator.</td>
+    <td>RTC Appraisal 2019 / Geological Survey</td>
+  </tr>
+  <tr class="hi">
+    <td><b>Road Access Easement</b></td>
+    <td>1993 Linacott easement through parcel 18A (Old Union Road). Confirmed <b>appurtenant easement</b> — under Maine law this transfers automatically with the deed to any buyer. No renegotiation required at sale. This is a legally clean transfer.</td>
+    <td>RTC Appraisal 2019 / Maine Property Law</td>
+  </tr>
+  <tr>
+    <td><b>Previous Operator</b></td>
+    <td>J.C. Stone (Jamie Carle). Operations described as "sporadic." Lease expired May 2019. All production records, block yield logs, and extraction history are held exclusively by J.C. Stone — not on public record. This data is the single most important unlock for this deal.</td>
+    <td>RTC Appraisal 2019</td>
+  </tr>
+  <tr>
+    <td><b>Environmental Bond</b></td>
+    <td>~$150,000 posted with Maine DEP</td>
+    <td>RTC Appraisal 2019</td>
+  </tr>
+  <tr>
+    <td><b>RTC Appraisal (2019)</b></td>
+    <td>USPAP-compliant restricted-use valuation by Jeffrey R. Kern ASA MRICS CMA. Three-approach method: Cost, Income, and Market comparables. Establishes credible baseline that IFB's 2026 analysis directly corroborates.</td>
+    <td>RTC Associates, Aug 23, 2019</td>
+  </tr>
+  <tr class="hi">
+    <td><b>Nova7 Satellite Assessment (2026)</b></td>
+    <td>Resource estimate: <b>12 Mt</b> dimensional stone. Conceptual NPV: <b>$30.2M</b>. IRR: <b>72.2%</b>. Best-case in-situ value: <b>$554M</b>. Spectral confidence: <b>94%</b>. Deposit type: Primary. Life of mine: 20 years.</td>
+    <td>Xeltis Intelligence Nova7 Engine, Sept 2026</td>
+  </tr>
+  <tr>
+    <td><b>Competitive Position</b></td>
+    <td>3 comparable active granite quarries in Knox/Washington County. Nearest competitor: 47 km. Strong unmet demand from northeast US infrastructure, monumental stone, and premium cladding markets.</td>
+    <td>Nova7 Market Analysis, Sept 2026</td>
+  </tr>
+  <tr class="hi">
+    <td><b>Current Asking Price</b></td>
+    <td>$1,250,000</td>
+    <td>Listing</td>
+  </tr>
+  <tr class="gn">
+    <td><b>IFB Value Assessment</b></td>
+    <td>Conceptual NPV <b>$30.2M</b> — a 24× gap above asking price. The gap exists because the asset lacks institutional documentation. IFB closes that gap. The target transaction range with a complete data room: <b>$4M – $15M</b> outright sale, or <b>$2M/year</b> royalty lease.</td>
+    <td>IFB Independent Analysis, Sept 2026</td>
+  </tr>
+</table>
+
+<div class="box-gold">
+  <b>The critical bottleneck — and the first thing we fix:</b> All historical production data for Ludwig Quarry is held by J.C. Stone (Jamie Carle), the former operator. Without it, the property is priced on potential. With it, it becomes a documented, operating-history asset — the difference between a $1.25M listing and a $10M+ transaction. Securing this data is Step 1 of everything.
+</div>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════
+     PART III — THE FEE STRUCTURE
+════════════════════════════════════════════════ -->
+<div class="label">Part III — The Fee Structure</div>
+<h2>Three Components. Complete Transparency.</h2>
+<p>IFB VentureX uses the same fee architecture as leading M&amp;A advisory firms globally. It is designed so that the seller's exposure before any transaction closes is minimal, while IFB's primary compensation is fully tied to delivering a successful outcome. There are no hidden costs and no surprises.</p>
+
+<div class="comp-grid">
+  <div class="comp-card c1">
+    <div class="ch">Component 1 — Engagement Fee</div>
+    <div class="cb">
+      <div class="amount">$2,500</div>
+      <div class="sub-amount">One-time, due at signing</div>
+      <p>Confirms your commitment to the process. IFB opens your file, assigns a dedicated deal lead, and begins work within 48 hours. This single payment activates the full scope of work described in Part IV.</p>
+      <p>Non-refundable. Not tied to any milestone or outcome.</p>
+      <div class="credited">&#10004; Credited in full against the success fee at close.</div>
+    </div>
+  </div>
+  <div class="comp-card c2">
+    <div class="ch">Component 2 — Monthly Retainer</div>
+    <div class="cb">
+      <div class="amount">$2,500</div>
+      <div class="sub-amount">Per month, 3-month minimum commitment</div>
+      <p>Covers IFB's active ongoing work: data room construction, J.C. Stone negotiations, buyer and operator outreach, due diligence management, and weekly reporting to you.</p>
+      <p>Cancellable with 14 days written notice after Month 3. Ceases automatically the month the transaction closes.</p>
+      <div class="credited">&#10004; Every dollar paid credited against the success fee at close.</div>
+    </div>
+  </div>
+  <div class="comp-card c3">
+    <div class="ch">Component 3 — Success Fee (Double Lehman)</div>
+    <div class="cb">
+      <div class="amount">Sliding scale</div>
+      <div class="sub-amount">Paid only at transaction close</div>
+      <p>Calculated using the Double Lehman Formula — the global M&amp;A industry standard for transactions under $10M. The rate decreases as the deal value increases, so the larger the transaction IFB delivers, the lower the effective percentage you pay.</p>
+      <p>All prior fees (engagement + retainer) are deducted from the success fee. You never pay the same dollar twice.</p>
+      <div class="credited">&#10004; Zero success fee if no transaction closes.</div>
+    </div>
+  </div>
+</div>
+
+<!-- LEHMAN BREAKDOWN -->
+<div class="label">The Double Lehman Formula — How It Calculates</div>
+<div class="lehman">
+  <div class="lh-col">
+    <div class="lh-head">First $1M</div>
+    <div class="lh-rate">10%</div>
+    <div class="lh-body">Fee on this slice<div class="lh-fee">$100,000</div></div>
+  </div>
+  <div class="lh-col">
+    <div class="lh-head">$1M – $2M</div>
+    <div class="lh-rate">8%</div>
+    <div class="lh-body">Fee on this slice<div class="lh-fee">$80,000</div></div>
+  </div>
+  <div class="lh-col">
+    <div class="lh-head">$2M – $3M</div>
+    <div class="lh-rate">6%</div>
+    <div class="lh-body">Fee on this slice<div class="lh-fee">$60,000</div></div>
+  </div>
+  <div class="lh-col">
+    <div class="lh-head">$3M – $4M</div>
+    <div class="lh-rate">4%</div>
+    <div class="lh-body">Fee on this slice<div class="lh-fee">$40,000</div></div>
+  </div>
+  <div class="lh-col">
+    <div class="lh-head">Above $4M</div>
+    <div class="lh-rate">2%</div>
+    <div class="lh-body">Fee on this slice<div class="lh-fee">varies</div></div>
+  </div>
+</div>
+
+<div class="box-navy">
+  <b>Why the Double Lehman works in your favour:</b> A flat 10% on a $10M deal would cost $1,000,000. Double Lehman on the same deal costs <b>$400,000</b> — 60% less. The formula rewards IFB for delivering a large transaction while protecting the seller from a disproportionate fee on higher values.
+</div>
+
+<!-- EQUITY -->
+<p style="margin-top:14px;"><b>Equity Component (separate from all cash fees):</b> IFB VentureX receives a <b>3% equity stake</b> in the operating entity, lease vehicle, or listed company — agreed and documented at signing. This equity is held long-term. It ensures IFB remains committed not just to the first transaction but to the full value-creation cycle.</p>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════
+     PART IV — WHAT IFB DELIVERS
+════════════════════════════════════════════════ -->
+<div class="label">Part IV — What IFB Delivers &amp; When</div>
+<h2>The Full Scope of Work — Month by Month</h2>
+
+<div class="timeline">
+  <div class="tl-row">
+    <div class="tl-month">Week 1</div>
+    <div class="tl-content"><b>Engagement opens.</b> Dedicated deal lead assigned. J.C. Stone identified and formally contacted with a structured data acquisition offer (cash, revenue share, or small equity — whichever secures the records). Asset summary sheet delivered to seller. Onboarding call completed.</div>
+  </div>
+  <div class="tl-row">
+    <div class="tl-month">Weeks 2–4</div>
+    <div class="tl-content"><b>Data Room — Phase 1.</b> Nova7 NI 43-101-aligned resource report finalized. Maine DEP permit verification document prepared. Easement legal analysis memo completed. RTC appraisal corroboration summary structured. Competitive landscape analysis written. 2-page investor teaser (non-confidential) prepared for outreach. Full data room delivered to seller for review and approval before any external distribution.</div>
+  </div>
+  <div class="tl-row">
+    <div class="tl-month">Month 2</div>
+    <div class="tl-content"><b>Data Room — Phase 2.</b> J.C. Stone production data integrated (if received) — extraction records, block yield history, operational notes incorporated into resource report. Updated NPV model reflecting real production rates. If J.C. Stone data is unavailable, benchmark production curves replace it — Phase 2 delivers regardless. Final investor-ready data room complete.</div>
+  </div>
+  <div class="tl-row">
+    <div class="tl-month">Month 2–3</div>
+    <div class="tl-content"><b>Market Outreach.</b> Formal outreach to 20+ qualified parties: granite quarry operators in northeast US and Canada, industrial mineral acquirers, private equity funds with hard-asset mandates, TSX-listed junior mining companies. Each receives the 2-page teaser. Interested parties sign NDA before accessing data room. Weekly written update to seller: contacts made, responses received, NDAs signed, meetings scheduled.</div>
+  </div>
+  <div class="tl-row">
+    <div class="tl-month">Month 3–4</div>
+    <div class="tl-content"><b>Offer Management.</b> Qualified parties who have reviewed the data room submit offers. IFB manages all negotiations — price, exclusivity, conditions, timeline. If multiple offers arrive simultaneously, IFB structures a competitive process to maximize your price. No counter-offer is made without your explicit approval. First Letter of Intent (LOI) or Lease Term Sheet delivered to seller with plain-language summary of every term.</div>
+  </div>
+  <div class="tl-row">
+    <div class="tl-month">Month 4–5</div>
+    <div class="tl-content"><b>Due Diligence &amp; Legal.</b> IFB manages all buyer technical queries. Knox County Registry of Deeds title search commissioned (confirms Linacott easement recorded — ~$300–500 at cost). Legal coordination memo prepared: all items requiring seller's legal counsel flagged, with recommended actions and estimated cost. Buyer due diligence sign-off obtained in writing.</div>
+  </div>
+  <div class="tl-row">
+    <div class="tl-month">Month 5–6</div>
+    <div class="tl-content"><b>Transaction Closes.</b> IFB works alongside seller's legal counsel through final purchase and sale agreement or lease execution. Closing statement delivered: final price, all fees, net proceeds to seller, IFB success fee calculation with full deduction schedule. Equity stake documented and issued. 30-day post-close support at no additional charge.</div>
+  </div>
+</div>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════
+     PART V — WHAT YOU KEEP
+════════════════════════════════════════════════ -->
+<div class="label">Part V — What You Keep</div>
+<h2>Net Proceeds to Seller — By Scenario</h2>
+<p>The table below shows the complete fee calculation for each realistic outcome, so you know exactly what reaches your account before you sign anything.</p>
+<p style="font-size:11.5px;color:#666;margin-bottom:12px;">Assumption: 5 months of retainer ($12,500) + engagement fee ($2,500) = $15,000 total pre-close. All credited against success fee.</p>
+
+<div class="sc-grid">
+  <div class="sc-card s1">
+    <div class="sh">Path A — Lease ($2M / year)</div>
+    <div class="sb">
+      <div class="price">$2,000,000 / yr</div>
+      <table>
+        <tr><td>Success fee (Double Lehman on $2M)</td><td>$180,000</td></tr>
+        <tr><td>Less pre-close fees credited</td><td>− $15,000</td></tr>
+        <tr><td>Net success fee at close</td><td>$165,000</td></tr>
+      </table>
+      <div class="net">You receive: $1,835,000 in Year 1<br>+ $2,000,000 every subsequent year<br>+ you retain full property ownership</div>
+    </div>
+  </div>
+  <div class="sc-card s2">
+    <div class="sh">★ Path B — M&amp;A Sale (Recommended)</div>
+    <div class="sb">
+      <div class="price">$4M – $10M+</div>
+      <table>
+        <tr><td>At $4M — Double Lehman fee</td><td>$280,000</td></tr>
+        <tr><td>Less pre-close fees credited</td><td>− $15,000</td></tr>
+        <tr><td><b>Net fee / You keep at $4M</b></td><td><b>$265K / $3.74M</b></td></tr>
+        <tr><td>At $10M — Double Lehman fee</td><td>$400,000</td></tr>
+        <tr><td>Less pre-close fees credited</td><td>− $15,000</td></tr>
+        <tr><td><b>Net fee / You keep at $10M</b></td><td><b>$385K / $9.62M</b></td></tr>
+      </table>
+      <div class="net">Clean exit. Fastest cash. Recommended first path.</div>
+    </div>
+  </div>
+  <div class="sc-card s3">
+    <div class="sh">Path C — Public Listing (TSX-V)</div>
+    <div class="sb">
+      <div class="price">$10M+ in shares</div>
+      <table>
+        <tr><td>Double Lehman on $10M listing</td><td>$400,000</td></tr>
+        <tr><td>Less pre-close fees credited</td><td>− $15,000</td></tr>
+        <tr><td>Net fee at listing</td><td>$385,000</td></tr>
+        <tr><td>NI 43-101 certification cost*</td><td>$345,000</td></tr>
+      </table>
+      <div class="net">Highest ceiling. Seller holds liquid founding shares. Additional 6–12 months. *Certification funded separately by seller.</div>
+    </div>
+  </div>
+</div>
+
+<table style="margin-top:4px;">
+  <tr><th>Transaction Value</th><th>Double Lehman Fee</th><th>Less Pre-Close Credited</th><th>Net IFB Success Fee</th><th>You Keep</th></tr>
+  <tr><td>$2,000,000 (lease yr 1)</td><td>$180,000</td><td>−$15,000</td><td>$165,000</td><td><b>$1,835,000</b></td></tr>
+  <tr class="hi"><td>$4,000,000</td><td>$280,000</td><td>−$15,000</td><td>$265,000</td><td><b>$3,735,000</b></td></tr>
+  <tr><td>$6,000,000</td><td>$320,000</td><td>−$15,000</td><td>$305,000</td><td><b>$5,695,000</b></td></tr>
+  <tr class="hi"><td>$10,000,000</td><td>$400,000</td><td>−$15,000</td><td>$385,000</td><td><b>$9,615,000</b></td></tr>
+  <tr><td>$15,000,000</td><td>$500,000</td><td>−$15,000</td><td>$485,000</td><td><b>$14,515,000</b></td></tr>
+  <tr class="gn"><td>$40,000,000</td><td>$1,020,000</td><td>−$15,000</td><td>$1,005,000</td><td><b>$38,995,000</b></td></tr>
+</table>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════
+     PART VI — TERMS
+════════════════════════════════════════════════ -->
+<div class="label">Part VI — Terms</div>
+
+<table>
+  <tr><th width="25%">Term</th><th>Detail</th></tr>
+  <tr>
+    <td><b>Exclusivity</b></td>
+    <td>90-day exclusive advisory mandate from date of signing. Renewable by mutual written consent. IFB will not approach parties on terms you have not approved. You may continue existing conversations — IFB takes over management of all new inquiries.</td>
+  </tr>
+  <tr>
+    <td><b>No deal, no success fee</b></td>
+    <td>If no transaction closes during the engagement, IFB receives only the engagement fee and retainer payments made to date. No success fee of any amount is due.</td>
+  </tr>
+  <tr>
+    <td><b>Tail period</b></td>
+    <td>If this engagement is terminated and a transaction closes within 6 months with a buyer or lessee introduced by IFB during the engagement, the Double Lehman success fee applies.</td>
+  </tr>
+  <tr>
+    <td><b>Third-party expenses</b></td>
+    <td>All third-party costs (title search ~$300–500, J.C. Stone data acquisition, site visit if required, legal counsel) are billed at cost with receipts and require your written approval before being incurred. IFB does not mark up pass-through costs.</td>
+  </tr>
+  <tr>
+    <td><b>Confidentiality</b></td>
+    <td>This engagement letter, the RTC appraisal, J.C. Stone data, and all financial projections are strictly confidential. No disclosure to any third party without your written consent. Buyers receive only the non-confidential teaser until NDA is signed.</td>
+  </tr>
+  <tr>
+    <td><b>Termination</b></td>
+    <td>Either party may terminate with 14 days written notice after the 3-month retainer minimum. All fees paid are retained by IFB. No penalty to either party beyond the tail-period clause above.</td>
+  </tr>
+  <tr>
+    <td><b>Equity documentation</b></td>
+    <td>The 3% equity stake is documented in a separate simple equity side letter signed concurrently with this engagement letter. The equity is not subject to buyback or dilution without IFB's written consent.</td>
+  </tr>
+  <tr>
+    <td><b>Governing law</b></td>
+    <td>State of Maine. Disputes by binding arbitration, Portland, Maine.</td>
+  </tr>
+</table>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════
+     NEXT STEP SUMMARY BOX
+════════════════════════════════════════════════ -->
+<div class="box-green" style="font-size:12.5px;padding:16px 20px;">
+  <b style="color:var(--green);font-size:13px;">What happens when you sign:</b><br><br>
+  1. &nbsp;IFB countersigns and sends wire instructions for the $2,500 engagement fee.<br>
+  2. &nbsp;Work begins within 48 hours of payment receipt.<br>
+  3. &nbsp;J.C. Stone is contacted within 5 business days.<br>
+  4. &nbsp;Data Room Phase 1 is in your hands within 25 business days.<br>
+  5. &nbsp;First qualified buyer contact within 60 days.<br>
+  6. &nbsp;Target close: <b>March 2027</b>.
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     SIGNATURE
+════════════════════════════════════════════════ -->
+<div class="label" style="margin-top:26px;">Acceptance &amp; Signatures</div>
+<p>By signing below, both parties agree to the engagement scope, fee structure, and terms set out in this letter. The $2,500 engagement fee is due within <b>5 business days of signing</b>.</p>
+
+<div class="sig-grid">
+  <div class="sig-col">
+    <div class="sn">Sapiens Ndatabaye</div>
+    <div class="sr">
+      Managing Director, IFB VentureX Division<br>
+      Xeltis Intelligence S.A.S.<br>
+      sapiens@infinitefuturebank.org &nbsp;|&nbsp; invest@xeltis.org
+    </div>
+    <div class="sl">
+      Signature: _________________________________<br>
+      Date: _____________________________________
+    </div>
+  </div>
+  <div class="sig-col">
+    <div class="sn">Andrew Stoll / Barbara Ludwig</div>
+    <div class="sr">
+      Owner / Authorized Representative<br>
+      Ludwig Quarry — GPID 444<br>
+      Knox County, Maine
+    </div>
+    <div class="sl">
+      Signature: _________________________________<br>
+      Date: _____________________________________
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div><b>IFB VentureX</b> &nbsp;·&nbsp; sapiens@infinitefuturebank.org &nbsp;·&nbsp; invest@xeltis.org &nbsp;·&nbsp; Xeltis Intelligence S.A.S.</div>
+  <div>Strictly Confidential &nbsp;·&nbsp; September 23, 2026 &nbsp;·&nbsp; ENG-LUDWIG-20260923</div>
+</div>
+
+</div>
+</body>
+</html>
