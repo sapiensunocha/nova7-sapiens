@@ -2010,11 +2010,81 @@ def _compute_sampling_points(lat, lng, satellite_analysis, target_mineral, depos
     return raw_points
 
 
+# ── Scan quota enforcement ─────────────────────────────────────────────────────
+_FREE_MONTHLY_SCANS = 3
+
+def _check_scan_access(email: str):
+    """
+    Returns (allowed: bool, details: dict).
+    - Active subscription (scout/explorer/junior_miner) → unlimited.
+    - Otherwise: free tier capped at _FREE_MONTHLY_SCANS per 30 days.
+    """
+    if not email:
+        return False, {"reason": "email_required"}
+
+    if not _supabase:
+        return True, {"plan": "anonymous"}
+
+    # 1. Active subscription?
+    try:
+        rows = (_supabase.table('user_subscriptions')
+                .select('plan')
+                .eq('email', email)
+                .eq('status', 'active')
+                .limit(1)
+                .execute()).data or []
+        if rows:
+            return True, {"plan": rows[0]['plan'], "unlimited": True}
+    except Exception as exc:
+        logging.warning(f"scan_access subscription check: {exc}")
+
+    # 2. Free quota: count scans in last 30 days
+    try:
+        import datetime as _dt
+        since = (_dt.datetime.utcnow() - _dt.timedelta(days=30)).isoformat() + 'Z'
+        res = (_supabase.table('scan_quota')
+               .select('id', count='exact')
+               .eq('email', email)
+               .gte('scanned_at', since)
+               .execute())
+        used = res.count or 0
+        if used < _FREE_MONTHLY_SCANS:
+            return True, {"plan": "free", "scans_used": used, "scans_limit": _FREE_MONTHLY_SCANS}
+        return False, {"plan": "free", "scans_used": used, "scans_limit": _FREE_MONTHLY_SCANS, "reason": "quota_exceeded"}
+    except Exception as exc:
+        logging.warning(f"scan_access quota check: {exc}")
+        # On DB error, allow rather than block legitimate users
+        return True, {"plan": "free", "error": str(exc)}
+
+
+def _log_scan_quota(email: str):
+    """Record one scan usage for quota tracking."""
+    if not email or not _supabase:
+        return
+    try:
+        _supabase.table('scan_quota').insert({"email": email}).execute()
+    except Exception as exc:
+        logging.warning(f"scan_quota log error: {exc}")
+
+
 @app.route('/api/analyze', methods=['POST'])
 def analyze_target():
     try:
         data = request.get_json() or {}
         target_mineral = data.get("mineral", "gold").lower()
+
+        # ── Quota gate ──────────────────────────────────────────────────────
+        email = (data.get("email") or "").strip().lower()
+        allowed, quota_info = _check_scan_access(email)
+        if not allowed:
+            return jsonify({
+                "error": "quota_exceeded",
+                "message": "Free scan limit reached. Subscribe or buy a scan to continue.",
+                "scans_used":  quota_info.get("scans_used", _FREE_MONTHLY_SCANS),
+                "scans_limit": quota_info.get("scans_limit", _FREE_MONTHLY_SCANS),
+                "redirect":    "/pricing",
+            }), 402
+        # ───────────────────────────────────────────────────────────────────
         lat = float(data.get("lat") or 0)
         lng = float(data.get("lng") or data.get("lon") or 0)
         if not lat or not lng:
@@ -2154,6 +2224,9 @@ def analyze_target():
         )
         traces.append(f"🧮 LLM Resource Estimation: {resource_estimate.get('tonnage_best_t', 0):,} t @ {resource_estimate.get('grade_best', 0)} {resource_estimate.get('grade_unit', '')}")
 
+        # Log scan usage for quota tracking (non-blocking)
+        _log_scan_quota(email)
+
         return jsonify({
             "location": {"lat": lat, "lng": lng, "name": location_name},
             "primary_mineral": target_mineral,
@@ -2172,8 +2245,9 @@ def analyze_target():
             "deposit_density_count": db_hit_count,
             "protected_area": wdpa_result,
             "magnetic_character": magnetic_char,
+            "quota": quota_info,
         })
-        
+
     except Exception as e:
         logging.error(f"❌ Server Error: {e}")
         return jsonify({"error": str(e)}), 500

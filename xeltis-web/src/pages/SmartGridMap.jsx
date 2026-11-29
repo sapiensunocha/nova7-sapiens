@@ -999,7 +999,10 @@ export default function SmartGridMap() {
   };
   const runBatchProcessing = async () => {
       if (isBatchRunning) return;
-     
+
+      const sbUser = await window.supabaseClient?.auth?.getUser();
+      const batchEmail = sbUser?.data?.user?.email || '';
+
       const uncompletedTasks = taskQueue.filter(t => t.status !== 'completed');
       if (uncompletedTasks.length === 0) return showToast("No pending tasks to run.");
       setIsBatchRunning(true);
@@ -1015,6 +1018,7 @@ export default function SmartGridMap() {
           setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'running' } : t));
           const payload = {
               mineral: targetMineral, mode: scanMode, lang: reportLang, deposit_type: depositType,
+              email: batchEmail,
               lat: taskQueue[i].lat, lng: taskQueue[i].lng,
               calibration: { is_calibrated: isCalibrated, known_grade: knownGrade ? parseFloat(knownGrade) : null },
               advanced_data: advancedDataInput
@@ -1023,6 +1027,14 @@ export default function SmartGridMap() {
               const res = await fetch(`${API_URL}/analyze`, {
                   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
               });
+              if (res.status === 402) {
+                  const err = await res.json();
+                  clearInterval(batchTimerRef.current);
+                  setIsBatchRunning(false);
+                  showToast(`Scan limit reached (${err.scans_used}/${err.scans_limit} this month). Redirecting to pricing…`, 'error');
+                  setTimeout(() => { window.location.href = '/pricing'; }, 2000);
+                  return;
+              }
               if (!res.ok) throw new Error("API Failure");
               const data = await res.json();
              
@@ -1150,7 +1162,11 @@ export default function SmartGridMap() {
     setReasoning({ visible: true, steps: [], progress: 0 });
     setTickerVisible(false);
     setExecutiveVerdict('');
-   
+
+    // Get user email to enforce scan quota on the backend
+    const sbUser = await window.supabaseClient?.auth?.getUser();
+    const scanEmail = sbUser?.data?.user?.email || '';
+
     let tempResults = [];
 
     const basePayload = {
@@ -1158,6 +1174,7 @@ export default function SmartGridMap() {
       mode: scanMode,
       lang: reportLang,
       deposit_type: depositType,
+      email: scanEmail,
       calibration: {
         is_calibrated: isCalibrated,
         known_grade: knownGrade ? parseFloat(knownGrade) : null
@@ -1169,6 +1186,14 @@ export default function SmartGridMap() {
       const res = await fetch(`${API_URL}/analyze`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
+      if (res.status === 402) {
+        const err = await res.json();
+        setIsAnalyzing(false);
+        setReasoning(prev => ({ ...prev, visible: false }));
+        showToast(`Scan limit reached (${err.scans_used}/${err.scans_limit} this month). Redirecting to pricing…`, 'error');
+        setTimeout(() => { window.location.href = '/pricing'; }, 2000);
+        throw new Error('quota_exceeded');
+      }
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       if (data.error) throw new Error(data.error);
