@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map as MapIcon, Store, Pickaxe,
-  Users, Settings, LogOut, Menu, X, GraduationCap, CreditCard
+  Users, Settings, LogOut, Menu, X, GraduationCap
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,7 +13,6 @@ const NAV_IDS = [
   { id: 'marketplace', labelKey: 'nav.marketplace',icon: Store,           to: '/marketplace' },
   { id: 'projects',    labelKey: 'nav.projects',   icon: Pickaxe,         to: '/projects' },
   { id: 'community',   labelKey: 'nav.community',  icon: Users,           to: '/community' },
-  { id: 'pricing',     labelKey: 'nav.pricing',    icon: CreditCard,      to: '/pricing' },
   { id: 'settings',    labelKey: 'nav.settings',   icon: Settings,        to: '/settings' },
 ];
 
