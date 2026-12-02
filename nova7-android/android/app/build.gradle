@@ -89,9 +89,9 @@ android {
     namespace 'org.xeltis.app'
     defaultConfig {
         applicationId 'org.xeltis.app'
-        minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
+        minSdkVersion 24
+        targetSdkVersion 36
+        versionCode 6
         versionName "2.4.0"
     }
     signingConfigs {
