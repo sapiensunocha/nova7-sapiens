@@ -17,7 +17,7 @@
         "backgroundColor": "#0A0A0A"
       },
       "package": "org.xeltis.app",
-      "versionCode": 3,
+      "versionCode": 5,
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",

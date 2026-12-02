@@ -91,7 +91,7 @@ android {
         applicationId 'org.xeltis.app'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
+        versionCode 5
         versionName "2.4.0"
     }
     signingConfigs {
