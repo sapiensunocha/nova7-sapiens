@@ -8,7 +8,9 @@ import {
   FileDown, FileText, FileSpreadsheet, Presentation,
   Send, Users, Radio,
   Home, CalendarDays, BookMarked, Target, BarChart3, Tag,
-  Monitor, PenLine, ArrowLeft, X as XIcon, Search
+  Monitor, PenLine, ArrowLeft, X as XIcon, Search,
+  MessageCircle,
+  Map, LayoutDashboard
 } from 'lucide-react';
 import '../styles/learning.css';
 
@@ -41,6 +43,109 @@ const OCHA_PURPLE  = '#A05FB4';
 const GLASS_CARD   = 'rgba(255,255,255,0.05)';
 const GLASS_BORDER = 'rgba(255,255,255,0.1)';
 const GLASS_SHADOW = '0 4px 24px rgba(0,0,0,0.5), 0 1px 4px rgba(0,0,0,0.3)';
+
+/* ── INLINE MARKDOWN RENDERER ────────────────────── */
+function inlineFormat(text) {
+  // Bold, italic, inline code
+  return text
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/_([^_]+)_/g, '<em>$1</em>');
+}
+
+function MarkdownRenderer({ content }) {
+  if (!content) return null;
+  const lines = content.split('\n');
+  const elements = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Heading
+    const h3 = line.match(/^### (.+)/);
+    const h2 = line.match(/^## (.+)/);
+    const h1 = line.match(/^# (.+)/);
+    if (h1) { elements.push(<h1 key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(h1[1]) }} />); i++; continue; }
+    if (h2) { elements.push(<h2 key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(h2[1]) }} />); i++; continue; }
+    if (h3) { elements.push(<h3 key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(h3[1]) }} />); i++; continue; }
+
+    // HR
+    if (/^---+$/.test(line.trim())) { elements.push(<hr key={i} />); i++; continue; }
+
+    // Blockquote
+    if (line.startsWith('> ')) {
+      elements.push(<blockquote key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(line.slice(2)) }} />);
+      i++; continue;
+    }
+
+    // Code block
+    if (line.startsWith('```')) {
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith('```')) { codeLines.push(lines[i]); i++; }
+      elements.push(<pre key={i}><code>{codeLines.join('\n')}</code></pre>);
+      i++; continue;
+    }
+
+    // Table
+    if (line.includes('|') && lines[i + 1]?.includes('---')) {
+      const headers = line.split('|').map(h => h.trim()).filter(Boolean);
+      i += 2; // skip separator
+      const rows = [];
+      while (i < lines.length && lines[i].includes('|')) {
+        rows.push(lines[i].split('|').map(c => c.trim()).filter(Boolean));
+        i++;
+      }
+      elements.push(
+        <table key={i}>
+          <thead><tr>{headers.map((h, j) => <th key={j} dangerouslySetInnerHTML={{ __html: inlineFormat(h) }} />)}</tr></thead>
+          <tbody>{rows.map((row, r) => <tr key={r}>{row.map((cell, j) => <td key={j} dangerouslySetInnerHTML={{ __html: inlineFormat(cell) }} />)}</tr>)}</tbody>
+        </table>
+      );
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*•] /.test(line)) {
+      const items = [];
+      while (i < lines.length && /^[-*•] /.test(lines[i])) {
+        items.push(<li key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(lines[i].replace(/^[-*•] /, '')) }} />);
+        i++;
+      }
+      elements.push(<ul key={i}>{items}</ul>);
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\. /.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\d+\. /.test(lines[i])) {
+        items.push(<li key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(lines[i].replace(/^\d+\. /, '')) }} />);
+        i++;
+      }
+      elements.push(<ol key={i}>{items}</ol>);
+      continue;
+    }
+
+    // Empty line = paragraph break (skip)
+    if (line.trim() === '') { i++; continue; }
+
+    // Paragraph
+    const paraLines = [];
+    while (i < lines.length && lines[i].trim() !== '' && !lines[i].match(/^#{1,3} /) && !lines[i].startsWith('```') && !lines[i].startsWith('> ') && !/^[-*•] /.test(lines[i]) && !/^\d+\. /.test(lines[i]) && !lines[i].includes('|')) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    if (paraLines.length) {
+      elements.push(<p key={i} dangerouslySetInnerHTML={{ __html: inlineFormat(paraLines.join(' ')) }} />);
+    }
+  }
+
+  return <div className="xlt-ai-md">{elements}</div>;
+}
 
 /* ── HELPERS ──────────────────────────────────────── */
 const LEVEL_CLS = {
@@ -250,8 +355,86 @@ export default function Training() {
   const [userEmail,        setUserEmail]      = useState('');
   const [showProfile,      setShowProfile]    = useState(false);
 
+  /* ── Help chatbot ── */
+  const [helpOpen,     setHelpOpen]     = useState(false);
+  const [helpMessages, setHelpMessages] = useState([]);
+  const [helpInput,    setHelpInput]    = useState('');
+  const [helpSending,  setHelpSending]  = useState(false);
+  const helpBottomRef = useRef(null);
+  const helpInputRef  = useRef(null);
+
   const noteDebounceRef   = useRef(null);
   const searchDebounceRef = useRef(null);
+
+  /* ── Help chatbot: scroll on new message ── */
+  useEffect(() => {
+    helpBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [helpMessages, helpSending]);
+
+  /* ── Help chatbot: send message ── */
+  async function sendHelpMessage(text) {
+    const typed = (text || helpInput).trim();
+    if (!typed || helpSending) return;
+    setHelpInput('');
+    const userMsg = { role: 'user', content: typed };
+    const history = [...helpMessages, userMsg];
+    setHelpMessages(history);
+    setHelpSending(true);
+
+    const assistantIdx = history.length;
+    setHelpMessages(prev => [...prev, { role: 'assistant', content: '' }]);
+
+    const SYSTEM = 'You are the Xeltis platform assistant. Answer only questions about the app.xeltis.org platform: the Training / MADINI program, learning courses, certificates, the SmartGrid map, the marketplace, projects, community, profile, and how to navigate the platform. Keep answers short, friendly, and in the same language the user writes in. Do not answer questions unrelated to the platform.';
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/ai/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system: SYSTEM,
+          messages: history.map(m => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let full = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const payload = line.slice(6).trim();
+          if (payload === '[DONE]') break;
+          try {
+            const parsed = JSON.parse(payload);
+            if (parsed.delta) {
+              full += parsed.delta;
+              setHelpMessages(prev => {
+                const updated = [...prev];
+                updated[assistantIdx] = { role: 'assistant', content: full };
+                return updated;
+              });
+            }
+          } catch { /* ignore malformed chunk */ }
+        }
+      }
+    } catch {
+      setHelpMessages(prev => {
+        const updated = [...prev];
+        updated[assistantIdx] = { role: 'assistant', content: 'Connection error. Please try again.' };
+        return updated;
+      });
+    } finally {
+      setHelpSending(false);
+      setTimeout(() => helpInputRef.current?.focus(), 50);
+    }
+  }
 
   /* ── print style injection ── */
   useEffect(() => {
@@ -765,13 +948,44 @@ export default function Training() {
 
       {/* Nav — identical sizing to AppSidebar */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+
+        {/* SmartGrid */}
+        <button onClick={() => window.location.href = '/map'}
+          className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left text-gray-400 hover:bg-white/10 hover:text-white">
+          <Map size={18} />
+          SmartGrid
+        </button>
+
+        {/* Dashboard */}
+        <button onClick={() => window.location.href = '/dashboard'}
+          className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left text-gray-400 hover:bg-white/10 hover:text-white">
+          <LayoutDashboard size={18} />
+          {i18n.language === 'fr' ? 'Tableau de bord' : 'Dashboard'}
+        </button>
+
+        {/* Training (current page) */}
+        <button onClick={() => setView('home')}
+          className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left bg-yellow-400 text-black font-bold shadow-md">
+          <GraduationCap size={18} />
+          {i18n.language === 'fr' ? 'Formation' : 'Training'}
+        </button>
+
+        {/* Divider */}
+        <div className="my-2 mx-3 border-t border-white/10" />
+
+        {/* ── FORMATION NAV ── */}
+        <div className="pb-1 px-3">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-600">
+            {i18n.language === 'fr' ? 'Formation' : 'Learning'}
+          </p>
+        </div>
         {LI_NAV.map(({ id, icon: Icon, label }) => {
           const isActive = liNavActive(id);
           return (
             <button key={id} onClick={() => setView(id)}
               className={`flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left ${
                 isActive
-                  ? 'bg-yellow-400 text-black font-bold shadow-md'
+                  ? 'bg-white/10 text-white font-semibold'
                   : 'text-gray-400 hover:bg-white/10 hover:text-white'
               }`}>
               <Icon size={18} />
@@ -968,8 +1182,51 @@ export default function Training() {
       );
     }
 
+    const GCS = 'https://storage.googleapis.com/wdc-portal-media/madini-kit';
+    const KIT_FILES = [
+      { name: 'MADINI_XELTIS_WORD_POWERPOINT_IA.pptx', label: 'Présentation Session 03', desc: 'Slides Word & PowerPoint + IA · 42 slides', icon: '📑', color: '#D04A02', prompt: 'J\'ai la présentation de la session MADINI Word & PowerPoint IA. Aide-moi à réaliser les exercices des slides 5 à 11 : rédiger un rapport, comparer V1 et V2, détecter les incohérences.' },
+      { name: '01_Donnees_MADINI.xlsx',                 label: 'Données MADINI',         desc: 'Tableau Excel — données d\'exercice fictives',    icon: '📊', color: '#1D6F42', prompt: 'Voici les données MADINI : Ateliers 10/12, Participants 218/240 (126 femmes), Budget 21 400/25 000 USD, Plaintes 38/45. Génère un rapport complet avec taux et recommandations.' },
+      { name: '02_Notes_terrain.docx',                  label: 'Notes terrain',           desc: 'Observations de terrain — novembre 2026',         icon: '📝', color: '#009EDB', prompt: 'Analyse ces notes terrain MADINI. Croise-les avec les données Excel. Pour chaque fait, cite la source. Signale les contradictions.' },
+      { name: '03_Rapport_octobre.docx',                label: 'Rapport octobre',         desc: 'Rapport mensuel octobre 2026',                    icon: '📄', color: '#6366F1', prompt: 'Compare ce rapport d\'octobre avec les données de novembre. Identifie les évolutions, les points positifs et les alertes.' },
+      { name: '04_Rapport_novembre_V1.docx',            label: 'Rapport novembre V1',     desc: 'Version 1 — rapport officiel',                   icon: '📄', color: '#72BF44', prompt: 'Voici le rapport novembre V1. Vérifie tous les taux et calculs. Signale chaque erreur avec la valeur incorrecte et la valeur correcte.' },
+      { name: '04_Rapport_novembre_V2.docx',            label: 'Rapport novembre V2',     desc: 'Version 2 — contient des erreurs volontaires',   icon: '🔍', color: '#ED1847', prompt: 'Compare V1 et V2 du rapport novembre. V2 contient des erreurs : trouve-les toutes. Liste chaque divergence avec citation exacte et correction.' },
+      { name: '05_Modele_rapport.docx',                 label: 'Modèle institutionnel',   desc: 'Template rapport bailleur',                      icon: '📋', color: '#F58220', prompt: 'Utilise ce modèle institutionnel. Remplis-le section par section avec les données MADINI de novembre. Marque [À COMPLÉTER] pour les données absentes.' },
+      { name: '06_Prompts_et_consignes.txt',            label: 'Prompts & consignes',     desc: 'Corrigé formateur + prompts de référence',       icon: '💡', color: '#FFC800', prompt: 'Voici les prompts et consignes de la session. Aide-moi à comprendre et appliquer chaque exercice de la liste.' },
+    ];
+
     return (
       <div className="p-6 md:p-8 max-w-5xl">
+
+        {/* ── KIT MADINI SESSION 03 ── */}
+        <div style={{ marginBottom: 36, borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(255,215,0,0.25)', background: 'linear-gradient(135deg, rgba(255,215,0,0.06) 0%, rgba(0,158,219,0.04) 100%)' }}>
+          {/* Header */}
+          <div style={{ padding: '16px 20px 14px', borderBottom: '1px solid rgba(255,215,0,0.15)', display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 10, background: 'linear-gradient(135deg,#FFD700,#F0A500)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 20 }}>📦</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: '#FFD700', letterSpacing: '-0.3px' }}>Kit MADINI — Session 03</div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>26 novembre 2026 · Word & PowerPoint augmentés par l'IA · Données fictives d'exercice</div>
+            </div>
+          </div>
+          {/* Files grid */}
+          <div style={{ padding: '14px 16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+            {KIT_FILES.map(f => (
+              <div key={f.name} style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', alignItems: 'flex-start' }}>
+                <div style={{ fontSize: 22, flexShrink: 0, marginTop: 1 }}>{f.icon}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 2, lineHeight: 1.3 }}>{f.label}</div>
+                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', marginBottom: 8 }}>{f.desc}</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <a href={`${GCS}/${f.name}`} download target="_blank" rel="noreferrer"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 6, background: `${f.color}22`, border: `1px solid ${f.color}44`, color: f.color, fontSize: 10, fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>
+                      ⬇ Télécharger
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Hero greeting + search */}
         <div className="mb-8">
           <h1 className="text-xl md:text-2xl font-semibold leading-tight mb-1" style={{ color: LI_TEXT }}>
@@ -3218,6 +3475,84 @@ export default function Training() {
           </button>
         </div>
       )}
+
+      {/* ── HELP CHATBOT ── */}
+      {helpOpen && (
+        <div style={{
+          position: 'fixed', bottom: 88, right: 24, zIndex: 300,
+          width: 340, height: 460, display: 'flex', flexDirection: 'column',
+          background: '#0d1117', border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: 16, boxShadow: '0 8px 40px rgba(0,0,0,0.6)',
+          overflow: 'hidden',
+        }}>
+          {/* Header */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.08)', background: '#111827' }}>
+            <MessageCircle size={16} style={{ color: '#009EDB', flexShrink: 0 }} />
+            <span style={{ color: '#fff', fontWeight: 700, fontSize: 14, flex: 1 }}>Help &amp; Info</span>
+            <button onClick={() => setHelpOpen(false)} style={{ color: 'rgba(255,255,255,0.4)', background: 'none', border: 'none', cursor: 'pointer', padding: 2, lineHeight: 1 }}>
+              <XIcon size={16} />
+            </button>
+          </div>
+
+          {/* Messages */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {helpMessages.length === 0 && (
+              <div style={{ marginTop: 8 }}>
+                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginBottom: 12 }}>Hi! Ask me anything about the platform:</p>
+                {['How do I find my courses?', 'Where is my certificate?', 'What is the SmartGrid?', 'How do I reset my password?'].map(q => (
+                  <button key={q} onClick={() => sendHelpMessage(q)}
+                    style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 6, padding: '8px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.7)', fontSize: 12, cursor: 'pointer' }}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
+            {helpMessages.map((m, i) => (
+              <div key={i} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                <div style={{
+                  maxWidth: '82%', padding: '8px 12px', borderRadius: 10, fontSize: 13, lineHeight: 1.5,
+                  background: m.role === 'user' ? '#009EDB' : 'rgba(255,255,255,0.07)',
+                  color: m.role === 'user' ? '#fff' : 'rgba(255,255,255,0.85)',
+                }}>
+                  {m.content || (helpSending && i === helpMessages.length - 1 ? '…' : '')}
+                </div>
+              </div>
+            ))}
+            <div ref={helpBottomRef} />
+          </div>
+
+          {/* Input */}
+          <div style={{ padding: '10px 12px', borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex', gap: 8 }}>
+            <input
+              ref={helpInputRef}
+              value={helpInput}
+              onChange={e => setHelpInput(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendHelpMessage(); } }}
+              placeholder="Ask a question…"
+              style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '8px 12px', color: '#fff', fontSize: 13, outline: 'none' }}
+            />
+            <button onClick={() => sendHelpMessage()} disabled={helpSending || !helpInput.trim()}
+              style={{ width: 36, height: 36, borderRadius: 8, background: '#009EDB', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: helpSending || !helpInput.trim() ? 0.4 : 1 }}>
+              <Send size={15} color="#fff" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Help button */}
+      <button
+        onClick={() => setHelpOpen(o => !o)}
+        title="Help & Info"
+        style={{
+          position: 'fixed', bottom: 28, right: 28, zIndex: 300,
+          width: 52, height: 52, borderRadius: '50%',
+          background: '#009EDB', border: 'none', cursor: 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: '0 4px 20px rgba(0,158,219,0.5)',
+        }}
+      >
+        <MessageCircle size={22} color="#fff" />
+      </button>
     </div>
   );
 }

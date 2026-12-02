@@ -2,18 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map as MapIcon, Store, Pickaxe,
-  Users, Settings, LogOut, Menu, X, GraduationCap, CreditCard
+  Users, Settings, LogOut, Menu, X, GraduationCap
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const NAV_IDS = [
-  { id: 'dashboard',   labelKey: 'nav.dashboard',  icon: LayoutDashboard, to: '/dashboard' },
   { id: 'map',         labelKey: 'nav.smartGrid',  icon: MapIcon,         to: '/map' },
+  { id: 'dashboard',   labelKey: 'nav.dashboard',  icon: LayoutDashboard, to: '/dashboard' },
+  { id: 'training',    labelKey: 'nav.learning',   icon: GraduationCap,   to: '/training' },
   { id: 'marketplace', labelKey: 'nav.marketplace',icon: Store,           to: '/marketplace' },
   { id: 'projects',    labelKey: 'nav.projects',   icon: Pickaxe,         to: '/projects' },
   { id: 'community',   labelKey: 'nav.community',  icon: Users,           to: '/community' },
-  { id: 'training',    labelKey: 'nav.learning',   icon: GraduationCap,   to: '/training' },
-  { id: 'pricing',     labelKey: 'nav.pricing',    icon: CreditCard,      to: '/pricing' },
   { id: 'settings',    labelKey: 'nav.settings',   icon: Settings,        to: '/settings' },
 ];
 
@@ -105,6 +104,7 @@ export default function AppSidebar({ active }) {
 
       {/* Nav */}
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+
         {NAV_IDS.map(({ id, labelKey, icon: Icon, to }) => {
           const isActive = active === id;
           return (

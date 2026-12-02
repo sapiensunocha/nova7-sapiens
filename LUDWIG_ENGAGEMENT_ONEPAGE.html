@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IFB VentureX — Proposal — Ludwig Quarry</title>
+<style>
+  :root {
+    --dark: #08101f;
+    --blue: #1a73e8;
+    --blue-lt: #e8f0fd;
+    --text: #0f1623;
+    --muted: #4b5563;
+    --border: #dde1ea;
+    --bg: #f5f7fa;
+    --green: #0f5c2e;
+    --green-bg: #edf7f1;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  @page { size:A4; margin:0; }
+  html, body {
+    width:210mm;
+    font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;
+    font-size:9px; color:var(--text);
+    background:#fff;
+    -webkit-font-smoothing:antialiased;
+    hyphens:none; word-break:keep-all; overflow-wrap:normal;
+  }
+
+  /* ── PAGE SHELL ── */
+  .page {
+    width:210mm; height:297mm;
+    display:flex; flex-direction:column;
+    overflow:hidden; page-break-after:always;
+  }
+  .page:last-child { page-break-after:auto; }
+
+  /* ── HEADER ── */
+  .hdr {
+    background:var(--dark); flex-shrink:0;
+    padding:13px 24px 11px;
+    display:flex; justify-content:space-between; align-items:flex-end;
+  }
+  .brand { display:flex; align-items:center; gap:11px; }
+  .ifb-svg { width:62px; height:25px; }
+  .vline { width:1px; height:22px; background:rgba(255,255,255,0.1); }
+  .brand-sub {
+    font-size:6px; font-weight:700; letter-spacing:0.13em;
+    text-transform:uppercase; line-height:1.8;
+    color:rgba(255,255,255,0.3);
+  }
+  .brand-sub .hl { color:#459CE0; }
+  .hdr-info { text-align:right; font-size:7px; color:rgba(255,255,255,0.3); line-height:1.9; }
+  .hdr-info b { color:rgba(255,255,255,0.6); }
+  .pill {
+    display:inline-block; margin-top:3px;
+    background:rgba(26,115,232,0.15); border:1px solid rgba(69,156,224,0.22);
+    color:#459CE0; font-size:6px; font-weight:700;
+    letter-spacing:0.1em; padding:1px 7px; border-radius:20px;
+  }
+
+  /* ── BODY ── */
+  .body { flex:1; padding:20px 24px 14px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
+
+  /* Title */
+  .title-block { border-bottom:2px solid var(--blue); padding-bottom:9px; }
+  .title-block h1 {
+    font-size:28px; font-weight:800; color:var(--text);
+    text-transform:uppercase; letter-spacing:-0.01em; line-height:1;
+  }
+  .title-sub {
+    font-size:9.5px; font-weight:600; color:var(--blue); margin-top:5px;
+  }
+  .title-meta { font-size:7.5px; color:var(--muted); margin-top:3px; }
+
+  /* Opportunity bar */
+  .opp {
+    display:flex; align-items:stretch;
+    border:1px solid var(--border); border-radius:5px; overflow:hidden;
+  }
+  .opp-stat {
+    flex-shrink:0; padding:10px 18px; text-align:center;
+    background:var(--bg); border-right:1px solid var(--border);
+  }
+  .opp-stat .v { font-size:22px; font-weight:800; color:var(--text); letter-spacing:-0.03em; line-height:1; }
+  .opp-stat .l { font-size:6px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:3px; }
+  .opp-text {
+    flex:1; padding:10px 14px;
+    font-size:8.5px; color:var(--muted); line-height:1.65;
+    display:flex; align-items:center;
+    border-left:3px solid var(--blue);
+  }
+  .opp-text b { color:var(--text); }
+
+  /* Prose */
+  .para { font-size:8.5px; color:var(--muted); line-height:1.7; }
+  .para b { color:var(--text); font-weight:600; }
+
+  /* Section label */
+  .sec { font-size:6px; font-weight:700; color:var(--blue); text-transform:uppercase; letter-spacing:0.22em; margin-bottom:5px; }
+
+  /* Exit paths */
+  .paths { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px; }
+  .pc { border:1px solid var(--border); border-radius:5px; padding:9px 11px; }
+  .pc.rec { border-color:var(--blue); background:var(--blue-lt); }
+  .pc .pt { font-size:6px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:3px; }
+  .pc.rec .pt { color:var(--blue); }
+  .pc .pv { font-size:15px; font-weight:800; color:var(--text); letter-spacing:-0.02em; line-height:1.1; }
+  .pc .pd { font-size:7.5px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .pc .ps { font-size:6.5px; color:var(--blue); font-weight:600; margin-top:4px; }
+
+  /* Fee inline */
+  .fee-block {
+    background:var(--bg); border:1px solid var(--border); border-radius:5px; padding:9px 13px;
+    font-size:8.5px; color:var(--muted); line-height:1.75;
+  }
+  .fee-block b { color:var(--text); font-weight:600; }
+
+  /* ── PAGE 2 ── */
+  .hdr2 {
+    background:var(--bg); flex-shrink:0;
+    padding:9px 24px 8px;
+    border-bottom:1px solid var(--border);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .hdr2 .h2-title { font-size:9px; font-weight:700; color:var(--text); }
+  .hdr2 .h2-ref { font-size:7px; color:var(--muted); }
+
+  /* Scope table */
+  .scope-table { width:100%; border-collapse:collapse; font-size:8px; }
+  .scope-table thead tr { background:var(--dark); }
+  .scope-table thead th { color:rgba(255,255,255,0.7); padding:5px 10px; text-align:left; font-size:7px; font-weight:700; letter-spacing:0.05em; }
+  .scope-table tbody tr { border-bottom:1px solid var(--border); }
+  .scope-table tbody tr:nth-child(even) td { background:var(--bg); }
+  .scope-table td { padding:6px 10px; color:var(--muted); vertical-align:top; }
+  .scope-table td b { color:var(--text); font-weight:600; }
+  .scope-table td.ph { font-weight:700; color:var(--text); font-size:7.5px; white-space:nowrap; }
+  .scope-table td.tl { white-space:nowrap; font-size:7.5px; font-weight:600; color:var(--blue); }
+
+  /* Fee table */
+  .fee-table { width:100%; border-collapse:collapse; font-size:8px; }
+  .fee-table thead tr { background:var(--dark); }
+  .fee-table thead th { color:rgba(255,255,255,0.7); padding:5px 10px; text-align:left; font-size:7px; font-weight:700; letter-spacing:0.05em; }
+  .fee-table tbody tr { border-bottom:1px solid var(--border); }
+  .fee-table tbody tr:nth-child(even) td { background:var(--bg); }
+  .fee-table td { padding:6px 10px; color:var(--muted); vertical-align:top; }
+  .fee-table td b { color:var(--text); font-weight:600; }
+  .fee-table td.am { font-size:12px; font-weight:800; color:var(--text); white-space:nowrap; }
+  .fee-table td.cr { color:var(--green); font-weight:700; font-size:7.5px; }
+
+  /* Nova7 data strip */
+  .data-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .ds { border:1px solid var(--border); border-radius:4px; padding:7px 9px; text-align:center; background:var(--bg); }
+  .ds .dv { font-size:15px; font-weight:800; color:var(--text); letter-spacing:-0.02em; line-height:1; }
+  .ds .dl { font-size:6px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-top:3px; }
+
+  /* Terms */
+  .terms-list { font-size:8px; color:var(--muted); line-height:1; }
+  .terms-list li { padding:4px 0; border-bottom:1px solid var(--border); list-style:none; display:flex; gap:6px; align-items:baseline; }
+  .terms-list li:last-child { border-bottom:none; }
+  .terms-list li::before { content:'—'; color:var(--blue); font-weight:700; flex-shrink:0; }
+  .terms-list b { color:var(--text); font-weight:600; }
+
+  /* Signature */
+  .sig { border-top:1.5px solid var(--dark); padding-top:9px; width:55%; }
+  .sig .sn { font-size:10px; font-weight:700; color:var(--text); }
+  .sig .sr { font-size:7.5px; color:var(--muted); margin-top:2px; line-height:1.65; }
+  .sig .sl { font-size:7.5px; color:#c0c0c0; margin-top:11px; line-height:3.2; }
+
+  /* Footer */
+  .ftr {
+    background:var(--dark); padding:6px 24px; flex-shrink:0;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .ftr .fl { font-size:6.5px; color:rgba(255,255,255,0.32); }
+  .ftr .fr { font-size:6.5px; color:rgba(255,255,255,0.16); }
+  .ftr a { color:#459CE0; text-decoration:none; }
+
+  hr { border:none; border-top:1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ PAGE 1 ══════════════════════ -->
+<div class="page">
+
+<div class="hdr">
+  <div class="brand">
+    <svg class="ifb-svg" viewBox="0 0 140 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <text x="0" y="48" font-family="Georgia,'Times New Roman',serif" font-weight="900" font-size="54" fill="white" letter-spacing="-1.5">IFB</text>
+      <circle cx="116" cy="42" r="7.5" fill="#459CE0"/>
+    </svg>
+    <div class="vline"></div>
+    <div class="brand-sub">
+      <div>VentureX Division</div>
+      <div><span class="hl">Transaction Advisory</span></div>
+      <div>Xeltis Intelligence S.A.S.</div>
+    </div>
+  </div>
+  <div class="hdr-info">
+    <b>To:</b> Andrew Stoll / Barbara Ludwig<br>
+    <b>From:</b> Sapiens Ndatabaye, IFB VentureX<br>
+    <b>Date:</b> September 23, 2026<br>
+    <span class="pill">ENG-LUDWIG-20260923 &nbsp;&middot;&nbsp; Strictly Confidential</span>
+  </div>
+</div>
+
+<div class="body">
+
+  <div class="title-block">
+    <h1>Proposal</h1>
+    <div class="title-sub">Transaction Advisory Engagement &mdash; Ludwig Quarry</div>
+    <div class="title-meta">GPID 444 &nbsp;&middot;&nbsp; 108.9 Acres &nbsp;&middot;&nbsp; Knox County, Maine &nbsp;&middot;&nbsp; Maine DEP Active Permit (April 2026) &nbsp;&middot;&nbsp; Target Close: March 2027</div>
+  </div>
+
+  <!-- Opportunity -->
+  <div class="opp">
+    <div class="opp-stat">
+      <div class="v">$30.2M</div>
+      <div class="l">Nova7 Conceptual NPV</div>
+    </div>
+    <div class="opp-stat">
+      <div class="v">$1.25M</div>
+      <div class="l">Current Asking Price</div>
+    </div>
+    <div class="opp-stat">
+      <div class="v">12 Mt</div>
+      <div class="l">Inferred Resource</div>
+    </div>
+    <div class="opp-stat">
+      <div class="v">87%</div>
+      <div class="l">Nova7 MCDA Confidence</div>
+    </div>
+    <div class="opp-text">
+      IFB&rsquo;s independent Nova7 satellite analysis identifies a <b>24&times; gap</b> between Ludwig Quarry&rsquo;s conceptual NPV and its current asking price. This proposal outlines how IFB VentureX closes that gap &mdash; securing a qualified buyer or operator and delivering a transaction that reflects the true worth of this asset.
+    </div>
+  </div>
+
+  <!-- Mandate -->
+  <p class="para">
+    IFB VentureX will act as <b>exclusive transaction advisor</b> for the full duration of this mandate. We will secure all historical production records from former operator J.C. Stone (Jamie Carle) &mdash; the single most critical unlock for this asset&rsquo;s valuation &mdash; build a full investment-grade data room, conduct formal outreach to a curated list of 22 qualified buyers under NDA, manage all negotiations with seller&rsquo;s explicit approval at every step, and coordinate due diligence through to a fully executed close. Seller receives written updates every week.
+  </p>
+
+  <!-- Exit Paths -->
+  <div>
+    <div class="sec">Three Exit Paths &mdash; Net Proceeds to Seller</div>
+    <div class="paths">
+      <div class="pc">
+        <div class="pt">Path A &mdash; Production Lease</div>
+        <div class="pv">$303,000/yr</div>
+        <div class="pd">Retain full ownership. Royalty calculated at 13% on 9,500 t/yr at $245/t quarry gate price. Five-year cumulative net to seller: $1,515,000. Sell the producing asset at a strategic premium in year 3&ndash;5.</div>
+        <div class="ps">USGS MCS 2026 &middot; Rock Associates royalty benchmark</div>
+      </div>
+      <div class="pc rec">
+        <div class="pt">&#9733; Path B &mdash; Strategic Sale &nbsp;(Recommended)</div>
+        <div class="pv">$3,850,000 net</div>
+        <div class="pd">Clean exit. Based on 4.5&times; operator EBITDA of $855,000/yr at 9,500 t/yr and $245/t. Full valuation requires complete data room and J.C. Stone production data. IFB success fee deducted, net proceeds wired directly to seller.</div>
+        <div class="ps">Swenson (NH) comparable &middot; Maine dimension granite comps</div>
+      </div>
+      <div class="pc">
+        <div class="pt">Path C &mdash; TSX-V Public Listing</div>
+        <div class="pv">$8,500,000</div>
+        <div class="pd">Founding shares at listing. Based on 12 Mt inferred resource at $0.71/t implied market value, typical TSX-V junior miner comparable. Requires full NI 43-101 certification ($345,000, seller-funded) and 9 additional months. IFB manages the full listing process.</div>
+        <div class="ps">TSX-V junior miner comparables &middot; Nova7 12 Mt estimate</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fee overview -->
+  <div class="fee-block">
+    <div class="sec" style="margin-bottom:3px;">Our Fees &mdash; Overview</div>
+    <b>$2,500</b> engagement fee at signing (credited at close) &nbsp;&middot;&nbsp;
+    <b>$2,500/month</b> retainer, 3-month minimum ($7,500), ceases at close, credited in full against success fee &nbsp;&middot;&nbsp;
+    <b>Success fee at close only</b> &mdash; Double Lehman scale, applied to gross transaction value &nbsp;&middot;&nbsp;
+    <b>3% equity</b> in operating entity or NewCo via concurrent side letter &nbsp;&middot;&nbsp;
+    <b>Maximum pre-close cost to seller: $15,000</b> &mdash; fully credited at close. Full fee schedule on page 2.
+  </div>
+
+</div>
+
+<div class="ftr">
+  <div class="fl">IFB VentureX &nbsp;&middot;&nbsp; sapiens@infinitefuturebank.org &nbsp;&middot;&nbsp; invest@xeltis.org &nbsp;&middot;&nbsp; infinitefuturebank.org</div>
+  <div class="fr">Page 1 of 2 &nbsp;&middot;&nbsp; ENG-LUDWIG-20260923 &nbsp;&middot;&nbsp; Strictly Confidential</div>
+</div>
+
+</div><!-- end page 1 -->
+
+
+<!-- ══════════════════════ PAGE 2 ══════════════════════ -->
+<div class="page">
+
+<div class="hdr">
+  <div class="brand">
+    <svg class="ifb-svg" viewBox="0 0 140 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <text x="0" y="48" font-family="Georgia,'Times New Roman',serif" font-weight="900" font-size="54" fill="white" letter-spacing="-1.5">IFB</text>
+      <circle cx="116" cy="42" r="7.5" fill="#459CE0"/>
+    </svg>
+    <div class="vline"></div>
+    <div class="brand-sub">
+      <div>VentureX Division</div>
+      <div><span class="hl">Transaction Advisory</span></div>
+      <div>Xeltis Intelligence S.A.S.</div>
+    </div>
+  </div>
+  <div class="hdr-info">
+    <b>Proposal:</b> Ludwig Quarry &mdash; Transaction Advisory<br>
+    <b>Ref:</b> ENG-LUDWIG-20260923 &nbsp;&middot;&nbsp; September 23, 2026<br>
+    <b>Page 2 of 2</b>
+  </div>
+</div>
+
+<div class="body">
+
+  <!-- Nova7 Data -->
+  <div>
+    <div class="sec">Nova7 Satellite Analysis &mdash; Key Findings</div>
+    <div class="data-strip">
+      <div class="ds"><div class="dv">12 Mt</div><div class="dl">Inferred Resource</div></div>
+      <div class="ds"><div class="dv">87%</div><div class="dl">MCDA Confidence Score</div></div>
+      <div class="ds"><div class="dv">0.73</div><div class="dl">Fe-Oxide Spectral Index</div></div>
+      <div class="ds"><div class="dv">$245/t</div><div class="dl">USGS Quarry Gate (2026)</div></div>
+    </div>
+  </div>
+
+  <!-- Scope of Work -->
+  <div>
+    <div class="sec">Scope of Work &mdash; Six Phases</div>
+    <table class="scope-table">
+      <thead>
+        <tr>
+          <th width="7%">Phase</th>
+          <th width="15%">Timeline</th>
+          <th width="28%">Deliverable</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="ph">1</td>
+          <td class="tl">Month 1, Week 1</td>
+          <td><b>J.C. Stone Data Acquisition</b></td>
+          <td>Contact and negotiate with former operator Jamie Carle (J.C. Stone) to secure all historical extraction records, block yield logs, and production data. This is the single most critical unlock for valuation.</td>
+        </tr>
+        <tr>
+          <td class="ph">2</td>
+          <td class="tl">Months 1&ndash;2</td>
+          <td><b>Investment-Grade Data Room</b></td>
+          <td>Nova7 NI 43-101-aligned resource report &middot; Maine DEP permit verification &middot; Linacott easement legal analysis &middot; RTC 2019 appraisal integration &middot; Competitive market analysis (USGS-sourced) &middot; 2-page investor teaser. Seller reviews and approves before any external distribution.</td>
+        </tr>
+        <tr>
+          <td class="ph">3</td>
+          <td class="tl">Months 2&ndash;3</td>
+          <td><b>Market Outreach</b></td>
+          <td>Formal outreach to 22 qualified targets: granite quarry operators (northeast US and Canada), industrial mineral PE funds, TSX-listed junior miners. NDA issued before data room access. Weekly written status report to seller.</td>
+        </tr>
+        <tr>
+          <td class="ph">4</td>
+          <td class="tl">Months 3&ndash;4</td>
+          <td><b>Offer and Negotiation</b></td>
+          <td>IFB manages all buyer negotiations. No counter-offer made without seller&rsquo;s explicit approval. First signed LOI or Lease Term Sheet delivered to seller with a plain-language summary of every term and a deal structure recommendation.</td>
+        </tr>
+        <tr>
+          <td class="ph">5</td>
+          <td class="tl">Months 4&ndash;5</td>
+          <td><b>Due Diligence and Legal</b></td>
+          <td>Buyer Q&amp;A management &middot; Knox County Registry of Deeds title search ($300 at cost, confirms Linacott easement) &middot; Legal coordination memo &middot; Written buyer DD sign-off obtained before proceeding to close.</td>
+        </tr>
+        <tr>
+          <td class="ph">6</td>
+          <td class="tl">Month 6</td>
+          <td><b>Transaction Close</b></td>
+          <td>Final agreement executed alongside seller&rsquo;s legal counsel. Funds wired to seller. Closing statement delivered: final price, all fees itemized, net proceeds. 30-day post-close support at no additional charge.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Fee Schedule -->
+  <div>
+    <div class="sec">Fee Schedule</div>
+    <table class="fee-table">
+      <thead>
+        <tr>
+          <th width="28%">Component</th>
+          <th width="18%">Amount</th>
+          <th>Terms</th>
+          <th width="18%">Credit at Close</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Engagement Fee</b></td>
+          <td class="am">$2,500</td>
+          <td>One-time, due at signing. Work begins within 48 hours of receipt.</td>
+          <td class="cr">&#10004; Credited in full</td>
+        </tr>
+        <tr>
+          <td><b>Monthly Retainer</b></td>
+          <td class="am">$2,500/mo</td>
+          <td>3-month minimum ($7,500). Covers all active deal work. Ceases the month the transaction closes.</td>
+          <td class="cr">&#10004; Every dollar credited</td>
+        </tr>
+        <tr>
+          <td><b>Success Fee</b> (Double Lehman)</td>
+          <td class="am">2%&ndash;10%</td>
+          <td>On gross transaction value: 10% on first $1,000,000 &middot; 8% on $1,000,001&ndash;$2,000,000 &middot; 6% on $2,000,001&ndash;$3,000,000 &middot; 4% on $3,000,001&ndash;$4,000,000 &middot; 2% above $4,000,000. Zero fee if no deal closes. Applied example at $3,850,000: $258,000 gross, less $15,000 pre-paid = $243,000 net fee.</td>
+          <td class="cr">&#10004; All prior fees deducted</td>
+        </tr>
+        <tr>
+          <td><b>Equity</b></td>
+          <td class="am">3%</td>
+          <td>In operating entity or NewCo. Documented in a concurrent equity side letter signed at engagement.</td>
+          <td>&mdash;</td>
+        </tr>
+        <tr>
+          <td><b>Third-Party Costs</b></td>
+          <td class="am">At cost</td>
+          <td>Title search, site visit if required, legal filing fees. Billed with receipts. Seller&rsquo;s written approval required before any spend. Estimated maximum: $1,200.</td>
+          <td>&mdash;</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Terms -->
+  <div>
+    <div class="sec">Key Terms</div>
+    <ul class="terms-list">
+      <li><span><b>Exclusivity:</b> 90-day exclusive mandate from the date of signing, renewable by mutual written consent.</span></li>
+      <li><span><b>No deal, no success fee:</b> If no transaction closes, IFB retains only fees paid to date. There is no penalty for termination.</span></li>
+      <li><span><b>Tail provision:</b> Success fee applies to any transaction closing within 6 months of termination with a party introduced by IFB during the mandate period.</span></li>
+      <li><span><b>Confidentiality:</b> All seller documents, financial data, and communications are strictly confidential. No disclosure to any third party without seller&rsquo;s prior written consent.</span></li>
+      <li><span><b>Governing law:</b> State of Maine. Any dispute resolved by binding arbitration in Knox County.</span></li>
+    </ul>
+  </div>
+
+  <!-- Signature -->
+  <div class="sig">
+    <div class="sn">Sapiens Ndatabaye</div>
+    <div class="sr">Managing Director, IFB VentureX Division &nbsp;&middot;&nbsp; Xeltis Intelligence S.A.S.<br>sapiens@infinitefuturebank.org &nbsp;&middot;&nbsp; invest@xeltis.org</div>
+    <div class="sl">Signature: ____________________________________________ &nbsp;&nbsp; Date: _______________</div>
+  </div>
+
+</div>
+
+<div class="ftr">
+  <div class="fl">IFB VentureX &nbsp;&middot;&nbsp; sapiens@infinitefuturebank.org &nbsp;&middot;&nbsp; invest@xeltis.org &nbsp;&middot;&nbsp; infinitefuturebank.org</div>
+  <div class="fr">Page 2 of 2 &nbsp;&middot;&nbsp; ENG-LUDWIG-20260923 &nbsp;&middot;&nbsp; Strictly Confidential</div>
+</div>
+
+</div><!-- end page 2 -->
+
+</body>
+</html>

@@ -3,6 +3,7 @@ import ee
 from flask import Blueprint, request, jsonify, redirect
 import os
 import json
+import concurrent.futures as _cf
 import time
 import logging
 import requests
@@ -33,6 +34,20 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 app = Blueprint('gold', __name__)
+
+def _gee_call(fn, *args, timeout_sec=40, default=None):
+    """Run a GEE-blocking function in a thread with a hard timeout.
+    Returns `default` if it hangs or errors, so the scan can continue."""
+    with _cf.ThreadPoolExecutor(max_workers=1) as ex:
+        future = ex.submit(fn, *args)
+        try:
+            return future.result(timeout=timeout_sec)
+        except _cf.TimeoutError:
+            logging.warning(f"⏰ GEE call {fn.__name__} timed out after {timeout_sec}s — using defaults")
+            return {} if default is None else default
+        except Exception as e:
+            logging.error(f"❌ GEE call {fn.__name__} error: {e}")
+            return {} if default is None else default
 
 GROQ_API_KEY = os.getenv('GROK_API_KEY_2') or os.getenv('GROQ_API_KEY')
 
@@ -939,7 +954,14 @@ _SUPP_W = {
 }
 
 def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary", calibration=None):
-    if not stats: return {"Potential": "Low", "Confidence": 0, "Depth_Estimate": {}}
+    if not stats: return {
+        "Potential": "Low", "Confidence": 0, "Depth_Estimate": {},
+        "Prospectivity_Class": "Not Prospective",
+        "Indicators": {"Iron": 0, "Silica": 0, "Hydroxyl": 0, "Structure": 0,
+                       "Carbonate": 0, "Active_Tuning_Profile": "none",
+                       "Deposit_Type": "unknown", "Calculated_Confidence": 0},
+        "Value_USD": 0,
+    }
     if stats.get("data_quality_warning"):
         return {
             "Potential": "Insufficient Data",
@@ -2010,11 +2032,97 @@ def _compute_sampling_points(lat, lng, satellite_analysis, target_mineral, depos
     return raw_points
 
 
+# ── Scan quota enforcement ─────────────────────────────────────────────────────
+_FREE_MONTHLY_SCANS = 3
+_ADMIN_EMAILS = {
+    "test@xeltis.org",
+    "development@worlddisastercenter.org",
+    "sapiens@xeltis.org",
+}
+
+def _check_scan_access(email: str):
+    """
+    Returns (allowed: bool, details: dict).
+    - Admin/test emails → unlimited, no DB hit.
+    - Active subscription in user_subscriptions → unlimited.
+    - Otherwise: free tier capped at _FREE_MONTHLY_SCANS per 30 days,
+      tracked via scan_credits (scan_type='free', no payment intent).
+    """
+    if not email:
+        return False, {"reason": "email_required"}
+
+    if email.lower() in _ADMIN_EMAILS:
+        return True, {"plan": "admin", "unlimited": True}
+
+    if not _supabase:
+        return True, {"plan": "anonymous"}
+
+    # 1. Active subscription?
+    try:
+        rows = (_supabase.table('user_subscriptions')
+                .select('plan')
+                .eq('email', email)
+                .eq('status', 'active')
+                .limit(1)
+                .execute()).data or []
+        if rows:
+            return True, {"plan": rows[0]['plan'], "unlimited": True}
+    except Exception as exc:
+        logging.warning(f"scan_access subscription check: {exc}")
+
+    # 2. Free quota: count free scan credits used in last 30 days
+    try:
+        import datetime as _dt
+        since = (_dt.datetime.utcnow() - _dt.timedelta(days=30)).isoformat() + 'Z'
+        res = (_supabase.table('scan_credits')
+               .select('id', count='exact')
+               .eq('email', email)
+               .eq('scan_type', 'free')
+               .is_('stripe_payment_intent_id', 'null')
+               .gte('used_at', since)
+               .execute())
+        used = res.count or 0
+        if used < _FREE_MONTHLY_SCANS:
+            return True, {"plan": "free", "scans_used": used, "scans_limit": _FREE_MONTHLY_SCANS}
+        return False, {"plan": "free", "scans_used": used, "scans_limit": _FREE_MONTHLY_SCANS, "reason": "quota_exceeded"}
+    except Exception as exc:
+        logging.warning(f"scan_access quota check: {exc}")
+        return True, {"plan": "free", "error": str(exc)}
+
+
+def _log_scan_quota(email: str):
+    """Record one free scan usage in scan_credits."""
+    if not email or not _supabase:
+        return
+    try:
+        _supabase.table('scan_credits').insert({
+            "email": email,
+            "scan_type": "free",
+            "stripe_payment_intent_id": None,
+            "used_at": __import__('datetime').datetime.utcnow().isoformat() + 'Z',
+        }).execute()
+    except Exception as exc:
+        logging.warning(f"scan_credits log error: {exc}")
+
+
 @app.route('/api/analyze', methods=['POST'])
 def analyze_target():
     try:
         data = request.get_json() or {}
         target_mineral = data.get("mineral", "gold").lower()
+
+        # ── Quota gate ──────────────────────────────────────────────────────
+        email = (data.get("email") or "").strip().lower()
+        allowed, quota_info = _check_scan_access(email)
+        if not allowed:
+            return jsonify({
+                "error": "quota_exceeded",
+                "message": "Free scan limit reached. Subscribe or buy a scan to continue.",
+                "scans_used":  quota_info.get("scans_used", _FREE_MONTHLY_SCANS),
+                "scans_limit": quota_info.get("scans_limit", _FREE_MONTHLY_SCANS),
+                "redirect":    "/pricing",
+            }), 402
+        # ───────────────────────────────────────────────────────────────────
         lat = float(data.get("lat") or 0)
         lng = float(data.get("lng") or data.get("lon") or 0)
         if not lat or not lng:
@@ -2037,7 +2145,7 @@ def analyze_target():
             master_context += f"--- USER PROVIDED LOCAL DATA (ÉTALON/FIELD REPORT) ---\n{user_advanced_data}\n\n"
 
         aoi = get_aoi(lat, lng, size_km=1.0)
-        stats = compute_multimineral_proxies(aoi)
+        stats = _gee_call(compute_multimineral_proxies, aoi, timeout_sec=50)
 
         # Inject mine proximity and deposit density into stats so assess_mineral_potential can use them
         mine_proximity = score_mine_proximity(lat, lng)
@@ -2070,7 +2178,7 @@ def analyze_target():
         infra_scores = score_infrastructure(lat, lng)
 
         # ── WDPA Protected Area check ─────────────────────────────────────────────
-        wdpa_result  = check_protected_areas(lat, lng)
+        wdpa_result  = _gee_call(check_protected_areas, lat, lng, timeout_sec=30, default={"penalty": 0.0})
         wdpa_penalty = wdpa_result.get("penalty", 0.0)
         if wdpa_penalty > 0:
             raw_conf_wdpa  = satellite_analysis["Confidence"]
@@ -2154,6 +2262,9 @@ def analyze_target():
         )
         traces.append(f"🧮 LLM Resource Estimation: {resource_estimate.get('tonnage_best_t', 0):,} t @ {resource_estimate.get('grade_best', 0)} {resource_estimate.get('grade_unit', '')}")
 
+        # Log scan usage for quota tracking (non-blocking)
+        _log_scan_quota(email)
+
         return jsonify({
             "location": {"lat": lat, "lng": lng, "name": location_name},
             "primary_mineral": target_mineral,
@@ -2172,8 +2283,9 @@ def analyze_target():
             "deposit_density_count": db_hit_count,
             "protected_area": wdpa_result,
             "magnetic_character": magnetic_char,
+            "quota": quota_info,
         })
-        
+
     except Exception as e:
         logging.error(f"❌ Server Error: {e}")
         return jsonify({"error": str(e)}), 500
@@ -2290,54 +2402,60 @@ Your task: understand WHY this company submitted these specific locations togeth
 
 
 def _save_scan_supabase(d):
-    """Fallback: persist scan to Supabase when Cloud SQL is unreachable."""
+    """Persist scan to Supabase holistic_discoveries (the real scan results table)."""
     import hashlib
     if not _supabase:
-        logging.warning("save_scan: both Cloud SQL and Supabase unavailable — scan not persisted")
+        logging.warning("save_scan: Supabase unavailable — scan not persisted")
         return jsonify({'saved': False, 'scan_id': None, 'blockchain_hash': None,
-                        'warning': 'DB unavailable — scan result not persisted'})
+                        'warning': 'DB unavailable'})
     try:
         fingerprint = json.dumps({
-            'user_email': d.get('user_email', ''),
+            'user_id': d.get('user_id', ''),
             'lat': d.get('lat'), 'lng': d.get('lng'),
             'mineral': d.get('mineral'), 'confidence': d.get('confidence'),
+            'ts': __import__('datetime').datetime.utcnow().isoformat(),
         }, sort_keys=True)
         blockchain_hash = hashlib.sha256(fingerprint.encode()).hexdigest()
+
+        # Map to holistic_discoveries columns
         row = {
-            'user_id':         d.get('user_id', ''),
-            'user_email':      d.get('user_email', ''),
-            'lat':             d.get('lat'),
-            'lng':             d.get('lng'),
-            'location_name':   d.get('location_name', ''),
-            'mineral':         d.get('mineral', ''),
-            'deposit_type':    d.get('deposit_type', ''),
-            'confidence':      d.get('confidence'),
-            'eci':             d.get('eci'),
-            'depth_m':         d.get('depth_m'),
-            'estimated_tonnes': d.get('estimated_tonnes'),
-            'grade_best':      d.get('grade_best'),
-            'grade_unit':      d.get('grade_unit', 'g/t'),
-            'value_usd':       d.get('value_usd'),
-            'iron_index':      d.get('iron_index'),
-            'silica_index':    d.get('silica_index'),
-            'structure_index': d.get('structure_index'),
-            'good_deal':       d.get('good_deal', False),
-            'resource_estimate': d.get('resource_estimate') or {},
-            'sampling_points': d.get('sampling_points') or [],
-            'executive_summary': d.get('executive_summary', ''),
-            'synthesis':       d.get('synthesis') or {},
-            'site_count':      int(d.get('site_count', 1)),
-            'concession_name': d.get('concession_name', ''),
-            'report_status':   d.get('report_status', 'draft'),
-            'blockchain_hash': blockchain_hash,
-            'full_analysis':   d.get('full_analysis') or {},
+            'user_id':            None,
+            'target_mineral':     d.get('mineral', 'unknown'),
+            'coordinates':        f"POINT({d.get('lng', 0)} {d.get('lat', 0)})",
+            'estimated_tonnes':   d.get('estimated_tonnes'),
+            'ai_confidence_score': d.get('confidence'),
+            'satellite_data':     {
+                'lat':            d.get('lat'),
+                'lng':            d.get('lng'),
+                'location_name':  d.get('location_name', ''),
+                'deposit_type':   d.get('deposit_type', ''),
+                'site_count':     int(d.get('site_count', 1)),
+                'concession_name': d.get('concession_name', ''),
+                'eci':            d.get('eci'),
+                'depth_m':        d.get('depth_m'),
+                'grade_best':     d.get('grade_best'),
+                'grade_unit':     d.get('grade_unit', 'g/t'),
+                'value_usd':      d.get('value_usd'),
+                'iron_index':     d.get('iron_index'),
+                'silica_index':   d.get('silica_index'),
+                'structure_index': d.get('structure_index'),
+                'good_deal':      d.get('good_deal', False),
+                'resource_estimate': d.get('resource_estimate') or {},
+                'sampling_points':  d.get('sampling_points') or [],
+                'synthesis':        d.get('synthesis') or {},
+                'full_analysis':    d.get('full_analysis') or {},
+                'report_status':    d.get('report_status', 'draft'),
+            },
+            'rag_history_context': d.get('executive_summary', ''),
+            'blockchain_tx_hash':  blockchain_hash,
+            'is_certified':        False,
         }
-        res = _supabase.table('scan_records').insert(row).execute()
+        res = _supabase.table('holistic_discoveries').insert(row).execute()
         scan_id = res.data[0].get('id') if res.data else None
-        logging.info(f"✅ save_scan via Supabase — id={scan_id}")
+        logging.info(f"✅ save_scan → holistic_discoveries id={scan_id}")
         return jsonify({'saved': True, 'scan_id': scan_id, 'blockchain_hash': blockchain_hash})
     except Exception as e:
-        logging.error(f'save_scan Supabase fallback error: {e}')
+        logging.error(f'save_scan error: {e}')
         return jsonify({'saved': False, 'scan_id': None, 'blockchain_hash': None,
                         'warning': f'Scan not persisted: {e}'})
 

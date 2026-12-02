@@ -1,0 +1,14 @@
+node_modules
+dist
+.expo
+android/build
+android/app/build
+android/.gradle
+android/app/src/main/assets/index.android.bundle
+ios/build
+ios/Pods
+.DS_Store
+*.log
+BUILD_ANDROID.md
+*.apk
+*.aab

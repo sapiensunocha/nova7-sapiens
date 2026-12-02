@@ -18,7 +18,8 @@ const baseMaps = {
   regional: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   topography: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
   geology: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  nicfi: 'https://services.sentinel-hub.com/ogc/wmts/c200faa6-4521-4267-8c9b-0786ed1fd43a?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=1_TRUE_COLOR&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=PopularWebMercator256&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
 };
 const unitMap = {
   // Precious metals
@@ -504,7 +505,17 @@ export default function SmartGridMap() {
     if (mapLayerMode === 'topography') url = baseMaps.topography;
     if (mapLayerMode === 'geology') url = baseMaps.geology;
     if (mapLayerMode === 'geophysics' || mapLayerMode === 'structure') url = baseMaps.dark;
-    tileLayerRef.current = window.L.tileLayer(url, { maxZoom: 19 }).addTo(mapRef.current);
+    if (mapLayerMode === 'nicfi') url = baseMaps.nicfi;
+    const tileOpts = mapLayerMode === 'nicfi'
+      ? { maxZoom: 19, minZoom: 7 }
+      : { maxZoom: 19 };
+    tileLayerRef.current = window.L.tileLayer(url, tileOpts).addTo(mapRef.current);
+    if (mapLayerMode === 'nicfi') {
+      if (mapRef.current.getZoom() < 7) mapRef.current.setZoom(7);
+      tileLayerRef.current.on('tileerror', () => {
+        tileLayerRef.current.setUrl(baseMaps.satellite);
+      });
+    }
    
     if (jorcOverlaysRef.current) {
         jorcOverlaysRef.current.clearLayers();
@@ -999,7 +1010,10 @@ export default function SmartGridMap() {
   };
   const runBatchProcessing = async () => {
       if (isBatchRunning) return;
-     
+
+      const sbUser = await window.supabaseClient?.auth?.getUser();
+      const batchEmail = sbUser?.data?.user?.email || '';
+
       const uncompletedTasks = taskQueue.filter(t => t.status !== 'completed');
       if (uncompletedTasks.length === 0) return showToast("No pending tasks to run.");
       setIsBatchRunning(true);
@@ -1015,6 +1029,7 @@ export default function SmartGridMap() {
           setTaskQueue(prev => prev.map(t => t.id === taskQueue[i].id ? { ...t, status: 'running' } : t));
           const payload = {
               mineral: targetMineral, mode: scanMode, lang: reportLang, deposit_type: depositType,
+              email: batchEmail,
               lat: taskQueue[i].lat, lng: taskQueue[i].lng,
               calibration: { is_calibrated: isCalibrated, known_grade: knownGrade ? parseFloat(knownGrade) : null },
               advanced_data: advancedDataInput
@@ -1023,6 +1038,14 @@ export default function SmartGridMap() {
               const res = await fetch(`${API_URL}/analyze`, {
                   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
               });
+              if (res.status === 402) {
+                  const err = await res.json();
+                  clearInterval(batchTimerRef.current);
+                  setIsBatchRunning(false);
+                  showToast(`Scan limit reached (${err.scans_used}/${err.scans_limit} this month). Redirecting to pricing…`, 'error');
+                  setTimeout(() => { window.location.href = '/pricing'; }, 2000);
+                  return;
+              }
               if (!res.ok) throw new Error("API Failure");
               const data = await res.json();
              
@@ -1150,7 +1173,11 @@ export default function SmartGridMap() {
     setReasoning({ visible: true, steps: [], progress: 0 });
     setTickerVisible(false);
     setExecutiveVerdict('');
-   
+
+    // Get user email to enforce scan quota on the backend
+    const sbUser = await window.supabaseClient?.auth?.getUser();
+    const scanEmail = sbUser?.data?.user?.email || '';
+
     let tempResults = [];
 
     const basePayload = {
@@ -1158,6 +1185,7 @@ export default function SmartGridMap() {
       mode: scanMode,
       lang: reportLang,
       deposit_type: depositType,
+      email: scanEmail,
       calibration: {
         is_calibrated: isCalibrated,
         known_grade: knownGrade ? parseFloat(knownGrade) : null
@@ -1169,6 +1197,14 @@ export default function SmartGridMap() {
       const res = await fetch(`${API_URL}/analyze`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
       });
+      if (res.status === 402) {
+        const err = await res.json();
+        setIsAnalyzing(false);
+        setReasoning(prev => ({ ...prev, visible: false }));
+        showToast(`Scan limit reached (${err.scans_used}/${err.scans_limit} this month). Redirecting to pricing…`, 'error');
+        setTimeout(() => { window.location.href = '/pricing'; }, 2000);
+        throw new Error('quota_exceeded');
+      }
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       if (data.error) throw new Error(data.error);
@@ -2242,6 +2278,7 @@ export default function SmartGridMap() {
                       <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>⚒️ Structural Lineaments</button>
                       <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>⚡ Geophysics (Mag/Grav)</button>
                       <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🏔️ Topography (DEM)</button>
+                      <button onClick={()=>setMapLayerMode('nicfi')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'nicfi' ? 'bg-green-600 border-green-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🛰️ Sentinel-2 L2A (10m)</button>
                      
                       <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-400' : 'bg-white/5 border-white/10 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
                   </div>

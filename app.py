@@ -1,6 +1,6 @@
 import os
 import logging
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_file, Response
 from werkzeug.middleware.proxy_fix import ProxyFix
 from dotenv import load_dotenv
 import stripe as _stripe
@@ -24,6 +24,8 @@ ALLOWED_ORIGINS = [
     "https://web-production-86bdc.up.railway.app",
     "http://localhost:5173",
     "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:5176",
     "http://localhost:8080",
 ]
 
@@ -138,6 +140,449 @@ def health_check():
         "engines_active": active_count,
         "cloud_ready": True,
     }
+
+# ─── Xeltis AI Chat — Claude-powered assistant for training sessions ──────────
+@app.route('/api/ai/chat', methods=['POST'])
+def ai_chat():
+    import anthropic as _anthropic
+    body = request.get_json(silent=True) or {}
+    messages = body.get('messages', [])
+    session_ctx = body.get('session_context', '')
+
+    if not messages:
+        return jsonify({"error": "No messages provided"}), 400
+
+    system = (
+        "You are Xeltis AI, the intelligent assistant of the Xeltis Intelligence platform — "
+        "a world-leading AI-powered mineral exploration and satellite analysis system.\n\n"
+        "Xeltis helps mining companies, NGOs, investors, and field teams with:\n"
+        "- Satellite-based geological scanning and mineral deposit analysis\n"
+        "- JORC and NI 43-101 compliant resource reporting\n"
+        "- Real estate and land intelligence\n"
+        "- Agricultural and environmental monitoring\n"
+        "- Document analysis, report writing, and data synthesis\n"
+        "- Investment analysis and due diligence support\n\n"
+        "── HOW YOU RESPOND ──────────────────────────────────────────────────\n"
+        "- Always respond in the user's language (French or English)\n"
+        "- Be direct, structured, and professional\n"
+        "- Never invent data — mark missing information as [À COMPLÉTER] or [TO COMPLETE]\n"
+        "- When showing calculations, show the full working\n"
+        "- Keep responses concise but complete\n"
+        "- Never mention MADINI, training sessions, or any specific project names unless the user brings them up\n"
+    )
+
+    if session_ctx:
+        system += f"\n\n── CONTEXTE ADDITIONNEL ─────────────────────────────────────────────\n{session_ctx}"
+
+    # Allow fully custom system prompt (for deployed AIs)
+    custom_system = body.get('custom_system_prompt', '').strip()
+    if custom_system:
+        system = custom_system
+
+    try:
+        client = _anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
+
+        def generate():
+            try:
+                with client.messages.stream(
+                    model="claude-sonnet-4-6",
+                    max_tokens=2048,
+                    system=system,
+                    messages=messages,
+                ) as stream:
+                    for text in stream.text_stream:
+                        import json as _json
+                        yield f"data: {_json.dumps({'delta': text})}\n\n"
+                yield "data: [DONE]\n\n"
+            except Exception as ex:
+                import json as _json
+                yield f"data: {_json.dumps({'error': str(ex)})}\n\n"
+
+        origin = request.headers.get('Origin', '')
+        allowed = origin if origin in ALLOWED_ORIGINS else ALLOWED_ORIGINS[0]
+        return Response(
+            generate(),
+            mimetype='text/event-stream',
+            headers={
+                'Cache-Control': 'no-cache',
+                'X-Accel-Buffering': 'no',
+                'Access-Control-Allow-Origin': allowed,
+                'Access-Control-Allow-Credentials': 'true',
+            }
+        )
+    except Exception as e:
+        logger.error(f"AI chat error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/ai/extract-file', methods=['POST'])
+def ai_extract_file():
+    file = request.files.get('file')
+    if not file:
+        return jsonify({'error': 'No file provided'}), 400
+
+    name = file.filename or ''
+    ext = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+    text = ''
+
+    try:
+        if ext == 'pdf':
+            import PyPDF2
+            reader = PyPDF2.PdfReader(file)
+            pages = [reader.pages[i].extract_text() or '' for i in range(min(len(reader.pages), 50))]
+            text = '\n\n'.join(pages)
+        elif ext == 'docx':
+            from docx import Document
+            doc = Document(file)
+            text = '\n'.join(p.text for p in doc.paragraphs if p.text.strip())
+        elif ext in ('xlsx', 'xls'):
+            import openpyxl
+            wb = openpyxl.load_workbook(file, data_only=True)
+            rows = []
+            for ws in wb.worksheets:
+                rows.append(f'=== Feuille : {ws.title} ===')
+                for row in ws.iter_rows(values_only=True):
+                    line = '\t'.join('' if c is None else str(c) for c in row)
+                    if line.strip():
+                        rows.append(line)
+            text = '\n'.join(rows)
+        elif ext in ('csv', 'txt', 'md'):
+            text = file.read().decode('utf-8', errors='ignore')
+        else:
+            return jsonify({'error': f'Format non supporté : .{ext}'}), 400
+    except Exception as e:
+        return jsonify({'error': f'Erreur extraction : {str(e)}'}), 500
+
+    return jsonify({'name': name, 'text': text[:60000]})
+
+
+# ─── AI: Generate Word (.docx) ───────────────────────────────────────────────
+@app.route('/api/ai/generate-docx', methods=['POST'])
+def ai_generate_docx():
+    import io, re
+    from docx import Document
+    from docx.shared import Pt, RGBColor, Inches
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    body = request.get_json(silent=True) or {}
+    title   = body.get('title', 'Rapport')
+    content = body.get('content', '')
+    author  = body.get('author', 'Xeltis AI')
+
+    doc = Document()
+
+    # Title
+    t = doc.add_heading(title, 0)
+    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for run in t.runs:
+        run.font.color.rgb = RGBColor(0x1a, 0x12, 0x00)
+
+    doc.add_paragraph(f'Généré par Xeltis AI · {author}').alignment = WD_ALIGN_PARAGRAPH.CENTER
+    doc.add_paragraph()
+
+    # Parse markdown-ish content into Word
+    for line in content.split('\n'):
+        line = line.rstrip()
+        if not line:
+            doc.add_paragraph()
+            continue
+        if line.startswith('## '):
+            doc.add_heading(line[3:], level=2)
+        elif line.startswith('# '):
+            doc.add_heading(line[2:], level=1)
+        elif line.startswith('- ') or line.startswith('• '):
+            p = doc.add_paragraph(style='List Bullet')
+            p.add_run(line[2:])
+        elif re.match(r'^\d+\. ', line):
+            p = doc.add_paragraph(style='List Number')
+            p.add_run(re.sub(r'^\d+\. ', '', line))
+        elif line.startswith('**') and line.endswith('**'):
+            p = doc.add_paragraph()
+            run = p.add_run(line.strip('*'))
+            run.bold = True
+        else:
+            # Inline bold
+            p = doc.add_paragraph()
+            parts = re.split(r'(\*\*[^*]+\*\*)', line)
+            for part in parts:
+                if part.startswith('**') and part.endswith('**'):
+                    p.add_run(part[2:-2]).bold = True
+                else:
+                    p.add_run(part)
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+    safe = re.sub(r'[^\w\s-]', '', title).strip().replace(' ', '_')[:40]
+    return send_file(buf, mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                     as_attachment=True, download_name=f'{safe}.docx')
+
+
+# ─── AI: Generate Presentation (HTML Reveal.js) ──────────────────────────────
+@app.route('/api/ai/generate-presentation', methods=['POST'])
+def ai_generate_presentation():
+    import uuid, json as _json, re, os
+    body = request.get_json(silent=True) or {}
+    title   = body.get('title', 'Présentation')
+    slides  = body.get('slides', [])   # [{title, content, bullets:[]}]
+    content = body.get('content', '')  # raw markdown fallback
+    author  = body.get('author', 'Xeltis AI')
+    theme   = body.get('theme', 'dark')
+
+    # Parse raw markdown content into slides if no slides array provided
+    if not slides and content:
+        current = None
+        for line in content.split('\n'):
+            line = line.rstrip()
+            if line.startswith('## ') or line.startswith('# '):
+                if current:
+                    slides.append(current)
+                current = {'title': re.sub(r'^#{1,2}\s+', '', line), 'content': '', 'bullets': []}
+            elif current is not None:
+                stripped = line.lstrip('- •*').strip()
+                if line.startswith(('- ', '• ', '* ')) and stripped:
+                    current['bullets'].append(stripped)
+                elif line and not line.startswith('#'):
+                    current['content'] = (current['content'] + ' ' + line).strip()
+        if current:
+            slides.append(current)
+
+    if not slides:
+        return jsonify({'error': 'No slides provided'}), 400
+
+    slug = uuid.uuid4().hex[:10]
+
+    def esc(s): return str(s).replace('&','&amp;').replace('<','&lt;').replace('>','&gt;').replace('"','&quot;')
+
+    slides_html = ''
+    for s in slides:
+        bullets_html = ''
+        for b in (s.get('bullets') or []):
+            bullets_html += f'<li>{esc(b)}</li>'
+        bullet_block = f'<ul>{bullets_html}</ul>' if bullets_html else ''
+        body_text = f'<p class="body-text">{esc(s.get("content",""))}</p>' if s.get('content') else ''
+        slides_html += f'''
+        <section>
+          <h2>{esc(s.get("title",""))}</h2>
+          {body_text}
+          {bullet_block}
+          <div class="source">{esc(s.get("source",""))}</div>
+        </section>'''
+
+    html = f'''<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.min.css">
+<style>
+  :root {{--xeltis-gold:#FFD700;--xeltis-dark:#0a0a0a;}}
+  .reveal {{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }}
+  .reveal .slides section {{
+    background: linear-gradient(135deg,#0d0d0d 0%,#1a1a1a 100%);
+    border: 1px solid rgba(255,215,0,0.15);
+    border-radius: 16px;
+    padding: 40px 50px;
+    text-align: left;
+  }}
+  .reveal h2 {{ color:var(--xeltis-gold); font-size:1.6em; margin-bottom:0.6em; border-bottom:2px solid rgba(255,215,0,0.2); padding-bottom:0.3em; }}
+  .reveal h1 {{ color:#fff; font-size:2em; }}
+  .reveal ul {{ color:rgba(255,255,255,0.85); font-size:0.9em; line-height:1.8; }}
+  .reveal ul li::marker {{ color:var(--xeltis-gold); }}
+  .body-text {{ color:rgba(255,255,255,0.75); font-size:0.95em; line-height:1.7; }}
+  .source {{ color:rgba(255,215,0,0.4); font-size:0.6em; margin-top:1.5em; font-style:italic; }}
+  .branding {{ position:fixed; bottom:14px; right:20px; font-size:11px; color:rgba(255,215,0,0.4); z-index:100; }}
+  .cover-title {{ color:#fff!important; font-size:2.2em!important; border:none!important; text-align:center; }}
+  .cover-sub {{ color:rgba(255,215,0,0.7); text-align:center; font-size:1em; margin-top:0.5em; }}
+  #toolbar {{ position:fixed; top:12px; right:12px; z-index:999; display:flex; gap:8px; }}
+  #toolbar button {{
+    padding:7px 14px; border-radius:100px; border:1px solid rgba(255,215,0,0.3);
+    background:rgba(0,0,0,0.8); color:#FFD700; font-size:12px; font-weight:600;
+    cursor:pointer; backdrop-filter:blur(8px); transition:all 0.2s;
+  }}
+  #toolbar button:hover {{ background:rgba(255,215,0,0.15); }}
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <button onclick="window.print()">⬇ PDF</button>
+  <button onclick="document.getElementById('dl-link').click()">⬇ PPTX (basic)</button>
+</div>
+<a id="dl-link" href="/api/ai/generate-pptx-from-slug/{slug}" style="display:none"></a>
+<div class="reveal">
+  <div class="slides">
+    <section>
+      <h2 class="cover-title">{esc(title)}</h2>
+      <p class="cover-sub">Généré par Xeltis AI · {esc(author)}</p>
+    </section>
+    {slides_html}
+    <section>
+      <h2 style="text-align:center;border:none;">✓ Fin de présentation</h2>
+      <p class="cover-sub">Xeltis Intelligence · app.xeltis.org</p>
+    </section>
+  </div>
+</div>
+<div class="branding">Xeltis AI · Claude Sonnet</div>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.min.js"></script>
+<script>Reveal.initialize({{hash:true,transition:"fade",transitionSpeed:"fast",controls:true,progress:true,slideNumber:true}});</script>
+<style>@media print{{#toolbar{{display:none!important;}}.reveal .slides section{{break-inside:avoid;}}}}</style>
+</body>
+</html>'''
+
+    # Store in memory (for this process lifetime) and serve via slug
+    if not hasattr(app, '_presentations'):
+        app._presentations = {}
+    app._presentations[slug] = html
+
+    public_url = f'{request.host_url}api/ai/presentation/{slug}'
+    return jsonify({'slug': slug, 'url': public_url})
+
+
+@app.route('/api/ai/presentation/<slug>', methods=['GET'])
+def serve_presentation(slug):
+    from flask import Response
+    store = getattr(app, '_presentations', {})
+    if slug not in store:
+        return 'Presentation not found', 404
+    return Response(store[slug], mimetype='text/html')
+
+
+# ─── AI: Generate basic PPTX fallback ────────────────────────────────────────
+@app.route('/api/ai/generate-pptx', methods=['POST'])
+def ai_generate_pptx():
+    import io, re
+    from pptx import Presentation as PPTXPres
+    from pptx.util import Inches, Pt, Emu
+    from pptx.dml.color import RGBColor as PptxRGB
+    body = request.get_json(silent=True) or {}
+    title  = body.get('title', 'Présentation')
+    slides = body.get('slides', [])
+    author = body.get('author', 'Xeltis AI')
+
+    prs = PPTXPres()
+    prs.slide_width  = Inches(13.33)
+    prs.slide_height = Inches(7.5)
+    blank = prs.slide_layouts[6]
+
+    def add_dark_slide(prs, heading, bullets, source=''):
+        slide = prs.slides.add_slide(blank)
+        bg = slide.background.fill
+        bg.solid()
+        bg.fore_color.rgb = PptxRGB(0x0d, 0x0d, 0x0d)
+        # Gold accent bar
+        bar = slide.shapes.add_shape(1, Inches(0), Inches(0), Inches(13.33), Inches(0.08))
+        bar.fill.solid(); bar.fill.fore_color.rgb = PptxRGB(0xFF, 0xD7, 0x00); bar.line.fill.background()
+        # Title
+        tf = slide.shapes.add_textbox(Inches(0.6), Inches(0.3), Inches(12), Inches(1.1)).text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]; p.text = heading
+        r = p.runs[0]; r.font.size = Pt(28); r.font.bold = True; r.font.color.rgb = PptxRGB(0xFF, 0xD7, 0x00)
+        # Bullets
+        tb = slide.shapes.add_textbox(Inches(0.6), Inches(1.6), Inches(12), Inches(5.2)).text_frame
+        tb.word_wrap = True
+        for i, b in enumerate(bullets):
+            p2 = tb.paragraphs[0] if i == 0 else tb.add_paragraph()
+            p2.text = f'• {b}'
+            r2 = p2.runs[0]; r2.font.size = Pt(18); r2.font.color.rgb = PptxRGB(0xE5, 0xE5, 0xE5)
+            p2.space_after = Pt(6)
+        if source:
+            sp = slide.shapes.add_textbox(Inches(0.6), Inches(6.9), Inches(12), Inches(0.4)).text_frame
+            sp.paragraphs[0].text = source
+            sp.paragraphs[0].runs[0].font.size = Pt(9)
+            sp.paragraphs[0].runs[0].font.color.rgb = PptxRGB(0x80, 0x70, 0x00)
+        return slide
+
+    # Cover slide
+    cover = prs.slides.add_slide(blank)
+    cover.background.fill.solid(); cover.background.fill.fore_color.rgb = PptxRGB(0x0a, 0x0a, 0x0a)
+    ct = cover.shapes.add_textbox(Inches(1), Inches(2.5), Inches(11.3), Inches(1.5)).text_frame
+    ct.paragraphs[0].text = title
+    r = ct.paragraphs[0].runs[0]; r.font.size = Pt(36); r.font.bold = True; r.font.color.rgb = PptxRGB(0xFF, 0xFF, 0xFF)
+    cs = cover.shapes.add_textbox(Inches(1), Inches(4.2), Inches(11.3), Inches(0.6)).text_frame
+    cs.paragraphs[0].text = f'Généré par Xeltis AI · {author}'
+    r2 = cs.paragraphs[0].runs[0]; r2.font.size = Pt(16); r2.font.color.rgb = PptxRGB(0xFF, 0xD7, 0x00)
+
+    for s in slides:
+        bullets = s.get('bullets') or ([s['content']] if s.get('content') else [''])
+        add_dark_slide(prs, s.get('title',''), bullets, s.get('source',''))
+
+    buf = io.BytesIO()
+    prs.save(buf)
+    buf.seek(0)
+    safe = re.sub(r'[^\w\s-]', '', title).strip().replace(' ', '_')[:40]
+    return send_file(buf, mimetype='application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                     as_attachment=True, download_name=f'{safe}.pptx')
+
+
+# ─── AI: Send email ───────────────────────────────────────────────────────────
+@app.route('/api/ai/send-email', methods=['POST'])
+def ai_send_email():
+    import requests as _req
+    body = request.get_json(silent=True) or {}
+    to      = body.get('to', '')
+    subject = body.get('subject', 'Message de Xeltis AI')
+    text    = body.get('text', '')
+    html_body = body.get('html', '')
+
+    if not to or not text:
+        return jsonify({'error': 'Missing to or text'}), 400
+
+    payload = {
+        'from': 'Xeltis Intelligence <noreply@xeltis.org>',
+        'to': [to],
+        'subject': subject,
+        'text': text,
+    }
+    if html_body:
+        payload['html'] = html_body
+
+    r = _req.post('https://api.resend.com/emails',
+        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "RESEND_API_KEY_REDACTED")}',
+                 'Content-Type': 'application/json'},
+        json=payload, timeout=10)
+    if r.status_code == 200:
+        return jsonify({'ok': True, 'id': r.json().get('id')})
+    return jsonify({'error': r.text}), 500
+
+
+# ─── AI: Transcribe audio ─────────────────────────────────────────────────────
+@app.route('/api/ai/transcribe', methods=['POST'])
+def ai_transcribe():
+    import io, base64
+    file = request.files.get('audio')
+    if not file:
+        return jsonify({'error': 'No audio file'}), 400
+    try:
+        from google.cloud import speech
+        import json as _json
+        creds_json = os.getenv('EE_CREDENTIALS', '')
+        if creds_json:
+            import tempfile
+            with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
+                f.write(creds_json)
+                tmp = f.name
+            from google.oauth2 import service_account
+            creds = service_account.Credentials.from_service_account_file(tmp,
+                scopes=['https://www.googleapis.com/auth/cloud-platform'])
+            client = speech.SpeechClient(credentials=creds)
+        else:
+            client = speech.SpeechClient()
+        audio_bytes = file.read()
+        audio = speech.RecognitionAudio(content=audio_bytes)
+        config = speech.RecognitionConfig(
+            encoding=speech.RecognitionConfig.AudioEncoding.WEBM_OPUS,
+            sample_rate_hertz=48000,
+            language_code='fr-FR',
+            alternative_language_codes=['en-US'],
+            enable_automatic_punctuation=True,
+        )
+        response = client.recognize(config=config, audio=audio)
+        transcript = ' '.join(r.alternatives[0].transcript for r in response.results)
+        return jsonify({'transcript': transcript})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 
 # ─── Learning platform: AI-powered course search ─────────────────────────────
 @app.route('/api/learning/search', methods=['POST'])
