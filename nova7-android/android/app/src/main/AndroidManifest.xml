@@ -26,8 +26,8 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="nova7"/>
-        <data android:scheme="org.xeltis.nova7mining"/>
+        <data android:scheme="xeltis"/>
+        <data android:scheme="org.xeltis.app"/>
       </intent-filter>
     </activity>
   </application>
