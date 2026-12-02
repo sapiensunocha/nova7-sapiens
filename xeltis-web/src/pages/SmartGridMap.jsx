@@ -18,7 +18,8 @@ const baseMaps = {
   regional: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   topography: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
   geology: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  nicfi: 'https://services.sentinel-hub.com/ogc/wmts/c200faa6-4521-4267-8c9b-0786ed1fd43a?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=1_TRUE_COLOR&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=PopularWebMercator256&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
 };
 const unitMap = {
   // Precious metals
@@ -504,7 +505,17 @@ export default function SmartGridMap() {
     if (mapLayerMode === 'topography') url = baseMaps.topography;
     if (mapLayerMode === 'geology') url = baseMaps.geology;
     if (mapLayerMode === 'geophysics' || mapLayerMode === 'structure') url = baseMaps.dark;
-    tileLayerRef.current = window.L.tileLayer(url, { maxZoom: 19 }).addTo(mapRef.current);
+    if (mapLayerMode === 'nicfi') url = baseMaps.nicfi;
+    const tileOpts = mapLayerMode === 'nicfi'
+      ? { maxZoom: 19, minZoom: 7 }
+      : { maxZoom: 19 };
+    tileLayerRef.current = window.L.tileLayer(url, tileOpts).addTo(mapRef.current);
+    if (mapLayerMode === 'nicfi') {
+      if (mapRef.current.getZoom() < 7) mapRef.current.setZoom(7);
+      tileLayerRef.current.on('tileerror', () => {
+        tileLayerRef.current.setUrl(baseMaps.satellite);
+      });
+    }
    
     if (jorcOverlaysRef.current) {
         jorcOverlaysRef.current.clearLayers();
@@ -2267,6 +2278,7 @@ export default function SmartGridMap() {
                       <button onClick={()=>setMapLayerMode('structure')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'structure' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>⚒️ Structural Lineaments</button>
                       <button onClick={()=>setMapLayerMode('geophysics')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'geophysics' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>⚡ Geophysics (Mag/Grav)</button>
                       <button onClick={()=>setMapLayerMode('topography')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'topography' ? 'bg-blue-600 border-blue-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🏔️ Topography (DEM)</button>
+                      <button onClick={()=>setMapLayerMode('nicfi')} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ${mapLayerMode === 'nicfi' ? 'bg-green-600 border-green-500 text-white' : 'bg-white/5 border-white/10 text-gray-400 hover:bg-white/10'}`}>🛰️ Sentinel-2 L2A (10m)</button>
                      
                       <button onClick={handleHeatmapToggle} className={`whitespace-nowrap px-4 py-2 rounded-lg font-bold border transition-all ml-4 ${heatmapVisible ? 'bg-red-600/20 border-red-500/50 text-red-400' : 'bg-white/5 border-white/10 text-gray-400'}`}><i className="fas fa-fire mr-2"></i> Heatmap</button>
                   </div>

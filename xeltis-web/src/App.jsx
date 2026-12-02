@@ -60,6 +60,7 @@ import PitchDeck from './pages/PitchDeck';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import UserDataDeletion from './pages/UserDataDeletion';
+import DeleteAccount from './pages/DeleteAccount';
 
 // Training
 import Training from './pages/Training';
@@ -123,6 +124,7 @@ export default function App() {
         <Route path="/public/scan/:token" element={<PublicScanPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/terms-of-service" element={<TermsOfService />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />
         <Route path="/training" element={<ProtectedRoute session={session}><Training /></ProtectedRoute>} />
         <Route path="/pitch-deck" element={<PitchDeck />} />

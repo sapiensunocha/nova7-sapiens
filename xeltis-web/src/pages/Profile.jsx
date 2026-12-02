@@ -39,21 +39,30 @@ export default function Profile() {
       }
 
       const user = session.user;
+      const meta = user.user_metadata || {};
 
-      // Fetch Real Profile Data from Supabase
-      const { data: profileData, error } = await supabase
-        .from('profiles')
+      // Read from user_profiles_extended (primary) + auth metadata (personal info)
+      const { data: ext } = await supabase
+        .from('user_profiles_extended')
         .select('*')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
-      if (error) {
-        console.error('Error fetching profile:', error);
-        // Fallback if profile row doesn't exist yet
-        setProfile({ full_name: 'Utilisateur Inconnu', email: user.email });
-      } else {
-        setProfile({ ...profileData, email: user.email });
-      }
+      setProfile({
+        full_name:    ext?.display_name || meta.full_name || meta.display_name || user.email?.split('@')[0] || 'Utilisateur',
+        email:        user.email,
+        role:         ext?.role || meta.org_role || '',
+        avatar_url:   ext?.avatar_url || meta.avatar_url || null,
+        phone_number: meta.phone_number || '',
+        country:      meta.country || '',
+        city:         meta.city || '',
+        company_name: meta.company_name || '',
+        org_role:     meta.org_role || '',
+        bio:          ext?.bio || '',
+        username:     ext?.username || '',
+        is_verified:  ext?.is_verified || false,
+        minerals_specialty: ext?.minerals_specialty || '',
+      });
 
       setLoading(false);
     };
@@ -135,7 +144,7 @@ export default function Profile() {
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
                 <span className="bg-white/10 text-yellow-400 px-4 py-1.5 rounded-full text-sm font-bold border border-yellow-400/20 flex items-center shadow-lg">
                   <Briefcase size={16} className="mr-2" />
-                  {profile?.mining_role || 'Rôle non spécifié'}
+                  {profile?.org_role || profile?.role || 'Rôle non spécifié'}
                 </span>
                 <span className="text-gray-400 text-sm flex items-center">
                   <Mail size={16} className="mr-1" /> {profile?.email}
