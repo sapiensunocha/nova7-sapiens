@@ -64,6 +64,7 @@ import DeleteAccount from './pages/DeleteAccount';
 
 // Training
 import Training from './pages/Training';
+import SurveyPublic from './pages/SurveyPublic';
 
 // MADINI AI Design Form
 import MadiniForm from './pages/MadiniForm';
@@ -127,6 +128,7 @@ export default function App() {
         <Route path="/delete-account" element={<DeleteAccount />} />
         <Route path="/user-data-deletion" element={<UserDataDeletion />} />
         <Route path="/training" element={<ProtectedRoute session={session}><Training /></ProtectedRoute>} />
+        <Route path="/survey" element={<SurveyPublic />} />
         <Route path="/pitch-deck" element={<PitchDeck />} />
         <Route path="/madini" element={<MadiniForm />} />
         <Route path="/madini/live" element={<MadiniLive />} />

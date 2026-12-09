@@ -319,6 +319,12 @@ export default function Training() {
   const [answers,          setAnswers]        = useState({});
   const [quizDone,         setQuizDone]       = useState(false);
   const [showCert,         setShowCert]       = useState(false);
+  const [showSurvey,       setShowSurvey]     = useState(false);
+  const [endSurvey,        setEndSurvey]      = useState(null);
+  const [surveyAnswers,    setSurveyAnswers]  = useState({});
+  const [surveySubmitting, setSurveySubmitting] = useState(false);
+  const [surveyDone,       setSurveyDone]     = useState(false);
+  const [userCertificate,  setUserCertificate] = useState(null);
   const [search,           setSearch]         = useState('');
   const [searchInput,      setSearchInput]    = useState('');
   const [showSuggestions,  setShowSuggestions] = useState(false);
@@ -495,6 +501,9 @@ export default function Training() {
           { data: bookmarksData },
           { data: userBadgesData },
           { data: skillsData },
+          { data: surveyData },
+          { data: certData },
+          { data: surveyRespData },
         ] = await Promise.all([
           supabase.from('learning_progress').select('lesson_id').eq('user_id', u.id),
           supabase.from('learning_notes').select('lesson_id, content').eq('user_id', u.id),
@@ -502,6 +511,9 @@ export default function Training() {
           supabase.from('learning_bookmarks').select('course_id').eq('user_id', u.id),
           supabase.from('learning_user_badges').select('badge_id').eq('user_id', u.id),
           supabase.from('learning_user_skills').select('*').eq('user_id', u.id).order('level', { ascending: false }),
+          supabase.from('learning_end_surveys').select('*').eq('published', true).limit(1).maybeSingle(),
+          supabase.from('learning_certificates').select('*').eq('user_id', u.id).maybeSingle(),
+          supabase.from('learning_end_survey_responses').select('id').eq('user_id', u.id).maybeSingle(),
         ]);
         setProgress(new Set((progressData || []).map(r => r.lesson_id)));
         const notesMap = {};
@@ -511,6 +523,9 @@ export default function Training() {
         setBookmarks(new Set((bookmarksData || []).map(r => r.course_id)));
         setUserBadges(new Set((userBadgesData || []).map(r => r.badge_id)));
         setUserSkills(skillsData || []);
+        if (surveyData) setEndSurvey(surveyData);
+        if (certData)   setUserCertificate(certData);
+        if (surveyRespData) setSurveyDone(true);
       }
 
       setLoading(false);
@@ -587,6 +602,33 @@ export default function Training() {
     });
     setChatInput('');
   }, [chatInput, chatSession, userId, displayName]);
+
+  /* ── submit end-of-program survey + activate certificate ── */
+  const submitEndSurvey = useCallback(async () => {
+    if (!endSurvey || !userId) return;
+    setSurveySubmitting(true);
+    const { error: surveyErr } = await supabase.from('learning_end_survey_responses').upsert(
+      { survey_id: endSurvey.id, user_id: userId, answers: surveyAnswers },
+      { onConflict: 'user_id,survey_id' }
+    );
+    if (surveyErr) { setSurveySubmitting(false); return; }
+
+    // Cert: fetch existing (path_id IS NULL uses partial unique index) or insert new
+    let { data: existing } = await supabase.from('learning_certificates')
+      .select('*').eq('user_id', userId).is('path_id', null).maybeSingle();
+    if (!existing) {
+      const certNumber = `MADINI-2026-${Date.now()}`;
+      const { data: inserted } = await supabase.from('learning_certificates')
+        .insert({ user_id: userId, path_id: null, survey_id: endSurvey.id, cert_number: certNumber })
+        .select().maybeSingle();
+      existing = inserted || { cert_number: certNumber, issued_at: new Date().toISOString() };
+    }
+    setSurveyDone(true);
+    setUserCertificate(existing);
+    setShowSurvey(false);
+    setShowCert(true);
+    setSurveySubmitting(false);
+  }, [endSurvey, userId, surveyAnswers]);
 
   /* ── award badge when course hits 100% ── */
   const checkAndAwardBadge = useCallback(async (courseId) => {
@@ -3188,12 +3230,12 @@ export default function Training() {
           <div className="flex flex-col gap-3">
             {passed && (
               <button
-                onClick={() => setShowCert(true)}
+                onClick={() => surveyDone ? setShowCert(true) : setShowSurvey(true)}
                 className="w-full font-semibold py-3 rounded-full text-white text-sm transition-all"
                 style={{ background: LI_BLUE }}
                 onMouseOver={e => e.currentTarget.style.background = '#004182'}
                 onMouseOut={e => e.currentTarget.style.background = LI_BLUE}>
-                {t('training.quiz.getCertificate')}
+                {surveyDone ? t('training.quiz.getCertificate') : '📋 Compléter l\'évaluation finale'}
               </button>
             )}
             <button
@@ -3317,6 +3359,121 @@ export default function Training() {
     );
   };
 
+  /* ── End-of-program survey ── */
+  const SurveyView = () => {
+    if (!endSurvey) return null;
+    const questions = endSurvey.questions || [];
+    const allRequired = questions.filter(q => q.required).every(q => {
+      const a = surveyAnswers[q.id];
+      if (q.type === 'checkboxes') return Array.isArray(a) && a.length > 0;
+      return a !== undefined && a !== '';
+    });
+
+    const StarRating = ({ qid }) => (
+      <div className="flex gap-2 mt-3">
+        {[1,2,3,4,5].map(n => (
+          <button key={n} onClick={() => setSurveyAnswers(p => ({ ...p, [qid]: n }))}
+            className="text-2xl transition-transform hover:scale-110"
+            style={{ color: (surveyAnswers[qid] || 0) >= n ? '#FFD700' : 'rgba(255,255,255,0.2)' }}>
+            ★
+          </button>
+        ))}
+      </div>
+    );
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4" style={{ background: 'rgba(0,0,0,0.85)' }}>
+        <div className="w-full max-w-2xl rounded-2xl my-8 p-6" style={{ background: '#0f1420', border: '1px solid rgba(255,255,255,0.1)' }}>
+
+          {/* Header */}
+          <div className="mb-6 text-center">
+            <div className="text-3xl mb-2">📋</div>
+            <h2 className="text-xl font-bold" style={{ color: '#FFD700' }}>{endSurvey.title}</h2>
+            <p className="text-sm mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>{endSurvey.description}</p>
+          </div>
+
+          {/* Questions */}
+          <div className="flex flex-col gap-6">
+            {questions.map((q, i) => (
+              <div key={q.id} className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <p className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                  {i + 1}. {q.question} {q.required && <span style={{ color: '#f87171' }}>*</span>}
+                </p>
+
+                {q.type === 'stars' && <StarRating qid={q.id} />}
+
+                {q.type === 'radio' && (
+                  <div className="flex flex-col gap-2 mt-3">
+                    {(q.options || []).map(opt => (
+                      <button key={opt} onClick={() => setSurveyAnswers(p => ({ ...p, [q.id]: opt }))}
+                        className="text-left text-sm px-4 py-2.5 rounded-lg transition-all"
+                        style={{
+                          background: surveyAnswers[q.id] === opt ? 'rgba(0,158,219,0.2)' : 'rgba(255,255,255,0.04)',
+                          border: `1px solid ${surveyAnswers[q.id] === opt ? '#009EDB' : 'rgba(255,255,255,0.1)'}`,
+                          color: surveyAnswers[q.id] === opt ? '#009EDB' : 'rgba(255,255,255,0.7)',
+                        }}>
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {q.type === 'checkboxes' && (
+                  <div className="flex flex-col gap-2 mt-3">
+                    {(q.options || []).map(opt => {
+                      const selected = (surveyAnswers[q.id] || []).includes(opt);
+                      return (
+                        <button key={opt} onClick={() => setSurveyAnswers(p => {
+                          const cur = p[q.id] || [];
+                          return { ...p, [q.id]: selected ? cur.filter(x => x !== opt) : [...cur, opt] };
+                        })}
+                          className="text-left text-sm px-4 py-2.5 rounded-lg transition-all flex items-center gap-2"
+                          style={{
+                            background: selected ? 'rgba(255,215,0,0.1)' : 'rgba(255,255,255,0.04)',
+                            border: `1px solid ${selected ? 'rgba(255,215,0,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                            color: selected ? '#FFD700' : 'rgba(255,255,255,0.7)',
+                          }}>
+                          <span>{selected ? '☑' : '☐'}</span> {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {q.type === 'textarea' && (
+                  <textarea
+                    rows={3}
+                    placeholder="Votre réponse (facultatif)..."
+                    value={surveyAnswers[q.id] || ''}
+                    onChange={e => setSurveyAnswers(p => ({ ...p, [q.id]: e.target.value }))}
+                    className="w-full mt-3 p-3 rounded-lg text-sm resize-none"
+                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.8)', outline: 'none' }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3 mt-6">
+            <button onClick={() => setShowSurvey(false)}
+              className="flex-1 py-3 rounded-full text-sm font-medium"
+              style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', color: 'rgba(255,255,255,0.5)' }}>
+              Plus tard
+            </button>
+            <button
+              disabled={!allRequired || surveySubmitting}
+              onClick={submitEndSurvey}
+              className="flex-1 py-3 rounded-full text-sm font-bold transition-all disabled:opacity-40"
+              style={{ background: allRequired ? 'linear-gradient(135deg,#FFD700,#F0A500)' : 'rgba(255,255,255,0.1)', color: allRequired ? '#0a0800' : 'rgba(255,255,255,0.4)' }}>
+              {surveySubmitting ? 'Envoi...' : '🎓 Soumettre & Activer mon certificat'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   /* ══════════════════════════════════════
      RENDER — LinkedIn Learning standalone layout
   ═══════════════════════════════════════ */
@@ -3340,6 +3497,7 @@ export default function Training() {
               {view === 'mylearning' && <MyLearningView />}
               {view === 'live'       && <LiveView />}
               {view === 'quiz'       && <QuizView />}
+              {showSurvey && <SurveyView />}
             </>
           )}
         </main>
