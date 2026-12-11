@@ -250,6 +250,33 @@ def public_chat():
         return jsonify({"reply": "I am here to help with your mineral intelligence needs. Please contact sapiens@xeltis.org for more information."}), 200
 
 
+@app.route('/api/contact', methods=['POST', 'OPTIONS'])
+def contact_form():
+    if request.method == 'OPTIONS':
+        return '', 200
+    body = request.get_json(silent=True) or {}
+    name = (body.get('name') or '').strip()
+    email = (body.get('email') or '').strip()
+    phone = (body.get('phone') or '').strip()
+    message = (body.get('message') or '').strip()
+    if not name or not email or not message:
+        return jsonify({"error": "Name, email, and message are required"}), 400
+    html = (
+        f"<h2>New Contact from xeltis.org</h2>"
+        f"<p><strong>Name:</strong> {name}</p>"
+        f"<p><strong>Email:</strong> {email}</p>"
+        f"<p><strong>Phone:</strong> {phone or 'Not provided'}</p>"
+        f"<p><strong>Message:</strong></p>"
+        f"<p style='white-space:pre-wrap'>{message}</p>"
+    )
+    try:
+        _resend('sapiens@xeltis.org', f'Contact from {name} — xeltis.org', html)
+    except Exception as e:
+        logger.error(f"Contact email error: {e}")
+        return jsonify({"error": "Could not send email"}), 500
+    return jsonify({"success": True})
+
+
 @app.route('/api/ai/extract-file', methods=['POST'])
 def ai_extract_file():
     file = request.files.get('file')
