@@ -386,13 +386,17 @@ function MadiniCertificate({ fullName, certNumber, issuedAt }) {
     ];
   }).flat().join(' ');
 
+  const CERT_W = 940;
+  const screenW = typeof window !== 'undefined' ? window.innerWidth : CERT_W;
+  const scale = screenW < CERT_W ? (screenW - 16) / CERT_W : 1;
+
   return (
     <div style={{ minHeight: '100vh', background: '#cdd5de',
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '28px 16px' }}>
+      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '28px 8px' }}>
 
       {/* Action bar */}
-      <div style={{ width: '100%', maxWidth: 940, display: 'flex',
-        justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+      <div style={{ width: '100%', maxWidth: CERT_W, display: 'flex',
+        justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, padding: '0 4px' }}>
         <button onClick={() => window.location.reload()}
           style={{ fontSize: 13, color: '#444', background: 'none', border: 'none', cursor: 'pointer' }}>
           ← Retour
@@ -404,6 +408,15 @@ function MadiniCertificate({ fullName, certNumber, issuedAt }) {
           {downloading ? 'Génération…' : '⬇ Télécharger PDF'}
         </button>
       </div>
+
+      {/* Scale wrapper for mobile */}
+      <div style={{
+        width: scale < 1 ? CERT_W * scale : '100%',
+        maxWidth: CERT_W,
+        transformOrigin: 'top left',
+        transform: scale < 1 ? `scale(${scale})` : 'none',
+        marginBottom: scale < 1 ? `${-(CERT_W * (1 - scale) * 0.5)}px` : 0,
+      }}>
 
       {/* ── CERTIFICATE CARD (A4 landscape ratio ~1.41:1) ── */}
       <div ref={certRef} style={{
@@ -584,6 +597,7 @@ function MadiniCertificate({ fullName, certNumber, issuedAt }) {
           </div>
         </div>
       </div>
+      </div>{/* end scale wrapper */}
     </div>
   );
 }
