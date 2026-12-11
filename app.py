@@ -18,6 +18,8 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
 ALLOWED_ORIGINS = [
+    "https://xeltis.org",
+    "https://www.xeltis.org",
     "https://app.xeltis.org",
     "https://defense.xeltis.org",
     "https://nova7-mining.fly.dev",
@@ -213,6 +215,39 @@ def ai_chat():
     except Exception as e:
         logger.error(f"AI chat error: {e}")
         return jsonify({"error": str(e)}), 500
+
+
+# ─── Simple public chat endpoint used by xeltis.org website chatbot ───────────
+@app.route('/api/chat', methods=['POST', 'OPTIONS'])
+def public_chat():
+    if request.method == 'OPTIONS':
+        return '', 200
+    import anthropic as _anthropic
+    body = request.get_json(silent=True) or {}
+    message = body.get('message', '').strip()
+    if not message:
+        return jsonify({"reply": "How can I help you today?"}), 200
+    try:
+        client = _anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
+        response = client.messages.create(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=512,
+            system=(
+                "You are the Xeltis AI assistant on xeltis.org. "
+                "Xeltis is an AI-powered mineral intelligence platform that provides satellite-based "
+                "geological scanning, JORC and NI 43-101 compliant resource reports, land intelligence, "
+                "and professional mining training. Clients include Imbera Gold (Ghana), "
+                "Ludwig Quarry (Germany), International Alert (DRC), and partners across 7 countries. "
+                "Be concise, professional, and helpful. Answer in the user's language (French or English). "
+                "Direct users to app.xeltis.org to access the platform, or contact sapiens@xeltis.org."
+            ),
+            messages=[{"role": "user", "content": message}],
+        )
+        reply = response.content[0].text if response.content else "I am here to help with mineral intelligence."
+        return jsonify({"reply": reply})
+    except Exception as e:
+        logger.error(f"Public chat error: {e}")
+        return jsonify({"reply": "I am here to help with your mineral intelligence needs. Please contact sapiens@xeltis.org for more information."}), 200
 
 
 @app.route('/api/ai/extract-file', methods=['POST'])
