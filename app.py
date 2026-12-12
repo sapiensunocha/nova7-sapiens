@@ -98,6 +98,8 @@ _trace_app         = _try_import('xeltis_trace',         'trace_app')
 _field_app         = _try_import('xeltis_field',         'field_app')
 _report_app        = _try_import('xeltis_report',        'report_app')
 _underground_app   = _try_import('xeltis_underground',   'underground_app')
+_benchmark_app     = _try_import('xeltis_benchmark',     'benchmark_app')
+_adapters_app      = _try_import('xeltis_adapters',      'adapters_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -152,6 +154,8 @@ engines = [
     (_field_app,         "field"),
     (_report_app,        "report"),
     (_underground_app,   "underground"),
+    (_benchmark_app,     "benchmark"),
+    (_adapters_app,      "adapters"),
 ]
 
 active_count = 0
