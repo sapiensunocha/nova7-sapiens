@@ -36,9 +36,9 @@ def fetch_location_context(lat, lng):
 
 @app.route('/api/generate_green_report', methods=['POST'])
 def generate_green_report():
-    data = request.get_json()
-    lat = float(data.get("lat"))
-    lng = float(data.get("lng"))
+    data = request.get_json() or {}
+    lat = float(data.get("lat") or 0)
+    lng = float(data.get("lng") or data.get("lon") or 0)
     scan_type = data.get("scan_type", "agriculture") # 'agriculture' or 'ewaste'
     
     region, country = fetch_location_context(lat, lng)

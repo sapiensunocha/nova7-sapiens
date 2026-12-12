@@ -77,9 +77,7 @@ def add_collar():
 
 @drillhole_app.route("/api/drillhole/collars/<project_id>", methods=["GET"])
 def get_collars(project_id):
-    proj = _COLLARS.get(project_id)
-    if proj is None:
-        return jsonify({"error": f"No collars found for project '{project_id}'"}), 404
+    proj = _COLLARS.get(project_id, {})
     return jsonify({"project_id": project_id, "collars": list(proj.values())})
 
 

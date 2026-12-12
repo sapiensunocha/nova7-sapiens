@@ -1828,6 +1828,8 @@ def route_mqtt_subscribe():
         _mqtt_adapter.connect(broker, port=port)
         _mqtt_adapter.subscribe(topic, qos=qos, broker=broker, port=port)
         return _ok({"subscribed": True, "broker": broker, "port": port, "topic": topic})
+    except (ConnectionRefusedError, OSError) as e:
+        return _err(f"MQTT broker unreachable at {broker}:{port} — {e}", 503)
     except Exception as e:
         logger.error(f"MQTT subscribe error: {traceback.format_exc()}")
         return _err(str(e), 500)

@@ -55,11 +55,20 @@ def auto_detect_stockpiles(lat, lng, ore_type):
     # Define ROI
     roi = ee.Geometry.Point([lng, lat]).buffer(2000)
     
-    # Fetch Base Imagery
+    # Fetch Base Imagery — use rolling 2-year window to avoid empty collections
+    import datetime as _dt
+    _end   = _dt.date.today().isoformat()
+    _start = (_dt.date.today() - _dt.timedelta(days=730)).isoformat()
     dem = ee.Image('USGS/SRTMGL1_003').clip(roi)
-    s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED') \
-        .filterBounds(roi).filterDate('2023-01-01', '2023-12-31').median().clip(roi)
-    
+    s2_col = (ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
+              .filterBounds(roi)
+              .filterDate(_start, _end)
+              .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 50)))
+    if s2_col.size().getInfo() == 0:
+        logger.warning("No Sentinel-2 imagery available for stockpile scan at (%s, %s)", lat, lng)
+        return []
+    s2 = s2_col.median().clip(roi)
+
     # Calculate Indices
     ndvi = s2.normalizedDifference(['B8', 'B4'])
     ndmi = s2.normalizedDifference(['B8A', 'B11'])

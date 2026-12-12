@@ -98,12 +98,24 @@ def extract_real_pixel_grid(lat, lng, polygon=None, radius_m=3000):
         elevation = srtm.select('elevation').unmask(0)
         slope = ee.Terrain.slope(elevation).rename('slope').unmask(0)
         
-        # Sentinel-2 Multispectral
-        s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2023-01-01', '2026-12-31').filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 30)).median()
-        ndvi = s2.normalizedDifference(['B8', 'B4']).rename('ndvi').unmask(0)
-        ndwi = s2.normalizedDifference(['B3', 'B8']).rename('ndwi').unmask(0)
-        
-        img_stack = ee.Image.cat([elevation, slope, ndvi, ndwi])
+        # Sentinel-2 Multispectral — rolling 2-year window to avoid empty collections
+        import datetime as _dt_me
+        _me_end   = _dt_me.date.today().isoformat()
+        _me_start = (_dt_me.date.today() - _dt_me.timedelta(days=730)).isoformat()
+        s2_col = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+                  .filterBounds(aoi)
+                  .filterDate(_me_start, _me_end)
+                  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 50)))
+        s2_size = s2_col.size().getInfo()
+        if s2_size > 0:
+            s2 = s2_col.median()
+            ndvi = s2.normalizedDifference(['B8', 'B4']).rename('ndvi').unmask(0)
+            ndwi = s2.normalizedDifference(['B3', 'B8']).rename('ndwi').unmask(0)
+            img_stack = ee.Image.cat([elevation, slope, ndvi, ndwi])
+        else:
+            img_stack = ee.Image.cat([elevation, slope,
+                                      elevation.multiply(0).rename('ndvi'),
+                                      elevation.multiply(0).rename('ndwi')])
         
         # 4. Extract Real Grid
         sampled = img_stack.sample(

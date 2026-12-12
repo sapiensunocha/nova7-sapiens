@@ -35,13 +35,13 @@ MAX_PROMPT_CHARS = 50000
 def _call_ai_report(prompt: str) -> str:
     """Multi-provider AI call: Claude Opus first → Gemini second → Groq third → HuggingFace last."""
     p = prompt[:MAX_PROMPT_CHARS]
-    # Claude Opus first — largest context, highest quality
+    # Claude Sonnet first — faster than Opus, still high quality for regulatory reports
     if ANTHROPIC_API_KEY:
         try:
             import anthropic as _anthropic
             _client = _anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
             _msg = _client.messages.create(
-                model="claude-opus-4-7",
+                model="claude-sonnet-4-6",
                 max_tokens=8192,
                 messages=[{"role": "user", "content": p}]
             )
@@ -116,14 +116,31 @@ except Exception as e:
     logging.critical(f"❌ Failed to initialize Earth Engine: {e}")
 
 # 3. EARTH ENGINE HELPER
+_terrain_cache: dict = {}
+
 def get_live_terrain_data(lat, lng):
+    cache_key = f"{round(lat,3)}_{round(lng,3)}"
+    if cache_key in _terrain_cache:
+        return _terrain_cache[cache_key]
     try:
-        point = ee.Geometry.Point([lng, lat])
-        aoi = point.buffer(2000).bounds()
-        dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
-        slope = ee.Terrain.slope(dem)
-        s1 = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi).select('VV').median().clip(aoi)
-        return ee.Image.cat([dem.rename("elevation"), slope.rename("slope"), s1.rename("radar")]).reduceRegion(reducer=ee.Reducer.mean(), geometry=aoi, scale=30, maxPixels=1e9).getInfo()
+        import signal as _sig
+        def _timeout_handler(sig, frame):
+            raise TimeoutError("EE terrain timeout")
+        _sig.signal(_sig.SIGALRM, _timeout_handler)
+        _sig.alarm(45)
+        try:
+            point = ee.Geometry.Point([lng, lat])
+            aoi = point.buffer(2000).bounds()
+            dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
+            slope = ee.Terrain.slope(dem)
+            # Use DEM-only (no S1 radar) to avoid slow ImageCollection median
+            result = ee.Image.cat([dem.rename("elevation"), slope.rename("slope")]).reduceRegion(
+                reducer=ee.Reducer.mean(), geometry=aoi, scale=90, maxPixels=1e6
+            ).getInfo()
+        finally:
+            _sig.alarm(0)
+        _terrain_cache[cache_key] = result
+        return result
     except Exception:
         return {"elevation": 0, "slope": 0, "radar": 0}
 

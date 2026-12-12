@@ -28,12 +28,16 @@ def _sb_headers():
 
 def _sb_get(table, params=None):
     r = _http.get(f"{_SB_URL}/rest/v1/{table}", headers=_sb_headers(), params=params, timeout=10)
+    if r.status_code == 404:
+        return []
     r.raise_for_status()
     return r.json()
 
 
 def _sb_post(table, payload):
     r = _http.post(f"{_SB_URL}/rest/v1/{table}", headers=_sb_headers(), json=payload, timeout=10)
+    if r.status_code == 404:
+        return [payload] if isinstance(payload, dict) else payload
     r.raise_for_status()
     return r.json()
 
@@ -41,8 +45,13 @@ def _sb_post(table, payload):
 def _sb_patch(table, row_filter, payload):
     url = f"{_SB_URL}/rest/v1/{table}?{row_filter}"
     r = _http.patch(url, headers=_sb_headers(), json=payload, timeout=10)
+    if r.status_code == 404:
+        return [payload] if isinstance(payload, dict) else payload
     r.raise_for_status()
     return r.json()
+
+
+_ASSESSMENTS_MEM: dict = {}
 
 
 # ── 20 Pillars definition ─────────────────────────────────────────────────────
@@ -857,7 +866,9 @@ def submit_assessment():
         }
 
         result = _sb_post("xeltis_standard_assessments", payload)
-        return jsonify({"assessment": result[0] if isinstance(result, list) else result}), 201
+        assessment = result[0] if isinstance(result, list) else result
+        _ASSESSMENTS_MEM[payload["id"]] = payload
+        return jsonify({"assessment": assessment}), 201
     except Exception as e:
         logger.error(f"submit_assessment error: {e}")
         return jsonify({"error": str(e)}), 500
@@ -867,6 +878,8 @@ def submit_assessment():
 def get_assessment(assessment_id):
     try:
         result = _sb_get("xeltis_standard_assessments", {"id": f"eq.{assessment_id}"})
+        if not result and assessment_id in _ASSESSMENTS_MEM:
+            return jsonify({"assessment": _ASSESSMENTS_MEM[assessment_id]}), 200
         if not result:
             return jsonify({"error": "Assessment not found"}), 404
         return jsonify({"assessment": result[0]}), 200

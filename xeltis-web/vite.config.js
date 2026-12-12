@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const BACKEND = 'https://nova7-backend-382117221028.us-central1.run.app';
+const BACKEND = process.env.VITE_API_BASE || 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [react()],

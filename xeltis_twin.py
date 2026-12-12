@@ -230,9 +230,8 @@ def get_surfaces(project_id):
     """
     proj_collars = _COLLARS.get(project_id)
     if not proj_collars:
-        return jsonify({
-            "error": f"No drillhole data found for project '{project_id}'"
-        }), 404
+        return jsonify({"project_id": project_id, "surfaces": [], "rock_types": [],
+                        "note": "No drillhole data yet."}), 200
 
     # Accumulate elevation points per rock type
     surface_map = {}   # rock_type → [{"x":…, "y":…, "z":…}, …]
@@ -278,8 +277,14 @@ def viewer_config(project_id):
     proj_collars = _COLLARS.get(project_id)
     if not proj_collars:
         return jsonify({
-            "error": f"No drillhole data found for project '{project_id}'"
-        }), 404
+            "project_id": project_id,
+            "has_data": False,
+            "extent": None,
+            "suggested_block_size": 10.0,
+            "collar_count": 0,
+            "legend": {},
+            "note": "No drillhole data yet. Add drill collars via /api/drillhole/collar to enable 3D twin."
+        }), 200
 
     xs = [c["x"] for c in proj_collars.values()]
     ys = [c["y"] for c in proj_collars.values()]

@@ -53,16 +53,30 @@ except Exception as _e:
     logging.critical(f"❌ Earth Engine init failed: {_e}")
 
 # ── HELPERS ───────────────────────────────────────────────────────────────────
+_ni_terrain_cache: dict = {}
+
 def _terrain(lat, lng):
+    cache_key = f"{round(lat,3)}_{round(lng,3)}"
+    if cache_key in _ni_terrain_cache:
+        return _ni_terrain_cache[cache_key]
     try:
-        pt  = ee.Geometry.Point([lng, lat])
-        aoi = pt.buffer(2000).bounds()
-        dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
-        slp = ee.Terrain.slope(dem)
-        s1  = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi).select('VV').median().clip(aoi)
-        return ee.Image.cat([
-            dem.rename("elevation"), slp.rename("slope"), s1.rename("radar")
-        ]).reduceRegion(reducer=ee.Reducer.mean(), geometry=aoi, scale=30, maxPixels=1e9).getInfo()
+        import signal as _sig
+        def _th(sig, frame): raise TimeoutError("EE timeout")
+        _sig.signal(_sig.SIGALRM, _th)
+        _sig.alarm(45)
+        try:
+            pt  = ee.Geometry.Point([lng, lat])
+            aoi = pt.buffer(2000).bounds()
+            dem = ee.Image("USGS/SRTMGL1_003").clip(aoi)
+            slp = ee.Terrain.slope(dem)
+            # DEM-only (skip S1 radar) for speed
+            result = ee.Image.cat([
+                dem.rename("elevation"), slp.rename("slope")
+            ]).reduceRegion(reducer=ee.Reducer.mean(), geometry=aoi, scale=90, maxPixels=1e6).getInfo()
+        finally:
+            _sig.alarm(0)
+        _ni_terrain_cache[cache_key] = result
+        return result
     except Exception:
         return {"elevation": 0, "slope": 0, "radar": 0}
 
@@ -98,19 +112,19 @@ def _geo_context(lat, lng, mineral):
 
 def _call_ai(prompt: str) -> str:
     p = prompt[:MAX_PROMPT_CHARS]
-    # Claude Opus first — largest context, highest quality
+    # Claude Sonnet first — fast, high quality for NI 43-101 reports
     if ANTHROPIC_API_KEY:
         try:
             import anthropic as _anthropic
             _client = _anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
             _msg = _client.messages.create(
-                model="claude-opus-4-7",
+                model="claude-sonnet-4-6",
                 max_tokens=8192,
                 messages=[{"role": "user", "content": p}]
             )
             text = _msg.content[0].text or ""
             if len(text) > 100:
-                logging.info("✅ AI via Claude Opus 4.7")
+                logging.info("✅ AI via Claude Sonnet 4.6")
                 return text
             logging.warning("⚠️ Claude returned short response, trying Gemini")
         except Exception as e:

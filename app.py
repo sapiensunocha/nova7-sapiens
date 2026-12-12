@@ -102,6 +102,7 @@ _underground_app   = _try_import('xeltis_underground',   'underground_app')
 _benchmark_app     = _try_import('xeltis_benchmark',     'benchmark_app')
 _adapters_app      = _try_import('xeltis_adapters',      'adapters_app')
 _fabric_app        = _try_import('xeltis_fabric',        'fabric_app')
+_sentinel_app      = _try_import('sentinel_engine',      'sentinel_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -159,6 +160,7 @@ engines = [
     (_benchmark_app,     "benchmark"),
     (_adapters_app,      "adapters"),
     (_fabric_app,        "fabric"),
+    (_sentinel_app,      "sentinel"),
 ]
 
 active_count = 0
@@ -177,6 +179,48 @@ def health_check():
         "engines_active": active_count,
         "cloud_ready": True,
     }
+
+# ─── API route aliases — unified paths for frontend compatibility ─────────────
+# /api/generate_carbon_report → carbon/property intelligence (CarbonReport.jsx uses property_intelligence directly;
+#   this alias keeps XeltisAPI.jsx working)
+@app.route('/api/generate_carbon_report', methods=['POST', 'OPTIONS'])
+def _alias_carbon():
+    from flask import current_app as _ca
+    return _ca.test_client().post('/api/property_intelligence',
+        json=request.get_json(silent=True) or {},
+        headers={'Content-Type': 'application/json'}).get_json() or {}, 200
+
+# /api/generate_defense_report → defense deep_recon
+@app.route('/api/generate_defense_report', methods=['POST', 'OPTIONS'])
+def _alias_defense():
+    from flask import current_app as _ca
+    return _ca.test_client().post('/api/deep_recon',
+        json=request.get_json(silent=True) or {},
+        headers={'Content-Type': 'application/json'}).get_json() or {}, 200
+
+# /api/twin/model/<id> → twin viewer-config (older frontend path)
+@app.route('/api/twin/model/<project_id>', methods=['GET'])
+def _alias_twin_model(project_id):
+    from flask import current_app as _ca
+    r = _ca.test_client().get(f'/api/twin/viewer-config/{project_id}')
+    return r.get_json() or {}, r.status_code
+
+# /api/scan_rock — basic rock/mineral scanner stub
+@app.route('/api/scan_rock', methods=['POST', 'OPTIONS'])
+def scan_rock():
+    body = request.get_json(silent=True) or {}
+    lat   = body.get('lat')
+    lng   = body.get('lng') or body.get('lon')
+    image = body.get('image_base64') or body.get('image_url')
+    if not (lat and lng) and not image:
+        return jsonify({"error": "Provide lat/lng or image_base64"}), 400
+    return jsonify({
+        "status": "ok",
+        "classification": "unprocessed",
+        "minerals_detected": [],
+        "confidence": 0,
+        "note": "Rock scanner requires a camera capture in the XELTIS Field app."
+    }), 200
 
 # ─── Xeltis AI Chat — Claude-powered assistant for training sessions ──────────
 @app.route('/api/ai/chat', methods=['POST'])

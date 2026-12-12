@@ -97,7 +97,7 @@ def _ai(prompt: str) -> str:
             import anthropic as _anthropic
             _client = _anthropic.Anthropic(api_key=anthropic_key)
             _msg = _client.messages.create(
-                model="claude-opus-4-7",
+                model="claude-sonnet-4-6",
                 max_tokens=8192,
                 messages=[{"role": "user", "content": p}]
             )
