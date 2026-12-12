@@ -18,9 +18,11 @@ import AnalyzeScreen   from '../screens/app/AnalyzeScreen';
 import DashboardScreen from '../screens/app/DashboardScreen';
 
 // Stack
-import ProfileScreen from '../screens/app/ProfileScreen';
-import ResultScreen  from '../screens/app/ResultScreen';
-import ReportsScreen from '../screens/app/ReportsScreen';
+import ProfileScreen          from '../screens/app/ProfileScreen';
+import ResultScreen            from '../screens/app/ResultScreen';
+import ReportsScreen           from '../screens/app/ReportsScreen';
+import FieldScreen             from '../screens/app/FieldScreen';
+import FieldObservationScreen  from '../screens/app/FieldObservationScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab   = createBottomTabNavigator();
@@ -83,7 +85,9 @@ function AppStack() {
       <Stack.Screen name="Tabs"    component={AppTabs} />
       <Stack.Screen name="Profile" component={ProfileScreen} options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="Result"  component={ResultScreen}  options={{ presentation: 'modal', animation: 'slide_from_bottom', animationDuration: 320 }} />
-      <Stack.Screen name="Reports" component={ReportsScreen} />
+      <Stack.Screen name="Reports"           component={ReportsScreen} />
+      <Stack.Screen name="Field"             component={FieldScreen}            options={{ title: 'Field Intelligence' }} />
+      <Stack.Screen name="FieldObservation"  component={FieldObservationScreen} options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
     </Stack.Navigator>
   );
 }
