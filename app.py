@@ -89,6 +89,12 @@ standard_app       = _try_import('xeltis_standard',       'standard_app')
 workflow_app       = _try_import('xeltis_workflow',       'workflow_app')
 evidence_app       = _try_import('xeltis_evidence',       'evidence_app')
 assurance_app      = _try_import('xeltis_assurance',      'assurance_app')
+chain_app          = _try_import('xeltis_chain',          'chain_app')
+connect_app        = _try_import('xeltis_connect',        'connect_app')
+_drillhole_app     = _try_import('xeltis_drillhole',     'drillhole_app')
+_twin_app          = _try_import('xeltis_twin',          'twin_app')
+_guardian_app      = _try_import('xeltis_guardian',      'guardian_app')
+_trace_app         = _try_import('xeltis_trace',         'trace_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -134,6 +140,10 @@ engines = [
     (workflow_app,       "workflow"),
     (evidence_app,       "evidence"),
     (assurance_app,      "assurance"),
+    (chain_app,          "chain"),
+    (connect_app,        "connect"),
+    (_drillhole_app,     "drillhole"),
+    (_twin_app,          "twin"),
 ]
 
 active_count = 0
