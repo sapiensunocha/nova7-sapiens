@@ -2,6 +2,10 @@
   "nav": {
     "dashboard": "Tableau de bord",
     "smartGrid": "Grille intelligente",
+    "field": "Intelligence terrain",
+    "twin": "Jumeau numérique 3D",
+    "chain": "Chaîne de preuves",
+    "devices": "Appareils",
     "marketplace": "Marché",
     "projects": "Projets miniers",
     "community": "Communauté",

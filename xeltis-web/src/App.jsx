@@ -72,6 +72,12 @@ import SurveyDashboard from './pages/SurveyDashboard';
 import MadiniForm from './pages/MadiniForm';
 import MadiniLive from './pages/MadiniLive';
 
+// Field Intelligence, Digital Twin, Evidence Chain, Device Dashboard
+import FieldIntelligence from './pages/FieldIntelligence';
+import DigitalTwin3D from './pages/DigitalTwin3D';
+import EvidenceChain from './pages/EvidenceChain';
+import DeviceDashboard from './pages/DeviceDashboard';
+
 // Pricing
 import Pricing from './pages/Pricing';
 
@@ -191,6 +197,12 @@ export default function App() {
         <Route path="/projects" element={<ProtectedRoute session={session}><MiningProjects /></ProtectedRoute>} />
         <Route path="/projects/new" element={<ProtectedRoute session={session}><ProposeProject /></ProtectedRoute>} />
         <Route path="/projects/:id" element={<ProtectedRoute session={session}><ProjectDetail /></ProtectedRoute>} />
+
+        {/* FIELD INTELLIGENCE, DIGITAL TWIN, EVIDENCE CHAIN, DEVICE DASHBOARD */}
+        <Route path="/field"   element={<ProtectedRoute session={session}><FieldIntelligence /></ProtectedRoute>} />
+        <Route path="/twin"    element={<ProtectedRoute session={session}><DigitalTwin3D /></ProtectedRoute>} />
+        <Route path="/chain"   element={<ProtectedRoute session={session}><EvidenceChain /></ProtectedRoute>} />
+        <Route path="/devices" element={<ProtectedRoute session={session}><DeviceDashboard /></ProtectedRoute>} />
 
         {/* FALLBACK ROUTE */}
         <Route path="*" element={<Navigate to={session ? "/map" : "/login"} replace />} />
