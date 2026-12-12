@@ -356,8 +356,17 @@ class TestMQTTAdapter:
         """
         SIMULATOR: Start MQTT publisher against test.mosquitto.org,
         subscribe with MQTTAdapter, verify at least one message arrives.
-        Requires internet access.
+        Requires internet access to test.mosquitto.org:1883.
+        Skips if the public broker is unreachable.
         """
+        import socket
+        try:
+            socket.setdefaulttimeout(5)
+            with socket.create_connection(("test.mosquitto.org", 1883), timeout=5):
+                pass
+        except OSError:
+            pytest.skip("test.mosquitto.org:1883 unreachable — public broker offline or network restricted")
+
         from tests.simulators.mqtt_sim import MQTTSimulator
 
         sim = MQTTSimulator(interval_s=0.5)
@@ -372,6 +381,18 @@ class TestMQTTAdapter:
             time.sleep(2.0)  # wait for messages
 
             readings = adapter.get_readings(topic, timeout=5.0)
+
+            # Skip if the public broker rejected the MQTT connection at the
+            # protocol level (TCP reachable but CONNECT refused — "Unspecified error").
+            if len(readings) == 0:
+                _key = adapter._broker_key("test.mosquitto.org", 1883)
+                _client = adapter._clients.get(_key)
+                if _client is None or not _client.is_connected():
+                    pytest.skip(
+                        "MQTT broker TCP-reachable but rejected MQTT CONNECT "
+                        "(rc=Unspecified error) — public broker rate-limiting or unreliable"
+                    )
+
             assert len(readings) >= 1, \
                 f"Expected at least 1 reading from MQTT simulator, got {len(readings)}"
 
