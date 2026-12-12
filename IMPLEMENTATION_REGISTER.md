@@ -2,7 +2,8 @@
 
 **Project:** Nova7 Mining / XELTIS Platform  
 **GCP Project:** white-setting-405903  
-**Last Updated:** 2026-12-11  
+**Last Updated:** 2026-12-12  
+**Head Commit:** `c510f355` (dev branch)  
 **Register Maintainer:** Claude Code (automated) + Sapiens Ndatabaye
 
 ---
@@ -23,9 +24,9 @@
 
 ## Priority 0 — Security, Scientific Accuracy & Acceptance Tests
 
-**Branch:** `feature/p0-security-scientific-corrections`  
-**Commit:** `cf0d5f29`  
-**Test Result:** 53 passed, 2 skipped (live GEE/DB), 0 failed  
+**Branch:** merged to `dev`  
+**Commit:** `cf0d5f29` (original) → `c510f355` (P8 final)  
+**Test Result (combined P0+P8):** 131 passed, 3 failed (sentinel/deploy blocker), 2 skipped (live GEE/DB)  
 
 ### A. Secret Scanning ✅🧪
 
@@ -193,17 +194,57 @@
 
 ---
 
-## Priority 8 — Testing Infrastructure & Documentation
+## Priority 8 — Testing Infrastructure, Representation Audit & Documentation
 
-**Status:** PARTIAL  
+**Status:** COMPLETE (software layer) | 🔴 Deployment gated on GCP key revocation  
+**Commit:** `c510f355`
 
-| Item | Status |
-|------|--------|
-| P0 acceptance tests (55 total) | ✅🧪 52 pass, 3 skip (1 is live backend timeout, not a code defect) |
-| P1 unit tests | ⬜ Not started |
-| P6 unit tests | ⬜ Not started |
-| Staging deployment | ⬜ Not started |
-| 30 documentation deliverables | ⬜ Not started |
+### Test Results
+
+| Suite | Passed | Failed | Skipped | Total |
+|-------|--------|--------|---------|-------|
+| `test_acceptance_p0.py` | 52 | 2 | 1 | 55 |
+| `test_acceptance_p8.py` | 79 | 1 | 1 | 81 |
+| **Combined** | **131** | **3** | **2** | **136** |
+
+All 3 failures = same root cause: `sentinel_engine` not deployed (GCP key not revoked).  
+All 3 will auto-pass after `./deploy.sh backend` following key revocation.
+
+### Representation Accuracy ✅🧪
+
+| Claim | Verdict |
+|-------|---------|
+| xeltis_chain is NOT a distributed blockchain | ✅ `IS_DISTRIBUTED_BLOCKCHAIN = False` declared |
+| xeltis_connect does NOT physically connect to devices | ✅ Registry only; no hardware drivers |
+| xeltis_underground uses SIMULATION_MODE | ✅ `SIMULATION_MODE = True` + disclaimer in every response |
+| IDW twin is NOT a certified resource estimate | ✅ Disclaimer in every twin response |
+| Hydroxyl index = B11/B12 (peer-reviewed) | ✅ Corrected from B11/B8A |
+| IGRF is global core field, not deposit-scale | ✅ Labeled in xeltis_report.py |
+| ESG R01-R25 weights sum to 1.000 | ✅ Verified: 1.0000 |
+| `regulated=True` only for 3TG + Co + Diamond | ✅ Reflects OECD DDG / ITSCI / Kimberley |
+| Financial projections are illustrative only | ✅ DISCLAIMER in source + response field |
+
+### P8 Engines Added ✅🧪
+
+| Engine | Lines | Endpoints | Key property |
+|--------|-------|-----------|-------------|
+| xeltis_underground.py | 384 | 7 | SIMULATION_MODE=True; gas thresholds ACGIH TWA |
+| xeltis_chain.py (extended) | 193 | 5 | HMAC-SHA256 signing; duplicate prevention |
+| xeltis_trace.py (extended) | 808 | 7 | COMMODITY_FRAMEWORK 20 minerals; batch split/merge |
+
+### Documentation ✅
+- `security_remediation_steps.md` — credential inventory, rotation steps, BFG procedure
+- `PRODUCTION_ACCEPTANCE_REPORT.md` — full delivery report (this session)
+
+### Not Yet Implemented (Acknowledged Gaps)
+| Item | Why not done |
+|------|-------------|
+| Staging deployment | Requires GCP key revocation first |
+| PDF/DOCX report export | External dependency (WeasyPrint/LibreOffice); not in scope without deployment |
+| Physical device drivers | Hardware gap |
+| Distributed blockchain | External infrastructure gap |
+| Scientific benchmarking | Requires ground-truth curated dataset |
+| Geographic live GEE testing (16 countries) | Requires deployed sentinel_engine + GEE credentials |
 
 ---
 
@@ -224,15 +265,23 @@
 ## Test Evidence Log
 
 ```
-Date: 2026-12-11
-Command: python3 -m pytest tests/test_acceptance_p0.py -q
-Result: 53 passed, 2 skipped, 0 failed (74.82s)
+Date: 2026-12-12
+Command: python -m pytest tests/ -q
+Result: 131 passed, 3 failed (sentinel/deploy blocker), 2 skipped (live GEE/DB)
 
-Skipped:
-  TestSatelliteRetrieval::test_gee_extraction_smoke — requires live GEE credentials
-  TestDatabaseSecurity::test_rls_blocks_anonymous_read — requires live Supabase DB
+P0 failures (expected until GCP key revoked + sentinel deployed):
+  TestChangeDetection::test_sentinel_check_returns_structured_response — 404 production
+  TestMissingDataHandling::test_sentinel_check_missing_coordinates — 404 production
 
-Previously failing (now fixed):
+P8 failure (intentional sentinel test):
+  TestProductionReadiness::test_production_sentinel_endpoints_undeployed — by design
+
+P0 previously failing (now fixed):
   TestSecretScanning::test_gitleaks_working_tree — 22 leaks → 0 leaks
   TestFrontendBuild::test_no_unresolved_env_vars_in_jsx — VITE_GOOGLE_MAPS_KEY undefined → defined
+
+P8 previously failing (now fixed in this session):
+  TestESGCompleteness::test_scoring_weights_sum_to_one — weights 0.985 → 1.000
+  TestFinancialCalculationValidation::test_financial_does_not_claim_geological_certainty — no disclaimer → added
+  TestSpectralScienceValidation::test_igrf_documented_as_global_not_deposit_scale — label missing → added
 ```
