@@ -74,3 +74,6 @@ nova7-android/.env
 # Allow .env.example files (safe placeholder templates, no real credentials)
 !xeltis-web/.env.example
 !nova7-android/.env.example
+# Playwright test artifacts
+xeltis-web/test-results/
+xeltis-web/tests/e2e/screenshots/*.png
