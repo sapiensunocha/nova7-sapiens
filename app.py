@@ -97,6 +97,7 @@ _guardian_app      = _try_import('xeltis_guardian',      'guardian_app')
 _trace_app         = _try_import('xeltis_trace',         'trace_app')
 _field_app         = _try_import('xeltis_field',         'field_app')
 _report_app        = _try_import('xeltis_report',        'report_app')
+_underground_app   = _try_import('xeltis_underground',   'underground_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -150,6 +151,7 @@ engines = [
     (_trace_app,         "trace"),
     (_field_app,         "field"),
     (_report_app,        "report"),
+    (_underground_app,   "underground"),
 ]
 
 active_count = 0
