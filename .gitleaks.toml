@@ -1,0 +1,37 @@
+title = "XELTIS Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+description = "GCP Service Account Private Key — matches the actual key material"
+id = "gcp-service-account-key"
+regex = '''"private_key":\s*"-----BEGIN (RSA )?PRIVATE KEY-----'''
+keywords = ["private_key"]
+
+[allowlist]
+description = "Exclude documentation, build artefacts, gitignored credential files and generated dumps"
+paths = [
+    '''\.gitleaks\.toml''',
+    '''EXISTING_SYSTEM_AUDIT\.md''',
+    '''IMPLEMENTATION_REGISTER\.md''',
+    '''security_remediation_steps\.md''',
+    '''\.gitignore''',
+    '''__pycache__/''',
+    '''\.pyc$''',
+    '''tests/''',
+    '''\.git/''',
+    # Gitignored credential files — these contain real keys but are excluded from version control
+    '''nova7-android/play-store-key\.json''',
+    '''xeltis-web/\.env\.local''',
+    '''\.env\.local''',
+    # Generated code dump (not a source file — produced by concatenation scripts)
+    '''all_backend_code\.txt''',
+    # Build artefacts — compiled bundles embed env vars baked in at build time
+    '''xeltis-web/dist/''',
+    '''dist/''',
+    # Backup / editor swap files — not production source
+    '''\.bak$''',
+    '''\.swp$''',
+    '''\.swo$''',
+]

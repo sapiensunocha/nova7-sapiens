@@ -26,7 +26,7 @@ import requests
 
 logger = logging.getLogger("COMMODITY_PRICES")
 
-SCRAPER_KEY = os.getenv("SCRAPERAPI_KEY", "bfb6c131cdaf35ab77300aeda06c47a5")
+SCRAPER_KEY = os.getenv("SCRAPERAPI_KEY", "")
 CACHE_TTL     = 3600   # 1 hour  — live API data
 IMF_CACHE_TTL = 86400  # 24 hours — IMF updates monthly; long TTL saves ScraperAPI credits
 _cache: Dict[str, dict] = {}

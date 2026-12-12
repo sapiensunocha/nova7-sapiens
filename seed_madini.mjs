@@ -3,8 +3,9 @@
  * Supabase REST API via native Node 22 fetch
  */
 
-const SB_URL = 'https://weabfpujnqiefcoypybf.supabase.co/rest/v1';
-const SRK    = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MDQzODMxNywiZXhwIjoyMDg2MDE0MzE3fQ.cqTpCa3Iv3ynd4NGn1hhjhRastTQyJmlcAxBmVBYzf8';
+const SB_URL = `${process.env.SUPABASE_URL || 'https://weabfpujnqiefcoypybf.supabase.co'}/rest/v1`;
+const SRK    = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!SRK) { console.error('ERROR: SUPABASE_SERVICE_ROLE_KEY env var is required'); process.exit(1); }
 
 const H = {
   'apikey': SRK,

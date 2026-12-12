@@ -40,3 +40,18 @@ __pycache__/
 .vercel
 jovial-style-470913-i9-2fa18b2326a2.json
 jovial-style-470913-i9-2fa18b2326a2 2.json
+
+# GCP / GEE service account credentials — NEVER commit these
+ee_creds.json
+ee_creds_base64.txt
+*-credentials.json
+*serviceaccount*.json
+*.p12
+
+# Android signing keys — never commit
+nova7-android/play-store-key.json
+nova7-android/*.jks
+nova7-android/*.keystore
+
+# Generated code dumps
+all_backend_code.txt

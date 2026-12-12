@@ -20,9 +20,9 @@ deals_bp = Blueprint("deals", __name__)
 SUPABASE_URL  = os.environ.get("SUPABASE_URL", "")
 SUPABASE_KEY  = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 IFB_API_URL   = os.environ.get("IFB_API_URL", "https://ifb-intelligence-core-382117221028.us-central1.run.app")
-IFB_API_KEY   = os.environ.get("IFB_API_KEY", "USXM1AAQGFXZDRXNJHX2FRKBYT6UBURR25")
+IFB_API_KEY   = os.environ.get("IFB_API_KEY", "")
 SKYHOL_URL    = os.environ.get("SKYHOL_API_URL", "https://nfztdpyygfrpbjbhidxe.supabase.co/functions/v1/partner-api")
-SKYHOL_KEY    = os.environ.get("SKYHOL_API_KEY", "XLTMKT-94AFAB79-A33C-47D0-8141-90A0AC089CC6")
+SKYHOL_KEY    = os.environ.get("SKYHOL_API_KEY", "")
 
 # Platform escrow merchant ID in IFB
 IFB_ESCROW_MERCHANT = "XELTIS_MARKETPLACE_ESCROW"

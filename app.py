@@ -84,6 +84,11 @@ agriculture_app    = _try_import('agriculture_engine',   'agriculture_app')
 marketplace_app    = _try_import('marketplace_api',       'marketplace_app')
 shp_app            = _try_import('shp_upload_engine',     'shp_app')
 cuas_app           = _try_import('cuas_engine',           'cuas_app')
+financial_app      = _try_import('financial_engine',      'financial_app')
+standard_app       = _try_import('xeltis_standard',       'standard_app')
+workflow_app       = _try_import('xeltis_workflow',       'workflow_app')
+evidence_app       = _try_import('xeltis_evidence',       'evidence_app')
+assurance_app      = _try_import('xeltis_assurance',      'assurance_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -124,6 +129,11 @@ engines = [
     (marketplace_app,    "marketplace"),
     (shp_app,            "shp"),
     (cuas_app,           "cuas"),
+    (financial_app,      "financial"),
+    (standard_app,       "standard"),
+    (workflow_app,       "workflow"),
+    (evidence_app,       "evidence"),
+    (assurance_app,      "assurance"),
 ]
 
 active_count = 0
@@ -600,7 +610,7 @@ def ai_send_email():
         payload['html'] = html_body
 
     r = _req.post('https://api.resend.com/emails',
-        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "RESEND_API_KEY_REDACTED")}',
+        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "")}',
                  'Content-Type': 'application/json'},
         json=payload, timeout=10)
     if r.status_code == 200:
@@ -707,10 +717,10 @@ def learning_search():
 # ─── Zoom Webhook — auto-save recordings & AI summaries ─────────────────────
 import hmac as _hmac, hashlib as _hashlib, base64 as _b64, threading as _zh_thread
 
-_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '2PQ7fQ4eS4C7HhSiTHJFHg')
-_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   'Zr19rgQZQ4qmT_TMyi4mtw')
-_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  'w7JB2f87OONfwmPGeNQdEFx0y2n8mbxp')
-_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '_N8zHNpkTKqFDTAMRyarqQ')
+_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '')
+_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   '')
+_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  '')
+_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '')
 _SUPABASE_URL     = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
 _SUPABASE_SK      = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
 

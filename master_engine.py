@@ -3,7 +3,6 @@ import json
 import logging
 import math
 import statistics
-import random
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -51,7 +50,10 @@ except Exception as e:
 # =====================================================================
 # Maps the UI Sector to the REAL scientific data we extract
 SECTOR_MAPPING = {
-    "Mining / Geology": ("Elevation (m)", "elevation_m", "Terrain Slope (°)", "slope_deg"),
+    # Mining/Geology: show NDVI as vegetation stress proxy (low = bare/altered) + slope
+    # NOTE: Full mineral prospectivity analysis requires /api/analyze (gold.py engine)
+    # which computes 20+ spectral indices. This mapping provides a first-pass triage only.
+    "Mining / Geology": ("Vegetation Stress (NDVI)", "ndvi", "Terrain Slope (°)", "slope_deg"),
     "Agriculture": ("Crop Vigor (NDVI)", "ndvi", "Water Index (NDWI)", "ndwi"),
     "Water / Hydrology": ("Water Content (NDWI)", "ndwi", "Basin Elevation (m)", "elevation_m"),
     "Forestry": ("Canopy Density (NDVI)", "ndvi", "Terrain Slope (°)", "slope_deg"),
@@ -60,6 +62,13 @@ SECTOR_MAPPING = {
     "Soil Pedology": ("Vegetation (NDVI)", "ndvi", "Terrain Slope (°)", "slope_deg"),
     "default": ("Vegetation Index (NDVI)", "ndvi", "Elevation (m)", "elevation_m")
 }
+# Mining note appended to AI summary when sector = Mining/Geology
+MINING_ADVISORY = (
+    "Note: This omni-sector view shows vegetation stress and slope only. "
+    "For full mineral prospectivity analysis (20+ spectral indices, MCDA scoring, "
+    "and JORC/NI 43-101 reporting), use the Analyze function which runs the "
+    "complete Sentinel-2 + Sentinel-1 + ASTER + Landsat mineral engine."
+)
 
 # =====================================================================
 # 4. STRICT DETERMINISTIC PIXEL EXTRACTION
@@ -90,7 +99,7 @@ def extract_real_pixel_grid(lat, lng, polygon=None, radius_m=3000):
         slope = ee.Terrain.slope(elevation).rename('slope').unmask(0)
         
         # Sentinel-2 Multispectral
-        s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2023-01-01', '2024-01-01').median()
+        s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2023-01-01', '2026-12-31').filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 30)).median()
         ndvi = s2.normalizedDifference(['B8', 'B4']).rename('ndvi').unmask(0)
         ndwi = s2.normalizedDifference(['B3', 'B8']).rename('ndwi').unmask(0)
         
@@ -174,18 +183,30 @@ def earth_intelligence():
     # 3. Format Data using Sector Mapping
     p1_name, p1_key, p2_name, p2_key = SECTOR_MAPPING.get(sector, SECTOR_MAPPING["default"])
     
+    # Compute per-pixel AOI area estimate (approximate: total AOI / point count)
+    # Used as a proxy for the area each sampled pixel represents.
+    pixel_area_acres = round((math.pi * 4000**2 / 4047.0) / max(1, len(raw_points)), 1)
+
     formatted_points = []
     for i, pt in enumerate(raw_points):
-        # Mathematically flag anomalies (e.g. extreme slope or unusual vegetation)
-        is_anomaly = abs(pt['ndvi'] - avg_ndvi) > (std_ndvi * 1.5) or pt['slope_deg'] > (avg_slope * 2)
-        
+        # Flag anomalies: NDVI deviation > 1.5 std OR slope > 2× mean
+        ndvi_z = abs(pt['ndvi'] - avg_ndvi) / max(std_ndvi, 0.001)
+        is_anomaly = ndvi_z > 1.5 or pt['slope_deg'] > (avg_slope * 2)
+
+        # Confidence = 100 - (NDVI anomaly z-score × 10), bounded 50–98
+        # Baseline points have higher certainty of classification; anomalies have more uncertainty.
+        anomaly_confidence = max(50, min(95, int(100 - ndvi_z * 15)))
+        baseline_confidence = max(70, min(98, int(90 - ndvi_z * 5)))
+        confidence_score = anomaly_confidence if is_anomaly else baseline_confidence
+
         formatted_points.append({
-            "id": f"XLT-{random.randint(1000, 9999)}-{i}",
+            "id": f"XLT-{i:04d}",
             "lat": pt['lat'],
             "lng": pt['lng'],
             "classification": "ANOMALY" if is_anomaly else "BASELINE",
-            "confidence": random.randint(85, 99) if not is_anomaly else random.randint(65, 84),
-            "area": f"{round(random.uniform(10.0, 500.0), 1)} Acres", # Standard UI filler
+            "confidence": confidence_score,
+            "ndvi_zscore": round(ndvi_z, 2),
+            "area": f"{pixel_area_acres} Acres",
             "primary_metric_name": p1_name,
             "primary_metric_value": str(pt[p1_key]),
             "secondary_metric_name": p2_name,
@@ -212,6 +233,9 @@ def earth_intelligence():
         ai_summary = response.choices[0].message.content
     except Exception:
         ai_summary = "Analysis complete. Real geographic data successfully mapped."
+
+    if sector == "Mining / Geology":
+        ai_summary = ai_summary + " " + MINING_ADVISORY
 
     # 5. Build Final Payload
     geo_feature = None

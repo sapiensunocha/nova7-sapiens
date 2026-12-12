@@ -20,7 +20,7 @@ CORS(app)
 
 # 2. LOAD KEYS
 RAPIDAPI_KEY = os.getenv("RAPIDAPI_KEY")
-SCRAPERAPI_KEY = "bfb6c131cdaf35ab77300aeda06c47a5"
+SCRAPERAPI_KEY = os.getenv("SCRAPERAPI_KEY", "")
 GROQ_API_KEY = os.getenv("GROK_API_KEY_2") or os.getenv("GROQ_API_KEY")
 REGRID_API_KEY = os.getenv("REGRID_API_KEY")
 GOOGLE_API_KEY = os.getenv("Google_Custom_Search_API_Key")
