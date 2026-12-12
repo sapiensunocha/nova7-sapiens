@@ -1,0 +1,74 @@
+version: "3.9"
+services:
+  data-bridge:
+    build: .
+    command: python data_bridge.py
+    ports:
+      - "7778:7778"  # local API
+    volumes:
+      - ./data:/data
+      - /dev:/dev  # device access for serial/USB
+    privileged: true  # required for BLE/USB on Linux
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0  # serial device (if present)
+    environment:
+      - CLOUD_ENDPOINT=${CLOUD_ENDPOINT:-https://nova7-backend-382117221028.us-central1.run.app}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}  # 32-byte AES key, must be set
+      - DEVICE_ID=${DEVICE_ID:-connectbox-001}
+      - PROJECT_ID=${PROJECT_ID}
+      - SYNC_INTERVAL_SECONDS=${SYNC_INTERVAL_SECONDS:-300}
+      - MQTT_BROKER=${MQTT_BROKER:-}
+      - MQTT_PORT=${MQTT_PORT:-1883}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7778/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  health-monitor:
+    build: .
+    command: python health_monitor.py
+    volumes:
+      - ./data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - CLOUD_ENDPOINT=${CLOUD_ENDPOINT:-https://nova7-backend-382117221028.us-central1.run.app}
+      - DEVICE_ID=${DEVICE_ID:-connectbox-001}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+    depends_on:
+      - data-bridge
+    restart: unless-stopped
+
+  cloud-sync:
+    build: .
+    command: python cloud_sync.py
+    volumes:
+      - ./data:/data
+    environment:
+      - CLOUD_ENDPOINT=${CLOUD_ENDPOINT:-https://nova7-backend-382117221028.us-central1.run.app}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - DEVICE_ID=${DEVICE_ID:-connectbox-001}
+      - PROJECT_ID=${PROJECT_ID}
+      - SYNC_INTERVAL_SECONDS=${SYNC_INTERVAL_SECONDS:-300}
+    depends_on:
+      - data-bridge
+    restart: unless-stopped
+
+  update-manager:
+    build: .
+    command: python update_manager.py
+    volumes:
+      - ./data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/app/current
+    environment:
+      - CLOUD_ENDPOINT=${CLOUD_ENDPOINT:-https://nova7-backend-382117221028.us-central1.run.app}
+      - DEVICE_ID=${DEVICE_ID:-connectbox-001}
+    depends_on:
+      - data-bridge
+    restart: unless-stopped
+
+volumes:
+  data:
