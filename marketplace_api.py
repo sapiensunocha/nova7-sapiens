@@ -36,7 +36,7 @@ if deals_bp is not None:
 
 # ── Skyhol Delivery Integration ───────────────────────────────────────────────
 SKYHOL_API_URL = "https://nfztdpyygfrpbjbhidxe.supabase.co/functions/v1/partner-api"
-SKYHOL_API_KEY = os.environ.get("SKYHOL_API_KEY", "XLTMKT-94AFAB79-A33C-47D0-8141-90A0AC089CC6")
+SKYHOL_API_KEY = os.environ.get("SKYHOL_API_KEY", "")
 
 # ── Stripe setup (lazy import so engine loads even without stripe installed) ──
 def get_stripe():

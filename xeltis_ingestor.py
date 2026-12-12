@@ -14,7 +14,7 @@ import requests as standard_requests
 
 load_dotenv()
 RAPIDAPI_KEY = os.getenv("RAPIDAPI_KEY", "YOUR_RAPID_API_KEY")
-SCRAPERAPI_KEY = "bfb6c131cdaf35ab77300aeda06c47a5"
+SCRAPERAPI_KEY = os.getenv("SCRAPERAPI_KEY", "")
 DB_NAME = "xeltis_national.db"
 
 # 🛑 MASTER KILL-SWITCH: Set to True ONLY when you are ready to spend ScraperAPI credits

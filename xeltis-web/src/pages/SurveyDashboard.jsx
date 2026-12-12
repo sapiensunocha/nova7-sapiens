@@ -13,7 +13,6 @@ import {
 Chart.register(BarElement, CategoryScale, LinearScale, RadialLinearScale,
   ArcElement, Tooltip, Legend, PointElement, LineElement, Filler);
 
-const SAPIENS_ID  = 'c2860a26-7b07-43b5-9d5c-5b6b58ebacd1';
 const CORRECT_PIN = '2231';
 const TOTAL       = 28;
 const GOLD        = '#E8B800';
@@ -121,8 +120,8 @@ export default function SurveyDashboard() {
     const res = await fetch(
       'https://weabfpujnqiefcoypybf.supabase.co/rest/v1/learning_end_survey_responses?select=user_id,submitted_at,answers',
       { headers: {
-        apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MDQzODMxNywiZXhwIjoyMDg2MDE0MzE3fQ.cqTpCa3Iv3ynd4NGn1hhjhRastTQyJmlcAxBmVBYzf8',
-        Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MDQzODMxNywiZXhwIjoyMDg2MDE0MzE3fQ.cqTpCa3Iv3ynd4NGn1hhjhRastTQyJmlcAxBmVBYzf8',
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY || ''}`,
       }}
     );
     const rows = await res.json();
@@ -132,8 +131,8 @@ export default function SurveyDashboard() {
     const pRes = await fetch(
       `https://weabfpujnqiefcoypybf.supabase.co/rest/v1/user_profiles_extended?select=id,display_name&id=in.(${ids.join(',')})`,
       { headers: {
-        apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MDQzODMxNywiZXhwIjoyMDg2MDE0MzE3fQ.cqTpCa3Iv3ynd4NGn1hhjhRastTQyJmlcAxBmVBYzf8',
-        Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MDQzODMxNywiZXhwIjoyMDg2MDE0MzE3fQ.cqTpCa3Iv3ynd4NGn1hhjhRastTQyJmlcAxBmVBYzf8',
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY || ''}`,
       }}
     );
     const profiles = await pRes.json();
@@ -155,8 +154,6 @@ export default function SurveyDashboard() {
   if (loading) return fullDark(<div style={{ color: 'rgba(255,255,255,0.25)', letterSpacing: 3, fontSize: 12 }}>CHARGEMENT…</div>);
 
   // PIN-only: anyone with the code can access
-  void SAPIENS_ID;
-
   if (!pinOk) return fullDark(
     <div style={{ textAlign: 'center', width: 300 }}>
       <img src="/xeltis-logo.png" alt="Xeltis"

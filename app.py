@@ -84,6 +84,19 @@ agriculture_app    = _try_import('agriculture_engine',   'agriculture_app')
 marketplace_app    = _try_import('marketplace_api',       'marketplace_app')
 shp_app            = _try_import('shp_upload_engine',     'shp_app')
 cuas_app           = _try_import('cuas_engine',           'cuas_app')
+financial_app      = _try_import('financial_engine',      'financial_app')
+standard_app       = _try_import('xeltis_standard',       'standard_app')
+workflow_app       = _try_import('xeltis_workflow',       'workflow_app')
+evidence_app       = _try_import('xeltis_evidence',       'evidence_app')
+assurance_app      = _try_import('xeltis_assurance',      'assurance_app')
+chain_app          = _try_import('xeltis_chain',          'chain_app')
+connect_app        = _try_import('xeltis_connect',        'connect_app')
+_drillhole_app     = _try_import('xeltis_drillhole',     'drillhole_app')
+_twin_app          = _try_import('xeltis_twin',          'twin_app')
+_guardian_app      = _try_import('xeltis_guardian',      'guardian_app')
+_trace_app         = _try_import('xeltis_trace',         'trace_app')
+_field_app         = _try_import('xeltis_field',         'field_app')
+_report_app        = _try_import('xeltis_report',        'report_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -124,6 +137,19 @@ engines = [
     (marketplace_app,    "marketplace"),
     (shp_app,            "shp"),
     (cuas_app,           "cuas"),
+    (financial_app,      "financial"),
+    (standard_app,       "standard"),
+    (workflow_app,       "workflow"),
+    (evidence_app,       "evidence"),
+    (assurance_app,      "assurance"),
+    (chain_app,          "chain"),
+    (connect_app,        "connect"),
+    (_drillhole_app,     "drillhole"),
+    (_twin_app,          "twin"),
+    (_guardian_app,      "guardian"),
+    (_trace_app,         "trace"),
+    (_field_app,         "field"),
+    (_report_app,        "report"),
 ]
 
 active_count = 0
@@ -248,6 +274,33 @@ def public_chat():
     except Exception as e:
         logger.error(f"Public chat error: {e}")
         return jsonify({"reply": "I am here to help with your mineral intelligence needs. Please contact sapiens@xeltis.org for more information."}), 200
+
+
+@app.route('/api/contact', methods=['POST', 'OPTIONS'])
+def contact_form():
+    if request.method == 'OPTIONS':
+        return '', 200
+    body = request.get_json(silent=True) or {}
+    name = (body.get('name') or '').strip()
+    email = (body.get('email') or '').strip()
+    phone = (body.get('phone') or '').strip()
+    message = (body.get('message') or '').strip()
+    if not name or not email or not message:
+        return jsonify({"error": "Name, email, and message are required"}), 400
+    html = (
+        f"<h2>New Contact from xeltis.org</h2>"
+        f"<p><strong>Name:</strong> {name}</p>"
+        f"<p><strong>Email:</strong> {email}</p>"
+        f"<p><strong>Phone:</strong> {phone or 'Not provided'}</p>"
+        f"<p><strong>Message:</strong></p>"
+        f"<p style='white-space:pre-wrap'>{message}</p>"
+    )
+    try:
+        _resend('sapiens@xeltis.org', f'Contact from {name} — xeltis.org', html)
+    except Exception as e:
+        logger.error(f"Contact email error: {e}")
+        return jsonify({"error": "Could not send email"}), 500
+    return jsonify({"success": True})
 
 
 @app.route('/api/ai/extract-file', methods=['POST'])
@@ -573,7 +626,7 @@ def ai_send_email():
         payload['html'] = html_body
 
     r = _req.post('https://api.resend.com/emails',
-        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "RESEND_API_KEY_REDACTED")}',
+        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "")}',
                  'Content-Type': 'application/json'},
         json=payload, timeout=10)
     if r.status_code == 200:
@@ -680,10 +733,10 @@ def learning_search():
 # ─── Zoom Webhook — auto-save recordings & AI summaries ─────────────────────
 import hmac as _hmac, hashlib as _hashlib, base64 as _b64, threading as _zh_thread
 
-_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '2PQ7fQ4eS4C7HhSiTHJFHg')
-_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   'Zr19rgQZQ4qmT_TMyi4mtw')
-_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  'w7JB2f87OONfwmPGeNQdEFx0y2n8mbxp')
-_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '_N8zHNpkTKqFDTAMRyarqQ')
+_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '')
+_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   '')
+_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  '')
+_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '')
 _SUPABASE_URL     = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
 _SUPABASE_SK      = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
 

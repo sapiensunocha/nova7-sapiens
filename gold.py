@@ -267,12 +267,16 @@ def serve_gee_tile(layer_mode, z, x, y):
                 vis_params = {'min': -20, 'max': 0, 'palette': ['#000000', '#ffffff']}
                 
             elif layer_mode == 'alteration':
-                # FIX 2: Widen optical window and use median reducer to scientifically clear equatorial clouds
+                # Clay/Hydroxyl alteration index: B11 (SWIR1) / B8A (NIR narrow)
+                # Detects phyllosilicate (clay, mica, amphibole) alteration halos around ore deposits.
+                # Reference: van der Meer et al. 2012 (Int J Appl Earth Obs); USGS spectral library.
+                # B8A used (not B8) because B8A is 20m resolution matching B11.
                 s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED") \
-                        .filterBounds(aoi).filterDate('2021-01-01', '2024-12-31') \
+                        .filterBounds(aoi).filterDate('2022-01-01', '2026-12-31') \
                         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 40)).median().clip(aoi)
-                image = s2.select('B4').divide(s2.select('B2'))
-                vis_params = {'min': 1.0, 'max': 2.5, 'palette': ['#0000ff', '#00ff00', '#ffff00', '#ff0000']}
+                image = s2.select('B11').divide(s2.select('B8A'))
+                # Ratio > 1.0 = hydroxyl absorption (clay/mica alteration); ~0.8–1.5 typical range
+                vis_params = {'min': 0.8, 'max': 1.6, 'palette': ['#2166ac', '#92c5de', '#f7f7f7', '#f4a582', '#d6604d']}
                 
             else:
                 return jsonify({"error": "Invalid layer mode"}), 400
@@ -730,10 +734,101 @@ def check_protected_areas(lat, lng):
 def get_aoi(lat, lng, size_km=2.5):
     return ee.Geometry.Point([lng, lat]).buffer(size_km * 500).bounds()
 
-def compute_multimineral_proxies(aoi):
+def _mask_s2_clouds(image):
+    """
+    Per-pixel cloud and cloud-shadow mask using Sentinel-2 QA60 band.
+    Bit 10 = opaque cloud; Bit 11 = cirrus cloud.
+    Reference: Sentinel-2 Algorithm Theoretical Basis Document (ATBD) S2-PDGS-MPC-L2A-ATBD.
+    Note: QA60 operates on 60m granules; shadow masking requires SCL band (L2A only).
+    """
+    qa = image.select('QA60')
+    cloud_bit_mask  = 1 << 10  # opaque cloud
+    cirrus_bit_mask = 1 << 11  # cirrus
+    mask = qa.bitwiseAnd(cloud_bit_mask).eq(0).And(
+           qa.bitwiseAnd(cirrus_bit_mask).eq(0))
+    # Additional shadow mask via SCL (Scene Classification Layer): class 3 = cloud shadow
     try:
-        # FIX 2: Scientific cloud-clearing. 3-year stack, 40% threshold, reduced to median composite.
-        s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(aoi).filterDate('2021-01-01', '2024-12-31').filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 40)).median().clip(aoi)
+        scl  = image.select('SCL')
+        shadow_mask = scl.neq(3)
+        mask = mask.And(shadow_mask)
+    except Exception:
+        pass
+    return image.updateMask(mask)
+
+
+def compute_multimineral_proxies(aoi):
+    """
+    Compute multi-spectral and multi-sensor geochemical proxy indices over the AOI.
+
+    SPECTRAL INDEX DEFINITIONS AND LIMITATIONS:
+    All ratios are spectral proxies — they indicate surface mineralogical affinity,
+    not direct identification of specific minerals. Ground-truthing is required to
+    confirm mineralogy. Descriptions are per standard remote sensing literature:
+
+    Iron_Oxide_Index (B4/B2, Red/Blue):
+      Ratio of red (665 nm) to blue (490 nm) reflectance. Elevated values indicate
+      Fe-oxide minerals (hematite, goethite, limonite) in gossans or lateritic soils.
+      Reference: Kaufman et al. 1992; Loughlin 1991. PROXY — not a unique Fe identifier
+      (red-stained soils produce similar response). False positives: bare red soils,
+      fired vegetation, desert varnish.
+
+    Clay_Hydroxyl_Index (B11/B12, SWIR1/SWIR2 — alias Hydroxyl_Index):
+      Ratio of SWIR1 (1610 nm) to SWIR2 (2190 nm). Elevated values indicate
+      phyllosilicate (clay, mica, amphibole, chlorite) alteration halos.
+      High B11 relative to B12 = clay absorption at 2.2 µm (B12) is deeper than
+      at 1.6 µm (B11). Equivalent to ASTER Clay Mineral Index (Band6/Band8).
+      Reference: van der Meer et al. 2012 (Int. J. Applied Earth Obs.);
+      Crosta et al. 1998. PROXY — vegetation canopy can confound interpretation.
+
+    Silica_Index (B12/B11, SWIR2/SWIR1):
+      Inverse of Clay_Hydroxyl. High values indicate silica-rich (quartz, chert)
+      or silicified surfaces where SWIR2 (2.19 µm) reflectance exceeds SWIR1 (1.61 µm).
+      Reference: Pour & Hashim 2015; Hewson et al. 2001.
+
+    Ferrous_Index (B12/B8A + B3/B4):
+      Composite proxy for ferrous iron minerals (chlorite, biotite, amphibole,
+      pyroxene, serpentine). Components: (1) SWIR2/NIR ratio sensitive to
+      Fe-OH bonds; (2) Green/Red ratio for chlorophyll vs Fe-staining.
+      Reference: Kaufman & Tanre 1996 (adapted for S2 from LANDSAT TM5/TM4+TM2/TM3).
+      B8A used (not B8) to match 20m spatial resolution of B12.
+
+    Carbonate_Index (B11/B12):
+      Inverse of Silica. Elevated values indicate carbonate minerals
+      (calcite, dolomite, magnesite). Reference: Ninomiya 2004; Mars & Rowan 2006.
+      Note: ASTER TIR is more directly diagnostic for carbonates; this S2 ratio
+      is a secondary proxy only.
+
+    SAR Structural_Complexity (Sentinel-1 VV backscatter, IW mode):
+      Median VV backscatter in GEE linear power units (not dB — do not interpret
+      absolute values as dB magnitudes). Used for structural texture analysis only.
+      High values = rough surfaces or steep radar-facing slopes.
+      True lineament density is derived separately via Sobel edge detection.
+      Reference: Henderson & Lewis 1998; Sentinel-1 Product Definition ESA-313528.
+
+    KNOWN LIMITATIONS:
+    1. Seasonal vegetation variation: multi-year median composite (2022–present) reduces
+       but does not eliminate phenological bias. Dense canopy suppresses all SWIR indices.
+    2. NDVI and vegetation-dependent indices are unreliable under dense rainforest cover.
+    3. Soil moisture affects SWIR reflectance; dry-season imagery preferred for lithology.
+    4. All indices require field calibration in the specific geological context before use
+       in formal resource estimation or regulatory reporting.
+    """
+    try:
+        import datetime
+        # Dynamic date range: 4-year composite ending at current date
+        end_date   = datetime.date.today().isoformat()
+        start_date = str(datetime.date.today().year - 4) + "-01-01"
+
+        # Per-pixel cloud/shadow masking using QA60 + SCL, then scene-level pre-filter
+        s2_col = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+                  .filterBounds(aoi)
+                  .filterDate(start_date, end_date)
+                  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35))
+                  .map(_mask_s2_clouds)
+                  .median()
+                  .clip(aoi))
+        s2 = s2_col
+
         # Check if S2 collection has valid data
         try:
             pixel_count = s2.reduceRegion(
@@ -745,15 +840,38 @@ def compute_multimineral_proxies(aoi):
                 return {"data_quality_warning": "insufficient_satellite_data", "valid_pixels": b4_count}
         except Exception:
             pass
-        s1 = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(aoi).filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV')).filter(ee.Filter.eq('instrumentMode', 'IW')).select('VV').median().clip(aoi)
-        
+
+        # Sentinel-1 SAR: IW mode, VV polarisation, both ascending and descending
+        # Note: GEE stores S1 GRD in linear power units; Sobel edge detection is
+        # scale-invariant so unit does not matter for lineament density.
+        # Absolute VV values in reports must be treated as relative backscatter proxies.
+        s1 = (ee.ImageCollection("COPERNICUS/S1_GRD")
+              .filterBounds(aoi)
+              .filterDate(start_date, end_date)
+              .filter(ee.Filter.listContains('transmitterReceiverPolarisation', 'VV'))
+              .filter(ee.Filter.eq('instrumentMode', 'IW'))
+              .select('VV')
+              .median()
+              .clip(aoi))
+
         b2, b3, b4, b8, b8a, b11, b12 = [s2.select(b) for b in ["B2", "B3", "B4", "B8", "B8A", "B11", "B12"]]
 
+        # Iron oxide gossan proxy (B4/B2 Red/Blue)
         iron_oxide = b4.divide(b2).rename("Iron_Oxide_Index")
-        hydroxyl   = b11.divide(b8a).rename("Hydroxyl_Index")     # B8A (20m) per USGS best practice
+        # Clay/Hydroxyl alteration proxy — B11/B12 (SWIR1/SWIR2), ASTER CMR equivalent
+        # Stored as "Hydroxyl_Index" for downstream API compatibility; physically represents
+        # phyllosilicate surface affinity, not direct OH-bond absorption measurement.
+        hydroxyl   = b11.divide(b12).rename("Hydroxyl_Index")
+        # Silica index (B12/B11) — inverse of clay index
         silica     = b12.divide(b11).rename("Silica_Index")
-        ferrous    = b12.divide(b8a).add(b3.divide(b4)).rename("Ferrous_Index")  # B8A per USGS
-        carbonate  = b11.divide(b12).rename("Carbonate_Index")    # carbonate/dolomite alteration
+        # Ferrous mineral composite proxy (B12/B8A + B3/B4)
+        ferrous    = b12.divide(b8a).add(b3.divide(b4)).rename("Ferrous_Index")
+        # Carbonate proxy (B11/B12) — NOTE: same ratio as Hydroxyl_Index above.
+        # Retained separately for MCDA scoring where carbonate and hydroxyl
+        # weights differ by commodity. In practice, both reflect phyllosilicate/carbonate
+        # alteration; ASTER TIR (below) provides more specific carbonate discrimination.
+        carbonate  = b11.divide(b12).rename("Carbonate_Index")
+        # SAR backscatter (linear power, not dB) — relative structural proxy
         radar_texture = s1.rename("Structural_Complexity")
 
         dem   = ee.Image("USGS/SRTMGL1_003").clip(aoi)
@@ -787,7 +905,7 @@ def compute_multimineral_proxies(aoi):
         try:
             l9 = (ee.ImageCollection("LANDSAT/LC09/C02/T1_L2")
                   .filterBounds(aoi)
-                  .filterDate('2021-01-01', '2024-12-31')
+                  .filterDate('2022-01-01', '2026-12-31')
                   .filter(ee.Filter.lt('CLOUD_COVER', 30))
                   .select('ST_B10')
                   .median()
@@ -996,16 +1114,26 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     deposit_density = float(stats.get("deposit_density_count", 0) or 0)
 
     # ── Normalize all indicators to 0–1 signal strength ─────────────────────────
-    # NDVI anomaly: low NDVI over outcrop = bare/stressed = metal toxicity proxy
+    # NDVI anomaly score (linear proxy, NOT a statistical z-score):
+    # Scaled as: (0.5 - ndvi) / 0.5 → score=1.0 when ndvi=0 (bare rock/soil),
+    # score=0 when ndvi=0.5 (moderate vegetation), negative (clamped to 0) when ndvi>0.5.
+    # Interpretation: high score = low vegetation = potential bare/altered surface.
+    # LIMITATION: Dense tropical forest canopy will suppress this score even over
+    # mineralised ground. Seasonal NDVI variation adds ±0.1–0.3 noise.
+    # This is a prospectivity indicator only — NOT a measure of statistical confidence.
     ndvi_anomaly    = max(0.0, min(1.0, (0.5 - ndvi) / 0.5))
-    # SAR lineament: normalize; gradient magnitude ~0–30 typical range
+    # SAR Sobel gradient magnitude: normalize to 0–1; empirical range 0–20 for IW VV
+    # (absolute values depend on terrain roughness and GEE linear power units).
     lineament_norm  = min(1.0, lineament / 20.0)
-    # TRI: normalize; 10–50m std = structurally complex
+    # TRI: std deviation of elevation in 3×3 window (metres); 50m = highly rugged terrain
     tri_norm        = min(1.0, tri / 50.0)
-    # TPI: ridge (positive) favors primary lode; valley (negative) favors secondary
+    # TPI: metres above/below local mean; ±50m covers most deposit-scale ridges/valleys
     tpi_ridge       = max(0.0, min(1.0, tpi / 50.0))
     tpi_valley      = max(0.0, min(1.0, -tpi / 50.0))
-    # Thermal anomaly: >30°C elevated over 20°C regional mean = hydrothermal signal
+    # Thermal anomaly proxy: Landsat 9 ST_B10 surface temperature (°C).
+    # 20°C reference = approximate tropical lowland mean; 40°C upper = strong hydrothermal.
+    # LIMITATION: IGRF shows global core field — does NOT reflect deposit-scale anomalies.
+    # Landsat thermal is affected by emissivity variation and atmospheric correction errors.
     thermal_anomaly = max(0.0, min(1.0, (thermal_c - 20.0) / 20.0))
     # Drainage density: higher negative curvature = more channels = denser fracture network
     drainage_norm   = min(1.0, abs(drainage) / 100.0)
@@ -1026,8 +1154,10 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
 
     # ── COMPREHENSIVE MINERAL SPECTRAL WEIGHT LIBRARY ────────────────────────
     # Weights are tuned to Sentinel-2 derived indices:
-    #   iron     → Iron Oxide Index  (B4/B2)   : gossan, laterite, Fe-oxide alteration
-    #   hydrox   → Hydroxyl Index    (B11/B8)  : clays, micas, carbonates, sulfates, evaporites
+    #   iron     → Iron Oxide Index  (B4/B2)    : gossan, laterite, Fe-oxide alteration proxy
+    #   hydrox   → Hydroxyl_Index   (B11/B12)  : phyllosilicate/clay/carbonate alteration proxy
+    #                                             (ASTER Clay Mineral Ratio equivalent)
+    #                                             NOT a direct hydroxyl absorption measurement
     #   silica   → Silica Index      (B12/B11) : silicification, quartzite, pegmatite
     #   structure→ SAR Structural Complexity   : faults, shear zones, fracture density
     #   slope    → Terrain slope               : alluvial/placer trap (only secondary deposits)
