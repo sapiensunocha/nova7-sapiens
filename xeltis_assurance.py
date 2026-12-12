@@ -33,28 +33,43 @@ def _sb_headers():
 
 
 def _sb_get(table, params=None):
-    r = _http.get(f"{_SB_URL}/rest/v1/{table}", headers=_sb_headers(), params=params, timeout=10)
-    if r.status_code == 404:
-        return []  # table not yet created — return empty
-    r.raise_for_status()
-    return r.json()
+    if not _SB_URL:
+        return []
+    try:
+        r = _http.get(f"{_SB_URL}/rest/v1/{table}", headers=_sb_headers(), params=params, timeout=10)
+        if r.status_code == 404:
+            return []
+        r.raise_for_status()
+        return r.json()
+    except Exception:
+        return []
 
 
 def _sb_post(table, payload):
-    r = _http.post(f"{_SB_URL}/rest/v1/{table}", headers=_sb_headers(), json=payload, timeout=10)
-    if r.status_code == 404:
+    if not _SB_URL:
         return [payload] if isinstance(payload, dict) else payload
-    r.raise_for_status()
-    return r.json()
+    try:
+        r = _http.post(f"{_SB_URL}/rest/v1/{table}", headers=_sb_headers(), json=payload, timeout=10)
+        if r.status_code == 404:
+            return [payload] if isinstance(payload, dict) else payload
+        r.raise_for_status()
+        return r.json()
+    except Exception:
+        return [payload] if isinstance(payload, dict) else payload
 
 
 def _sb_patch(table, row_filter, payload):
-    url = f"{_SB_URL}/rest/v1/{table}?{row_filter}"
-    r = _http.patch(url, headers=_sb_headers(), json=payload, timeout=10)
-    if r.status_code == 404:
+    if not _SB_URL:
         return [payload] if isinstance(payload, dict) else payload
-    r.raise_for_status()
-    return r.json()
+    try:
+        url = f"{_SB_URL}/rest/v1/{table}?{row_filter}"
+        r = _http.patch(url, headers=_sb_headers(), json=payload, timeout=10)
+        if r.status_code == 404:
+            return [payload] if isinstance(payload, dict) else payload
+        r.raise_for_status()
+        return r.json()
+    except Exception:
+        return [payload] if isinstance(payload, dict) else payload
 
 
 _REVIEWS_MEM: dict = {}
