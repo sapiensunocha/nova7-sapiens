@@ -2,6 +2,10 @@
   "nav": {
     "dashboard": "Dashboard",
     "smartGrid": "Smart Grid",
+    "field": "Field Intelligence",
+    "twin": "3D Digital Twin",
+    "chain": "Evidence Chain",
+    "devices": "Devices",
     "marketplace": "Marketplace",
     "projects": "Mining Projects",
     "community": "Community",

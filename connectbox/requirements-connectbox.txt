@@ -1,0 +1,10 @@
+flask==3.0.3
+bleak==0.22.3
+paho-mqtt==2.1.0
+pymodbus==3.6.9
+pyserial==3.5
+asyncua==1.0.6
+cryptography==42.0.8
+requests==2.32.3
+schedule==1.2.1
+psutil==5.9.8

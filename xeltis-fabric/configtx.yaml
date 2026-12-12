@@ -1,0 +1,203 @@
+################################################################################
+#   Xeltis Mineral Intelligence Platform — Hyperledger Fabric Channel Config
+#   Two-org permissioned blockchain: XeltisOperator + XeltisAuditor
+#   Consensus: Raft (etcdraft), 3-node orderer
+#   Channel: xeltis-channel
+#   Capabilities: V3_0
+################################################################################
+
+Organizations:
+  - &OrdererOrg
+    Name: XeltisOrdererOrg
+    ID: XeltisOrdererMSP
+    MSPDir: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('XeltisOrdererMSP.member')"
+      Writers:
+        Type: Signature
+        Rule: "OR('XeltisOrdererMSP.member')"
+      Admins:
+        Type: Signature
+        Rule: "OR('XeltisOrdererMSP.admin')"
+    OrdererEndpoints:
+      - orderer0.xeltis-orderer.xeltis.org:7050
+      - orderer1.xeltis-orderer.xeltis.org:7050
+      - orderer2.xeltis-orderer.xeltis.org:7050
+
+  - &XeltisOperator
+    Name: XeltisOperatorOrg
+    ID: XeltisOperatorMSP
+    MSPDir: crypto-config/peerOrganizations/operator.xeltis.org/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('XeltisOperatorMSP.admin', 'XeltisOperatorMSP.peer', 'XeltisOperatorMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('XeltisOperatorMSP.admin', 'XeltisOperatorMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('XeltisOperatorMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('XeltisOperatorMSP.peer')"
+    AnchorPeers:
+      - Host: peer0.operator.xeltis.org
+        Port: 7051
+
+  - &XeltisAuditor
+    Name: XeltisAuditorOrg
+    ID: XeltisAuditorMSP
+    MSPDir: crypto-config/peerOrganizations/auditor.xeltis.org/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('XeltisAuditorMSP.admin', 'XeltisAuditorMSP.peer', 'XeltisAuditorMSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('XeltisAuditorMSP.admin', 'XeltisAuditorMSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('XeltisAuditorMSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('XeltisAuditorMSP.peer')"
+    AnchorPeers:
+      - Host: peer0.auditor.xeltis.org
+        Port: 9051
+
+################################################################################
+#   Capabilities
+################################################################################
+Capabilities:
+  Channel: &ChannelCapabilities
+    V3_0: true
+
+  Orderer: &OrdererCapabilities
+    V2_0: true
+
+  Application: &ApplicationCapabilities
+    V2_5: true
+
+################################################################################
+#   Application (default policy for application channels)
+################################################################################
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    LifecycleEndorsement:
+      Type: Signature
+      Rule: "AND('XeltisOperatorMSP.peer', 'XeltisAuditorMSP.peer')"
+    Endorsement:
+      Type: Signature
+      Rule: "AND('XeltisOperatorMSP.peer', 'XeltisAuditorMSP.peer')"
+  Capabilities:
+    <<: *ApplicationCapabilities
+
+################################################################################
+#   Orderer — Raft (etcdraft) with 3 consenters
+################################################################################
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  Addresses:
+    - orderer0.xeltis-orderer.xeltis.org:7050
+    - orderer1.xeltis-orderer.xeltis.org:7050
+    - orderer2.xeltis-orderer.xeltis.org:7050
+  BatchTimeout: 2s
+  BatchSize:
+    MaxMessageCount: 500
+    AbsoluteMaxBytes: 99 MB
+    PreferredMaxBytes: 2 MB
+  EtcdRaft:
+    Consenters:
+      - Host: orderer0.xeltis-orderer.xeltis.org
+        Port: 7050
+        ClientTLSCert: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/orderers/orderer0.xeltis-orderer.xeltis.org/tls/server.crt
+        ServerTLSCert: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/orderers/orderer0.xeltis-orderer.xeltis.org/tls/server.crt
+      - Host: orderer1.xeltis-orderer.xeltis.org
+        Port: 7050
+        ClientTLSCert: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/orderers/orderer1.xeltis-orderer.xeltis.org/tls/server.crt
+        ServerTLSCert: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/orderers/orderer1.xeltis-orderer.xeltis.org/tls/server.crt
+      - Host: orderer2.xeltis-orderer.xeltis.org
+        Port: 7050
+        ClientTLSCert: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/orderers/orderer2.xeltis-orderer.xeltis.org/tls/server.crt
+        ServerTLSCert: crypto-config/ordererOrganizations/xeltis-orderer.xeltis.org/orderers/orderer2.xeltis-orderer.xeltis.org/tls/server.crt
+    Options:
+      TickInterval: 500ms
+      ElectionTick: 10
+      HeartbeatTick: 1
+      MaxInflightBlocks: 5
+      SnapshotIntervalSize: 20 MB
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    BlockValidation:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+  Capabilities:
+    <<: *OrdererCapabilities
+
+################################################################################
+#   Channel
+################################################################################
+Channel: &ChannelDefaults
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+  Capabilities:
+    <<: *ChannelCapabilities
+
+################################################################################
+#   Profiles
+################################################################################
+Profiles:
+  XeltisOrdererGenesis:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities:
+        <<: *OrdererCapabilities
+    Consortiums:
+      XeltisConsortium:
+        Organizations:
+          - *XeltisOperator
+          - *XeltisAuditor
+
+  XeltisChannel:
+    Consortium: XeltisConsortium
+    <<: *ChannelDefaults
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *XeltisOperator
+        - *XeltisAuditor
+      Capabilities:
+        <<: *ApplicationCapabilities

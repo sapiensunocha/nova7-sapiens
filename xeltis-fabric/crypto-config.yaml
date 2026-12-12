@@ -1,0 +1,50 @@
+################################################################################
+#   Xeltis Mineral Intelligence Platform — Crypto Material Configuration
+#   Two peer orgs: XeltisOperator (2 peers) + XeltisAuditor (1 peer)
+#   One orderer org with 3-node Raft orderer
+#   Each org has its own CA
+################################################################################
+
+OrdererOrgs:
+  - Name: XeltisOrderer
+    Domain: xeltis-orderer.xeltis.org
+    EnableNodeOUs: true
+    CA:
+      Country: CD
+      Province: Kinshasa
+      Locality: Kinshasa
+      OrganizationalUnit: xeltis-blockchain
+    Template:
+      Count: 3        # orderer0, orderer1, orderer2  → 3-node Raft
+      Start: 0
+    Users:
+      Count: 1
+
+PeerOrgs:
+  - Name: XeltisOperator
+    Domain: operator.xeltis.org
+    EnableNodeOUs: true
+    CA:
+      Country: CD
+      Province: Kinshasa
+      Locality: Kinshasa
+      OrganizationalUnit: xeltis-operator
+    Template:
+      Count: 2        # peer0, peer1
+      Start: 0
+    Users:
+      Count: 2        # User1, User2 (field team identities)
+
+  - Name: XeltisAuditor
+    Domain: auditor.xeltis.org
+    EnableNodeOUs: true
+    CA:
+      Country: CD
+      Province: Kinshasa
+      Locality: Kinshasa
+      OrganizationalUnit: xeltis-auditor
+    Template:
+      Count: 1        # peer0 only — independent audit org
+      Start: 0
+    Users:
+      Count: 1        # AuditorUser1

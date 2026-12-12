@@ -2,13 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Map as MapIcon, Store, Pickaxe,
-  Users, Settings, LogOut, Menu, X, GraduationCap
+  Users, Settings, LogOut, Menu, X, GraduationCap,
+  Compass, Box, ShieldCheck, Cpu
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const NAV_IDS = [
   { id: 'map',         labelKey: 'nav.smartGrid',  icon: MapIcon,         to: '/map' },
   { id: 'dashboard',   labelKey: 'nav.dashboard',  icon: LayoutDashboard, to: '/dashboard' },
+  { id: 'field',       labelKey: 'nav.field',      icon: Compass,         to: '/field' },
+  { id: 'twin',        labelKey: 'nav.twin',       icon: Box,             to: '/twin' },
+  { id: 'chain',       labelKey: 'nav.chain',      icon: ShieldCheck,     to: '/chain' },
+  { id: 'devices',     labelKey: 'nav.devices',    icon: Cpu,             to: '/devices' },
   { id: 'training',    labelKey: 'nav.learning',   icon: GraduationCap,   to: '/training' },
   { id: 'marketplace', labelKey: 'nav.marketplace',icon: Store,           to: '/marketplace' },
   { id: 'projects',    labelKey: 'nav.projects',   icon: Pickaxe,         to: '/projects' },

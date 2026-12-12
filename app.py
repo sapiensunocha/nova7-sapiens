@@ -59,7 +59,8 @@ def _try_import(module, alias):
     try:
         mod = __import__(module)
         logger.info(f"✅ Loaded engine: {module}")
-        return getattr(mod, 'app', mod)
+        # Try 'app', then the caller-specified alias (e.g. 'fabric_app'), then the module itself
+        return getattr(mod, 'app', getattr(mod, alias, mod))
     except Exception as e:
         logger.error(f"❌ Could not load {module}: {e}")
         return None
@@ -84,6 +85,23 @@ agriculture_app    = _try_import('agriculture_engine',   'agriculture_app')
 marketplace_app    = _try_import('marketplace_api',       'marketplace_app')
 shp_app            = _try_import('shp_upload_engine',     'shp_app')
 cuas_app           = _try_import('cuas_engine',           'cuas_app')
+financial_app      = _try_import('financial_engine',      'financial_app')
+standard_app       = _try_import('xeltis_standard',       'standard_app')
+workflow_app       = _try_import('xeltis_workflow',       'workflow_app')
+evidence_app       = _try_import('xeltis_evidence',       'evidence_app')
+assurance_app      = _try_import('xeltis_assurance',      'assurance_app')
+chain_app          = _try_import('xeltis_chain',          'chain_app')
+connect_app        = _try_import('xeltis_connect',        'connect_app')
+_drillhole_app     = _try_import('xeltis_drillhole',     'drillhole_app')
+_twin_app          = _try_import('xeltis_twin',          'twin_app')
+_guardian_app      = _try_import('xeltis_guardian',      'guardian_app')
+_trace_app         = _try_import('xeltis_trace',         'trace_app')
+_field_app         = _try_import('xeltis_field',         'field_app')
+_report_app        = _try_import('xeltis_report',        'report_app')
+_underground_app   = _try_import('xeltis_underground',   'underground_app')
+_benchmark_app     = _try_import('xeltis_benchmark',     'benchmark_app')
+_adapters_app      = _try_import('xeltis_adapters',      'adapters_app')
+_fabric_app        = _try_import('xeltis_fabric',        'fabric_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -124,6 +142,23 @@ engines = [
     (marketplace_app,    "marketplace"),
     (shp_app,            "shp"),
     (cuas_app,           "cuas"),
+    (financial_app,      "financial"),
+    (standard_app,       "standard"),
+    (workflow_app,       "workflow"),
+    (evidence_app,       "evidence"),
+    (assurance_app,      "assurance"),
+    (chain_app,          "chain"),
+    (connect_app,        "connect"),
+    (_drillhole_app,     "drillhole"),
+    (_twin_app,          "twin"),
+    (_guardian_app,      "guardian"),
+    (_trace_app,         "trace"),
+    (_field_app,         "field"),
+    (_report_app,        "report"),
+    (_underground_app,   "underground"),
+    (_benchmark_app,     "benchmark"),
+    (_adapters_app,      "adapters"),
+    (_fabric_app,        "fabric"),
 ]
 
 active_count = 0
@@ -600,7 +635,7 @@ def ai_send_email():
         payload['html'] = html_body
 
     r = _req.post('https://api.resend.com/emails',
-        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "RESEND_API_KEY_REDACTED")}',
+        headers={'Authorization': f'Bearer {os.getenv("RESEND_API_KEY", "")}',
                  'Content-Type': 'application/json'},
         json=payload, timeout=10)
     if r.status_code == 200:
@@ -617,8 +652,9 @@ def ai_transcribe():
         return jsonify({'error': 'No audio file'}), 400
     try:
         from google.cloud import speech
+        from xeltis_secrets import get_secret
         import json as _json
-        creds_json = os.getenv('EE_CREDENTIALS', '')
+        creds_json = get_secret('EE_CREDENTIALS', '')
         if creds_json:
             import tempfile
             with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
@@ -707,10 +743,10 @@ def learning_search():
 # ─── Zoom Webhook — auto-save recordings & AI summaries ─────────────────────
 import hmac as _hmac, hashlib as _hashlib, base64 as _b64, threading as _zh_thread
 
-_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '2PQ7fQ4eS4C7HhSiTHJFHg')
-_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   'Zr19rgQZQ4qmT_TMyi4mtw')
-_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  'w7JB2f87OONfwmPGeNQdEFx0y2n8mbxp')
-_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '_N8zHNpkTKqFDTAMRyarqQ')
+_ZOOM_ACCOUNT_ID  = os.getenv('ZOOM_ACCOUNT_ID',  '')
+_ZOOM_CLIENT_ID   = os.getenv('ZOOM_CLIENT_ID',   '')
+_ZOOM_CLIENT_SEC  = os.getenv('ZOOM_CLIENT_SEC',  '')
+_ZOOM_HOOK_SECRET = os.getenv('ZOOM_HOOK_SECRET', '')
 _SUPABASE_URL     = os.getenv('SUPABASE_URL', 'https://weabfpujnqiefcoypybf.supabase.co')
 _SUPABASE_SK      = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
 

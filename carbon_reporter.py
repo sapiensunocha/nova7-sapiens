@@ -20,7 +20,7 @@ CORS(app)
 
 # 2. LOAD KEYS
 RAPIDAPI_KEY = os.getenv("RAPIDAPI_KEY")
-SCRAPERAPI_KEY = "bfb6c131cdaf35ab77300aeda06c47a5"
+SCRAPERAPI_KEY = os.getenv("SCRAPERAPI_KEY", "")
 GROQ_API_KEY = os.getenv("GROK_API_KEY_2") or os.getenv("GROQ_API_KEY")
 REGRID_API_KEY = os.getenv("REGRID_API_KEY")
 GOOGLE_API_KEY = os.getenv("Google_Custom_Search_API_Key")
@@ -28,17 +28,12 @@ GOOGLE_CX = os.getenv("GOOGLE_CX")
 
 # 3. EARTH ENGINE INIT
 try:
-    ee_creds = os.getenv('EE_CREDENTIALS')
-    if ee_creds:
-        clean_creds = json.loads(ee_creds.strip().strip('"'))
-        creds = ee.ServiceAccountCredentials(
-            email=clean_creds["client_email"],
-            key_data=clean_creds["private_key"]
-        )
-        ee.Initialize(creds, project=clean_creds["project_id"])
-        logging.info("✅ Earth Engine Initialized")
+    from xeltis_secrets import initialize_ee as _init_ee
+    if not _init_ee():
+        raise RuntimeError("EE init failed")
+    logging.info("✅ Earth Engine initialized via Secret Manager")
 except Exception as e:
-    logging.critical(f"❌ Earth Engine Disabled: {e}")
+    logging.error(f"❌ Failed to initialize Earth Engine: {e}")
 
 # =====================================================================
 # UTILITIES

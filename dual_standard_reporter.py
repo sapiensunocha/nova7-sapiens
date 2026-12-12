@@ -33,15 +33,12 @@ QP_EMAIL        = "sapiens@infinitefuturebank.org"
 
 # ── EARTH ENGINE ───────────────────────────────────────────────────────────────
 try:
-    _c = os.getenv('EE_CREDENTIALS')
-    if _c:
-        _j = json.loads(_c.strip().strip('"'))
-        ee.Initialize(
-            ee.ServiceAccountCredentials(email=_j["client_email"], key_data=_j["private_key"]),
-            project=_j["project_id"]
-        )
-except Exception as _e:
-    logging.critical(f"❌ EE init failed: {_e}")
+    from xeltis_secrets import initialize_ee as _init_ee
+    if not _init_ee():
+        raise RuntimeError("EE init failed")
+    logging.info("✅ Earth Engine initialized via Secret Manager")
+except Exception as e:
+    logging.error(f"❌ Failed to initialize Earth Engine: {e}")
 
 
 def _terrain(lat, lng):
