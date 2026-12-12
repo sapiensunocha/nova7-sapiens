@@ -253,7 +253,8 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
     }
   }, [step, reportData, lat, lng]);
 
-  if (!isOpen) return null;
+  // When rendered as a standalone route (no isOpen prop), always show
+  if (isOpen === false) return null;
 
   const rawHtml = reportData?.jorc_markdown || "";
   const parts = rawHtml.split('<hr>');

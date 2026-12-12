@@ -251,7 +251,7 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
     setTimeout(fixMaps, 1000);
   }, [step, reportData, lat, lng]);
 
-  if (!isOpen) return null;
+  if (isOpen === false) return null;
 
   const rawHtml = reportData?.ni43101_html || reportData?.ni43101_markdown || '';
   const parts = rawHtml.split('<hr>');
