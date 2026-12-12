@@ -95,6 +95,8 @@ _drillhole_app     = _try_import('xeltis_drillhole',     'drillhole_app')
 _twin_app          = _try_import('xeltis_twin',          'twin_app')
 _guardian_app      = _try_import('xeltis_guardian',      'guardian_app')
 _trace_app         = _try_import('xeltis_trace',         'trace_app')
+_field_app         = _try_import('xeltis_field',         'field_app')
+_report_app        = _try_import('xeltis_report',        'report_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -146,6 +148,8 @@ engines = [
     (_twin_app,          "twin"),
     (_guardian_app,      "guardian"),
     (_trace_app,         "trace"),
+    (_field_app,         "field"),
+    (_report_app,        "report"),
 ]
 
 active_count = 0
