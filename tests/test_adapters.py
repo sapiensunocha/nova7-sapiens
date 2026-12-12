@@ -46,6 +46,7 @@ from xeltis_adapters import (
     BLEAdapter,
     SerialAdapter,
     MQTTAdapter,
+    OPCUAAdapter,
     ModbusTCPAdapter,
     ModbusRTUAdapter,
     LoRaWANAdapter,

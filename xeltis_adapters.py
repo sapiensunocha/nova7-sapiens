@@ -872,7 +872,7 @@ class ModbusTCPAdapter:
     ) -> List[int]:
         """FC03 — Read holding registers. Returns list of register values."""
         client = self._client(host, port)
-        result = client.read_holding_registers(start_addr, count, slave=slave_id)
+        result = client.read_holding_registers(start_addr, count=count, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus FC03 error reading {start_addr}+{count}: {result}")
         return list(result.registers)
@@ -883,7 +883,7 @@ class ModbusTCPAdapter:
     ) -> List[int]:
         """FC04 — Read input registers."""
         client = self._client(host, port)
-        result = client.read_input_registers(start_addr, count, slave=slave_id)
+        result = client.read_input_registers(start_addr, count=count, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus FC04 error reading {start_addr}+{count}: {result}")
         return list(result.registers)
@@ -894,7 +894,7 @@ class ModbusTCPAdapter:
     ) -> List[bool]:
         """FC01 — Read coils."""
         client = self._client(host, port)
-        result = client.read_coils(start_addr, count, slave=slave_id)
+        result = client.read_coils(start_addr, count=count, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus FC01 error reading {start_addr}+{count}: {result}")
         return list(result.bits[:count])
@@ -905,7 +905,7 @@ class ModbusTCPAdapter:
     ) -> bool:
         """FC06 — Write single register."""
         client = self._client(host, port)
-        result = client.write_register(addr, value, slave=slave_id)
+        result = client.write_register(addr, value, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus FC06 error writing {addr}={value}: {result}")
         return True
@@ -916,7 +916,7 @@ class ModbusTCPAdapter:
     ) -> bool:
         """FC16 — Write multiple registers."""
         client = self._client(host, port)
-        result = client.write_registers(start_addr, values, slave=slave_id)
+        result = client.write_registers(start_addr, values, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus FC16 error writing {start_addr}+{len(values)}: {result}")
         return True
@@ -1024,35 +1024,35 @@ class ModbusRTUAdapter:
 
     def read_holding_registers(self, slave_id: int, start_addr: int, count: int, port: str) -> List[int]:
         """FC03 — Read holding registers."""
-        result = self._client(port).read_holding_registers(start_addr, count, slave=slave_id)
+        result = self._client(port).read_holding_registers(start_addr, count=count, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus RTU FC03 error: {result}")
         return list(result.registers)
 
     def read_input_registers(self, slave_id: int, start_addr: int, count: int, port: str) -> List[int]:
         """FC04 — Read input registers."""
-        result = self._client(port).read_input_registers(start_addr, count, slave=slave_id)
+        result = self._client(port).read_input_registers(start_addr, count=count, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus RTU FC04 error: {result}")
         return list(result.registers)
 
     def read_coils(self, slave_id: int, start_addr: int, count: int, port: str) -> List[bool]:
         """FC01 — Read coils."""
-        result = self._client(port).read_coils(start_addr, count, slave=slave_id)
+        result = self._client(port).read_coils(start_addr, count=count, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus RTU FC01 error: {result}")
         return list(result.bits[:count])
 
     def write_register(self, slave_id: int, addr: int, value: int, port: str) -> bool:
         """FC06 — Write single register."""
-        result = self._client(port).write_register(addr, value, slave=slave_id)
+        result = self._client(port).write_register(addr, value, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus RTU FC06 error: {result}")
         return True
 
     def write_registers(self, slave_id: int, start_addr: int, values: List[int], port: str) -> bool:
         """FC16 — Write multiple registers."""
-        result = self._client(port).write_registers(start_addr, values, slave=slave_id)
+        result = self._client(port).write_registers(start_addr, values, device_id=slave_id)
         if result.isError():
             raise IOError(f"Modbus RTU FC16 error: {result}")
         return True

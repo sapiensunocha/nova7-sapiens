@@ -33,19 +33,20 @@ import socket
 
 logger = logging.getLogger("XELTIS_MODBUS_SIM")
 
-# Simulated register values (index = register address)
-# Addresses 100–103 → list index 100–103
+# Simulated register values.
+# ModbusSequentialDataBlock(start=1, values) uses 0-based indexing on values:
+# client register N → values[N]  (the start=1 only shifts the valid address range)
 _REGISTER_COUNT = 200
 _INITIAL_REGISTERS = [0] * _REGISTER_COUNT
-_INITIAL_REGISTERS[100] = 685   # pH 6.85
-_INITIAL_REGISTERS[101] = 253   # 25.3 °C
-_INITIAL_REGISTERS[102] = 1     # calibration valid
-_INITIAL_REGISTERS[103] = 0     # probe condition: good
+_INITIAL_REGISTERS[100] = 685   # register 100: pH × 100 = 6.85
+_INITIAL_REGISTERS[101] = 253   # register 101: Temp × 10 = 25.3 °C
+_INITIAL_REGISTERS[102] = 1     # register 102: calibration valid
+_INITIAL_REGISTERS[103] = 0     # register 103: probe condition: good
 
-# Input registers (FC04): same layout but different values to distinguish
+# Input registers (FC04)
 _INPUT_REGISTERS = [0] * _REGISTER_COUNT
-_INPUT_REGISTERS[100] = 714     # pH 7.14 (from input channel)
-_INPUT_REGISTERS[101] = 198     # 19.8 °C
+_INPUT_REGISTERS[100] = 714     # register 100: pH 7.14
+_INPUT_REGISTERS[101] = 198     # register 101: 19.8 °C
 
 
 def _get_free_port() -> int:
@@ -166,10 +167,11 @@ class ModbusSimulatorLegacy:
                 )
                 from pymodbus.server import StartTcpServer
 
-                hr = ModbusSequentialDataBlock(0, _INITIAL_REGISTERS)
-                ir = ModbusSequentialDataBlock(0, _INPUT_REGISTERS)
-                co = ModbusSequentialDataBlock(0, [False] * 50)
-                di = ModbusSequentialDataBlock(0, [False] * 50)
+                # pymodbus 3.x: address must be >= 1
+                hr = ModbusSequentialDataBlock(1, _INITIAL_REGISTERS)
+                ir = ModbusSequentialDataBlock(1, _INPUT_REGISTERS)
+                co = ModbusSequentialDataBlock(1, [False] * 50)
+                di = ModbusSequentialDataBlock(1, [False] * 50)
                 store = ModbusDeviceContext(hr=hr, ir=ir, co=co, di=di)
                 context = ModbusServerContext(devices=store, single=True)
 
