@@ -1,9 +1,20 @@
+# Cloud Build upload excludes — backend Python service only
 .gcloudignore
 .git
 .gitignore
 nova7-android/
 xeltis-web/
+xeltis-fabric/
 __pycache__/
 *.pyc
 .env
+.env.*
 node_modules/
+tests/
+*.test.js
+*.spec.js
+.pre-commit-config.yaml
+ee_creds.json
+ee_creds_base64.txt
+jovial-style-*.json
+env.yaml

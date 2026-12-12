@@ -4,7 +4,7 @@ Flask-Cors==6.0.0
 gunicorn==22.0.0
 earthengine-api==0.1.341
 requests==2.33.0
-PyPDF2==3.9.0
+PyPDF2==3.0.1
 pandas
 openpyxl
 python-docx==1.2.0
