@@ -159,17 +159,23 @@ def _now_iso():
 def _point_in_polygon(x, y, polygon):
     """
     Ray-casting algorithm to test whether (x, y) lies inside a polygon.
-    polygon is a list of dicts with 'x' and 'y' keys.
+    polygon is a list of dicts {'x': v, 'y': v} or lists [x, y].
     """
     n = len(polygon)
     inside = False
     if n < 3:
         return False
+
+    def _xy(pt):
+        if isinstance(pt, dict):
+            return float(pt['x']), float(pt['y'])
+        return float(pt[0]), float(pt[1])
+
     px, py = x, y
     j = n - 1
     for i in range(n):
-        xi, yi = polygon[i]['x'], polygon[i]['y']
-        xj, yj = polygon[j]['x'], polygon[j]['y']
+        xi, yi = _xy(polygon[i])
+        xj, yj = _xy(polygon[j])
         if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / (yj - yi) + xi):
             inside = not inside
         j = i
