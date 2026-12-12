@@ -132,7 +132,7 @@ REPORT_TYPES = {
             "Workflow History Log",
             "GEE Data Provenance",
             "SAR Preprocessing Parameters",
-            "IGRF Magnetic Reference Values",
+            "IGRF Global Core Field Reference Values",  # IGRF is a global geomagnetic reference model, not deposit-scale
             "Risk Register Detail",
             "Mineral Processing Parameters",
             "Water Balance",

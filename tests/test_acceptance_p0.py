@@ -647,8 +647,9 @@ class TestChangeDetection(unittest.TestCase):
                           "Response missing real satellite metric 'ndvi_delta_mean'")
         except requests.exceptions.Timeout:
             self.skipTest("Change detection GEE call timed out (normal for cold start)")
-        except Exception as e:
-            self.skipTest(f"Backend unavailable: {e}")
+        except requests.exceptions.RequestException as e:
+            # Only skip on NETWORK errors, not on assertion failures (which indicate real bugs)
+            self.skipTest(f"Backend network error: {e}")
 
     # NOTE: Reference observation validation (comparing detected change against
     # independently verified ground-truth events such as published deforestation
@@ -691,9 +692,12 @@ class TestMissingDataHandling(unittest.TestCase):
         try:
             r = requests.post(BACKEND_URL + "/api/sentinel/check",
                               json={"target_type": "anomaly"}, timeout=10)
-            self.assertEqual(r.status_code, 400)
-        except Exception as e:
-            self.skipTest(f"Backend unavailable: {e}")
+            self.assertEqual(r.status_code, 400,
+                             f"Expected 400 for missing coords but got {r.status_code}. "
+                             "If 404: sentinel_engine not deployed to production. "
+                             "Deploy after GCP key revocation to unblock.")
+        except requests.exceptions.RequestException as e:
+            self.skipTest(f"Backend network error: {e}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────

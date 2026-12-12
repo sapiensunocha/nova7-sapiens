@@ -39,7 +39,7 @@ CATEGORIES = [
             "Engagement plan with ASM communities",
             "Formal coexistence or relocation agreement",
         ],
-        "scoring_weight": 0.045,
+        "scoring_weight": 0.050,
         "risk_indicators": [
             "No ASM survey conducted",
             "Active conflict with ASM miners documented",
@@ -107,7 +107,7 @@ CATEGORIES = [
             "Supply chain mapping to mine of origin",
             "Payments to armed groups screening records",
         ],
-        "scoring_weight": 0.055,
+        "scoring_weight": 0.060,
         "risk_indicators": [
             "Payments or in-kind transfers to armed groups",
             "Mine site controlled or taxed by NSAG",
@@ -243,7 +243,7 @@ CATEGORIES = [
             "Dust suppression plan",
             "Community complaint register for dust/air",
         ],
-        "scoring_weight": 0.025,
+        "scoring_weight": 0.030,
         "risk_indicators": [
             "Silica dust exposure above OSHA/WHO limits",
             "No dust suppression measures on haulage roads",

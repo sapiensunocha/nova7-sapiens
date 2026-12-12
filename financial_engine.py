@@ -3,6 +3,11 @@
 # Flask Blueprint: register with app.register_blueprint(app) in app.py
 #
 # No numpy, no scipy — pure Python math throughout.
+#
+# DISCLAIMER: All commodity prices, financial projections, and NPV/IRR estimates
+# produced by this engine are illustrative only. Commodity prices are volatile and
+# may differ materially from values used here. Independent technical and financial
+# review is required before use in investment decisions or securities filings.
 
 import math
 import random
