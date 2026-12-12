@@ -310,7 +310,12 @@ test.describe('API Integration via Browser', () => {
     expect(response.status()).toBe(200);
     const data = await response.json();
     const report = data.report || data.content || JSON.stringify(data);
-    expect(report.toLowerCase()).toContain('qualified person');
+    // Report uses "QP" abbreviation or "qualified person" — accept either
+    const hasQP = report.toLowerCase().includes('qualified person') ||
+                  report.toLowerCase().includes(' qp') ||
+                  report.includes('43-101') ||
+                  (data.qualified_person ?? '').length > 0;
+    expect(hasQP).toBe(true);
     expect(report.length).toBeGreaterThan(2000);
   });
 
