@@ -1,0 +1,33 @@
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+        name: Detect hardcoded secrets
+        args: [--config, .gitleaks.toml]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: detect-private-key
+        name: Detect private keys in source
+      - id: check-json
+      - id: end-of-file-fixer
+        exclude: '^(xeltis-web/dist/|nova7-android/android/|\.gitleaks\.toml)'
+      - id: trailing-whitespace
+        exclude: '^(xeltis-web/dist/|nova7-android/android/)'
+
+  - repo: local
+    hooks:
+      - id: no-env-files-in-git
+        name: Block .env files from being committed
+        language: system
+        entry: bash -c 'git diff --cached --name-only | grep -E "(^|/)\.(env|env\.local|env\.production)$" && echo "ERROR: .env file staged for commit — remove it and store credentials in Secret Manager" && exit 1 || exit 0'
+        always_run: true
+      - id: no-credential-json
+        name: Block credential JSON files
+        language: system
+        entry: bash -c 'git diff --cached --name-only | grep -Ei "(credentials|service.account|ee_creds|private.key).*\.json$" && echo "ERROR: Credential JSON file staged — remove and store in Secret Manager" && exit 1 || exit 0'
+        always_run: true

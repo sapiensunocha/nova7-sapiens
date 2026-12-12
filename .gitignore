@@ -55,3 +55,22 @@ nova7-android/*.keystore
 
 # Generated code dumps
 all_backend_code.txt
+
+# ── Credential and secret files ──────────────────────────────────────────────
+env.yaml
+*.json.key
+*-key.json
+*credentials*.json
+*service_account*.json
+ee_creds*.txt
+ee_creds*.json
+*2fa18b2326a2*
+xeltis-web/.env
+xeltis-web/.env.local
+nova7-android/.env
+/tmp/xeltis-*.json
+# Secret Manager cached downloads
+.secrets/
+# Allow .env.example files (safe placeholder templates, no real credentials)
+!xeltis-web/.env.example
+!nova7-android/.env.example

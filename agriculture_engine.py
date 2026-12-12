@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 import ee
 from flask import Blueprint, request, jsonify
 from groq import Groq
@@ -9,14 +10,13 @@ client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
 def _init_ee():
     try:
-        creds_str = os.environ.get("EE_CREDENTIALS")
-        if not creds_str:
-            return False
-        creds_data = json.loads(creds_str)
-        creds = ee.ServiceAccountCredentials(creds_data["client_email"], key_data=creds_data["private_key"])
-        ee.Initialize(creds, project=creds_data["project_id"])
+        from xeltis_secrets import initialize_ee as _xeltis_init_ee
+        if not _xeltis_init_ee():
+            raise RuntimeError("EE init failed")
+        logging.info("✅ Earth Engine initialized via Secret Manager")
         return True
-    except Exception:
+    except Exception as e:
+        logging.error(f"❌ Failed to initialize Earth Engine: {e}")
         return False
 
 def _get_satellite_agri_data(lat, lng):

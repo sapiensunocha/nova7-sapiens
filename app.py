@@ -652,8 +652,9 @@ def ai_transcribe():
         return jsonify({'error': 'No audio file'}), 400
     try:
         from google.cloud import speech
+        from xeltis_secrets import get_secret
         import json as _json
-        creds_json = os.getenv('EE_CREDENTIALS', '')
+        creds_json = get_secret('EE_CREDENTIALS', '')
         if creds_json:
             import tempfile
             with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:

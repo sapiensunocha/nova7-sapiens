@@ -27,19 +27,12 @@ except Exception as e:
 
 # --- 2. INIT GOOGLE EARTH ENGINE ---
 try:
-    ee_credentials_json_string = os.getenv('EE_CREDENTIALS')
-    if not ee_credentials_json_string:
-        raise ValueError("EE_CREDENTIALS environment variable not set.")
-    clean_json_string = ee_credentials_json_string.strip().strip('"')
-    ee_credentials_json = json.loads(clean_json_string)
-    creds = ee.ServiceAccountCredentials(
-        email=ee_credentials_json["client_email"],
-        key_data=ee_credentials_json["private_key"]
-    )
-    ee.Initialize(creds, project=ee_credentials_json["project_id"])
-    logging.info("✅ Earth Engine initialized for Disaster Engine")
+    from xeltis_secrets import initialize_ee as _init_ee
+    if not _init_ee():
+        raise RuntimeError("EE init failed")
+    logging.info("✅ Earth Engine initialized via Secret Manager")
 except Exception as e:
-    logging.critical(f"❌ Failed to initialize Earth Engine: {e}")
+    logging.error(f"❌ Failed to initialize Earth Engine: {e}")
 
 app = Flask(__name__)
 CORS(app)
