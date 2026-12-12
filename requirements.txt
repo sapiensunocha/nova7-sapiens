@@ -21,3 +21,16 @@ resend
 python-pptx==1.0.2
 google-cloud-speech==2.27.0
 ppigrf
+# Protocol adapter libraries (xeltis_adapters.py)
+bleak>=0.22.3
+paho-mqtt>=2.1.0
+asyncua>=1.0.6
+pymodbus>=3.6.9
+pyserial>=3.5
+# Blockchain integration (xeltis_fabric.py)
+grpcio>=1.60.0
+protobuf>=4.25.0
+# Edge gateway (connectbox/)
+cryptography>=42.0.0
+schedule>=1.2.1
+psutil>=5.9.0

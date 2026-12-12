@@ -321,3 +321,252 @@ def field_stats(project_id):
         "observations_total": len(obs),
         "observations_by_type": obs_by_type,
     })
+
+
+# ─── Workflow Engine ──────────────────────────────────────────────────────────
+# Stages and their mandatory prerequisites. Backend enforces this — it cannot
+# be bypassed by the client.
+
+WORKFLOW_STAGES = {
+    "REMOTE_ASSESSMENT": {
+        "order": 1,
+        "description": "Satellite remote sensing scan completed",
+        "requires": [],
+        "evidence": ["scan_confidence_pct", "deposit_type"],
+        "action": "Run /api/analyze with project coordinates",
+    },
+    "WAYPOINT_PLANNING": {
+        "order": 2,
+        "description": "Field waypoints generated from anomaly map",
+        "requires": ["REMOTE_ASSESSMENT"],
+        "evidence": ["waypoint_count"],
+        "action": "Run /api/field/waypoints/generate with anomaly data",
+    },
+    "FIELD_OBSERVATION": {
+        "order": 3,
+        "description": "At least one field observation submitted",
+        "requires": ["WAYPOINT_PLANNING"],
+        "evidence": ["observation_count", "gps_captured"],
+        "action": "Submit observations via /api/field/observe with lat/lng",
+    },
+    "SAMPLE_COLLECTION": {
+        "order": 4,
+        "description": "Physical samples collected with GPS, weight and photo",
+        "requires": ["FIELD_OBSERVATION"],
+        "evidence": ["sample_count", "gps_accuracy_m", "photos_attached"],
+        "action": "Submit ROCK_SAMPLE or SOIL_SAMPLE observations with photo_ref",
+    },
+    "LAB_SUBMISSION": {
+        "order": 5,
+        "description": "Samples dispatched to certified laboratory",
+        "requires": ["SAMPLE_COLLECTION"],
+        "evidence": ["lab_submission_ref", "chain_of_custody_id"],
+        "action": "Submit lab dispatch via /api/field/lab-submission",
+    },
+    "ASSAY_RECEIPT": {
+        "order": 6,
+        "description": "Laboratory assay results received and ingested",
+        "requires": ["LAB_SUBMISSION"],
+        "evidence": ["assay_record_count"],
+        "action": "Upload assay results via /api/drillhole/assay or /api/adapters/lab/ingest",
+    },
+    "DRILLHOLE_DATA": {
+        "order": 7,
+        "description": "Drillhole data entered (optional for initial resource classification)",
+        "requires": [],  # optional — can proceed without drill data
+        "evidence": ["drillhole_count"],
+        "action": "Submit drillhole data via /api/drillhole endpoints",
+        "optional": True,
+    },
+    "RESOURCE_CLASSIFICATION": {
+        "order": 8,
+        "description": "Block model built and resource classification review initiated",
+        "requires": ["ASSAY_RECEIPT"],
+        "evidence": ["block_model_id", "ore_estimate_tonnes"],
+        "action": "Build block model via /api/twin/model",
+    },
+    "PROFESSIONAL_REVIEW": {
+        "order": 9,
+        "description": "Qualified Person or Competent Person review",
+        "requires": ["RESOURCE_CLASSIFICATION"],
+        "evidence": ["qp_name", "qp_credentials", "qp_signature_ref"],
+        "action": "Cannot be automated — QP/CP must review and sign the technical report",
+        "external": True,  # cannot be satisfied by software
+    },
+    "REPORT_GENERATION": {
+        "order": 10,
+        "description": "JORC/NI 43-101/XELTIS report generated",
+        "requires": ["FIELD_OBSERVATION"],  # minimum to generate any report
+        "evidence": ["report_id"],
+        "action": "Generate via /api/report/generate",
+    },
+}
+
+# Project workflow state store
+_workflow_state: dict = {}  # project_id → {stage_id: {completed, completed_at, evidence, notes}}
+
+
+def _check_dependencies(project_id: str, target_stage: str) -> dict:
+    """Return {satisfied: bool, missing: [stage_ids], blocking_stage: str|None}."""
+    stage = WORKFLOW_STAGES.get(target_stage)
+    if not stage:
+        return {"satisfied": False, "missing": [], "blocking_stage": None, "error": "Unknown stage"}
+
+    state = _workflow_state.get(project_id, {})
+    missing = []
+    for req in stage["requires"]:
+        if not state.get(req, {}).get("completed", False):
+            missing.append(req)
+
+    return {
+        "satisfied": len(missing) == 0,
+        "missing_stages": missing,
+        "blocking_stage": missing[0] if missing else None,
+        "blocking_action": WORKFLOW_STAGES[missing[0]]["action"] if missing else None,
+    }
+
+
+@field_app.route("/api/field/workflow/<project_id>", methods=["GET"])
+def get_workflow(project_id):
+    """Return the workflow state for a project — what is complete, what is next."""
+    state = _workflow_state.get(project_id, {})
+    stages_out = {}
+    for stage_id, stage_def in WORKFLOW_STAGES.items():
+        stage_state = state.get(stage_id, {})
+        completed = stage_state.get("completed", False)
+        deps = _check_dependencies(project_id, stage_id)
+        stages_out[stage_id] = {
+            "order": stage_def["order"],
+            "description": stage_def["description"],
+            "completed": completed,
+            "completed_at": stage_state.get("completed_at"),
+            "evidence": stage_state.get("evidence", {}),
+            "dependencies_satisfied": deps["satisfied"],
+            "missing_dependencies": deps["missing_stages"],
+            "action": stage_def["action"],
+            "optional": stage_def.get("optional", False),
+            "external": stage_def.get("external", False),
+        }
+
+    # Determine next required action
+    next_stage = None
+    for stage_id, s in sorted(stages_out.items(), key=lambda x: x[1]["order"]):
+        if not s["completed"] and not s.get("optional") and s["dependencies_satisfied"]:
+            next_stage = stage_id
+            break
+
+    return jsonify({
+        "project_id": project_id,
+        "stages": stages_out,
+        "next_required_action": next_stage,
+        "next_action_description": stages_out[next_stage]["description"] if next_stage else "All required stages complete",
+    })
+
+
+@field_app.route("/api/field/workflow/<project_id>/checkpoint", methods=["POST"])
+def record_checkpoint(project_id):
+    """
+    Record completion of a workflow stage. Backend validates that all prerequisites
+    are satisfied — cannot be bypassed by the client.
+    """
+    body = request.get_json(silent=True) or {}
+    stage_id = body.get("stage")
+    evidence = body.get("evidence", {})
+    notes = body.get("notes", "")
+
+    if stage_id not in WORKFLOW_STAGES:
+        return jsonify({"error": f"Unknown stage. Valid: {list(WORKFLOW_STAGES.keys())}"}), 400
+
+    stage_def = WORKFLOW_STAGES[stage_id]
+
+    # Enforce mandatory prerequisites — backend cannot be bypassed
+    dep_check = _check_dependencies(project_id, stage_id)
+    if not dep_check["satisfied"]:
+        return jsonify({
+            "error": "Mandatory workflow dependency not satisfied",
+            "blocking_stage": dep_check["blocking_stage"],
+            "required_action": dep_check["blocking_action"],
+            "missing_stages": dep_check["missing_stages"],
+            "message": (
+                f"Cannot record '{stage_id}' until '{dep_check['blocking_stage']}' is complete. "
+                f"Required action: {dep_check['blocking_action']}"
+            ),
+        }), 409
+
+    # Validate that evidence contains required fields
+    missing_evidence = [f for f in stage_def["evidence"] if f not in evidence]
+    if missing_evidence and not stage_def.get("external", False):
+        return jsonify({
+            "error": "Missing required evidence fields",
+            "missing_evidence": missing_evidence,
+            "required_evidence": stage_def["evidence"],
+        }), 400
+
+    _workflow_state.setdefault(project_id, {})[stage_id] = {
+        "completed": True,
+        "completed_at": datetime.now(timezone.utc).isoformat(),
+        "evidence": evidence,
+        "notes": notes,
+    }
+
+    return jsonify({
+        "stage": stage_id,
+        "completed": True,
+        "project_id": project_id,
+        "completed_at": _workflow_state[project_id][stage_id]["completed_at"],
+        "next_stage": _get_next_stage(project_id),
+    }), 201
+
+
+def _get_next_stage(project_id: str) -> str | None:
+    state = _workflow_state.get(project_id, {})
+    for stage_id, stage_def in sorted(WORKFLOW_STAGES.items(), key=lambda x: x[1]["order"]):
+        if not state.get(stage_id, {}).get("completed", False) and not stage_def.get("optional", False):
+            if _check_dependencies(project_id, stage_id)["satisfied"]:
+                return stage_id
+    return None
+
+
+@field_app.route("/api/field/workflow/stages", methods=["GET"])
+def list_workflow_stages():
+    """Return the full workflow definition — all stages, dependencies, required evidence."""
+    return jsonify({
+        "workflow_stages": WORKFLOW_STAGES,
+        "enforcement": "mandatory — backend rejects checkpoint submissions that skip prerequisites",
+        "external_stages": [s for s, d in WORKFLOW_STAGES.items() if d.get("external")],
+        "optional_stages": [s for s, d in WORKFLOW_STAGES.items() if d.get("optional")],
+    })
+
+
+@field_app.route("/api/field/lab-submission", methods=["POST"])
+def lab_submission():
+    """Record dispatch of samples to a certified laboratory."""
+    body = request.get_json(silent=True) or {}
+    project_id = body.get("project_id")
+    if not project_id:
+        return jsonify({"error": "project_id required"}), 400
+
+    # Enforce: SAMPLE_COLLECTION must be complete before lab submission
+    obs = _field_obs.get(project_id, [])
+    sample_obs = [o for o in obs if o["obs_type"] in ("ROCK_SAMPLE", "SOIL_SAMPLE", "STREAM_SED")]
+    if not sample_obs:
+        return jsonify({
+            "error": "No physical samples recorded for this project.",
+            "required_action": "Submit ROCK_SAMPLE, SOIL_SAMPLE, or STREAM_SED observations first via /api/field/observe",
+        }), 409
+
+    submission_id = str(uuid.uuid4())
+    sample_ids = [o["readings"].get("sample_id") for o in sample_obs if o["readings"].get("sample_id")]
+
+    return jsonify({
+        "submission_id": submission_id,
+        "project_id": project_id,
+        "sample_count": len(sample_obs),
+        "sample_ids": sample_ids,
+        "lab_name": body.get("lab_name", ""),
+        "lab_accreditation": body.get("lab_accreditation", ""),
+        "dispatch_date": body.get("dispatch_date", datetime.now(timezone.utc).date().isoformat()),
+        "chain_of_custody_ref": body.get("chain_of_custody_ref", f"COC-{submission_id[:8].upper()}"),
+        "submitted_at": datetime.now(timezone.utc).isoformat(),
+        "next_step": "Record receipt of assay results via /api/field/workflow/<project_id>/checkpoint with stage=ASSAY_RECEIPT",
+    }), 201
