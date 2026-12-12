@@ -144,6 +144,8 @@ engines = [
     (connect_app,        "connect"),
     (_drillhole_app,     "drillhole"),
     (_twin_app,          "twin"),
+    (_guardian_app,      "guardian"),
+    (_trace_app,         "trace"),
 ]
 
 active_count = 0
