@@ -59,7 +59,8 @@ def _try_import(module, alias):
     try:
         mod = __import__(module)
         logger.info(f"✅ Loaded engine: {module}")
-        return getattr(mod, 'app', mod)
+        # Try 'app', then the caller-specified alias (e.g. 'fabric_app'), then the module itself
+        return getattr(mod, 'app', getattr(mod, alias, mod))
     except Exception as e:
         logger.error(f"❌ Could not load {module}: {e}")
         return None
@@ -100,6 +101,7 @@ _report_app        = _try_import('xeltis_report',        'report_app')
 _underground_app   = _try_import('xeltis_underground',   'underground_app')
 _benchmark_app     = _try_import('xeltis_benchmark',     'benchmark_app')
 _adapters_app      = _try_import('xeltis_adapters',      'adapters_app')
+_fabric_app        = _try_import('xeltis_fabric',        'fabric_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -156,6 +158,7 @@ engines = [
     (_underground_app,   "underground"),
     (_benchmark_app,     "benchmark"),
     (_adapters_app,      "adapters"),
+    (_fabric_app,        "fabric"),
 ]
 
 active_count = 0
