@@ -4,6 +4,9 @@ import { test, expect } from '@playwright/test';
 const BASE = 'http://localhost:5175';
 const API  = 'http://127.0.0.1:5001';
 
+// Unique run ID to avoid duplicate-key conflicts on repeated test runs
+const RUN_ID = Date.now().toString(36).toUpperCase();
+
 // ── Mock Supabase session for protected-route testing ─────────────────────────
 const MOCK_SESSION = {
   access_token: 'mock_access_token_for_testing',
@@ -334,18 +337,20 @@ test.describe('API Integration via Browser', () => {
   });
 
   test('Chain of custody — full lifecycle', async ({ page }) => {
-    // Add entry
+    // Use run-unique sample_id to avoid 409 conflicts on repeated runs
+    const sampleId = `BS-${RUN_ID}`;
+    const projectId = `BROWSER_COC_${RUN_ID}`;
+
     const entry = await page.request.post(`${API}/api/chain/entry`, {
       data: {
-        project_id: 'BROWSER_P001', sample_id: 'BS-001',
+        project_id: projectId, sample_id: sampleId,
         action: 'COLLECTED', actor: 'Browser Test Geologist',
         location: { lat: -2.489, lng: 28.857 },
       },
     });
     expect(entry.status()).toBe(201);
 
-    // Verify project chain
-    const chain = await page.request.get(`${API}/api/chain/project/BROWSER_P001`);
+    const chain = await page.request.get(`${API}/api/chain/project/${projectId}`);
     expect(chain.status()).toBe(200);
     const chainData = await chain.json();
     expect(chainData.entries?.length).toBeGreaterThan(0);
@@ -413,8 +418,10 @@ test.describe('API Integration via Browser', () => {
     });
     expect(audit.status()).toBe(200);
     const auditData = await audit.json();
-    expect(auditData.overall_score).toBeGreaterThanOrEqual(0);
-    console.log(`Guardian overall score: ${auditData.overall_score}`);
+    // API returns weighted_total (0–1 scale) not overall_score
+    const score = auditData.weighted_total ?? auditData.overall_score;
+    expect(typeof score).toBe('number');
+    console.log(`Guardian weighted_total: ${auditData.weighted_total}`);
   });
 
   test('Underground mine tracking — position + gas', async ({ page }) => {
@@ -445,8 +452,12 @@ test.describe('API Integration via Browser', () => {
   test('Field observation and waypoint generation', async ({ page }) => {
     const wpts = await page.request.post(`${API}/api/field/waypoints/generate`, {
       data: {
-        project_id: 'BROWSER_P001',
-        data_points: [{ lat: -2.5, lng: 28.9, value: 90 }, { lat: -2.6, lng: 29.0, value: 75 }],
+        project_id: `BROWSER_P001_${RUN_ID}`,
+        // classification: ANOMALY required for waypoint generation
+        data_points: [
+          { lat: -2.5, lng: 28.9, value: 90, confidence: 90, classification: 'ANOMALY' },
+          { lat: -2.6, lng: 29.0, value: 75, confidence: 75, classification: 'ANOMALY' },
+        ],
         sector: 'Mining / Geology',
       },
     });
