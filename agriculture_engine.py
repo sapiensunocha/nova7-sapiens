@@ -155,7 +155,7 @@ Return ONLY a valid JSON with this exact structure:
     try:
         resp = client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
-            model="qwen/qwen3.8-27b",
+            model="llama3-8b-8192",
             temperature=0.2,
             response_format={"type": "json_object"},
         )

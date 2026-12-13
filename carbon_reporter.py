@@ -5,6 +5,7 @@ import random
 import logging
 import requests
 import urllib.parse
+import concurrent.futures
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -160,7 +161,7 @@ def fetch_zillow_listings(lat, lng, min_acres, max_acres):
             url = f"https://www.zillow.com/homes/for_sale/?searchQueryState={urllib.parse.quote(json.dumps(search_query))}"
             payload = {'api_key': SCRAPERAPI_KEY, 'url': url, 'premium': 'true', 'country_code': 'us'}
             
-            res = requests.get('https://api.scraperapi.com/', params=payload, timeout=60)
+            res = requests.get('https://api.scraperapi.com/', params=payload, timeout=8)
             if res.status_code != 200: continue
             
             match = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', res.text)
@@ -285,39 +286,77 @@ def enrich_parcel_with_intelligence(parcel, terrain):
 # =====================================================================
 # CORE ENGINE EXECUTION
 # =====================================================================
-def fetch_real_acquisition_data(lat, lng, min_acres, max_acres, polygon=None):
+def fetch_real_acquisition_data(lat, lng, min_acres, max_acres, polygon=None,
+                                _deadline_s: float = 22.0):
+    """
+    Collect property acquisition intelligence within a strict time budget.
+    All four data collection tasks run in parallel; whatever completes within
+    _deadline_s seconds is used. Always returns a list (possibly empty).
+    """
+    def _off_market():
+        result = fetch_regrid_parcels(lat, lng, min_acres, max_acres)
+        if not result:
+            result = query_gee_for_off_market(lat, lng, min_acres, max_acres)
+        return result
+
+    def _on_market():
+        result = fetch_zillow_listings(lat, lng, min_acres, max_acres)
+        if len(result) < 3:
+            result.extend(fetch_google_zillow_fallback(lat, lng, min_acres, max_acres))
+        return result
+
+    def _terrain():
+        return get_regional_terrain_intelligence(lat, lng)
+
+    def _epa():
+        return search_environmental_risks(lat, lng)
+
     all_targets = []
-    
-    # --- PHASE 1: OFF-MARKET PIPELINE (GEE & REGRID) ---
-    off_market = fetch_regrid_parcels(lat, lng, min_acres, max_acres)
-    if not off_market:
-        off_market = query_gee_for_off_market(lat, lng, min_acres, max_acres)
-    all_targets.extend(off_market)
+    terrain = {"status": "UNAVAILABLE", "ndvi": 0.5, "slope": 5, "elevation": 100}
+    epa_risk = "PENDING SCAN"
 
-    # --- PHASE 2: ON-MARKET PIPELINE (ZILLOW) ---
-    on_market = fetch_zillow_listings(lat, lng, min_acres, max_acres)
-    if len(on_market) < 3:
-        on_market.extend(fetch_google_zillow_fallback(lat, lng, min_acres, max_acres))
-    all_targets.extend(on_market)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        f_off    = ex.submit(_off_market)
+        f_on     = ex.submit(_on_market)
+        f_terr   = ex.submit(_terrain)
+        f_epa    = ex.submit(_epa)
 
-    # --- PHASE 3: BATCH ENRICHMENT ---
-    logging.info(f"Enriching {len(all_targets)} targets (Both On and Off Market)...")
+        try:
+            all_targets.extend(f_off.result(timeout=_deadline_s))
+        except Exception:
+            pass
+        try:
+            all_targets.extend(f_on.result(timeout=max(2, _deadline_s - 10)))
+        except Exception:
+            pass
+        try:
+            terrain = f_terr.result(timeout=max(2, _deadline_s - 5))
+        except Exception:
+            pass
+        try:
+            epa_risk = f_epa.result(timeout=max(2, _deadline_s - 5))
+        except Exception:
+            pass
+
+    logging.info(f"Enriching {len(all_targets)} targets within {_deadline_s}s budget")
     enriched = []
-    
-    terrain = get_regional_terrain_intelligence(lat, lng)
-    regional_epa_risk = search_environmental_risks(lat, lng)
-    
     for t in all_targets:
-        t['risk_flags'] = regional_epa_risk
+        t['risk_flags'] = epa_risk
         enriched.append(enrich_parcel_with_intelligence(t, terrain))
-    
     return enriched
 
 def generate_ai_summary(properties):
     if not properties: return "No targets found in regional scan."
     prompt = f"Analyze {len(properties)} parcels. Focus on Arbitrage, Carbon Yield, and EPA risks. Clinical tone. 3 sentences."
-    try: return Groq(api_key=GROQ_API_KEY).chat.completions.create(messages=[{"role": "user", "content": prompt}], model="qwen/qwen3.8-27b", temperature=0.3).choices[0].message.content
-    except: return "Scan complete. Assets extracted."
+    try:
+        return Groq(api_key=GROQ_API_KEY).chat.completions.create(
+            messages=[{"role": "user", "content": prompt}],
+            model="llama3-8b-8192",
+            temperature=0.3,
+            timeout=8,
+        ).choices[0].message.content
+    except:
+        return "Scan complete. Assets extracted."
 
 @app.route('/api/property_intelligence', methods=['POST', 'OPTIONS'])
 def property_intelligence():

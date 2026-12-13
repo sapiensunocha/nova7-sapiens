@@ -27,6 +27,7 @@ import Disaster from './pages/Disaster';
 import CarbonReport from './pages/CarbonReport';
 import SuperEarth from './pages/super_earth';
 import JORC from './pages/JORC';
+import XeltisStandard from './pages/XeltisStandard';
 
 // MISSING ENGINES WE JUST ADDED
 import RealEstateEngine from './pages/RealEstateEngine';
@@ -159,6 +160,7 @@ export default function App() {
         <Route path="/disaster" element={<ProtectedRoute session={session}><Disaster /></ProtectedRoute>} />
         <Route path="/cuas" element={<ProtectedRoute session={session}><CUAS /></ProtectedRoute>} />
         <Route path="/jorc" element={<ProtectedRoute session={session}><JORC /></ProtectedRoute>} />
+        <Route path="/xeltis-standard" element={<ProtectedRoute session={session}><XeltisStandard /></ProtectedRoute>} />
 
         {/* SUPER EARTH & INFRASTRUCTURE ROUTES */}
         <Route path="/earth-intel" element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />

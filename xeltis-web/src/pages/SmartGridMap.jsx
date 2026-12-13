@@ -113,6 +113,7 @@ const COORD_FORMAT_EXAMPLES = [
 ];
 const XELTIS_ENGINES = [
   { id: 'SUPER', path: '/earth-intel', icon: '🌌', title: 'Earth Intelligence', sub: 'Omni-Sector Analysis', color: 'text-cyan-500', bg: 'bg-cyan-500/20' },
+  { id: 'XELTIS_STD', path: '/xeltis-standard', icon: '⭐', title: 'XELTIS STANDARD', sub: '20 Pillars · 677 Criteria · Recommended', color: 'text-yellow-400', bg: 'bg-yellow-400/20', badge: 'RECOMMENDED' },
   { id: 'GOLD', path: '', workspace: 'workspace-validation', icon: '💰', title: 'Mining Intelligence', sub: 'Mineral targeting & JORC', color: 'text-yellow-500', bg: 'bg-yellow-500/20' },
   { id: 'WORKFORCE', path: '', workspace: 'workspace-workforce', icon: '👷', title: 'Workforce Hub', sub: 'Geologist Portal & Tasks', color: 'text-rose-500', bg: 'bg-rose-500/20' },
   { id: 'CARBON', path: '/carbon', icon: '🌍', title: 'Sustainability & ESG', sub: 'Carbon, Agri & IoT', color: 'text-emerald-500', bg: 'bg-emerald-500/20' },
