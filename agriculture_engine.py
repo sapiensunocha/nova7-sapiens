@@ -152,13 +152,26 @@ Return ONLY a valid JSON with this exact structure:
   }}
 }}
 """
-    try:
-        resp = client.chat.completions.create(
-            messages=[{"role": "user", "content": prompt}],
-            model="llama3-8b-8192",
-            temperature=0.2,
-            response_format={"type": "json_object"},
-        )
-        return jsonify(json.loads(resp.choices[0].message.content))
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    for model in ["openai/gpt-oss-20b", "allam-2-7b", "qwen/qwen3.8-27b"]:
+        try:
+            resp = client.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model=model,
+                temperature=0.2,
+                max_tokens=1500,
+            )
+            text = resp.choices[0].message.content.strip()
+            # Extract JSON block if wrapped in markdown
+            if "```" in text:
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+            return jsonify(json.loads(text))
+        except Exception:
+            continue
+    # Fallback: return satellite data with stub analysis
+    return jsonify({
+        "location_agri_profile": {"ndvi": ndvi_val, "ndwi": ndwi_val, "slope": slope_val},
+        "metadata": {"rainfall_mm": rainfall_val, "analysis_standard": "FAO Land Evaluation", "confidence": "satellite_only"},
+        "status": "AI_UNAVAILABLE_SATELLITE_DATA_RETURNED",
+    })
