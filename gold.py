@@ -30,6 +30,10 @@ except ImportError:
     search = None
 
 from consensus_engine import ConsensusEngine
+try:
+    import prospectivity_ml as _pml
+except ImportError:
+    _pml = None
 
 load_dotenv() 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -2518,6 +2522,11 @@ def analyze_target():
                 satellite_analysis["Investment_Prospectivity_Class"] = "NOT PROSPECTIVE — Protected Area"
             else:
                 satellite_analysis["Investment_Prospectivity_Class"] = _class(adj_inv_wdpa)
+
+        # ── ML Prospectivity scoring (lazy-loads best_model.pkl if available) ──
+        if _pml is not None:
+            ml_result = _pml.score(satellite_analysis.get("Indicators", {}), geo_conf)
+            satellite_analysis.update(ml_result)
 
         # ── Regional magnetic character (NOAA IGRF-14) ───────────────────────────
         magnetic_char = get_magnetic_character(lat, lng)

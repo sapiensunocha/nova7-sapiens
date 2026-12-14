@@ -152,15 +152,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--min-records", type=int, default=100,
                         help="Minimum records required to train (default 100)")
+    parser.add_argument("--feature-csv", type=Path, default=FEAT_CSV,
+                        help="Path to feature matrix CSV (default: calibration/features/feature_matrix.csv)")
     args = parser.parse_args()
+    feat_csv = args.feature_csv
 
-    if not FEAT_CSV.exists():
-        print(f"Feature matrix not found: {FEAT_CSV}")
+    if not feat_csv.exists():
+        print(f"Feature matrix not found: {feat_csv}")
         print("Run extract_features.py first.")
         sys.exit(1)
 
-    df = pd.read_csv(FEAT_CSV)
-    print(f"Loaded {len(df)} records from {FEAT_CSV}")
+    df = pd.read_csv(feat_csv)
+    print(f"Loaded {len(df)} records from {feat_csv}")
     print(f"Labels: {df['label'].value_counts().to_dict()}")
     print(f"Errors (skipped): {df['error'].ne('').sum()}")
 
@@ -271,15 +274,21 @@ def main():
     best_m = max(ml_metrics, key=lambda m: m["roc_auc"]) if ml_metrics else mcda_m
     print(f"\nBest model: {best_m['model']} — ROC-AUC {best_m['roc_auc']}")
 
-    # Retrain best model on full dataset for saving
-    if "RandomForest" in best_m["model"]:
+    # Retrain best model on full dataset for saving (supports LR, RF, XGB)
+    best_fitted = None
+    if "Logistic" in best_m["model"]:
+        lr_pipe.fit(X, y)
+        best_fitted = lr_pipe
+    elif "RandomForest" in best_m["model"]:
         rf.fit(X, y)
-        with open(OUT_DIR / "best_model.pkl", "wb") as f:
-            pickle.dump({"model": rf, "feature_cols": FEATURE_COLS, "metrics": best_m}, f)
+        best_fitted = rf
     elif "XGBoost" in best_m["model"] and HAS_XGB:
         xgb.fit(X, y)
+        best_fitted = xgb
+    if best_fitted is not None:
         with open(OUT_DIR / "best_model.pkl", "wb") as f:
-            pickle.dump({"model": xgb, "feature_cols": FEATURE_COLS, "metrics": best_m}, f)
+            pickle.dump({"model": best_fitted, "feature_cols": FEATURE_COLS, "metrics": best_m}, f)
+        print(f"Model saved to {OUT_DIR / 'best_model.pkl'}")
 
     # ---------------------------------------------------------------------------
     # Save results
