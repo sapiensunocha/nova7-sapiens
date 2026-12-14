@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-// Expose for the inline 3D cross-section code that uses window.THREE
-if (typeof window !== 'undefined') { window.THREE = THREE; window.THREE.OrbitControls = OrbitControls; }
+// Module namespace objects are sealed; copy to plain object so OrbitControls can be attached
+if (typeof window !== 'undefined') {
+  window.THREE = Object.assign({}, THREE);
+  window.THREE.OrbitControls = OrbitControls;
+}
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText, Bot, Send, LayoutGrid, Search, Navigation,

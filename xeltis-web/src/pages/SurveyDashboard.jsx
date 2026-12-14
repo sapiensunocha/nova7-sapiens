@@ -36,6 +36,7 @@ const css = `
 
 const chartCfg = {
   responsive: true, maintainAspectRatio: false,
+  animation: { duration: 800, easing: 'easeOutQuart' },
   plugins: {
     legend: { display: false },
     tooltip: {
