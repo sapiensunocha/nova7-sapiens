@@ -219,7 +219,6 @@ export default function LandingPage() {
   return (
     <div className="bg-nova7-navy text-nova7-offwhite font-sans">
       <SEO
-        title="NOVA7 — AI Mineral Intelligence Platform | XELTIS"
         description="Screen any mineral prospect in 60 seconds using satellite AI. JORC 2012 and NI 43-101 compliant reports, field intelligence, and ESG compliance tools for geologists and mining investors."
         canonical="/"
       />

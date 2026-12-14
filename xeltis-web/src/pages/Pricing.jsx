@@ -268,8 +268,8 @@ export default function Pricing() {
   return (
     <>
       <SEO
-        title="Pricing & Plans"
-        description="NOVA7 mineral intelligence plans from $2 per scan. Scout $65/mo, Explorer $199/mo, Junior Miner $499/mo. JORC and NI43-101 reports included."
+        title="Pricing — JORC Reports, NI 43-101 & Mineral AI Scans"
+        description="JORC 2012 report from $39. NI 43-101 report from $39. AI satellite mineral scan from $2. Subscription plans: Scout $65/mo, Explorer $199/mo, Junior Miner $499/mo."
         canonical="/pricing"
       />
       <Helmet>

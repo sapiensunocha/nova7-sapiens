@@ -4,7 +4,7 @@ export default function SEO({ title, description, canonical, ogImage }) {
   const base = 'https://app.xeltis.org';
   const fullTitle = title ? `${title} | NOVA7 by XELTIS` : 'NOVA7 — AI Mineral Intelligence Platform | XELTIS';
   const fullCanonical = canonical ? `${base}${canonical}` : base;
-  const img = ogImage || `${base}/og-card.png`;
+  const img = ogImage || `${base}/xeltis-logo.png`;
 
   return (
     <Helmet>
