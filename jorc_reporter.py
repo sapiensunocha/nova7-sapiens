@@ -212,11 +212,26 @@ def generate_jorc_report():
     structure_index = float(data.get("structure_index", 0) or 0)
     deposit_type    = data.get("deposit_type", "Primary Hard Rock") or "Primary Hard Rock"
 
-    # New enriched fields from gold.py v2
+    # Enriched spectral / terrain fields from gold.py v2
     hydroxyl_index      = float(data.get("hydroxyl_index", 0) or 0)
     carbonate_index     = float(data.get("carbonate_index", 0) or 0)
     elevation_m         = float(data.get("elevation_m", 0) or 0)
     prospectivity_class = str(data.get("prospectivity_class", "") or "")
+
+    # ML prospectivity scoring (E0 satellite-only — uncalibrated rank score)
+    ml_score        = data.get("ml_score")        # int 0-100 or None
+    ml_class        = data.get("ml_class")        # "Priority Target" / "Strong Anomaly" / … / None
+    ml_model        = data.get("ml_model")        # algorithm name or None
+    ml_ev_class     = data.get("ml_evidence_class")  # "PILOT_E0" / "E0" / None
+    ml_limitations  = data.get("ml_limitations")  # text or None
+
+    # ESA WorldCover v2 land-cover fractions and interference flags
+    wc_urban        = data.get("wc_urban")
+    wc_cropland     = data.get("wc_cropland")
+    wc_tree         = data.get("wc_tree")
+    wc_bare         = data.get("wc_bare")
+    wc_dominant     = data.get("wc_dominant")
+    interference_flags = data.get("interference_flags") or []
     commodity_margin    = float(data.get("commodity_margin_ratio", 0) or 0)
     revenue_per_t       = float(data.get("revenue_per_tonne_usd", 0) or 0)
     opex_per_t_proxy    = float(data.get("opex_proxy_per_tonne_usd", 0) or 0)
@@ -269,6 +284,27 @@ def generate_jorc_report():
 
     scan_context = ""
     if confidence > 0:
+        # ML section — only include if ML scoring was available
+        ml_ctx = ""
+        if ml_score is not None:
+            ml_ctx = f"""
+    ML Prospectivity (E0 Satellite Screening — {ml_ev_class or "PILOT_E0"}):
+      Rank Score (uncalibrated): {ml_score}/100 | Classification: {ml_class or "N/A"} | Model: {ml_model or "N/A"}
+      LIMITATION: This is an uncalibrated rank score, NOT an absolute mineralisation probability.
+      Trained on satellite-only data (N≈59 pilot); no geochemistry, geological maps or field data.
+      {ml_limitations or ""}
+"""
+        # WorldCover section
+        wc_ctx = ""
+        if wc_dominant is not None:
+            flags_str = "; ".join(interference_flags[:3]) if interference_flags else "None detected"
+            wc_ctx = f"""
+    ESA WorldCover v2 (2021) Land-Cover Assessment:
+      Dominant class: {wc_dominant} | Urban: {f'{wc_urban:.0%}' if wc_urban is not None else 'N/A'} | Cropland: {f'{wc_cropland:.0%}' if wc_cropland is not None else 'N/A'} | Tree cover: {f'{wc_tree:.0%}' if wc_tree is not None else 'N/A'} | Bare: {f'{wc_bare:.0%}' if wc_bare is not None else 'N/A'}
+      Spectral interference flags: {flags_str}
+      NOTE: Land-cover class does NOT exclude mineralisation. It modifies data quality and spectral reliability.
+"""
+
         scan_context = f"""
     PRE-COMPUTED AI SCAN DATA (Xeltis MCDA Engine v2 — satellite spectral analysis):
     MCDA Overall Confidence: {confidence:.1f}% | Prospectivity Class: {prospectivity_class or "N/A"}
@@ -284,7 +320,7 @@ def generate_jorc_report():
     Commodity Margin Ratio: {commodity_margin:.2f}x (revenue USD {revenue_per_t:.2f}/t vs. OPEX proxy USD {opex_per_t_proxy:.2f}/t)
     Infrastructure Score (OSM): {infra_overall}/100 — Roads {infra_roads}/10 | Power {infra_power}/10 | Water {infra_water}/10 | Ports/Airports {infra_port}/10
     Protected Areas (WDPA July 2023): {wdpa_status_summary} | Confidence penalty: {wdpa_penalty_pct}%
-    Regional Magnetic Character (NOAA IGRF-14): Total field {mag_field_str} | Inclination {mag_inc_str} | Declination {mag_dec_str} | {mag_regime} [core field — not deposit-scale crustal anomaly]
+    Regional Magnetic Character (NOAA IGRF-14): Total field {mag_field_str} | Inclination {mag_inc_str} | Declination {mag_dec_str} | {mag_regime} [core field — not deposit-scale crustal anomaly]{ml_ctx}{wc_ctx}
     USE THESE EXACT VALUES in all tables — do NOT synthesize different numbers.
 """
 

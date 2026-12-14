@@ -4,18 +4,14 @@
 #
 # Usage:  ./start-backend.sh
 #
-# What it does:
-#   1. Loads environment variables from .env in the project root (never committed).
-#   2. Activates the Python 3.11 virtual environment at ./venv311.
-#      That venv was created from:
-#        /Applications/Blender.app/Contents/Resources/4.5/python/bin/python3.11
-#      and has all packages from requirements.txt installed.
-#   3. Starts app.py on PORT=5001 (avoids conflict with macOS AirPlay on 5000).
+# Venv preference order (most to least preferred):
+#   1. venv312 — Python 3.12 from homebrew; Blender-independent (preferred)
+#   2. venv311 — Python 3.11 from Blender; works if Blender is installed
 #
 # Prerequisites:
-#   - venv311 must exist: python3.11 -m venv venv311
-#   - packages must be installed: venv311/bin/pip install -r requirements.txt
-#   - .env must exist with the required secrets (ANTHROPIC_API_KEY, etc.)
+#   - venv312 OR venv311 must exist
+#   - packages must be installed (see README)
+#   - .env must exist with the required secrets
 # =============================================================================
 
 set -euo pipefail
@@ -34,20 +30,23 @@ else
     echo "[start-backend] WARNING: No .env file found at $ENV_FILE — continuing without it."
 fi
 
-# ── 2. Activate the venv311 virtual environment ────────────────────────────
-VENV_DIR="$SCRIPT_DIR/venv311"
-if [[ ! -f "$VENV_DIR/bin/activate" ]]; then
-    echo "[start-backend] ERROR: venv311 not found at $VENV_DIR"
-    echo "  Run: /Applications/Blender.app/Contents/Resources/4.5/python/bin/python3.11 -m venv venv311"
-    echo "  Then: venv311/bin/pip install -r requirements.txt"
+# ── 2. Activate the best available venv ───────────────────────────────────
+if [[ -f "$SCRIPT_DIR/venv312/bin/activate" ]]; then
+    echo "[start-backend] Activating venv312 (Python 3.12 — Blender-independent)"
+    # shellcheck source=/dev/null
+    source "$SCRIPT_DIR/venv312/bin/activate"
+elif [[ -f "$SCRIPT_DIR/venv311/bin/activate" ]]; then
+    echo "[start-backend] Activating venv311 (Python 3.11 — Blender-dependent fallback)"
+    # shellcheck source=/dev/null
+    source "$SCRIPT_DIR/venv311/bin/activate"
+else
+    echo "[start-backend] ERROR: Neither venv312 nor venv311 found."
+    echo "  Create venv312: /opt/homebrew/bin/python3.12 -m venv venv312"
+    echo "  Then: venv312/bin/pip install -r requirements.txt"
     exit 1
 fi
 
-echo "[start-backend] Activating venv311 (Python 3.11)"
-# shellcheck source=/dev/null
-source "$VENV_DIR/bin/activate"
-
 # ── 3. Start the Flask app ─────────────────────────────────────────────────
 export PORT="${PORT:-5001}"
-echo "[start-backend] Starting app.py on PORT=$PORT"
+echo "[start-backend] Starting app.py on PORT=$PORT ($(python --version))"
 exec python "$SCRIPT_DIR/app.py"

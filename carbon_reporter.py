@@ -351,7 +351,7 @@ def generate_ai_summary(properties):
     try:
         return Groq(api_key=GROQ_API_KEY).chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
-            model="llama3-8b-8192",
+            model="openai/gpt-oss-20b",
             temperature=0.3,
             timeout=8,
         ).choices[0].message.content

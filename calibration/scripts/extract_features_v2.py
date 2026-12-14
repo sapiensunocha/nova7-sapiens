@@ -87,17 +87,31 @@ CORE_FEATURES = [
 LAND_COVER_FEATURES = [
     "Water_Fraction", "Dense_Vegetation_Fraction", "Arid_Bare_Fraction",
 ]
-ALL_FEATURES = CORE_FEATURES + LAND_COVER_FEATURES + [
+# ESA WorldCover v2 land-cover fractions (available after WC integration)
+WORLDCOVER_FEATURES = [
+    "WC_Tree_Fraction", "WC_Cropland_Fraction", "WC_Urban_Fraction",
+    "WC_Bare_Fraction", "WC_Grassland_Fraction", "WC_Shrubland_Fraction",
+    "WC_Water_Fraction",
+]
+# Extended terrain derivatives (available after TWI/curvature integration)
+TERRAIN_FEATURES = [
+    "TWI",           # Topographic Wetness Index — fluid pathway proxy
+    "Curvature",     # Plan curvature — terrain shape
+    "Aspect_N",      # North-facing fraction (cos(aspect))
+]
+ALL_FEATURES = CORE_FEATURES + LAND_COVER_FEATURES + WORLDCOVER_FEATURES + TERRAIN_FEATURES + [
     "TPI_Ridge", "TPI_Valley", "Mine_Proximity_Score", "Deposit_Density_Count",
     "Primary_Score", "Supplementary_Score", "Spectral_Anomaly_Index",
     "Confidence", "Data_Quality_Score",
+    # ML outputs (captured for analysis, never used as training features)
+    "ML_Prospectivity_Score", "ML_Rank_Score_Uncalibrated",
 ]
 
 CSV_COLUMNS = [
     "id", "name", "lat", "lng", "country", "commodity", "deposit_type",
     "land_cover", "label", "source", "mrds_score",
 ] + ALL_FEATURES + [
-    "Land_Cover_Class",
+    "Land_Cover_Class", "WC_Dominant_Class",
     "extraction_quality",   # 0-100: fraction of core features that are non-zero
     "missing_features",     # comma-separated list of zero/missing core features
     "extraction_status",    # OK | PARTIAL | FAILED
@@ -249,10 +263,23 @@ def analyze_location(record: dict, timeout_s: int) -> dict:
                     # Terrain
                     "Elevation_m":               ind("Elevation_m") or depth.get("Elevation_m", 0),
                     "Slope_Deg":                 ind("Slope"),
-                    # Land cover
+                    # Land cover (legacy fractions)
                     "Water_Fraction":            ind("Water_Fraction"),
                     "Dense_Vegetation_Fraction": ind("Dense_Vegetation_Fraction"),
                     "Arid_Bare_Fraction":        ind("Arid_Bare_Fraction"),
+                    # ESA WorldCover v2 (class fractions, available post-WC integration)
+                    "WC_Tree_Fraction":          ind("WC_Tree_Fraction"),
+                    "WC_Cropland_Fraction":      ind("WC_Cropland_Fraction"),
+                    "WC_Urban_Fraction":         ind("WC_Urban_Fraction"),
+                    "WC_Bare_Fraction":          ind("WC_Bare_Fraction"),
+                    "WC_Grassland_Fraction":     ind("WC_Grassland_Fraction"),
+                    "WC_Shrubland_Fraction":     ind("WC_Shrubland_Fraction"),
+                    "WC_Water_Fraction":         ind("WC_Water_Fraction"),
+                    "WC_Dominant_Class":         ind("WC_Dominant_Class"),
+                    # Extended terrain derivatives (from SRTM via gold.py)
+                    "TWI":                       ind("TWI"),           # planned
+                    "Curvature":                 ind("Curvature"),     # Laplacian of DEM
+                    "Aspect_N":                  ind("Northness"),     # cos(aspect) from gold.py
                     # Proximity
                     "Mine_Proximity_Score":      ind("Mine_Proximity_Score"),
                     "Deposit_Density_Count":     ind("Deposit_Density_Count"),
@@ -263,6 +290,9 @@ def analyze_location(record: dict, timeout_s: int) -> dict:
                     "Confidence":                analysis.get("Confidence", 0),
                     "Data_Quality_Score":        ind("Data_Quality_Score", 100),
                     "Land_Cover_Class":          ind("Land_Cover_Class", "unknown"),
+                    # ML outputs (captured for analysis/audit, excluded from ML training features)
+                    "ML_Prospectivity_Score":    ind("ML_Prospectivity_Score"),
+                    "ML_Rank_Score_Uncalibrated": ind("ML_Rank_Score_Uncalibrated"),
                 }
 
                 quality, missing = assess_extraction_quality(feat)

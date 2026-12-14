@@ -483,11 +483,26 @@ def generate_ni43101_report():
     re_next_step      = str(resource_estimate.get("recommended_next_step", ""))
     re_eci            = float(resource_estimate.get("eci", 0))
 
-    # ── new enriched fields from gold.py v2 analysis
+    # ── enriched spectral / terrain fields from gold.py v2 analysis
     carbonate_index    = float(raw.get("carbonate_index", 0))
     hydroxyl_index     = float(raw.get("hydroxyl_index", 0))
     elevation_m        = float(raw.get("elevation_m", 0))
     prospectivity_class= str(raw.get("prospectivity_class", ""))
+
+    # ML prospectivity scoring (E0 satellite-only — uncalibrated rank score)
+    ml_score        = raw.get("ml_score")
+    ml_class        = raw.get("ml_class")
+    ml_model        = raw.get("ml_model")
+    ml_ev_class     = raw.get("ml_evidence_class")
+    ml_limitations  = raw.get("ml_limitations")
+
+    # ESA WorldCover v2 land-cover fractions and interference flags
+    wc_urban        = raw.get("wc_urban")
+    wc_cropland     = raw.get("wc_cropland")
+    wc_tree         = raw.get("wc_tree")
+    wc_bare         = raw.get("wc_bare")
+    wc_dominant     = raw.get("wc_dominant")
+    interference_flags = raw.get("interference_flags") or []
     commodity_margin   = float(raw.get("commodity_margin_ratio", 0))
     revenue_per_t      = float(raw.get("revenue_per_tonne_usd", 0))
     opex_per_t_proxy   = float(raw.get("opex_proxy_per_tonne_usd", 0))
@@ -681,6 +696,14 @@ Commodity Margin Ratio: {commodity_margin:.2f}x (revenue USD {revenue_per_t:.2f}
 Infrastructure Score (OSM): {infra_overall}/100 — Roads {infra_roads}/10 | Power {infra_power}/10 | Water {infra_water}/10 | Ports/Airports {infra_port}/10
 Protected Areas (WDPA July 2023): {wdpa_status_summary} | Confidence penalty applied: {wdpa_penalty_pct}%
 Regional Magnetic Character (NOAA IGRF-14 core field): Total field {mag_field_str} | Inclination {mag_inc_str} | Declination {mag_dec_str} | {mag_regime} [NOTE: core field only — not deposit-scale crustal anomaly]
+{f"""ML Prospectivity ({ml_ev_class or "PILOT_E0"} — uncalibrated rank score, NOT absolute probability):
+  Rank Score: {ml_score}/100 | Classification: {ml_class} | Model: {ml_model}
+  LIMITATION: Satellite-only E0 screening. Rank score is uncalibrated. No geochemistry or field data used.
+  {ml_limitations or ""}""" if ml_score is not None else "ML Prospectivity: Not available (model not loaded)"}
+{f"""ESA WorldCover v2 (2021) Land-Cover Assessment (100m):
+  Dominant class: {wc_dominant} | Urban: {f'{wc_urban:.0%}' if wc_urban is not None else 'N/A'} | Cropland: {f'{wc_cropland:.0%}' if wc_cropland is not None else 'N/A'} | Tree cover: {f'{wc_tree:.0%}' if wc_tree is not None else 'N/A'} | Bare: {f'{wc_bare:.0%}' if wc_bare is not None else 'N/A'}
+  Spectral interference flags: {'; '.join(interference_flags[:3]) if interference_flags else 'None detected'}
+  NOTE: Land-cover class is a spectral reliability modifier — does NOT preclude sub-surface mineralisation.""" if wc_dominant is not None else "ESA WorldCover: Not available"}
 
 LLM VOLUMETRIC RESOURCE MODEL (Xeltis Engine — Deposit-Model Geometry × Spectral Confidence):
   Low Case:  {re_tonnage_low:,} t @ {re_grade_low} {re_grade_unit}

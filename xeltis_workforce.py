@@ -105,7 +105,9 @@ def initialize_workforce_tables():
     finally:
         conn.close()
 
-initialize_workforce_tables()
+# Initialize tables only when running standalone — not on import by master engine
+if __name__ == '__main__':
+    initialize_workforce_tables()
 
 # --- UNIVERSAL FILE READER ---
 def extract_text_from_file(file):

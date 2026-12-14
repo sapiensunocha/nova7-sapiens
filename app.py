@@ -98,6 +98,7 @@ _guardian_app      = _try_import('xeltis_guardian',      'guardian_app')
 _trace_app         = _try_import('xeltis_trace',         'trace_app')
 _field_app         = _try_import('xeltis_field',         'field_app')
 _report_app        = _try_import('xeltis_report',        'report_app')
+_export_app        = _try_import('xeltis_export',        'export_app')
 _underground_app   = _try_import('xeltis_underground',   'underground_app')
 _benchmark_app     = _try_import('xeltis_benchmark',     'benchmark_app')
 _adapters_app      = _try_import('xeltis_adapters',      'adapters_app')
@@ -156,6 +157,7 @@ engines = [
     (_trace_app,         "trace"),
     (_field_app,         "field"),
     (_report_app,        "report"),
+    (_export_app,        "export"),
     (_underground_app,   "underground"),
     (_benchmark_app,     "benchmark"),
     (_adapters_app,      "adapters"),

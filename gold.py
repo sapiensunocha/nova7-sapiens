@@ -974,79 +974,76 @@ def compute_multimineral_proxies(aoi):
             laplacian, drainage_density, aspect, northness,
             aster_silica_tir, aster_carbonate_tir, aster_mafic_tir,
         ])
-        # Primary spectral stats (median composite)
-        result = combined.reduceRegion(reducer=ee.Reducer.median(), geometry=aoi, scale=60, maxPixels=1e9).getInfo() or {}
 
-        # ── Land cover fractions for interference detection ───────────────────
+        # ── Land cover + WorldCover image (built before parallel fetch) ──────
         # NDWI = (B3 - B8) / (B3 + B8)
         # Threshold: > 0.2 AND NDVI < 0.2 → open water body (not wet vegetation).
         # Stricter than McFeeters 1996 (>0) to avoid false-water detection in
         # tropical wet soils and riparian vegetation (validated: Luhwindja river valley).
         # Reference: Feyisa et al. 2014 (Modified AWEI); Ji et al. 2015 (threshold analysis)
         ndwi = s2.normalizedDifference(['B3', 'B8'])
-        water_mask  = ndwi.gt(0.2).And(ndvi.lt(0.2)).rename("water_pixel")
+        water_mask = ndwi.gt(0.2).And(ndvi.lt(0.2)).rename("water_pixel")
         # Dense canopy: NDVI > 0.65 (tropical closed-canopy threshold, Huete et al. 2002)
-        dense_veg   = ndvi.gt(0.65).rename("dense_veg_pixel")
+        dense_veg  = ndvi.gt(0.65).rename("dense_veg_pixel")
         # Sand/arid: NDVI < 0.18 AND NDWI < −0.10
         # Threshold raised from 0.1 → 0.18 to catch spinifex-grass deserts (Simpson Desert AU:
         # NDVI ≈ 0.17, NDWI ≈ −0.35). NDWI threshold relaxed from −0.15 → −0.10 (dry soil baseline).
-        # Saharan sand: NDVI ≈ 0.03, NDWI ≈ −0.27 → still fires. Regular cropland: NDVI ≈ 0.5 → NOT fires.
-        arid_bare   = ndvi.lt(0.18).And(ndwi.lt(-0.10)).rename("arid_bare_pixel")
+        arid_bare  = ndvi.lt(0.18).And(ndwi.lt(-0.10)).rename("arid_bare_pixel")
 
-        try:
-            lc_stats = ee.Image.cat([water_mask, dense_veg, arid_bare]).reduceRegion(
-                reducer=ee.Reducer.mean(), geometry=aoi, scale=60, maxPixels=1e9
-            ).getInfo() or {}
-            result["Water_Fraction_NDWI"]        = round(lc_stats.get("water_pixel", 0) or 0, 4)
-            result["Dense_Vegetation_Fraction"]  = round(lc_stats.get("dense_veg_pixel", 0) or 0, 4)
-            result["Arid_Bare_Fraction"]         = round(lc_stats.get("arid_bare_pixel", 0) or 0, 4)
-        except Exception:
-            result.setdefault("Water_Fraction_NDWI", 0)
-            result.setdefault("Dense_Vegetation_Fraction", 0)
-            result.setdefault("Arid_Bare_Fraction", 0)
-
-        # ── ESA WorldCover v2 (2021) land-cover fractions ──────────────────────
-        # WorldCover class codes: 10=Tree 20=Shrub 30=Grass 40=Cropland
-        # 50=Built-up 60=Bare 70=Ice 80=Water 90=Wetland 95=Mangrove 100=Moss
+        # ESA WorldCover v2 (2021) — WorldCover class codes:
+        # 10=Tree 20=Shrub 30=Grass 40=Cropland 50=Built-up 60=Bare 70=Ice
+        # 80=Water 90=Wetland 95=Mangrove 100=Moss
         # NOTE: These are RELIABILITY modifiers, NOT exclusion filters.
-        # An agricultural or urban pixel does NOT preclude sub-surface mineralisation.
-        try:
-            wc = (ee.ImageCollection("ESA/WorldCover/v200")
-                    .first()
-                    .rename("wc")
-                    .clip(aoi))
-            wc_bands = {}
-            for cls_code, cls_name in [
-                (10, "tree"), (40, "cropland"), (50, "urban"),
-                (60, "bare"), (30, "grassland"), (20, "shrubland"),
-                (80, "water_wc"),
-            ]:
-                band = wc.eq(cls_code).rename(cls_name)
-                wc_bands[cls_name] = band
-            wc_stack = ee.Image.cat(list(wc_bands.values()))
-            wc_stats = wc_stack.reduceRegion(
+        wc_image = (ee.ImageCollection("ESA/WorldCover/v200")
+                    .first().rename("wc").clip(aoi))
+        wc_lc_combined = ee.Image.cat([
+            water_mask, dense_veg, arid_bare,
+            wc_image.eq(10).rename("wc_tree"),
+            wc_image.eq(40).rename("wc_cropland"),
+            wc_image.eq(50).rename("wc_urban"),
+            wc_image.eq(60).rename("wc_bare"),
+            wc_image.eq(30).rename("wc_grassland"),
+            wc_image.eq(20).rename("wc_shrubland"),
+            wc_image.eq(80).rename("wc_water"),
+        ])
+
+        # ── Parallel EE fetch: spectral (60m) + land-cover/WorldCover (100m) ──
+        # Both queries are independent — running them concurrently cuts latency
+        # from (spectral + lc + wc) sequential to max(spectral, lc+wc) parallel.
+        import concurrent.futures as _cf
+
+        def _fetch_spectral():
+            return combined.reduceRegion(
+                reducer=ee.Reducer.median(), geometry=aoi, scale=60, maxPixels=1e9
+            ).getInfo() or {}
+
+        def _fetch_lc_wc():
+            return wc_lc_combined.reduceRegion(
                 reducer=ee.Reducer.mean(), geometry=aoi, scale=100, maxPixels=1e9
             ).getInfo() or {}
-            result["WC_Tree_Fraction"]      = round(wc_stats.get("tree",      0) or 0, 4)
-            result["WC_Cropland_Fraction"]  = round(wc_stats.get("cropland",  0) or 0, 4)
-            result["WC_Urban_Fraction"]     = round(wc_stats.get("urban",     0) or 0, 4)
-            result["WC_Bare_Fraction"]      = round(wc_stats.get("bare",      0) or 0, 4)
-            result["WC_Grassland_Fraction"] = round(wc_stats.get("grassland", 0) or 0, 4)
-            result["WC_Shrubland_Fraction"] = round(wc_stats.get("shrubland", 0) or 0, 4)
-            result["WC_Water_Fraction"]     = round(wc_stats.get("water_wc",  0) or 0, 4)
-            # Dominant WorldCover class label
-            dominant = max(
-                [(v, k) for k, v in wc_stats.items() if v is not None],
-                default=(0, "unknown")
-            )[1]
-            result["WC_Dominant_Class"] = dominant
-        except Exception as _wc_err:
-            logging.debug(f"WorldCover query failed (non-critical): {_wc_err}")
-            for k in ["WC_Tree_Fraction","WC_Cropland_Fraction","WC_Urban_Fraction",
-                       "WC_Bare_Fraction","WC_Grassland_Fraction","WC_Shrubland_Fraction",
-                       "WC_Water_Fraction"]:
-                result.setdefault(k, None)
-            result.setdefault("WC_Dominant_Class", None)
+
+        with _cf.ThreadPoolExecutor(max_workers=2) as _pool:
+            _f_spec = _pool.submit(_fetch_spectral)
+            _f_lc   = _pool.submit(_fetch_lc_wc)
+            result    = _f_spec.result()
+            _lc_stats = _f_lc.result()
+
+        # Parse legacy land-cover fractions from combined result
+        result["Water_Fraction_NDWI"]       = round(_lc_stats.get("water_pixel",    0) or 0, 4)
+        result["Dense_Vegetation_Fraction"] = round(_lc_stats.get("dense_veg_pixel",0) or 0, 4)
+        result["Arid_Bare_Fraction"]        = round(_lc_stats.get("arid_bare_pixel", 0) or 0, 4)
+
+        # Parse WorldCover fractions
+        result["WC_Tree_Fraction"]      = round(_lc_stats.get("wc_tree",      0) or 0, 4)
+        result["WC_Cropland_Fraction"]  = round(_lc_stats.get("wc_cropland",  0) or 0, 4)
+        result["WC_Urban_Fraction"]     = round(_lc_stats.get("wc_urban",     0) or 0, 4)
+        result["WC_Bare_Fraction"]      = round(_lc_stats.get("wc_bare",      0) or 0, 4)
+        result["WC_Grassland_Fraction"] = round(_lc_stats.get("wc_grassland", 0) or 0, 4)
+        result["WC_Shrubland_Fraction"] = round(_lc_stats.get("wc_shrubland", 0) or 0, 4)
+        result["WC_Water_Fraction"]     = round(_lc_stats.get("wc_water",     0) or 0, 4)
+        wc_cls = {k: v for k, v in _lc_stats.items()
+                  if k.startswith("wc_") and v is not None}
+        result["WC_Dominant_Class"] = max(wc_cls, key=wc_cls.get) if wc_cls else "unknown"
 
         return result
     except Exception as e:
@@ -1854,7 +1851,13 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "WC_Cropland_Fraction":  round(wc_cropland, 3),
             "WC_Tree_Fraction":      round(wc_tree, 3),
             "WC_Bare_Fraction":      round(wc_bare, 3),
+            "WC_Grassland_Fraction": round(float(stats.get("WC_Grassland_Fraction", 0) or 0), 3),
+            "WC_Shrubland_Fraction": round(float(stats.get("WC_Shrubland_Fraction", 0) or 0), 3),
+            "WC_Water_Fraction":     round(float(stats.get("WC_Water_Fraction",     0) or 0), 3),
             "WC_Dominant_Class":     wc_dominant,
+            # Extended terrain derivatives
+            "Curvature":             round(float(stats.get("Curvature", 0) or 0), 4),
+            "Northness":             round(float(stats.get("Northness", 0) or 0), 4),
             "Interference_Flags": interference_flags,
         },
         "Depth_Estimate": {

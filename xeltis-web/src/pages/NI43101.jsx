@@ -100,10 +100,27 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
             estimated_tonnes: analysisData?.Depth_Estimate?.Estimated_Tonnes || 0,
             iron_index: analysisData?.Indicators?.Iron ?? analysisData?.Iron ?? 0,
             silica_index: analysisData?.Indicators?.Silica ?? analysisData?.Silica ?? 0,
+            hydroxyl_index: analysisData?.Indicators?.Hydroxyl ?? 0,
+            carbonate_index: analysisData?.Indicators?.Carbonate ?? 0,
             structure_index: analysisData?.Indicators?.Structure ?? analysisData?.Structure ?? 0,
+            elevation_m: analysisData?.Indicators?.Elevation_m ?? 0,
             deposit_type: analysisData?.Indicators?.Deposit_Type || analysisData?.Deposit_Type || 'Primary Hard Rock / Lode Gold',
             active_profile: analysisData?.Indicators?.Active_Tuning_Profile || analysisData?.Active_Tuning_Profile || `${mineral.toUpperCase()} (PRIMARY)`,
-            resource_estimate: resourceEstimate || null
+            prospectivity_class: analysisData?.Prospectivity_Class || '',
+            resource_estimate: resourceEstimate || null,
+            // ML prospectivity (E0 satellite screening — uncalibrated rank score)
+            ml_score: analysisData?.Indicators?.ML_Prospectivity_Score ?? null,
+            ml_class: analysisData?.Indicators?.ML_Prospectivity_Class ?? null,
+            ml_model: analysisData?.Indicators?.ML_Model ?? null,
+            ml_evidence_class: analysisData?.Indicators?.ML_Evidence_Class ?? null,
+            ml_limitations: analysisData?.Indicators?.ML_Scientific_Limitations ?? null,
+            // ESA WorldCover land-cover fractions
+            wc_urban: analysisData?.Indicators?.WC_Urban_Fraction ?? null,
+            wc_cropland: analysisData?.Indicators?.WC_Cropland_Fraction ?? null,
+            wc_tree: analysisData?.Indicators?.WC_Tree_Fraction ?? null,
+            wc_bare: analysisData?.Indicators?.WC_Bare_Fraction ?? null,
+            wc_dominant: analysisData?.Indicators?.WC_Dominant_Class ?? null,
+            interference_flags: analysisData?.Indicators?.Interference_Flags ?? [],
           })
         }),
         fetch(`${API_URL}/cadastre`, {

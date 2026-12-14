@@ -1,8 +1,12 @@
 # memory_engine.py
 import os
 import logging
-from pinecone import Pinecone, ServerlessSpec
-from sentence_transformers import SentenceTransformer
+try:
+    from pinecone import Pinecone, ServerlessSpec
+    from sentence_transformers import SentenceTransformer
+    _DEPS_OK = True
+except ImportError:
+    _DEPS_OK = False
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -12,10 +16,14 @@ class XeltisMemory:
     def __init__(self):
         pinecone_api_key = os.getenv("PINECONE_API_KEY")
         self.index_name = "xeltis-geology-memory"
-        
+        self.pc = None
+
         if not pinecone_api_key:
             logging.warning("⚠️ PINECONE_API_KEY not set. Neural Memory is offline.")
-            self.pc = None
+            return
+
+        if not _DEPS_OK:
+            logging.warning("⚠️ pinecone/sentence_transformers not installed. Neural Memory is offline.")
             return
 
         # Connect to Pinecone Cloud
