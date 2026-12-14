@@ -84,6 +84,7 @@ import Pricing from './pages/Pricing';
 
 // Public Landing Page (Phase 2)
 import LandingPage from './pages/LandingPage';
+import Methodology from './pages/Methodology';
 
 // Additional engine pages (Phase 4-partial)
 import XeltisAI from './pages/XeltisAI';
@@ -169,6 +170,7 @@ export default function App() {
         <Route path="/madini" element={<MadiniForm />} />
         <Route path="/madini/live" element={<MadiniLive />} />
         <Route path="/pricing" element={<Pricing />} />
+        <Route path="/methodology" element={<Methodology />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />

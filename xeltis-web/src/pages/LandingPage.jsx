@@ -289,6 +289,30 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ── TRUST BAR ── */}
+      <div className="border-y border-nova7-offwhite/8 bg-nova7-navy/60 py-5 px-4">
+        <div className="max-w-5xl mx-auto">
+          <p className="text-nova7-offwhite/40 text-xs text-center uppercase tracking-widest mb-4 font-semibold">
+            Built on real satellite data — no simulations
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+            {[
+              { label: 'Google Earth Engine', sub: 'Cloud processing' },
+              { label: 'ESA Sentinel-2', sub: 'Multispectral 10m' },
+              { label: 'ESA Sentinel-1 SAR', sub: 'Structural analysis' },
+              { label: 'SRTM/MERIT DEM', sub: 'Topographic features' },
+              { label: 'ASTER TIR', sub: 'Thermal anomaly' },
+              { label: 'ESA WorldCover', sub: 'Land classification' },
+            ].map(({ label, sub }) => (
+              <div key={label} className="text-center">
+                <div className="text-nova7-offwhite/70 font-semibold text-sm">{label}</div>
+                <div className="text-nova7-offwhite/35 text-xs mt-0.5">{sub}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* ── 2. HOW IT WORKS ── */}
       <section className="bg-nova7-navy/80 py-24 px-4 border-t border-nova7-gold/10">
         <div className="max-w-6xl mx-auto text-center">
@@ -623,9 +647,15 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="border-t border-nova7-offwhite/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-nova7-offwhite/40 text-xs">
-            <span>© {new Date().getFullYear()} Xeltis Enterprise. All rights reserved.</span>
-            <span>E0 satellite screening — not a substitute for qualified geologist review.</span>
+          <div className="border-t border-nova7-offwhite/10 pt-6 space-y-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-nova7-offwhite/40 text-xs">
+              <span>© {new Date().getFullYear()} XELTIS International. All rights reserved.</span>
+              <span>NOVA7 v2.4.0 · ML Model: PILOT_E0 (calibration in progress)</span>
+            </div>
+            <p className="text-nova7-offwhite/30 text-xs text-center max-w-3xl mx-auto leading-relaxed">
+              All outputs are E0 satellite screening and should not be used as the sole basis for investment, drilling, or operational decisions.
+              Qualified Person field verification is required before resource estimation under JORC 2012 or NI 43-101.
+            </p>
           </div>
         </div>
       </footer>
