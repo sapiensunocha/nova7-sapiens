@@ -1,7 +1,10 @@
 import React from "react";
+import SEO from "../components/SEO";
 
 export default function PrivacyPolicy() {
   return (
+    <>
+    <SEO title="Privacy Policy" description="XELTIS International privacy policy — how we collect, use and protect your data on the NOVA7 platform." canonical="/privacy-policy" />
     <div className="min-h-screen bg-white text-gray-800 px-6 py-12 max-w-3xl mx-auto">
       <h1 className="text-3xl font-bold mb-2">Privacy Policy</h1>
       <p className="text-sm text-gray-500 mb-8">Last updated: December 2, 2026</p>
@@ -76,5 +79,6 @@ export default function PrivacyPolicy() {
       <p><a href="mailto:privacy@xeltis.org" className="text-blue-600 underline">privacy@xeltis.org</a></p>
       <p className="mt-1 text-gray-500">app.xeltis.org</p>
     </div>
+    </>
   );
 }
