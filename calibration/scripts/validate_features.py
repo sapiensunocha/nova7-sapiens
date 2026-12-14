@@ -33,6 +33,7 @@ HOLDOUT_FILE = DATA_DIR / "holdout_ids.json"
 
 # Physical plausibility bounds for each feature
 FEATURE_BOUNDS = {
+    # Core spectral
     "Iron_Oxide_Index":          (0.0, 5.0),
     "Hydroxyl_Index":            (0.0, 5.0),
     "Silica_Index":              (0.0, 3.0),
@@ -40,18 +41,34 @@ FEATURE_BOUNDS = {
     "Thermal_Anomaly":           (-1.0, 1.0),
     "NDVI_Anomaly":              (-1.0, 1.0),
     "Lineament_Density":         (0.0, 5.0),
+    # Terrain (SRTM)
     "TRI":                       (0.0, 5.0),
     "TPI_Ridge":                 (-10.0, 10.0),
     "TPI_Valley":                (-10.0, 10.0),
     "Drainage_Density":          (0.0, 2.0),
+    "TWI":                       (-5.0, 25.0),     # typical range: 0-20 for natural terrain
+    "Curvature":                 (-500.0, 500.0),  # Laplacian of DEM, unitless
+    "Aspect_N":                  (-1.0, 1.0),      # cos(aspect), range [-1, 1]
+    # ASTER TIR
     "ASTER_Silica_TIR":          (0.0, 2.0),
     "ASTER_Carbonate_TIR":       (0.0, 2.0),
     "ASTER_Mafic_TIR":           (0.0, 2.0),
+    # Terrain scalars
     "Elevation_m":               (-500.0, 8900.0),
     "Slope_Deg":                 (0.0, 90.0),
+    # Legacy land cover fractions
     "Water_Fraction":            (0.0, 1.0),
     "Dense_Vegetation_Fraction": (0.0, 1.0),
     "Arid_Bare_Fraction":        (0.0, 1.0),
+    # ESA WorldCover v2 fractions
+    "WC_Tree_Fraction":          (0.0, 1.0),
+    "WC_Cropland_Fraction":      (0.0, 1.0),
+    "WC_Urban_Fraction":         (0.0, 1.0),
+    "WC_Bare_Fraction":          (0.0, 1.0),
+    "WC_Grassland_Fraction":     (0.0, 1.0),
+    "WC_Shrubland_Fraction":     (0.0, 1.0),
+    "WC_Water_Fraction":         (0.0, 1.0),
+    # MCDA outputs
     "Confidence":                (0.0, 100.0),
     "Data_Quality_Score":        (0.0, 100.0),
 }
