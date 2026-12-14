@@ -113,32 +113,10 @@ export default function SurveyDashboard() {
   }, [pinOk]);
 
   async function fetchData() {
-    const { data } = await supabase.rpc('get_all_survey_responses_admin');
-    // If RPC blocked (not logged in as Sapiens), fall back to public aggregate
-    if (Array.isArray(data) && data.length > 0) { setResponses(data); return; }
-    // Fallback: direct table read with service key via fetch
-    const res = await fetch(
-      'https://weabfpujnqiefcoypybf.supabase.co/rest/v1/learning_end_survey_responses?select=user_id,submitted_at,answers',
-      { headers: {
-        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
-        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY || ''}`,
-      }}
-    );
-    const rows = await res.json();
-    if (!Array.isArray(rows)) return;
-    // fetch names
-    const ids = rows.map(r => r.user_id);
-    const pRes = await fetch(
-      `https://weabfpujnqiefcoypybf.supabase.co/rest/v1/user_profiles_extended?select=id,display_name&id=in.(${ids.join(',')})`,
-      { headers: {
-        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
-        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY || ''}`,
-      }}
-    );
-    const profiles = await pRes.json();
-    const nameMap = {};
-    if (Array.isArray(profiles)) profiles.forEach(p => { nameMap[p.id] = p.display_name; });
-    setResponses(rows.map(r => ({ ...r, display_name: nameMap[r.user_id] || '' })));
+    const { data, error } = await supabase.rpc('get_survey_responses_by_pin', { p_pin: CORRECT_PIN });
+    if (error) { console.error('Survey fetch error:', error.message); return; }
+    if (Array.isArray(data)) { setResponses(data); return; }
+    if (data && Array.isArray(data)) setResponses(data);
   }
 
   const fullDark = (child) => (

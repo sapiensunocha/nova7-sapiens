@@ -5,6 +5,9 @@ const BACKEND = process.env.VITE_API_BASE || 'http://localhost:5001';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    dedupe: ['three'],
+  },
   server: {
     fs: { allow: ['..'] },
     proxy: {
