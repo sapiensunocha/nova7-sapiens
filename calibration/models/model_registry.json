@@ -1,0 +1,102 @@
+{
+  "version": "1.0",
+  "models": [
+    {
+      "model_id": "v2026-12-14-pilot-01",
+      "training_date": "2026-12-14",
+      "dataset_version": "feature_matrix_65.csv",
+      "n_train": 59,
+      "n_holdout": 0,
+      "n_pos": 45,
+      "n_neg": 14,
+      "feature_schema": [
+        "Iron_Oxide_Index",
+        "Hydroxyl_Index",
+        "Silica_Index",
+        "SAR_Structure_Index",
+        "Thermal_Anomaly",
+        "NDVI_Anomaly",
+        "Lineament_Density",
+        "TRI",
+        "TPI_Ridge",
+        "TPI_Valley",
+        "Drainage_Density",
+        "ASTER_Silica_TIR",
+        "ASTER_Carbonate_TIR",
+        "ASTER_Mafic_TIR",
+        "Elevation_m",
+        "Slope_Deg",
+        "Dense_Vegetation_Fraction",
+        "Arid_Bare_Fraction",
+        "Water_Fraction"
+      ],
+      "algorithm": "GradientBoosting",
+      "supported_commodities": [
+        "gold",
+        "copper",
+        "silver",
+        "zinc_lead",
+        "iron",
+        "manganese",
+        "chromium",
+        "nickel",
+        "tin_tungsten",
+        "cobalt"
+      ],
+      "supported_conditions": [
+        "open_pit",
+        "hard_rock",
+        "all_land_cover"
+      ],
+      "geographic_coverage": "global (5 continental blocks)",
+      "not_recommended_for": [
+        "submarine",
+        "evaporite",
+        "coal",
+        "oil_gas"
+      ],
+      "cv_strategy": "Leave-One-Continental-Block-Out (5 blocks)",
+      "pilot": true,
+      "hyperparameters": {
+        "LR_L2": {
+          "penalty": "l2",
+          "C": 10.0,
+          "max_iter": 1000,
+          "class_weight": "balanced"
+        }
+      },
+      "cv_performance": {
+        "roc_auc": 0.6175,
+        "pr_auc": 0.7971,
+        "f1": 0.8478,
+        "sensitivity": 0.8667,
+        "specificity": 0.4286,
+        "brier": 0.2225,
+        "ci_roc_95": [
+          0.4148,
+          0.8096
+        ]
+      },
+      "holdout_performance": null,
+      "calibration_status": "UNCALIBRATED",
+      "calibration_note": "ML_Prospectivity_Probability is an uncalibrated rank score. Do not interpret as an absolute probability. Calibration requires N>=300 and N->=30.",
+      "scientific_limitations": [
+        "E0 satellite-only: does not use geological maps, geochemistry or field data",
+        "Agricultural FPs: weathered iron-rich soils produce false positives",
+        "Urban FPs: SAR structural index responds to building geometry",
+        "Tropical forest: hydroxyl attenuated by canopy; sub-canopy mineralisation cannot be excluded",
+        "Class imbalance: 12:1 positive-negative ratio limits specificity",
+        "Small N: 59-record pilot; re-train after full 758-location extraction",
+        "Commodity mixing: single global model for all commodities",
+        "No depth: scores surface spectral anomaly only"
+      ],
+      "deployment_status": "PENDING_REVIEW",
+      "deployed_pkl": "best_model_v2026-12-14-pilot-01.pkl",
+      "previous_model_id": null,
+      "promoted_to_production_date": null,
+      "notes": "Pilot model \u2014 awaiting full extraction and re-training"
+    }
+  ],
+  "current_production": null,
+  "previous_production": null
+}

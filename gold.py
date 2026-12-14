@@ -1005,6 +1005,49 @@ def compute_multimineral_proxies(aoi):
             result.setdefault("Dense_Vegetation_Fraction", 0)
             result.setdefault("Arid_Bare_Fraction", 0)
 
+        # ── ESA WorldCover v2 (2021) land-cover fractions ──────────────────────
+        # WorldCover class codes: 10=Tree 20=Shrub 30=Grass 40=Cropland
+        # 50=Built-up 60=Bare 70=Ice 80=Water 90=Wetland 95=Mangrove 100=Moss
+        # NOTE: These are RELIABILITY modifiers, NOT exclusion filters.
+        # An agricultural or urban pixel does NOT preclude sub-surface mineralisation.
+        try:
+            wc = (ee.ImageCollection("ESA/WorldCover/v200")
+                    .first()
+                    .rename("wc")
+                    .clip(aoi))
+            wc_bands = {}
+            for cls_code, cls_name in [
+                (10, "tree"), (40, "cropland"), (50, "urban"),
+                (60, "bare"), (30, "grassland"), (20, "shrubland"),
+                (80, "water_wc"),
+            ]:
+                band = wc.eq(cls_code).rename(cls_name)
+                wc_bands[cls_name] = band
+            wc_stack = ee.Image.cat(list(wc_bands.values()))
+            wc_stats = wc_stack.reduceRegion(
+                reducer=ee.Reducer.mean(), geometry=aoi, scale=100, maxPixels=1e9
+            ).getInfo() or {}
+            result["WC_Tree_Fraction"]      = round(wc_stats.get("tree",      0) or 0, 4)
+            result["WC_Cropland_Fraction"]  = round(wc_stats.get("cropland",  0) or 0, 4)
+            result["WC_Urban_Fraction"]     = round(wc_stats.get("urban",     0) or 0, 4)
+            result["WC_Bare_Fraction"]      = round(wc_stats.get("bare",      0) or 0, 4)
+            result["WC_Grassland_Fraction"] = round(wc_stats.get("grassland", 0) or 0, 4)
+            result["WC_Shrubland_Fraction"] = round(wc_stats.get("shrubland", 0) or 0, 4)
+            result["WC_Water_Fraction"]     = round(wc_stats.get("water_wc",  0) or 0, 4)
+            # Dominant WorldCover class label
+            dominant = max(
+                [(v, k) for k, v in wc_stats.items() if v is not None],
+                default=(0, "unknown")
+            )[1]
+            result["WC_Dominant_Class"] = dominant
+        except Exception as _wc_err:
+            logging.debug(f"WorldCover query failed (non-critical): {_wc_err}")
+            for k in ["WC_Tree_Fraction","WC_Cropland_Fraction","WC_Urban_Fraction",
+                       "WC_Bare_Fraction","WC_Grassland_Fraction","WC_Shrubland_Fraction",
+                       "WC_Water_Fraction"]:
+                result.setdefault(k, None)
+            result.setdefault("WC_Dominant_Class", None)
+
         return result
     except Exception as e:
         logging.error(f"❌ EE Error: {e}")
@@ -1508,6 +1551,47 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             land_cover_class = "vegetated"
         data_quality_score = min(data_quality_score, max(55, int(100 * (1 - dense_veg_frac * 0.4))))
 
+    # ── ESA WorldCover land-cover interference flags ────────────────────────────
+    # WorldCover provides authoritative land-cover class fractions (100m resolution).
+    # SCIENTIFIC PRINCIPLE: These flags describe SPECTRAL INTERFERENCE — they do NOT
+    # exclude areas from mineralisation. Agricultural soils CAN host ore deposits.
+    # Urban environments CAN overlie mineralised ground. We flag; we do not exclude.
+    wc_urban      = float(stats.get("WC_Urban_Fraction",    0) or 0)
+    wc_cropland   = float(stats.get("WC_Cropland_Fraction", 0) or 0)
+    wc_tree       = float(stats.get("WC_Tree_Fraction",     0) or 0)
+    wc_bare       = float(stats.get("WC_Bare_Fraction",     0) or 0)
+    wc_dominant   = stats.get("WC_Dominant_Class", None)
+
+    if wc_urban > 0.30:
+        # Urban environments: SAR structural complexity responds to building geometry.
+        # This may inflate SAR_Structure_Index. Thermal reflects urban heat island.
+        # NOTE: Many world-class mines have cities growing over them (e.g. Johannesburg/Witwatersrand).
+        interference_flags.append(
+            f"WORLDCOVER_URBAN: {wc_urban:.0%} of AOI classified as Built-up (ESA WorldCover). "
+            f"SAR Structure Index and thermal anomaly may reflect building geometry and urban "
+            f"heat island rather than geological structure. Field verification required. "
+            f"Mineralisation beneath urban areas cannot be excluded."
+        )
+        if land_cover_class == "bare_rock_soil":
+            land_cover_class = "urban"
+        data_quality_score = min(data_quality_score, max(45, int(100 * (1 - wc_urban * 0.5))))
+
+    if wc_cropland > 0.40 and wc_urban < 0.20:
+        # Cropland: weathered lateritic agricultural soils in tropical regions often have
+        # elevated Fe-oxide and hydroxyl indices from pedogenic processes. This is the
+        # dominant cause of Iowa Corn Belt and Nile Delta false positives.
+        # We flag but do NOT penalize confidence because ore deposits DO occur under
+        # agricultural land (e.g. Missouri lead belt, NW European Zn-Pb districts).
+        interference_flags.append(
+            f"WORLDCOVER_CROPLAND: {wc_cropland:.0%} of AOI classified as Cropland (ESA WorldCover). "
+            f"Iron-oxide and hydroxyl indices may reflect pedogenic weathering in agricultural soils "
+            f"rather than hydrothermal alteration. This is the dominant cause of agricultural false "
+            f"positives in tropical regions. Sub-surface mineralisation cannot be excluded."
+        )
+        if land_cover_class == "bare_rock_soil":
+            land_cover_class = "agricultural"
+        data_quality_score = min(data_quality_score, max(50, int(100 * (1 - wc_cropland * 0.4))))
+
     # Mineral_Prospectivity_Index = land-cover-corrected confidence
     mineral_prospectivity_index = confidence
 
@@ -1765,6 +1849,12 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "Water_Fraction": round(water_frac, 3),
             "Dense_Vegetation_Fraction": round(dense_veg_frac, 3),
             "Arid_Bare_Fraction": round(arid_bare_frac, 3),
+            # ESA WorldCover v2 (2021) — class fractions at 100m resolution
+            "WC_Urban_Fraction":     round(wc_urban, 3),
+            "WC_Cropland_Fraction":  round(wc_cropland, 3),
+            "WC_Tree_Fraction":      round(wc_tree, 3),
+            "WC_Bare_Fraction":      round(wc_bare, 3),
+            "WC_Dominant_Class":     wc_dominant,
             "Interference_Flags": interference_flags,
         },
         "Depth_Estimate": {

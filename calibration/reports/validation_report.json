@@ -1,0 +1,29 @@
+{
+  "csv": "calibration/features/feature_matrix_65.csv",
+  "n_total": 59,
+  "n_ok": 59,
+  "n_partial": 0,
+  "n_failed": 0,
+  "n_pos": 45,
+  "n_neg": 14,
+  "n_spatial_duplicates": 0,
+  "n_coord_issues": 0,
+  "n_range_violations": 0,
+  "commodities": {
+    "gold": 8,
+    "copper": 7,
+    "copper/cobalt": 3,
+    "uranium": 2,
+    "diamonds": 2,
+    "nickel/copper/PGE": 2,
+    "iron ore": 2,
+    "lithium": 2,
+    "graphite": 2,
+    "gold/copper": 1,
+    "copper/gold": 1,
+    "copper/molybdenum": 1,
+    "copper/lead/zinc": 1,
+    "copper/uranium/gold": 1,
+    "coltan/cassiterite": 1
+  }
+}

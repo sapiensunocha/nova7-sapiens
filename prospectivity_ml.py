@@ -9,7 +9,8 @@ from pathlib import Path
 logger = logging.getLogger("PROSPECTIVITY_ML")
 
 _MODEL_PATHS = [
-    Path(__file__).parent / "calibration/models/best_model.pkl",
+    Path(__file__).parent / "calibration/models/best_model_v2.pkl",   # v2 (GradientBoosting, 11-model comparison)
+    Path(__file__).parent / "calibration/models/best_model.pkl",       # v1 fallback (LR_L2, ROC-AUC=0.633)
 ]
 
 _cache = None
@@ -100,17 +101,51 @@ def score(analysis_indicators: dict, confidence: float) -> dict:
         else:
             ml_class = "Not Prospective"
 
+        metrics    = pkg.get("metrics", {})
+        pilot_flag = pkg.get("pilot", True)
+        n_train    = pkg.get("n_train", 0)
+        cv_auc     = metrics.get("roc_auc", None)
+
         return {
-            "ML_Prospectivity_Score":       score_int,
-            "ML_Prospectivity_Class":       ml_class,
-            "ML_Prospectivity_Probability": round(prob, 4),
-            "ML_Model":                     model_name,
+            # Scores and classification
+            "ML_Prospectivity_Score":        score_int,
+            "ML_Prospectivity_Class":        ml_class,
+
+            # Uncalibrated rank score — clearly labelled, not an absolute probability
+            "ML_Rank_Score_Uncalibrated":    round(prob, 4),
+
+            # Model provenance
+            "ML_Model":                      model_name,
+            "ML_Model_CV_AUC":               cv_auc,
+            "ML_Training_N":                 n_train,
+
+            # Evidence quality and limitations
+            "ML_Calibration_Status":         "UNCALIBRATED",
+            "ML_Evidence_Class":             "PILOT_E0" if pilot_flag else "E0",
+            "ML_Scientific_Limitations": (
+                "Satellite-only E0 screening. "
+                "Rank score is uncalibrated — do not interpret as absolute probability. "
+                "Agricultural and urban false positives remain at E0. "
+                f"Trained on N={n_train} records (pilot); "
+                "re-train after full 758-location extraction."
+            ) if pilot_flag else (
+                "Satellite-only E0 screening. "
+                "Rank score is uncalibrated — do not interpret as absolute probability. "
+                "Agricultural and urban false positives remain at E0."
+            ),
+
+            # Legacy field preserved for API backwards compatibility — clearly marked
+            "ML_Prospectivity_Probability":  round(prob, 4),  # DEPRECATED: use ML_Rank_Score_Uncalibrated
         }
     except Exception as e:
         logger.warning(f"ML inference failed: {e}")
         return {
-            "ML_Prospectivity_Score": None,
-            "ML_Prospectivity_Class": None,
+            "ML_Prospectivity_Score":       None,
+            "ML_Prospectivity_Class":       None,
+            "ML_Rank_Score_Uncalibrated":   None,
             "ML_Prospectivity_Probability": None,
-            "ML_Model": "error",
+            "ML_Model":                     "error",
+            "ML_Calibration_Status":        "UNAVAILABLE",
+            "ML_Evidence_Class":            "NONE",
+            "ML_Scientific_Limitations":    "ML model unavailable.",
         }

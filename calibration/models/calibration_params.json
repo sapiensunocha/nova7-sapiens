@@ -1,0 +1,16 @@
+{
+  "status": "INSUFFICIENT DATA",
+  "n_train": 59,
+  "n_pos": 45,
+  "n_neg": 14,
+  "brier_uncalibrated": 0.3214,
+  "brier_platt": 0.1832,
+  "brier_isotonic": 0.2082,
+  "ece_uncalibrated": 0.3566,
+  "ece_platt": 0.0007,
+  "ece_isotonic": 0.196,
+  "bss_uncalibrated": -0.7759,
+  "bss_platt": -0.0124,
+  "bss_isotonic": -0.1502,
+  "recommendation": "ML_Prospectivity_Probability is an UNCALIBRATED model output (rank score only). Do NOT interpret as an absolute probability of mineralisation. Calibration requires N>300 with N->30 negative controls. Current dataset: N=59 N-=14."
+}

@@ -1,0 +1,103 @@
+{
+  "seed": 42,
+  "holdout_frac": 0.2,
+  "n_total": 758,
+  "n_holdout": 152,
+  "n_train": 606,
+  "holdout_pos": 140,
+  "holdout_neg": 12,
+  "train_pos": 560,
+  "train_neg": 46,
+  "strata": [
+    {
+      "block": 0,
+      "block_name": "Africa",
+      "label": 0,
+      "n_total": 19,
+      "n_holdout": 4,
+      "n_train": 15,
+      "holdout_frac_actual": 0.211
+    },
+    {
+      "block": 0,
+      "block_name": "Africa",
+      "label": 1,
+      "n_total": 110,
+      "n_holdout": 22,
+      "n_train": 88,
+      "holdout_frac_actual": 0.2
+    },
+    {
+      "block": 1,
+      "block_name": "Americas",
+      "label": 0,
+      "n_total": 10,
+      "n_holdout": 2,
+      "n_train": 8,
+      "holdout_frac_actual": 0.2
+    },
+    {
+      "block": 1,
+      "block_name": "Americas",
+      "label": 1,
+      "n_total": 373,
+      "n_holdout": 75,
+      "n_train": 298,
+      "holdout_frac_actual": 0.201
+    },
+    {
+      "block": 2,
+      "block_name": "Europe/Russia",
+      "label": 0,
+      "n_total": 11,
+      "n_holdout": 2,
+      "n_train": 9,
+      "holdout_frac_actual": 0.182
+    },
+    {
+      "block": 2,
+      "block_name": "Europe/Russia",
+      "label": 1,
+      "n_total": 69,
+      "n_holdout": 14,
+      "n_train": 55,
+      "holdout_frac_actual": 0.203
+    },
+    {
+      "block": 3,
+      "block_name": "Asia/Oceania",
+      "label": 0,
+      "n_total": 16,
+      "n_holdout": 3,
+      "n_train": 13,
+      "holdout_frac_actual": 0.188
+    },
+    {
+      "block": 3,
+      "block_name": "Asia/Oceania",
+      "label": 1,
+      "n_total": 112,
+      "n_holdout": 22,
+      "n_train": 90,
+      "holdout_frac_actual": 0.196
+    },
+    {
+      "block": 4,
+      "block_name": "Other",
+      "label": 0,
+      "n_total": 2,
+      "n_holdout": 1,
+      "n_train": 1,
+      "holdout_frac_actual": 0.5
+    },
+    {
+      "block": 4,
+      "block_name": "Other",
+      "label": 1,
+      "n_total": 36,
+      "n_holdout": 7,
+      "n_train": 29,
+      "holdout_frac_actual": 0.194
+    }
+  ]
+}
