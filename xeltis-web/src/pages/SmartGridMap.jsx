@@ -2006,7 +2006,7 @@ export default function SmartGridMap() {
                                                     {task.status === 'failed' && <span className="text-red-500 flex items-center"><X size={14} className="mr-1.5"/> Failed</span>}
                                                 </td>
                                                 <td className="p-3 text-right">
-                                                    <button onClick={()=>removeTask(task.id)} className="text-gray-500 hover:text-red-400 transition-colors p-1" title="Remove target"><X size={16}/></button>
+                                                    <button onClick={()=>removeTask(task.id)} aria-label="Remove target" className="text-gray-500 hover:text-red-400 transition-colors p-1" title="Remove target"><X size={16}/></button>
                                                 </td>
                                             </tr>
                                         ))}

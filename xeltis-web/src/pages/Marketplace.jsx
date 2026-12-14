@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import SEO from '../components/SEO';
 import {
   Search, SlidersHorizontal, Star, MapPin, Package,
   ShoppingCart, Eye, ChevronLeft, ChevronRight, Plus,
@@ -2735,6 +2736,8 @@ export default function Marketplace() {
   const activeFilterCount = filters.selectedMinerals.length + (filters.priceMin ? 1 : 0) + (filters.priceMax ? 1 : 0) + (filters.unit ? 1 : 0) + (filters.location ? 1 : 0) + (filters.verifiedOnly ? 1 : 0);
 
   return (
+    <>
+      <SEO title="Mineral Marketplace" description="Browse verified African mineral suppliers on the XELTIS marketplace. Gold, copper, cobalt, coltan, lithium and 30+ commodities." canonical="/marketplace" />
     <div className="flex min-h-screen bg-black text-white font-sans">
       <div className="fixed top-0 left-1/3 w-96 h-96 bg-yellow-500/5 rounded-full blur-[140px] pointer-events-none" />
       <div className="fixed bottom-1/3 right-1/4 w-80 h-80 bg-indigo-500/5 rounded-full blur-[120px] pointer-events-none" />
@@ -2970,5 +2973,6 @@ export default function Marketplace() {
       {/* Detail panel */}
       {selectedItem && <CatalogDetailPanel item={selectedItem} onClose={() => setSelectedItem(null)} livePrices={livePrices} formatPrice={formatPrice} />}
     </div>
+    </>
   );
 }

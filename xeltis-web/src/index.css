@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Accessibility: ensure placeholder text meets minimum contrast (WCAG AA) */
+input::placeholder,
+textarea::placeholder {
+  color: #6B7280;
+}
+
 /* Mobile: push content below the fixed top bar */
 @media (max-width: 1023px) {
   .page-main {

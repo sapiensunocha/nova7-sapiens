@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import SEO from '../components/SEO';
 import { useTranslation } from 'react-i18next';
 import {
   BookOpen, Layers, Video, Film, ClipboardList, Award,
@@ -3478,6 +3479,8 @@ export default function Training() {
      RENDER — LinkedIn Learning standalone layout
   ═══════════════════════════════════════ */
   return (
+    <>
+      <SEO title="MADINI Learning Platform" description="Learn mineral exploration, remote sensing and responsible mining with the MADINI platform by XELTIS. Courses, certifications and field tools." canonical="/training" />
     <div className="flex min-h-screen bg-black text-white font-sans">
 
       {/* ── BODY: training inner nav + content ── */}
@@ -3712,5 +3715,6 @@ export default function Training() {
         <MessageCircle size={22} color="#fff" />
       </button>
     </div>
+    </>
   );
 }

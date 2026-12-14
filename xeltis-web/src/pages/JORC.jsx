@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  FileText, Printer, X, ShieldCheck, Activity, Target, Download, 
-  Map as MapIcon, AlertTriangle, CheckCircle, ActivitySquare, BarChart, 
-  BrainCircuit, Landmark, FileKey 
+import {
+  FileText, Printer, X, ShieldCheck, Activity, Target, Download,
+  Map as MapIcon, AlertTriangle, CheckCircle, ActivitySquare, BarChart,
+  BrainCircuit, Landmark, FileKey
 } from 'lucide-react';
+import SEO from '../components/SEO';
 
 export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country, propertyName = '', analysisData, scanId, blockchainHash, signatures = [], reportStatus = 'draft' }) {
   const [step, setStep] = useState('setup');
@@ -283,6 +284,8 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
   const block6 = parts.slice(5).join('<hr>') || "";
 
   return (
+    <>
+      <SEO title="JORC 2012 Report Generation" description="Generate AI-powered JORC 2012 compliant mineral exploration reports from satellite data in seconds." canonical="/jorc" />
     <div className="fixed inset-0 z-[9999] bg-[#0b0f19] overflow-y-auto font-sans text-white custom-scrollbar">
       
       <style>{`
@@ -654,5 +657,6 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         </div>
       )}
     </div>
+    </>
   );
 }
