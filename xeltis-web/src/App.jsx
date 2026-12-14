@@ -82,10 +82,26 @@ import DeviceDashboard from './pages/DeviceDashboard';
 // Pricing
 import Pricing from './pages/Pricing';
 
+// Public Landing Page (Phase 2)
+import LandingPage from './pages/LandingPage';
+
+// Additional engine pages (Phase 4-partial)
+import XeltisAI from './pages/XeltisAI';
+import GeoAI from './pages/GeoAI';
+import NI43101 from './pages/NI43101';
+
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
   if (!session) {
     return <Navigate to="/login" replace />;
+  }
+  return children;
+};
+
+// Public-only route: authenticated users are sent to /map (dashboard)
+const PublicOnlyRoute = ({ session, children }) => {
+  if (session) {
+    return <Navigate to="/map" replace />;
   }
   return children;
 };
@@ -125,7 +141,8 @@ export default function App() {
     <Router>
       <Routes>
         {/* PUBLIC ROUTES */}
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<PublicOnlyRoute session={session}><LandingPage /></PublicOnlyRoute>} />
+        <Route path="/home" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -161,6 +178,9 @@ export default function App() {
         <Route path="/cuas" element={<ProtectedRoute session={session}><CUAS /></ProtectedRoute>} />
         <Route path="/jorc" element={<ProtectedRoute session={session}><JORC /></ProtectedRoute>} />
         <Route path="/xeltis-standard" element={<ProtectedRoute session={session}><XeltisStandard /></ProtectedRoute>} />
+        <Route path="/xeltis-ai" element={<ProtectedRoute session={session}><XeltisAI /></ProtectedRoute>} />
+        <Route path="/geo-ai" element={<ProtectedRoute session={session}><GeoAI /></ProtectedRoute>} />
+        <Route path="/ni43101" element={<ProtectedRoute session={session}><NI43101 /></ProtectedRoute>} />
 
         {/* SUPER EARTH & INFRASTRUCTURE ROUTES */}
         <Route path="/earth-intel" element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />
