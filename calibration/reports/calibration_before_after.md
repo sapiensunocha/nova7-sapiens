@@ -29,8 +29,9 @@ Three targeted spectral fixes improved the MCDA E0 ROC-AUC from **0.319 → 0.49
 |---------|---------|-----------|
 | v1 biased (0.91) | 0.910 | Only water/arid negatives tested — INVALID |
 | v5b baseline | 0.319 | All 14 hard negatives included; degenerate classifier |
-| v6 (current) | **0.490** | 3 priority spectral fixes applied |
-| Target E0 | 0.65–0.72 | Requires ESA WorldCover agricultural/urban mask |
+| v6 MCDA (current) | **0.490** | 3 priority spectral fixes applied |
+| LR ML (59 samples) | **0.633** | Logistic Regression, spatial block CV, deployed in production |
+| Target E0 (full DB) | 0.65–0.72 | Re-train after full 758-location extraction completes |
 | Target E1+ | 0.78–0.85 | Requires geological maps, stream sediment geochemistry |
 
 ---
@@ -120,12 +121,23 @@ _is_hyperarid = arid_bare_frac > 0.75 or (ndvi < 0.05 and water_frac < 0.05 and 
 
 ---
 
+## Completed
+
+| Step | Status | Result |
+|------|--------|--------|
+| Scientific audit (14 failure modes) | ✅ Done | calibration/reports/scientific_audit.md |
+| 3 spectral MCDA fixes | ✅ Done | ROC-AUC 0.319 → 0.490 |
+| Reference DB v2 (758 locations) | ✅ Done | calibration/data/reference_db_v2.json |
+| Feature extraction pipeline | ✅ Done | calibration/scripts/extract_features.py |
+| ML training (5-model comparison) | ✅ Done | LR best at ROC-AUC=0.633 |
+| ML integration into /api/analyze | ✅ Done | prospectivity_ml.py + gold.py wired |
+| best_model.pkl deployed | ✅ Done | Auto-loaded at first scan request |
+
 ## Next Steps
 
-1. **ESA WorldCover mask** — integrate agricultural/urban suppression layer (~1 day)
-2. **Feature extraction** — run calibration/scripts/extract_features.py on reference_db_v2.json (758 locations, ~8h at 40s/location)
-3. **ML training** — Random Forest / XGBoost on extracted features with spatial block CV
-4. **ML target** — expected ROC-AUC 0.65–0.72 at E0 (ML can learn agricultural/urban patterns the MCDA cannot)
+1. **Full extraction** — extract_features.py running on 758-location DB (PID 32779, ~8h); re-train after completion for expected ROC-AUC 0.65–0.72
+2. **ESA WorldCover mask** — integrate agricultural/urban suppression layer for Iowa/Kinshasa FPs (~1 day)
+3. **Merge to dev** — after full extraction re-train; run acceptance test checklist
 
 ---
 
