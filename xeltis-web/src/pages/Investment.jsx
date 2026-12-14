@@ -11,9 +11,12 @@ export default function Investment() {
 
       <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto">
         <div className="max-w-6xl mx-auto">
-          <h1 className="text-4xl font-bold mb-8 tracking-tight">Portail d'Investissement <span className="text-yellow-400">Nova7</span></h1>
+          <h1 className="text-4xl font-bold mb-4 tracking-tight">Investment Portal <span className="text-yellow-400">NOVA7</span></h1>
+          <div className="mb-8 p-4 rounded-xl bg-yellow-400/10 border border-yellow-400/30 text-yellow-300 text-sm">
+            <strong>DEMO DATA — Coming Soon:</strong> Live project financials and investment opportunities from real Mining Projects will appear here. Use <a href="/projects" className="underline font-semibold">Mining Projects</a> to view active concession proposals, or <a href="/deals" className="underline font-semibold">Commodity Deals</a> for live RFQs.
+          </div>
 
-          {/* Investment Stats */}
+          {/* Investment Stats — SAMPLE DATA */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
             <div className="bg-white/5 backdrop-blur-2xl border border-white/10 p-8 rounded-3xl shadow-2xl">
               <p className="text-gray-400 text-sm uppercase font-bold tracking-widest mb-2">Capital Déployé</p>
