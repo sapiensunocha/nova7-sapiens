@@ -10,9 +10,9 @@ import {
   Send, Users, Radio,
   Home, CalendarDays, BookMarked, Target, BarChart3, Tag,
   Monitor, PenLine, ArrowLeft, X as XIcon, Search,
-  MessageCircle,
-  Map, LayoutDashboard
+  MessageCircle
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 import '../styles/learning.css';
 
 /* ── PRINT STYLE ──────────────────────────────────── */
@@ -954,115 +954,6 @@ export default function Training() {
     view === navId ||
     (view === 'path'   && navId === 'path') ||
     (view === 'course' && navId === 'mylearning');
-
-  const LILeftSidebar = () => (
-    <aside className="hidden md:flex flex-col flex-shrink-0 w-64 bg-black border-r border-white/10 h-full">
-
-      {/* Logo — identical to AppSidebar */}
-      <div className="px-6 py-5 border-b border-white/10 flex justify-between items-center">
-        <img src="/xeltis-logo.png" alt="Xeltis" className="h-10" style={{ filter: 'brightness(0) invert(1)' }} />
-      </div>
-
-      {/* Profile card — identical structure to AppSidebar */}
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10 hover:bg-white/5 transition-colors group">
-        <div className="relative flex-shrink-0">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={displayName}
-              className="w-11 h-11 rounded-full object-cover border-2 border-yellow-400/60 group-hover:border-yellow-400 transition-colors"
-              onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
-            />
-          ) : null}
-          <div
-            className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400/30 to-yellow-600/30 border-2 border-yellow-400/60 group-hover:border-yellow-400 flex items-center justify-center text-yellow-400 font-black text-lg transition-colors"
-            style={{ display: avatarUrl ? 'none' : 'flex' }}
-          >
-            {displayName?.[0]?.toUpperCase() || 'U'}
-          </div>
-          <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-black" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-white text-sm font-bold truncate">{displayName}</p>
-          <p className="text-gray-500 text-xs truncate mt-0.5">{i18n.language === 'fr' ? 'Apprenant' : 'Learner'}</p>
-          <p className="text-yellow-400 text-[10px] truncate mt-0.5">{overallPct}% {i18n.language === 'fr' ? 'complété' : 'complete'}</p>
-        </div>
-      </div>
-
-      {/* Nav — identical sizing to AppSidebar */}
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-
-        {/* SmartGrid */}
-        <button onClick={() => window.location.href = '/map'}
-          className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left text-gray-400 hover:bg-white/10 hover:text-white">
-          <Map size={18} />
-          SmartGrid
-        </button>
-
-        {/* Dashboard */}
-        <button onClick={() => window.location.href = '/dashboard'}
-          className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left text-gray-400 hover:bg-white/10 hover:text-white">
-          <LayoutDashboard size={18} />
-          {i18n.language === 'fr' ? 'Tableau de bord' : 'Dashboard'}
-        </button>
-
-        {/* Training (current page) */}
-        <button onClick={() => setView('home')}
-          className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left bg-yellow-400 text-black font-bold shadow-md">
-          <GraduationCap size={18} />
-          {i18n.language === 'fr' ? 'Formation' : 'Training'}
-        </button>
-
-        {/* Divider */}
-        <div className="my-2 mx-3 border-t border-white/10" />
-
-        {/* ── FORMATION NAV ── */}
-        <div className="pb-1 px-3">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-600">
-            {i18n.language === 'fr' ? 'Formation' : 'Learning'}
-          </p>
-        </div>
-        {LI_NAV.map(({ id, icon: Icon, label }) => {
-          const isActive = liNavActive(id);
-          return (
-            <button key={id} onClick={() => setView(id)}
-              className={`flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-all w-full text-left ${
-                isActive
-                  ? 'bg-white/10 text-white font-semibold'
-                  : 'text-gray-400 hover:bg-white/10 hover:text-white'
-              }`}>
-              <Icon size={18} />
-              {label}
-            </button>
-          );
-        })}
-
-        <div className="pt-3 pb-1 px-3">
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-600">
-            {i18n.language === 'fr' ? 'Thèmes' : 'Topics'}
-          </p>
-        </div>
-        {LI_TOPICS.map(({ label, icon: Icon }) => (
-          <button key={label} onClick={() => commitSearch(label)}
-            className="flex items-center gap-3 p-3 rounded-xl text-sm font-medium w-full text-left transition-all text-gray-400 hover:bg-white/10 hover:text-white">
-            {Icon && <Icon size={18} />}
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {/* Sign out — identical to AppSidebar */}
-      <div className="p-4 border-t border-white/10">
-        <button
-          onClick={async () => { await supabase.auth.signOut(); window.location.href = '/login'; }}
-          className="flex items-center gap-3 p-3 w-full rounded-xl text-sm text-red-400 hover:bg-red-500/10 transition-all"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          {i18n.language === 'fr' ? 'Déconnexion' : 'Sign Out'}
-        </button>
-      </div>
-    </aside>
-  );
 
   /* ══════════════════════════════════════
      MY LEARNING VIEW
@@ -3482,14 +3373,13 @@ export default function Training() {
     <>
       <SEO title="MADINI Learning Platform" description="Learn mineral exploration, remote sensing and responsible mining with the MADINI platform by XELTIS. Courses, certifications and field tools." canonical="/training" />
     <div className="flex min-h-screen bg-black text-white font-sans">
+      <AppSidebar active="training" />
 
       {/* ── BODY: training inner nav + content ── */}
       <div className="flex flex-1 h-screen">
-        {/* Training-specific left nav — hidden when session is selected */}
-        {!selectedSession && <LILeftSidebar />}
 
         {/* Main content */}
-        <main className={`flex-1 flex flex-col min-w-0 ${view === 'course' && activeLesson && !selectedSession ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <main className={`flex-1 flex flex-col min-w-0 lg:ml-64 ${view === 'course' && activeLesson && !selectedSession ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {selectedSession ? (
             <SessionHub />
           ) : (

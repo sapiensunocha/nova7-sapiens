@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { 
-  Search, Layers, Target, Activity, List, BarChart3, X, Cpu, 
-  Filter, Trash2, Shield, LayoutDashboard, Map as MapIcon, 
-  Store, Settings, UserCircle, LogOut, Grid, Globe, Info, 
-  Terminal, Image as ImageIcon, LayoutGrid, Sliders, 
+import {
+  Search, Layers, Target, Activity, List, BarChart3, X, Cpu,
+  Filter, Trash2, Shield, Grid, Globe, Info,
+  Terminal, Image as ImageIcon, LayoutGrid, Sliders,
   Send, Bot, Bell, FileText, Crosshair, ChevronLeft, ChevronRight, Sparkles,
-  Leaf, Droplets, Trees, Mountain, Users, Navigation as NavigationIcon, 
+  Leaf, Droplets, Trees, Mountain, Users, Navigation as NavigationIcon,
   Building, Flame, TrendingUp, Waves, Cloud, Zap, HeartPulse, Landmark, Recycle,
-  Radar, Plus, Minus
+  Radar, Plus, Minus, Map as MapIcon
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet-draw';
@@ -334,11 +334,6 @@ export default function SuperEarthIntelligence() {
     }
   };
 
-  const handleLogout = async () => {
-    if (supabase) await supabase.auth.signOut();
-    navigate('/login');
-  };
-
   const handleMapChatSubmit = async (e) => {
       e.preventDefault();
       if (!chatInput.trim()) return;
@@ -503,21 +498,9 @@ export default function SuperEarthIntelligence() {
           </>
       )}
 
-      {/* DARK SIDEBAR */}
-      <aside className="fixed top-0 left-0 h-screen w-16 hover:w-64 bg-gray-900 border-r border-gray-800 flex flex-col z-[1000] transition-all duration-300 group overflow-hidden shadow-2xl">
-        <div className="p-4 flex justify-center mb-8 border-b border-gray-800"><img src="/xeltis-logo.png" alt="Xeltis" className="h-8 min-w-[32px] brightness-0 invert opacity-90" /></div>
-        <nav className="flex-1 px-3 space-y-3">
-          <Link to="/dashboard" className="flex items-center gap-4 p-2.5 rounded-xl text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><LayoutDashboard size={22} /><span className="opacity-0 group-hover:opacity-100 font-semibold whitespace-nowrap">Dashboard</span></Link>
-          <Link to="/earth-intel" className="flex items-center gap-4 p-2.5 rounded-xl bg-blue-600/20 text-blue-400 transition-all"><Globe size={22} /><span className="opacity-0 group-hover:opacity-100 font-semibold whitespace-nowrap">Intelligence</span></Link>
-          <Link to="/resources" className="flex items-center gap-4 p-2.5 rounded-xl text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><Store size={22} /><span className="opacity-0 group-hover:opacity-100 font-semibold whitespace-nowrap">Marketplace</span></Link>
-          <Link to="/settings" className="flex items-center gap-4 p-2.5 rounded-xl text-gray-400 hover:bg-gray-800 hover:text-white transition-all"><Settings size={22} /><span className="opacity-0 group-hover:opacity-100 font-semibold whitespace-nowrap">Settings</span></Link>
-        </nav>
-        <div className="p-3 border-t border-gray-800">
-          <button onClick={handleLogout} className="flex items-center gap-4 p-2 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={22} /><span className="opacity-0 group-hover:opacity-100 font-semibold">Logout</span></button>
-        </div>
-      </aside>
+      <AppSidebar active="earth-intel" />
 
-      <main className="ml-16 flex-1 relative h-screen">
+      <main className="lg:ml-64 flex-1 relative h-screen">
         
         {/* CLICKED COORD PING */}
         {clickedCoord && (

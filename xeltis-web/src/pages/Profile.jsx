@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { 
-  LayoutDashboard, Map as MapIcon, Store, TrendingUp, Settings, 
-  UserCircle, LogOut, Activity, Mail, Phone, MapPin, Calendar, 
-  Briefcase, Building2, Globe, Pickaxe, Target, Box
+import {
+  Settings,
+  UserCircle, Activity, Mail, Phone, MapPin, Calendar,
+  Briefcase, Building2, Globe, Pickaxe, Target, Box, TrendingUp
 } from 'lucide-react';
+import AppSidebar from '../components/AppSidebar';
 
 // 1. MOVED OUTSIDE: Fixes the ESLint "Cannot create components during render" error
 const InfoCard = ({ icon, label, value }) => {
@@ -70,11 +71,6 @@ export default function Profile() {
     fetchProfile();
   }, [navigate, supabase]);
 
-  const handleLogout = async () => {
-    if (supabase) await supabase.auth.signOut();
-    navigate('/login');
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center text-yellow-400 font-bold">
@@ -91,28 +87,11 @@ export default function Profile() {
 
   return (
     <div className="flex min-h-screen bg-black text-white overflow-hidden relative font-sans">
-      
+      <AppSidebar active="profile" />
+
       {/* Apple Glass Background Orbs */}
       <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-yellow-500/20 rounded-full blur-[150px] pointer-events-none"></div>
       <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
-
-      {/* Sidebar */}
-      <aside className="w-64 bg-white/5 backdrop-blur-3xl border-r border-white/10 h-screen fixed top-0 left-0 flex flex-col z-50">
-        <div className="p-6 border-b border-white/10 flex justify-center">
-          <img src="/xeltis-logo.png" alt="Xeltis" className="h-12" style={{ filter: 'brightness(0) invert(1)' }} />
-        </div>
-        <nav className="flex-1 p-4 space-y-2">
-          <Link to="/dashboard" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><LayoutDashboard size={20} /> Portefeuille</Link>
-          <Link to="/map" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><MapIcon size={20} /> Smart Grid</Link>
-          <Link to="/resources" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Store size={20} /> Marketplace</Link>
-          <Link to="/community" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Activity size={20} /> Communauté</Link>
-          <Link to="/settings" className="flex items-center gap-3 p-3 rounded-xl text-gray-300 hover:bg-white/10 hover:text-white transition-all"><Settings size={20} /> Paramètres</Link>
-        </nav>
-        <div className="p-4 border-t border-white/10 space-y-2">
-          <Link to="/profile" className="flex items-center gap-3 p-3 rounded-xl bg-yellow-400 text-black font-bold shadow-lg shadow-yellow-400/20"><UserCircle size={20} /> Profil</Link>
-          <button onClick={handleLogout} className="flex items-center gap-3 p-3 w-full rounded-xl text-red-400 hover:bg-red-500/10 transition-all"><LogOut size={20} /> Déconnexion</button>
-        </div>
-      </aside>
 
       {/* Main Content Area */}
       <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto h-screen">
