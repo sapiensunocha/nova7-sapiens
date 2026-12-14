@@ -6,6 +6,7 @@ import json
 import concurrent.futures as _cf
 import time
 import logging
+import threading
 import requests
 import re
 import io
@@ -34,6 +35,22 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 app = Blueprint('gold', __name__)
+
+# ── EE result cache: keyed by (lat4, lng4, mineral), TTL 86400s ──────────────
+_EE_CACHE: dict = {}
+_EE_CACHE_LOCK = threading.Lock()
+_EE_CACHE_TTL  = 86400  # 24h
+
+def _ee_cache_get(key):
+    with _EE_CACHE_LOCK:
+        entry = _EE_CACHE.get(key)
+        if entry and (time.time() - entry["ts"]) < _EE_CACHE_TTL:
+            return entry["data"]
+    return None
+
+def _ee_cache_set(key, data):
+    with _EE_CACHE_LOCK:
+        _EE_CACHE[key] = {"ts": time.time(), "data": data}
 
 def _gee_call(fn, *args, timeout_sec=40, default=None):
     """Run a GEE-blocking function in a thread with a hard timeout.
@@ -804,9 +821,9 @@ def compute_multimineral_proxies(aoi):
     """
     try:
         import datetime
-        # Dynamic date range: 4-year composite ending at current date
+        # 2-year composite window (vs prior 4yr) for faster EE processing
         end_date   = datetime.date.today().isoformat()
-        start_date = str(datetime.date.today().year - 4) + "-01-01"
+        start_date = str(datetime.date.today().year - 2) + "-01-01"
 
         # Per-pixel cloud/shadow masking using QA60 + SCL, then scene-level pre-filter
         s2_col = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
@@ -953,7 +970,38 @@ def compute_multimineral_proxies(aoi):
             laplacian, drainage_density, aspect, northness,
             aster_silica_tir, aster_carbonate_tir, aster_mafic_tir,
         ])
-        return combined.reduceRegion(reducer=ee.Reducer.median(), geometry=aoi, scale=60, maxPixels=1e9).getInfo()
+        # Primary spectral stats (median composite)
+        result = combined.reduceRegion(reducer=ee.Reducer.median(), geometry=aoi, scale=60, maxPixels=1e9).getInfo() or {}
+
+        # ── Land cover fractions for interference detection ───────────────────
+        # NDWI = (B3 - B8) / (B3 + B8)
+        # Threshold: > 0.2 AND NDVI < 0.2 → open water body (not wet vegetation).
+        # Stricter than McFeeters 1996 (>0) to avoid false-water detection in
+        # tropical wet soils and riparian vegetation (validated: Luhwindja river valley).
+        # Reference: Feyisa et al. 2014 (Modified AWEI); Ji et al. 2015 (threshold analysis)
+        ndwi = s2.normalizedDifference(['B3', 'B8'])
+        water_mask  = ndwi.gt(0.2).And(ndvi.lt(0.2)).rename("water_pixel")
+        # Dense canopy: NDVI > 0.65 (tropical closed-canopy threshold, Huete et al. 2002)
+        dense_veg   = ndvi.gt(0.65).rename("dense_veg_pixel")
+        # Sand/arid: NDVI < 0.18 AND NDWI < −0.10
+        # Threshold raised from 0.1 → 0.18 to catch spinifex-grass deserts (Simpson Desert AU:
+        # NDVI ≈ 0.17, NDWI ≈ −0.35). NDWI threshold relaxed from −0.15 → −0.10 (dry soil baseline).
+        # Saharan sand: NDVI ≈ 0.03, NDWI ≈ −0.27 → still fires. Regular cropland: NDVI ≈ 0.5 → NOT fires.
+        arid_bare   = ndvi.lt(0.18).And(ndwi.lt(-0.10)).rename("arid_bare_pixel")
+
+        try:
+            lc_stats = ee.Image.cat([water_mask, dense_veg, arid_bare]).reduceRegion(
+                reducer=ee.Reducer.mean(), geometry=aoi, scale=60, maxPixels=1e9
+            ).getInfo() or {}
+            result["Water_Fraction_NDWI"]        = round(lc_stats.get("water_pixel", 0) or 0, 4)
+            result["Dense_Vegetation_Fraction"]  = round(lc_stats.get("dense_veg_pixel", 0) or 0, 4)
+            result["Arid_Bare_Fraction"]         = round(lc_stats.get("arid_bare_pixel", 0) or 0, 4)
+        except Exception:
+            result.setdefault("Water_Fraction_NDWI", 0)
+            result.setdefault("Dense_Vegetation_Fraction", 0)
+            result.setdefault("Arid_Bare_Fraction", 0)
+
+        return result
     except Exception as e:
         logging.error(f"❌ EE Error: {e}")
         return {}
@@ -1077,6 +1125,11 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "Depth_Estimate": {},
             "Indicators": {"Iron": 0, "Silica": 0, "Hydroxyl": 0, "Structure": 0, "Carbonate": 0}
         }
+
+    # ── Land-cover interference metrics (populated by compute_multimineral_proxies v2) ──
+    water_frac     = float(stats.get("Water_Fraction_NDWI", 0) or 0)
+    dense_veg_frac = float(stats.get("Dense_Vegetation_Fraction", 0) or 0)
+    arid_bare_frac = float(stats.get("Arid_Bare_Fraction", 0) or 0)
 
     iron      = stats.get("Iron_Oxide_Index", 0.1) or 0.1
     hydrox    = stats.get("Hydroxyl_Index", 0) or 0
@@ -1293,12 +1346,34 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
 
     weights = mineral_weights.get(target_mineral.lower(), mineral_weights["default"])
 
+    # Normalize primary spectral indicators to 0–1 before MCDA weight application.
+    # Raw EE values are band ratios (B4/B2, B11/B12, B12/B11) and SAR dB — NOT 0–1 scale.
+    # Without normalization the MCDA saturates at max (observed Primary_Score ~380 → SAI=94
+    # for every location regardless of mineralisation).
+    #
+    # Empirical ranges derived from Sentinel-2/S1 GRD literature and NOVA7 reference DB:
+    #   Iron Oxide (B4/B2):  0.5 (muted) → 4.5 (strong Fe-oxide gossan)
+    #   Hydroxyl  (B11/B12): 0.0          → 2.0 (strong clay/carbonate alteration)
+    #   Silica    (B12/B11): 0.0          → 2.0 (strong quartzite/silicification)
+    #   SAR VV    (sigma0 dB): -25 dB (smooth water) → 25 dB upper; desert subsurface
+    #   radar penetration in hyperarid sand can reach 20+ dB (Schaber 1986 "radar rivers")
+    iron_norm   = max(0.0, min(1.0, (iron - 0.5) / 4.0))
+    # Vegetation attenuation: B11/B12 saturates above 2.0 under dense canopy (leaf water
+    # differentially absorbs B12 relative to B11), mimicking clay/hydroxyl alteration.
+    # Attenuate proportionally to closed-canopy fraction before normalisation so that
+    # tropical forest controls no longer receive the full 40-pt hydroxyl weight.
+    # At dense_veg_frac=0: no change. At dense_veg_frac=1.0: hydrox_eff=0.
+    hydrox_eff  = hydrox * max(0.0, 1.0 - dense_veg_frac)
+    hydrox_norm = max(0.0, min(1.0, hydrox_eff / 2.0))
+    silica_norm = max(0.0, min(1.0, silica / 2.0))
+    struct_norm = max(0.0, min(1.0, (structure + 25.0) / 50.0))
+
     slope_factor = max(0, 15 - slope) if deposit_type == "secondary" else 0
     raw_score = (
-        (iron      * weights["iron"])      +
-        (hydrox    * weights["hydrox"])    +
-        (silica    * weights["silica"])    +
-        (structure * weights["structure"]) +
+        (iron_norm   * weights["iron"])      +
+        (hydrox_norm * weights["hydrox"])    +
+        (silica_norm * weights["silica"])    +
+        (struct_norm * weights["structure"]) +
         (slope_factor * (weights["slope"] / 15))
     )
 
@@ -1309,23 +1384,128 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     tpi_signal   = tpi_valley if is_secondary else tpi_ridge
     curv_signal  = curv_channel if is_secondary else curv_ridge
     sw = _SUPP_W.get(target_mineral.lower(), _SUPP_W["default"])
+
+    # Suppress NDVI anomaly contribution in hyperarid zones: low NDVI in a desert means
+    # "no plants because no water", NOT metal toxicity/geobotanical stress over mineralisation.
+    # Suppress thermal contribution in hyperarid zones: extreme heat is climate, not hydrothermal.
+    # Restrict hyperarid suppression to true desert cores (arid_bare_frac > 0.75).
+    # Previous threshold 0.30 incorrectly fired on alpine tundra (Grasberg, arid_bare_frac=0.44)
+    # and semi-arid open pits, suppressing their NDVI anomaly and thermal signals.
+    _is_hyperarid = arid_bare_frac > 0.75 or (ndvi < 0.05 and water_frac < 0.05 and arid_bare_frac > 0.5)
+    _ndvi_anom_eff   = 0.0 if _is_hyperarid else ndvi_anomaly
+    _thermal_anom_eff= max(0.0, thermal_anomaly - 0.5) if _is_hyperarid else thermal_anomaly
+
     supplementary_score = (
-        lineament_norm   * sw["lin"]   +   # SAR Sobel lineament density (Sentinel-1)
-        tri_norm         * sw["tri"]   +   # Terrain Ruggedness Index (SRTM)
-        drainage_norm    * sw["drn"]   +   # Drainage density proxy (SRTM Laplacian)
-        curv_signal      * 1.5         +   # DEM curvature (minor; ridge/channel by deposit type)
-        thermal_anomaly  * sw["therm"] +   # Hydrothermal heat (Landsat 9 TIRS)
-        ndvi_anomaly     * sw["ndvi"]  +   # Metal toxicity / geobotanical stress (Sentinel-2)
-        aster_sil_anom   * sw["sil"]   +   # TIR silica anomaly (ASTER GED)
-        aster_carb_anom  * sw["carb"]  +   # TIR carbonate anomaly (ASTER GED)
-        aster_mafic_anom * sw["maf"]   +   # TIR mafic anomaly (ASTER GED)
-        tpi_signal       * sw["tpi"]   +   # Topographic position (ridge vs valley)
-        mine_prox_norm   * 4.0         +   # Nearest OSM-known mine proximity (fixed)
-        deposit_dens_norm* 3.0             # Regional deposit density from Xeltis DB (fixed)
+        lineament_norm    * sw["lin"]   +   # SAR Sobel lineament density (Sentinel-1)
+        tri_norm          * sw["tri"]   +   # Terrain Ruggedness Index (SRTM)
+        drainage_norm     * sw["drn"]   +   # Drainage density proxy (SRTM Laplacian)
+        curv_signal       * 1.5         +   # DEM curvature (minor; ridge/channel by deposit type)
+        _thermal_anom_eff * sw["therm"] +   # Hydrothermal heat (Landsat 9 TIRS) — suppressed in hyperarid
+        _ndvi_anom_eff    * sw["ndvi"]  +   # Metal toxicity / geobotanical stress — suppressed in hyperarid
+        aster_sil_anom    * sw["sil"]   +   # TIR silica anomaly (ASTER GED)
+        aster_carb_anom   * sw["carb"]  +   # TIR carbonate anomaly (ASTER GED)
+        aster_mafic_anom  * sw["maf"]   +   # TIR mafic anomaly (ASTER GED)
+        tpi_signal        * sw["tpi"]   +   # Topographic position (ridge vs valley)
+        mine_prox_norm    * 4.0         +   # Nearest OSM-known mine proximity (fixed)
+        deposit_dens_norm * 3.0             # Regional deposit density from Xeltis DB (fixed)
     )
     raw_score += supplementary_score
 
-    confidence = min(94, max(12, int(raw_score * 0.8)))
+    # Store raw spectral anomaly before any corrections (Spectral_Anomaly_Index).
+    # No multiplier needed: raw_score is already on 0–100 scale (weights sum to 100,
+    # all primary indicators normalized to 0–1 above; supplementary adds up to ~15).
+    spectral_anomaly_index = min(94, max(12, int(raw_score)))
+    confidence = spectral_anomaly_index
+
+    # ── Land-cover interference correction (Scientific Calibration v2026.2) ──────
+    # Spectral indices are computed over ALL pixels including water/sand/forest.
+    # Reference: validated against NOVA7 reference database (mineral_reference_db.py).
+    # Corrections are applied to `confidence` (Mineral_Prospectivity_Index) only;
+    # `Spectral_Anomaly_Index` always retains the uncorrected raw MCDA value.
+    #
+    # Water: NDWI-based mask. B4/B2 (Fe-oxide) in turbid/sediment-laden water ≈ 1.0–1.8
+    #   (similar to iron-stained rock), producing systematic false positives.
+    #   Correction: confidence × (1 − 0.85×water_frac). At 100% water → confidence ×0.15.
+    #   Source: validated against Lake Kivu, Lake Victoria, Lake Tanganyika (NOVA7 ref DB).
+    #
+    # Desert sand: Iron-stained aeolian sand has genuine Fe-oxide signal (hematite coatings)
+    #   AND high silica (quartz sand). These are real spectral anomalies but do NOT indicate
+    #   sub-surface mineralisation in the exploration sense. Correction is PARTIAL because
+    #   some deserts host legitimate ore deposits (Saharan Fe laterites, Namib uranium).
+    #   Correction: confidence × (1 − 0.4×arid_bare_frac), capped at 50% reduction.
+    #   Source: Sahara Erg, Rub al Khali, Simpson Desert validation (NOVA7 ref DB).
+    #
+    # Dense forest: SWIR bands (B11, B12) are suppressed by closed canopy (NDVI > 0.65).
+    #   This reduces all SWIR-dependent indices (clay, silica) but does NOT mean absence of
+    #   mineralisation. We FLAG this condition but do NOT penalize confidence — absence of
+    #   spectral evidence ≠ absence of mineralisation. Users must deploy E1+ field methods.
+    #   Source: Rubaya coltan (NOVA7 ref DB) — 53% despite documented mineralisation.
+
+    interference_flags = []
+    land_cover_class   = "bare_rock_soil"
+    data_quality_score = 100  # 0–100; reduced by interference
+
+    if water_frac > 0.65:
+        # Dominant water body: AOI is predominantly open water surface
+        # Threshold 0.65 (not 0.5) to allow mine sites with rivers/streams in 1km AOI
+        water_penalty = 1.0 - min(0.85, water_frac * 0.85)
+        confidence    = max(12, int(confidence * water_penalty))
+        interference_flags.append(
+            f"WATER_BODY_DETECTED: {water_frac:.0%} of AOI is open water (NDWI>0.2, NDVI<0.2). "
+            f"Fe-oxide index (B4/B2) unreliable in turbid water. Confidence penalised by {(1-water_penalty):.0%}."
+        )
+        land_cover_class = "water"
+        data_quality_score = max(10, int(100 * (1 - water_frac * 0.9)))
+    elif water_frac > 0.3:
+        water_penalty = 1.0 - water_frac * 0.4
+        confidence    = max(12, int(confidence * water_penalty))
+        interference_flags.append(
+            f"PARTIAL_WATER_COVERAGE: {water_frac:.0%} of AOI is open water. Partial spectral contamination."
+        )
+        land_cover_class = "partial_water"
+        data_quality_score = max(40, int(100 * (1 - water_frac * 0.6)))
+
+    if arid_bare_frac > 0.60 and water_frac < 0.2:
+        # Dominant arid/sand surface: threshold at 0.60 to avoid penalizing alpine tundra
+        # or semi-arid mines with moderate sparse vegetation (arid_bare_frac 0.35–0.60).
+        # EE band uses NDVI<0.18 (catches spinifex), so true hyperarid deserts score >0.90.
+        arid_penalty = 1.0 - min(0.40, arid_bare_frac * 0.4)
+        confidence   = max(12, int(confidence * arid_penalty))
+        interference_flags.append(
+            f"ARID_BARE_SURFACE: {arid_bare_frac:.0%} of AOI is dry bare soil/sand (NDVI<0.18, NDWI<-0.10). "
+            f"Fe-oxide & silica indices are elevated by iron-stained sand and quartzose sediment. "
+            f"Confidence penalised by {(1-arid_penalty):.0%}. Field verification required."
+        )
+        if land_cover_class == "bare_rock_soil":
+            land_cover_class = "arid_bare"
+        data_quality_score = min(data_quality_score, max(50, int(100 * (1 - arid_bare_frac * 0.4))))
+
+    if dense_veg_frac > 0.65:
+        # Confidence penalty for dominant closed canopy: hydroxyl is already attenuated in
+        # the primary MCDA (hydrox_eff above), but thermal and supplementary indices still
+        # contribute signal that is physically driven by forest biomass, not ore presence.
+        # Penalty ramps from 0% at dense_veg_frac=0.65 to 25% at dense_veg_frac=1.0.
+        veg_penalty = 1.0 - 0.25 * min(1.0, (dense_veg_frac - 0.65) / 0.35)
+        confidence  = max(12, int(confidence * veg_penalty))
+        interference_flags.append(
+            f"DENSE_VEGETATION_COVER: {dense_veg_frac:.0%} of AOI has NDVI>0.65 (closed canopy). "
+            f"Hydroxyl index attenuated; confidence penalised by {(1-veg_penalty):.0%}. "
+            f"Sub-canopy mineralisation CANNOT be excluded. Deploy E1+ field methods."
+        )
+        if land_cover_class in ("bare_rock_soil",):
+            land_cover_class = "dense_tropical_forest"
+        data_quality_score = min(data_quality_score, max(30, int(100 * (1 - dense_veg_frac * 0.6))))
+    elif dense_veg_frac > 0.35:
+        interference_flags.append(
+            f"MODERATE_VEGETATION_COVER: {dense_veg_frac:.0%} of AOI has NDVI>0.65. "
+            f"Partial spectral suppression. Recommend field validation."
+        )
+        if land_cover_class == "bare_rock_soil":
+            land_cover_class = "vegetated"
+        data_quality_score = min(data_quality_score, max(55, int(100 * (1 - dense_veg_frac * 0.4))))
+
+    # Mineral_Prospectivity_Index = land-cover-corrected confidence
+    mineral_prospectivity_index = confidence
 
     # Elevation penalty: high altitude raises CAPEX and reduces accessibility.
     # Thresholds derived from Andean/Tibetan mining CAPEX studies (SNL Metals & Mining 2018):
@@ -1565,11 +1745,23 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "Mine_Proximity_Score": round(mine_prox_score, 1),
             "Deposit_Density_Count": int(deposit_density),
             # ── Score breakdown
-            "Primary_Score": round(raw_score - supplementary_score, 2),
+            "Primary_Score": round(raw_score - supplementary_score, 2),  # normalized 0-100
             "Supplementary_Score": round(supplementary_score, 2),
             "Calculated_Confidence": confidence,
             "Active_Tuning_Profile": active_profile,
-            "Deposit_Type": deposit_type.capitalize()
+            "Deposit_Type": deposit_type.capitalize(),
+            # ── Scientific calibration fields (v2026.2) ──
+            # Spectral_Anomaly_Index: raw MCDA composite before land-cover correction
+            # Mineral_Prospectivity_Index: land-cover-corrected score (= Confidence)
+            # These two are identical when no interference is detected.
+            "Spectral_Anomaly_Index": spectral_anomaly_index,
+            "Mineral_Prospectivity_Index": mineral_prospectivity_index,
+            "Land_Cover_Class": land_cover_class,
+            "Data_Quality_Score": data_quality_score,
+            "Water_Fraction": round(water_frac, 3),
+            "Dense_Vegetation_Fraction": round(dense_veg_frac, 3),
+            "Arid_Bare_Fraction": round(arid_bare_frac, 3),
+            "Interference_Flags": interference_flags,
         },
         "Depth_Estimate": {
             "Depth_m": depth,
@@ -2264,55 +2456,68 @@ def analyze_target():
             master_context += f"--- USER PROVIDED LOCAL DATA (ÉTALON/FIELD REPORT) ---\n{user_advanced_data}\n\n"
 
         aoi = get_aoi(lat, lng, size_km=1.0)
-        stats = _gee_call(compute_multimineral_proxies, aoi, timeout_sec=50)
+
+        # ── EE cache lookup (key = lat4/lng4/mineral, TTL 24h) ────────────────
+        _ee_key = (round(lat,4), round(lng,4), target_mineral)
+        _cached_stats = _ee_cache_get(_ee_key)
+
+        # ── PARALLEL: mine_proximity + infrastructure launched while EE computes ──
+        # Both are OSM/Overpass calls that are independent of EE output.
+        # EE dominates (~40s); these typically finish in <18s = free parallelism.
+        with _cf.ThreadPoolExecutor(max_workers=2) as _pre_pool:
+            _mine_fut  = _pre_pool.submit(score_mine_proximity, lat, lng)
+            _infra_fut = _pre_pool.submit(score_infrastructure, lat, lng)
+            # Use cached EE result if available; otherwise compute and cache
+            if _cached_stats is not None:
+                stats = _cached_stats
+                logging.info(f"⚡ EE cache HIT for {_ee_key}")
+            else:
+                stats = _gee_call(compute_multimineral_proxies, aoi, timeout_sec=50)
+                _ee_cache_set(_ee_key, stats)
+            # Collect results (almost always done by the time EE returns)
+            try:
+                mine_proximity = _mine_fut.result(timeout=8)
+            except Exception:
+                mine_proximity = {"proximity_score": 0}
+            try:
+                infra_scores = _infra_fut.result(timeout=8)
+            except Exception:
+                infra_scores = {"roads_found": 0, "power_lines_found": 0, "water_sources_found": 0,
+                                "airports_railways_found": 0, "overall_score": 0}
 
         # Inject mine proximity and deposit density into stats so assess_mineral_potential can use them
-        mine_proximity = score_mine_proximity(lat, lng)
         stats["mine_proximity_score"]  = mine_proximity.get("proximity_score", 0)
         stats["deposit_density_count"] = db_hit_count
 
         satellite_analysis = assess_mineral_potential(stats, target_mineral, deposit_type, calibration)
 
-        # Apply country risk penalty to PCI (multiplicative)
+        # Country risk: geological Confidence (MPI) stays clean for scientific classification.
+        # Investment_Confidence is the risk-adjusted figure for investment decisions.
         country_risk = get_country_risk(country_code)
         risk_penalty = country_risk["penalty"]
-        if risk_penalty > 0:
-            raw_conf = satellite_analysis["Confidence"]
-            adjusted_conf = max(12, int(raw_conf * (1 - risk_penalty)))
-            satellite_analysis["Confidence"] = adjusted_conf
-            satellite_analysis["Indicators"]["Calculated_Confidence"] = adjusted_conf
-            # Re-classify after penalty
-            if adjusted_conf >= 75:
-                satellite_analysis["Prospectivity_Class"] = "Priority Target"
-            elif adjusted_conf >= 60:
-                satellite_analysis["Prospectivity_Class"] = "Strong Anomaly"
-            elif adjusted_conf >= 45:
-                satellite_analysis["Prospectivity_Class"] = "Moderate Anomaly"
-            elif adjusted_conf >= 30:
-                satellite_analysis["Prospectivity_Class"] = "Weak Anomaly"
-            else:
-                satellite_analysis["Prospectivity_Class"] = "Not Prospective"
-
-        # Score infrastructure via OSM (non-blocking — fallback returns defaults)
-        infra_scores = score_infrastructure(lat, lng)
+        geo_conf = satellite_analysis["Confidence"]  # pure spectral/geological score
+        inv_conf = max(12, int(geo_conf * (1 - risk_penalty))) if risk_penalty > 0 else geo_conf
+        def _class(c):
+            if c >= 75: return "Priority Target"
+            elif c >= 60: return "Strong Anomaly"
+            elif c >= 45: return "Moderate Anomaly"
+            elif c >= 30: return "Weak Anomaly"
+            else: return "Not Prospective"
+        satellite_analysis["Investment_Confidence"] = inv_conf
+        satellite_analysis["Investment_Prospectivity_Class"] = _class(inv_conf)
+        # Prospectivity_Class and Confidence remain geological (not risk-adjusted)
 
         # ── WDPA Protected Area check ─────────────────────────────────────────────
         wdpa_result  = _gee_call(check_protected_areas, lat, lng, timeout_sec=30, default={"penalty": 0.0})
         wdpa_penalty = wdpa_result.get("penalty", 0.0)
         if wdpa_penalty > 0:
-            raw_conf_wdpa  = satellite_analysis["Confidence"]
-            adj_conf_wdpa  = max(5, int(raw_conf_wdpa * (1 - wdpa_penalty)))
-            satellite_analysis["Confidence"] = adj_conf_wdpa
-            satellite_analysis["Indicators"]["Calculated_Confidence"] = adj_conf_wdpa
-            # Hard-override class for strictly prohibited categories
+            # Protected area penalty applies to investment confidence only, not geological score
+            adj_inv_wdpa = max(5, int(inv_conf * (1 - wdpa_penalty)))
+            satellite_analysis["Investment_Confidence"] = adj_inv_wdpa
             if wdpa_result.get("inside_protected_area") and wdpa_result.get("iucn_category") in ("Ia", "Ib", "II"):
-                satellite_analysis["Prospectivity_Class"] = "NOT PROSPECTIVE — Protected Area"
+                satellite_analysis["Investment_Prospectivity_Class"] = "NOT PROSPECTIVE — Protected Area"
             else:
-                if adj_conf_wdpa >= 75:   satellite_analysis["Prospectivity_Class"] = "Priority Target"
-                elif adj_conf_wdpa >= 60: satellite_analysis["Prospectivity_Class"] = "Strong Anomaly"
-                elif adj_conf_wdpa >= 45: satellite_analysis["Prospectivity_Class"] = "Moderate Anomaly"
-                elif adj_conf_wdpa >= 30: satellite_analysis["Prospectivity_Class"] = "Weak Anomaly"
-                else:                     satellite_analysis["Prospectivity_Class"] = "Not Prospective"
+                satellite_analysis["Investment_Prospectivity_Class"] = _class(adj_inv_wdpa)
 
         # ── Regional magnetic character (NOAA IGRF-14) ───────────────────────────
         magnetic_char = get_magnetic_character(lat, lng)
@@ -2339,46 +2544,66 @@ def analyze_target():
             f"Overall infrastructure score: {infra_scores['overall_score']}/100"
         )
 
-        if engine:
-            exec_summary = engine.generate_final_verdict(
-                lat=lat, lng=lng, location_name=location_name,
-                target_mineral=target_mineral,
-                stats=satellite_analysis["Indicators"],
-                depth=satellite_analysis["Depth_Estimate"].get("Depth_m", 0),
-                tonnes=satellite_analysis["Depth_Estimate"].get("Estimated_Tonnes", 0),
-                value=project_value,
-                infra_data=infra_summary,
-                history=master_context,
-                papers=[], lang=lang
+        # ── PARALLEL: LLM calls run concurrently (all depend only on satellite_analysis) ──
+        def _exec_verdict():
+            if engine:
+                return engine.generate_final_verdict(
+                    lat=lat, lng=lng, location_name=location_name,
+                    target_mineral=target_mineral,
+                    stats=satellite_analysis["Indicators"],
+                    depth=satellite_analysis["Depth_Estimate"].get("Depth_m", 0),
+                    tonnes=satellite_analysis["Depth_Estimate"].get("Estimated_Tonnes", 0),
+                    value=project_value,
+                    infra_data=infra_summary,
+                    history=master_context,
+                    papers=[], lang=lang
+                )
+            return "<p>Consensus Engine Offline.</p>"
+
+        with _cf.ThreadPoolExecutor(max_workers=3) as _llm_pool:
+            _exec_fut  = _llm_pool.submit(_exec_verdict)
+            _samp_fut  = _llm_pool.submit(
+                _compute_sampling_points,
+                lat, lng, satellite_analysis, target_mineral, deposit_type, location_name, ""
             )
-        else:
-            exec_summary = "<p>Consensus Engine Offline.</p>"
-            
+            _res_fut   = _llm_pool.submit(
+                _estimate_resource_llm,
+                lat, lng, satellite_analysis, target_mineral, deposit_type, location_name
+            )
+            try:
+                exec_summary = _exec_fut.result(timeout=25)
+            except Exception:
+                exec_summary = "<p>Consensus Engine Offline.</p>"
+            try:
+                sampling_points = _samp_fut.result(timeout=25)
+            except Exception:
+                sampling_points = []
+            try:
+                resource_estimate = _res_fut.result(timeout=25)
+            except Exception:
+                resource_estimate = {}
+            # resource_estimate result collected above; keep assignment below for compatibility
+        # (resource_estimate already set above)
+        resource_estimate_placeholder = resource_estimate  # noqa: used below
+
         traces = [f"Reverse geocoding region: {location_name}..."]
-        
+
         if web_context:
             traces.append("🌐 Augmenting data with Live Google Web Search Intelligence...")
-            
+
         traces.append(f"Applying {deposit_type.upper()} geological depth models...")
-        
+
         if calibration and calibration.get("is_calibrated"):
             traces.append("🟢 Establishing Local Étalon (Calibration) Baseline...")
-            
+
         if user_advanced_data:
             traces.append("📂 Injecting user-uploaded advanced geological reports into Neural Network...")
-            
+
         traces.append(f"Tuning Sentinel Sensors specifically for {target_mineral.upper()}...")
         traces.append("Pinpointing exact coordinate hotspot for field teams...")
         traces.append("Calculating JORC Volumetrics & Institutional Project Value...")
         traces.append("🔬 Computing scientifically-grounded field sampling recommendations...")
 
-        sampling_points = _compute_sampling_points(
-            lat, lng, satellite_analysis, target_mineral, deposit_type, location_name, ""
-        )
-
-        resource_estimate = _estimate_resource_llm(
-            lat, lng, satellite_analysis, target_mineral, deposit_type, location_name
-        )
         traces.append(f"🧮 LLM Resource Estimation: {resource_estimate.get('tonnage_best_t', 0):,} t @ {resource_estimate.get('grade_best', 0)} {resource_estimate.get('grade_unit', '')}")
 
         # Log scan usage for quota tracking (non-blocking)

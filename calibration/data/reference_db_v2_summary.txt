@@ -1,0 +1,66 @@
+============================================================
+NOVA7 Reference Database v2 — Summary
+============================================================
+Total records:     758
+Positives:         700
+Negatives:         58
+
+--- Positives by commodity ---
+  copper                111
+  gold                  108
+  zinc_lead              96
+  iron                   79
+  tin_tungsten           71
+  manganese              63
+  chromium               44
+  nickel                 44
+  silver                 41
+  diamonds               14
+  uranium                10
+  cobalt                  8
+  pgm                     6
+  titanium                3
+  ree                     2
+
+--- Positives by deposit type ---
+  unknown                    523
+  orogenic_vein               44
+  placer                      37
+  sediment_hosted             34
+  porphyry                    20
+  vms                         17
+  skarn                       15
+  epithermal                  10
+
+--- Positives by country (top 20) ---
+  Peru                             39
+  Canada                           38
+  United States                    38
+  Argentina                        37
+  Chile                            37
+  Bolivia                          36
+  Brazil                           35
+  Mexico                           35
+  South Africa                     34
+  Australia                        32
+  Venezuela                        30
+  Zimbabwe                         23
+  India                            21
+  Philippines                      15
+  China                            14
+  Cuba                             13
+  Zambia                           11
+  Spain                            11
+  Thailand                          9
+  Morocco                           9
+
+--- Negatives by land cover ---
+  agriculture                 12
+  tropical_forest             10
+  desert_sand                 10
+  urban                        8
+  grassland                    6
+  temperate_forest             4
+  water                        4
+  tundra                       2
+  ice_snow                     2
