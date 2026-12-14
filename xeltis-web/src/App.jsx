@@ -132,13 +132,21 @@ export default function App() {
     return (
       <div className="h-screen w-screen bg-black flex flex-col items-center justify-center text-yellow-400 font-bold">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-yellow-400 mb-4"></div>
-        Initialisation de Xeltis Enterprise...
+        Initialising NOVA7...
       </div>
     );
   }
 
   return (
     <Router>
+      <a
+        href="#main-content"
+        style={{ position: 'absolute', left: '-9999px' }}
+        onFocus={(e) => { e.target.style.left = '0'; e.target.style.top = '0'; e.target.style.zIndex = '9999'; }}
+        onBlur={(e) => { e.target.style.left = '-9999px'; }}
+      >
+        Skip to main content
+      </a>
       <Routes>
         {/* PUBLIC ROUTES */}
         <Route path="/" element={<PublicOnlyRoute session={session}><LandingPage /></PublicOnlyRoute>} />

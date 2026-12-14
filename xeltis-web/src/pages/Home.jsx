@@ -11,14 +11,11 @@ export default function Home() {
 
       const { data } = await supabase.auth.getSession();
 
-      // Artificial delay to show off the beautiful loading screen
-      setTimeout(() => {
-        if (data?.session) {
-          navigate('/map');
-        } else {
-          navigate('/login');
-        }
-      }, 1500);
+      if (data?.session) {
+        navigate('/map');
+      } else {
+        navigate('/login');
+      }
     };
 
     checkSession();
