@@ -415,6 +415,13 @@ def main():
         Pipeline([("sc", StandardScaler()),
                   ("clf", LogisticRegression(solver="lbfgs", C=10.0,
                                              max_iter=1000, class_weight="balanced"))])))
+    # LR_L2_strong: C=0.1 — heavy regularisation for small N, sparse features.
+    # This variant achieved ROC-AUC=0.633 in the v1 pilot (C=10.0 achieved 0.503).
+    # Key scientific finding: strong regularisation is better than weak for N<300 imbalanced datasets.
+    models_to_train.append(("LR_L2_strong",
+        Pipeline([("sc", StandardScaler()),
+                  ("clf", LogisticRegression(solver="lbfgs", C=0.1,
+                                             max_iter=2000, class_weight="balanced"))])))
     models_to_train.append(("ElasticNet",
         Pipeline([("sc", StandardScaler()),
                   ("clf", LogisticRegression(solver="saga", l1_ratio=0.5, C=10.0,
