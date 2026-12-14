@@ -63,25 +63,40 @@ def score(analysis_indicators: dict, confidence: float) -> dict:
             return float(default)
 
     col_map = {
+        # Core spectral
         "Iron_Oxide_Index":          g("Iron"),
         "Hydroxyl_Index":            g("Hydroxyl"),
         "Silica_Index":              g("Silica"),
         "SAR_Structure_Index":       g("Structure"),
+        # Supplementary spectral
         "Thermal_Anomaly":           g("Thermal_Anomaly"),
         "NDVI_Anomaly":              g("NDVI_Anomaly"),
         "Lineament_Density":         g("Lineament_Density"),
+        # Terrain (SRTM)
         "TRI":                       g("TRI"),
         "TPI_Ridge":                 g("TPI"),
         "TPI_Valley":               -g("TPI"),
         "Drainage_Density":          g("Drainage_Density"),
+        "TWI":                       g("TWI"),          # Topographic Wetness Index
+        "Curvature":                 g("Curvature"),    # Plan curvature
+        "Northness":                 g("Northness"),    # cos(aspect)
+        # ASTER TIR
         "ASTER_Silica_TIR":          g("ASTER_Silica_TIR"),
         "ASTER_Carbonate_TIR":       g("ASTER_Carbonate_TIR"),
         "ASTER_Mafic_TIR":           g("ASTER_Mafic_TIR"),
+        # Terrain scalar
         "Elevation_m":               g("Elevation_m"),
         "Slope_Deg":                 g("Slope"),
+        # Legacy land cover
         "Dense_Vegetation_Fraction": g("Dense_Vegetation_Fraction"),
         "Arid_Bare_Fraction":        g("Arid_Bare_Fraction"),
         "Water_Fraction":            g("Water_Fraction"),
+        # ESA WorldCover v2 (available for future extractions)
+        "WC_Tree_Fraction":          g("WC_Tree_Fraction"),
+        "WC_Cropland_Fraction":      g("WC_Cropland_Fraction"),
+        "WC_Urban_Fraction":         g("WC_Urban_Fraction"),
+        "WC_Bare_Fraction":          g("WC_Bare_Fraction"),
+        "WC_Grassland_Fraction":     g("WC_Grassland_Fraction"),
     }
 
     X = [[col_map.get(c, 0.0) for c in feat_cols]]

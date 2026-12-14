@@ -941,6 +941,21 @@ def compute_multimineral_proxies(aoi):
         aspect = ee.Terrain.aspect(dem).rename("Aspect")
         northness = aspect.multiply(3.14159265358979 / 180.0).cos().rename("Northness")
 
+        # ── Topographic Wetness Index (Beven & Kirkby 1979)
+        # TWI = ln(a / tan(β)) where a = upstream contributing area (m²/m), β = slope (rad)
+        # High TWI = convergent, low-gradient terrain = preferential fluid accumulation
+        # = hydrothermal fluid pathways, laterite ponding, secondary mineral concentration
+        # Uses MERIT Hydro v1.0 upstream area (upa, km²); globally available at ~90m.
+        # Epsilon prevents division by zero on flat terrain (slope → 0°).
+        try:
+            merit_upa = ee.Image("MERIT/Hydro/v1_0_1").select("upa").clip(aoi)
+            slope_rad = slope.multiply(3.14159265358979 / 180.0)
+            # upa (km²) → m² per unit contour width (assume 90m pixel: /90)
+            upa_m2_per_m = merit_upa.multiply(1e6).divide(90.0)
+            twi = upa_m2_per_m.divide(slope_rad.tan().max(0.001)).log().rename("TWI")
+        except Exception:
+            twi = ee.Image(0).rename("TWI").clip(aoi)
+
         # ── ASTER Global Emissivity Dataset (GED) — TIR mineral mapping
         # NASA/ASTER_GED/AG100_003 — 100m resolution global composite, TIR bands 10–14
         # TIR emissivity directly detects Si-O, CO3, Mg-OH bonds at 8–12 µm
@@ -972,6 +987,7 @@ def compute_multimineral_proxies(aoi):
             slope, dem.rename("Elevation"), tri, tpi,
             ndvi, thermal,
             laplacian, drainage_density, aspect, northness,
+            twi,
             aster_silica_tir, aster_carbonate_tir, aster_mafic_tir,
         ])
 
@@ -1193,6 +1209,7 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
     drainage      = stats.get("Drainage_Density", 0) or 0
     aspect_deg    = stats.get("Aspect", 180) or 180
     northness     = stats.get("Northness", 0) or 0
+    twi_val       = stats.get("TWI", 0) or 0
     aster_sil     = stats.get("ASTER_Silica_TIR", 1.0) or 1.0
     aster_carb    = stats.get("ASTER_Carbonate_TIR", 1.0) or 1.0
     aster_mafic   = stats.get("ASTER_Mafic_TIR", 1.0) or 1.0
@@ -1855,9 +1872,10 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "WC_Shrubland_Fraction": round(float(stats.get("WC_Shrubland_Fraction", 0) or 0), 3),
             "WC_Water_Fraction":     round(float(stats.get("WC_Water_Fraction",     0) or 0), 3),
             "WC_Dominant_Class":     wc_dominant,
-            # Extended terrain derivatives
+            # Extended terrain derivatives (SRTM + MERIT Hydro)
             "Curvature":             round(float(stats.get("Curvature", 0) or 0), 4),
             "Northness":             round(float(stats.get("Northness", 0) or 0), 4),
+            "TWI":                   round(float(twi_val), 4),
             "Interference_Flags": interference_flags,
         },
         "Depth_Estimate": {

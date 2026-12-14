@@ -104,12 +104,24 @@ REGISTRY_FILE = MDL_DIR  / "model_registry.json"
 
 # Features for ML (exclude MCDA output scores to prevent leakage)
 ML_FEATURE_COLS = [
+    # Core spectral (Sentinel-2 derived)
     "Iron_Oxide_Index", "Hydroxyl_Index", "Silica_Index", "SAR_Structure_Index",
+    # Supplementary spectral
     "Thermal_Anomaly", "NDVI_Anomaly", "Lineament_Density",
+    # Terrain (SRTM + MERIT Hydro)
     "TRI", "TPI_Ridge", "TPI_Valley", "Drainage_Density",
+    "TWI",         # Topographic Wetness Index (MERIT Hydro upstream area + slope)
+    "Curvature",   # Plan curvature (Laplacian of SRTM)
+    "Aspect_N",    # Northness = cos(aspect) from SRTM
+    # ASTER TIR mineralogy
     "ASTER_Silica_TIR", "ASTER_Carbonate_TIR", "ASTER_Mafic_TIR",
+    # Terrain scalars
     "Elevation_m", "Slope_Deg",
+    # Legacy land cover fractions
     "Dense_Vegetation_Fraction", "Arid_Bare_Fraction", "Water_Fraction",
+    # ESA WorldCover v2 (available for extractions after WC integration)
+    "WC_Tree_Fraction", "WC_Cropland_Fraction", "WC_Urban_Fraction",
+    "WC_Bare_Fraction", "WC_Grassland_Fraction",
 ]
 
 # Continental block assignment
