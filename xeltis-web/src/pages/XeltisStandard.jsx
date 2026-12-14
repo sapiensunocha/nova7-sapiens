@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import AppSidebar from '../components/AppSidebar';
 import {
   Star, Shield, Award, FileText, Download, ChevronRight,
   CheckCircle, AlertTriangle, Layers, Globe, Cpu, BarChart2,
@@ -163,7 +164,9 @@ export default function XeltisStandard() {
 
   if (phase === 'landing') {
     return (
-      <div className="min-h-screen bg-stone-950 text-white">
+      <div className="flex min-h-screen bg-stone-950 text-white">
+        <AppSidebar active="xeltis-standard" />
+        <div className="lg:ml-64 page-main w-full overflow-y-auto">
         {/* Header */}
         <div className="border-b border-stone-800 px-6 py-4 flex items-center gap-4">
           <button onClick={() => navigate('/map')} className="text-stone-400 hover:text-white transition-colors">
@@ -228,13 +231,16 @@ export default function XeltisStandard() {
             ))}
           </div>
         </div>
+        </div>
       </div>
     );
   }
 
   if (phase === 'form') {
     return (
-      <div className="min-h-screen bg-stone-950 text-white flex flex-col items-center justify-center px-4">
+      <div className="flex min-h-screen bg-stone-950 text-white">
+        <AppSidebar active="xeltis-standard" />
+        <div className="lg:ml-64 page-main w-full overflow-y-auto flex flex-col items-center justify-center px-4">
         <div className="w-full max-w-lg">
           <button onClick={() => setPhase('landing')} className="text-stone-400 hover:text-white mb-6 flex items-center gap-2 text-sm">
             <ArrowLeft size={16} /> Back
@@ -308,24 +314,28 @@ export default function XeltisStandard() {
             </button>
           </div>
         </div>
+        </div>
       </div>
     );
   }
 
   if (phase === 'generating') {
     return (
-      <div className="min-h-screen bg-stone-950 text-white flex flex-col items-center justify-center gap-6">
-        <Loader size={48} className="text-yellow-400 animate-spin" />
-        <div className="text-center">
-          <h2 className="text-xl font-bold mb-2">Generating Reports</h2>
-          <p className="text-stone-400 text-sm max-w-sm">{progress}</p>
-        </div>
-        <div className="flex gap-3 mt-4">
-          {['JORC 2012', 'NI 43-101', 'XELTIS STANDARD'].map((f, i) => (
-            <div key={f} className={`px-4 py-2 rounded-lg text-sm font-medium border ${i === 2 ? 'bg-yellow-400/10 border-yellow-400/50 text-yellow-400' : 'bg-stone-800 border-stone-700 text-stone-400'}`}>
-              {f}
-            </div>
-          ))}
+      <div className="flex min-h-screen bg-stone-950 text-white">
+        <AppSidebar active="xeltis-standard" />
+        <div className="lg:ml-64 page-main w-full overflow-y-auto flex flex-col items-center justify-center gap-6">
+          <Loader size={48} className="text-yellow-400 animate-spin" />
+          <div className="text-center">
+            <h2 className="text-xl font-bold mb-2">Generating Reports</h2>
+            <p className="text-stone-400 text-sm max-w-sm">{progress}</p>
+          </div>
+          <div className="flex gap-3 mt-4">
+            {['JORC 2012', 'NI 43-101', 'XELTIS STANDARD'].map((f, i) => (
+              <div key={f} className={`px-4 py-2 rounded-lg text-sm font-medium border ${i === 2 ? 'bg-yellow-400/10 border-yellow-400/50 text-yellow-400' : 'bg-stone-800 border-stone-700 text-stone-400'}`}>
+                {f}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -339,7 +349,9 @@ export default function XeltisStandard() {
   ];
 
   return (
-    <div className="min-h-screen bg-stone-950 text-white">
+    <div className="flex min-h-screen bg-stone-950 text-white">
+      <AppSidebar active="xeltis-standard" />
+      <div className="lg:ml-64 page-main w-full overflow-y-auto">
       {/* Top bar */}
       <div className="border-b border-stone-800 px-6 py-3 flex items-center gap-4 sticky top-0 bg-stone-950 z-10">
         <button onClick={() => setPhase('form')} className="text-stone-400 hover:text-white">
@@ -507,6 +519,7 @@ export default function XeltisStandard() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

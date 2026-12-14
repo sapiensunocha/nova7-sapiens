@@ -1941,8 +1941,16 @@ export default function SmartGridMap() {
                         </div>
                     </div>
                     <textarea
+                      id="coords-input"
+                      aria-label="Coordinate input — enter latitude and longitude in DD, DMS, or DDM format"
                       value={coordsInput}
                       onChange={e => setCoordsInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && !e.shiftKey && coordsInput.trim() && !isAnalyzing) {
+                          e.preventDefault();
+                          analyzeSmartGrid();
+                        }
+                      }}
                       className="w-full p-4 bg-black/50 border border-gray-700 text-white rounded-xl focus:ring-blue-500 focus:border-blue-500 outline-none transition font-mono text-sm shadow-inner"
                       rows="2"
                       placeholder="Any format accepted: DD, DMS or DDM — e.g.  -2.8600, 28.7500  |  2°51'36&quot;S, 28°45'0&quot;E  |  2°51.600'S, 28°45.000'E"
@@ -2238,7 +2246,12 @@ export default function SmartGridMap() {
                       </button>
                   )}
                   {analysisMode === 'manual' && taskQueue.length === 0 && (
-                      <button onClick={analyzeSmartGrid} disabled={isAnalyzing || !coordsInput.trim()} className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-500 disabled:bg-gray-700 disabled:opacity-50 flex items-center transition-all shadow-lg shadow-blue-900/50">
+                      <button
+                        onClick={analyzeSmartGrid}
+                        disabled={isAnalyzing || !coordsInput.trim()}
+                        aria-label={isAnalyzing ? 'Scanning in progress' : 'Run satellite mineral scan on entered coordinates'}
+                        className="bg-blue-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-blue-500 disabled:bg-gray-700 disabled:opacity-50 flex items-center transition-all shadow-lg shadow-blue-900/50"
+                      >
                         <i className={`fas fa-satellite-dish mr-2 ${isAnalyzing ? 'fa-spin' : ''}`}></i> {isAnalyzing ? 'Scanning...' : `Run Manual Scan`}
                       </button>
                   )}

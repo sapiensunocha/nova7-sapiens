@@ -5,7 +5,8 @@ import {
   LogOut, Menu, X, GraduationCap, Compass, Box, ShieldCheck, Cpu,
   FileText, Satellite, Shield, Zap, TrendingUp, Leaf, Building,
   ChevronDown, ChevronRight, Brain, AlertTriangle, Factory, Globe,
-  BarChart3, Package, Layers, Flame, Camera, UserCircle
+  BarChart3, Package, Layers, Flame, Camera, UserCircle, Radar,
+  HeartHandshake, Sprout, Link2
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -44,7 +45,6 @@ const NAV_GROUPS = [
       { id: 'field',        label: 'Field Intelligence', icon: Compass,     to: '/field' },
       { id: 'rock-scanner', label: 'Rock Scanner',       icon: Camera,      to: '/rock-scanner' },
       { id: 'twin',         label: 'Digital Twin 3D',    icon: Box,         to: '/twin' },
-      { id: 'chain',        label: 'Evidence Chain',     icon: ShieldCheck, to: '/chain' },
       { id: 'devices',      label: 'Devices',            icon: Cpu,         to: '/devices' },
     ],
   },
@@ -58,7 +58,6 @@ const NAV_GROUPS = [
       { id: 'land-intel',  label: 'Land Intelligence',  icon: MapIcon,  to: '/land-intel' },
       { id: 'agriculture', label: 'Agriculture',        icon: Leaf,     to: '/agriculture' },
       { id: 'earth-intel', label: 'Earth Intelligence', icon: Globe,    to: '/earth-intel' },
-      { id: 'carbon',      label: 'Carbon Report',      icon: Flame,    to: '/carbon' },
     ],
   },
   {
@@ -74,12 +73,21 @@ const NAV_GROUPS = [
   },
   {
     id: 'responsibility',
-    label: 'Responsibility',
-    icon: Shield,
+    label: 'Responsible Mining',
+    icon: HeartHandshake,
     items: [
-      { id: 'defense',  label: 'Defense',           icon: Shield,        to: '/defense' },
-      { id: 'cuas',     label: 'C-UAS',             icon: Zap,           to: '/cuas' },
-      { id: 'disaster', label: 'Disaster Response', icon: AlertTriangle, to: '/disaster' },
+      { id: 'carbon',   label: 'Environmental Intel', icon: Sprout,        to: '/carbon' },
+      { id: 'chain',    label: 'Mineral Traceability', icon: Link2,        to: '/chain' },
+      { id: 'disaster', label: 'Disaster Response',   icon: AlertTriangle, to: '/disaster' },
+    ],
+  },
+  {
+    id: 'security',
+    label: 'Security & Intelligence',
+    icon: Radar,
+    items: [
+      { id: 'defense', label: 'Defense',  icon: Shield, to: '/defense' },
+      { id: 'cuas',    label: 'C-UAS',    icon: Zap,    to: '/cuas' },
     ],
   },
   {

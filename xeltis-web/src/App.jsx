@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { supabase } from './lib/supabase';
+import OnboardingModal from './components/OnboardingModal';
 
 // Import all our Pages
 import Home from './pages/Home';
@@ -91,6 +92,11 @@ import XeltisAI from './pages/XeltisAI';
 import GeoAI from './pages/GeoAI';
 import NI43101 from './pages/NI43101';
 
+// SEO landing pages (public)
+import MineralExploration from './pages/MineralExploration';
+import JORCReporting from './pages/JORCReporting';
+import SatelliteMapping from './pages/SatelliteMapping';
+
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
   if (!session) {
@@ -110,23 +116,31 @@ const PublicOnlyRoute = ({ session, children }) => {
 export default function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
-    // Expose singleton for legacy window.supabaseClient references in other pages
     window.supabaseClient = supabase;
 
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
       setLoading(false);
+      const uid = data.session?.user?.id;
+      const key = uid ? `xeltis_onboarding_v1_${uid}` : 'xeltis_onboarding_v1';
+      if (data.session && !localStorage.getItem(key)) {
+        setShowOnboarding(true);
+      }
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      const uid = session?.user?.id;
+      const key = uid ? `xeltis_onboarding_v1_${uid}` : 'xeltis_onboarding_v1';
+      if (event === 'SIGNED_IN' && !localStorage.getItem(key)) {
+        setShowOnboarding(true);
+      }
     });
 
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
+    return () => { authListener.subscription.unsubscribe(); };
   }, []);
 
   if (loading) {
@@ -148,6 +162,7 @@ export default function App() {
       >
         Skip to main content
       </a>
+      {showOnboarding && <OnboardingModal onClose={() => setShowOnboarding(false)} userId={session?.user?.id} />}
       <Routes>
         {/* PUBLIC ROUTES */}
         <Route path="/" element={<PublicOnlyRoute session={session}><LandingPage /></PublicOnlyRoute>} />
@@ -171,6 +186,9 @@ export default function App() {
         <Route path="/madini/live" element={<MadiniLive />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/methodology" element={<Methodology />} />
+        <Route path="/mineral-exploration" element={<MineralExploration />} />
+        <Route path="/jorc-reporting" element={<JORCReporting />} />
+        <Route path="/satellite-mapping" element={<SatelliteMapping />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />

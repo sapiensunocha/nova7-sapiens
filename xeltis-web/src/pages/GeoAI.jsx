@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import AppSidebar from '../components/AppSidebar';
 import { Sparkles, Send, Paperclip, Loader2, X as XIcon, RotateCcw, MapPin, Zap, ChevronRight, ChevronLeft, Layers, Target, TrendingUp, Radio } from 'lucide-react';
 
 const BACKEND = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
@@ -277,7 +277,7 @@ export default function GeoAI() {
     const userNote = userInfo ? `\n\nUSER: ${userInfo.name} (${userInfo.email}${userInfo.country ? ', ' + userInfo.country : ''})` : '';
 
     try {
-      const res = await fetch(`${BACKEND}/api/ai/chat`, {
+      const res = await fetch(`${BACKEND}/api/ai/chat-json`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -286,9 +286,13 @@ export default function GeoAI() {
         }),
       });
       const d = await res.json();
-      setMessages(p => [...p, { role: 'assistant', content: d.content || d.error || 'Error.' }]);
+      if (res.status === 503) {
+        setMessages(p => [...p, { role: 'assistant', content: '⚠️ AI service temporarily unavailable. Please retry in a moment.' }]);
+      } else {
+        setMessages(p => [...p, { role: 'assistant', content: d.content || d.error || 'No response received.' }]);
+      }
     } catch {
-      setMessages(p => [...p, { role: 'assistant', content: '⚠️ Connection error. Please retry.' }]);
+      setMessages(p => [...p, { role: 'assistant', content: '⚠️ Connection error. Please check your network and retry.' }]);
     } finally {
       setSending(false);
       setTimeout(() => aiInputRef.current?.focus(), 50);
@@ -338,9 +342,11 @@ export default function GeoAI() {
   const greeting = userInfo ? `How can I help you, ${userInfo.name.split(' ')[0]}?` : 'How can I help you?';
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: '#000', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#000', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
+      <AppSidebar active="geo-ai" />
+      <div className="flex-1 page-main relative overflow-hidden" style={{ position: 'relative' }}>
 
-      {/* ── GOOGLE MAP (full screen) ── */}
+      {/* ── GOOGLE MAP (fills content area) ── */}
       <div ref={mapRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
 
       {/* ── TOP BAR ── */}
@@ -584,6 +590,7 @@ export default function GeoAI() {
         @keyframes aiDot { 0%,80%,100% { opacity: 0.2; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.2); } }
         @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
       `}</style>
+      </div>
     </div>
   );
 }

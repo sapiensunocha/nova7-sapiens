@@ -317,6 +317,24 @@ export default function Settings() {
             </div>
           </section>
 
+          {/* Product Tour */}
+          <section className="bg-white/5 backdrop-blur border border-white/10 rounded-2xl p-6 lg:p-8">
+            <h2 className="text-base font-bold text-white mb-4 flex items-center gap-3 border-b border-white/10 pb-4">
+              <span>🗺️</span> Product Tour
+            </h2>
+            <p className="text-gray-400 text-sm mb-5">Relaunch the guided NOVA7 onboarding to rediscover key features.</p>
+            <button
+              onClick={() => {
+                if (userId) localStorage.removeItem(`xeltis_onboarding_v1_${userId}`);
+                localStorage.removeItem('xeltis_onboarding_v1');
+                window.location.href = '/map';
+              }}
+              className="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-yellow-400/40 text-white font-semibold px-5 py-3 rounded-xl transition-all text-sm"
+            >
+              <span>🧭</span> Restart Tour
+            </button>
+          </section>
+
           {/* Discount / Access Code */}
           <section className="bg-white/5 backdrop-blur border border-yellow-400/20 rounded-2xl p-6 lg:p-8">
             <h2 className="text-base font-bold text-white mb-2 flex items-center gap-3 border-b border-white/10 pb-4">

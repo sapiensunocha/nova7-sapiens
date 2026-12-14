@@ -224,7 +224,60 @@ def scan_rock():
         "note": "Rock scanner requires a camera capture in the XELTIS Field app."
     }), 200
 
-# ─── Xeltis AI Chat — Claude-powered assistant for training sessions ──────────
+# ─── GeoAI JSON chat — non-streaming, multi-provider fallback ─────────────────
+@app.route('/api/ai/chat-json', methods=['POST', 'OPTIONS'])
+def ai_chat_json():
+    """Non-streaming chat for GeoAI. Falls back Claude → Groq on overload."""
+    if request.method == 'OPTIONS':
+        return '', 200
+    body = request.get_json(silent=True) or {}
+    messages = body.get('messages', [])
+    session_ctx = body.get('session_context', '').strip()
+    custom_sys = body.get('custom_system_prompt', '').strip()
+
+    if not messages:
+        return jsonify({"error": "No messages provided"}), 400
+
+    base_system = (
+        "You are Xeltis GeoAI — the world's first geo-located AI for the mining and humanitarian sector. "
+        "You have direct access to real satellite scan data via the Xeltis SmartGrid. "
+        "Be specific, cite coordinates and scan values, and give actionable recommendations."
+    )
+    system = custom_sys or (base_system + (f"\n\n{session_ctx}" if session_ctx else ''))
+
+    # Claude first
+    try:
+        import anthropic as _anthropic
+        client = _anthropic.Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
+        resp = client.messages.create(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=1024,
+            system=system,
+            messages=messages,
+        )
+        return jsonify({"content": resp.content[0].text if resp.content else ""})
+    except Exception as e_claude:
+        logger.warning(f"GeoAI Claude failed ({e_claude}), trying Groq")
+
+    # Groq fallback
+    try:
+        groq_key = os.getenv('GROQ_API_KEY') or os.getenv('GROK_API_KEY_2') or os.getenv('GROK_API_KEY_MINERAL')
+        if groq_key:
+            from groq import Groq as _Groq
+            gc = _Groq(api_key=groq_key)
+            msgs_with_sys = [{"role": "system", "content": system}] + [
+                {"role": m["role"], "content": m["content"] if isinstance(m["content"], str) else str(m["content"])}
+                for m in messages if m.get("role") in ("user", "assistant")
+            ]
+            resp = gc.chat.completions.create(model="llama3-70b-8192", messages=msgs_with_sys, max_tokens=1024)
+            return jsonify({"content": resp.choices[0].message.content or ""})
+    except Exception as e_groq:
+        logger.warning(f"GeoAI Groq failed ({e_groq})")
+
+    return jsonify({"error": "AI service temporarily unavailable. Please retry in a moment."}), 503
+
+
+# ─── Xeltis AI Chat — Claude-powered streaming assistant for training sessions ─
 @app.route('/api/ai/chat', methods=['POST'])
 def ai_chat():
     import anthropic as _anthropic

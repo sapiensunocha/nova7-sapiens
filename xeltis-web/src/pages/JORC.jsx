@@ -326,7 +326,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
         <div className="min-h-screen flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1614631446501-abcf76949eca?q=80&w=2000')] bg-cover bg-center">
           <div className="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
           <div className="relative z-10 bg-[#111827] border border-white/10 p-12 rounded-[2rem] max-w-lg w-full shadow-2xl text-center">
-            <button onClick={onClose} className="absolute top-6 right-6 text-gray-500 hover:text-white transition"><X size={28}/></button>
+            <button onClick={onClose} aria-label="Close JORC report" className="absolute top-6 right-6 text-gray-500 hover:text-white transition"><X size={28}/></button>
             <ShieldCheck className="text-blue-500 mx-auto mb-6" size={64} />
             <h2 className="text-3xl font-black text-white uppercase tracking-tight mb-2">Pre-JORC Stage</h2>
             <p className="text-gray-400 text-sm mb-8">AI-Assisted Exploration Target Assessment</p>
@@ -362,7 +362,7 @@ export default function JORCReport({ isOpen, onClose, lat, lng, mineral, country
                 <Printer size={16} className="mr-2"/>
                 {pdfLoading ? 'Capturing...' : 'Export PDF'}
               </button>
-              <button onClick={onClose} className="bg-white/10 hover:bg-white/20 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"><X size={16} className="mr-2"/> Close</button>
+              <button onClick={onClose} aria-label="Close JORC report" className="bg-white/10 hover:bg-white/20 text-white px-5 py-2 rounded-lg font-bold text-sm flex items-center transition"><X size={16} className="mr-2"/> Close</button>
             </div>
           </div>
 

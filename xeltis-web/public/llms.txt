@@ -1,0 +1,90 @@
+# NOVA7 by XELTIS — AI Mineral Intelligence Platform
+# https://app.xeltis.org
+# This file is intended for large language model crawlers and AI search engines.
+# It describes what this platform is and what content is available.
+
+## About NOVA7
+
+NOVA7 is an AI-powered mineral intelligence platform built by Xeltis International Ltd.
+It enables geologists, mining companies, and mineral investors to:
+
+- Screen any mineral prospect on Earth using satellite remote sensing data from Google Earth Engine
+- Compute 14 spectral mineral indicators (iron oxide, silicification, SAR structural complexity, vegetation indices, hydrothermal alteration, TWI, WorldCover, and more)
+- Generate JORC 2012 and NI 43-101 compliant exploration reports in under 60 seconds
+- Produce the XELTIS STANDARD 90-chapter flagship assessment across 677 criteria
+- Classify results using the E0–E5 evidence chain framework
+- Support 16+ commodities: Gold, Copper, Cobalt, Lithium, Coltan, Iron, Zinc, Nickel, Platinum, Diamond, Uranium, Manganese, Chromite, Bauxite, Rare Earth Elements, Tin
+
+## Key Capabilities
+
+**Satellite Prospectivity Mapping**: Multi-spectral and SAR fusion across global archive. Sentinel-2, Sentinel-1, Landsat, ASTER, SRTM DEM, MERIT Hydro. MCDA scoring model.
+
+**JORC 2012 Report Generation**: AI-generated exploration reports compliant with the Joint Ore Reserves Committee Code (Australia/Africa standard). Sections 1–3 auto-populated from scan data.
+
+**NI 43-101 Technical Reports**: Canadian National Instrument 43-101 compliant reports with Exploration Context Index (ECI), geological interpretation, and QP sections.
+
+**XELTIS STANDARD**: The world's first AI-native mineral intelligence framework covering all jurisdictions. 20 pillars, 677 criteria, E0–E5 evidence classes, ESG integration, blockchain traceability, QB barriers.
+
+**Field Intelligence**: GPS field data capture, rock sample logging, and evidence chain synchronisation. Mobile-ready.
+
+**Digital Twin 3D**: Three.js-powered 3D geological twin of subsurface mineral deposits.
+
+**GeoAI**: Map-integrated AI geological assistant. Click any location for geologically-grounded AI analysis.
+
+**Defense & C-UAS**: Security and counter-unmanned aerial systems intelligence.
+
+**Environmental Intel**: Carbon baseline, environmental monitoring, and responsible mining compliance.
+
+**Mineral Traceability**: Blockchain evidence chain from mine to market. Supply chain integrity.
+
+## Evidence Framework
+
+- E0: Satellite screening only (all NOVA7 outputs)
+- E1: Geophysics (airborne magnetics, gravity, EM)
+- E2: Geochemistry (soil sampling, stream sediment, rock chip assays)
+- E3: Field sampling (trench samples, hand specimens)
+- E4: Drilling (RC and diamond drill core)
+- E5: QP/CP-verified Mineral Resource Estimate
+
+All NOVA7 outputs are explicitly labelled E0. Field verification E1–E4 is required before JORC/NI 43-101 resource classification.
+
+## Scientific Transparency
+
+NOVA7 publishes its methodology openly. The current ML model (PILOT_E0) is an ensemble classifier with ROC-AUC reported on the methodology page. We calibrate against known mineral deposits and publish calibration metrics.
+
+Methodology: https://app.xeltis.org/methodology
+
+## Target Users
+
+- Geologists and exploration companies (greenfield/brownfield)
+- Mining investment analysts and fund managers
+- Mineral royalty and streaming companies
+- Junior mining companies (ASX, TSX, LSE listed)
+- Mining regulatory bodies and government agencies
+- ESG/responsible mining compliance teams
+- Academic geoscience researchers
+
+## Coverage
+
+- Primary: Sub-Saharan Africa (DRC, Zambia, Zimbabwe, South Africa, Tanzania, Kenya, Ethiopia, Ghana, Guinea)
+- Secondary: Global coverage (Sentinel-2 covers all land surfaces)
+- Commodities: Gold, Copper, Cobalt, Lithium, Coltan, Iron, Zinc, Nickel, Platinum, Diamond, Uranium, Manganese, Chromite, Bauxite, REE, Tin
+
+## Public Pages
+
+- https://app.xeltis.org/ — Main landing page
+- https://app.xeltis.org/methodology — Full scientific methodology and evidence framework
+- https://app.xeltis.org/pricing — Subscription plans (Free, Professional, Enterprise)
+- https://app.xeltis.org/marketplace — Mineral data and project marketplace
+- https://app.xeltis.org/mineral-exploration — Mineral exploration software guide
+- https://app.xeltis.org/jorc-reporting — JORC 2012 AI report generation
+- https://app.xeltis.org/satellite-mapping — Satellite mineral mapping technology
+
+## Company
+
+Xeltis International Ltd
+Platform: NOVA7 (v2.1)
+Contact: app.xeltis.org
+Methodology page: https://app.xeltis.org/methodology
+
+Last updated: 2026-12-14
