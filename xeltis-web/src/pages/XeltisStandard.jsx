@@ -62,7 +62,7 @@ export default function XeltisStandard() {
   const reportRef = useRef(null);
 
   const [phase, setPhase] = useState('landing'); // landing | form | generating | results
-  const [form, setForm] = useState({ lat: '', lng: '', mineral: 'gold', project: '', country: 'DRC', email: 'test@xeltis.org' });
+  const [form, setForm] = useState({ lat: '', lng: '', mineral: 'gold', project: '', country: 'DRC', email: '' });
   const [activeTab, setActiveTab] = useState('XELTIS_STANDARD');
   const [reports, setReports] = useState(null);
   const [scanData, setScanData] = useState(null);
@@ -87,7 +87,7 @@ export default function XeltisStandard() {
           lat: parseFloat(form.lat),
           lng: parseFloat(form.lng),
           mineral: form.mineral,
-          email: form.email || 'test@xeltis.org',
+          email: form.email || session?.user?.email || '',
           project: form.project || `${form.mineral}_${form.lat}_${form.lng}`,
         }),
       });

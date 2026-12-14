@@ -46,7 +46,7 @@ const unitMap = {
   // Fluids
   'oil': 'barrels', 'groundwater': 'm³',
 };
-const LEGACY_ACCESS_CODES = ['XELTIS-ADMIN-2024', 'VIP-SAPIENS-X7', 'AFRICA-MINING-PRO', 'SMART-GRID-BETA', 'TRIAL-ACCESS-001'];
+// Access validation is handled server-side via /api/auth/validate-code
 const SHP_COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#f97316', '#14b8a6', '#ef4444'];
 
 // ── Universal coordinate parser ───────────────────────────────────────────────
@@ -316,16 +316,7 @@ export default function SmartGridMap() {
     e.preventDefault();
     const code = accessCode.trim().toUpperCase();
 
-    // Legacy hardcoded codes still work
-    if (LEGACY_ACCESS_CODES.includes(code)) {
-      setHasAccess(true);
-      localStorage.setItem('xeltis_smartgrid_access', 'true');
-      setAccessError('');
-      showToast("Access Granted.", "success");
-      return;
-    }
-
-    // Check against Supabase discount_codes table
+    // Check against Supabase discount_codes table (server-side only)
     const supabase = window.supabaseClient;
     if (!supabase) { setAccessError("System error. Please refresh."); return; }
 
@@ -1642,7 +1633,7 @@ export default function SmartGridMap() {
         <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[150px] pointer-events-none"></div>
         <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-600/10 rounded-full blur-[150px] pointer-events-none"></div>
         <AppSidebar active="map" />
-        <main className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
+        <main id="main-content" className="lg:ml-64 page-main p-8 w-full relative z-10 overflow-y-auto min-h-screen flex flex-col custom-scrollbar">
          
           {!hasAccess ? (
             <div className="flex-1 flex flex-col items-center justify-center h-full p-4 animate-in fade-in duration-500">
@@ -1723,7 +1714,7 @@ export default function SmartGridMap() {
                     </h1>
                    
                     <div className="relative">
-                      <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} className="p-2.5 bg-white/5 border border-white/10 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition" title="Switch Xeltis App">
+                      <button onClick={() => setFeaturesMenuOpen(!featuresMenuOpen)} aria-label="Switch Xeltis App" className="p-2.5 bg-white/5 border border-white/10 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition" title="Switch Xeltis App">
                         <LayoutGrid size={20} />
                       </button>
                      
@@ -2325,7 +2316,7 @@ export default function SmartGridMap() {
                                     </div>
                                     <form onSubmit={handleMapChatSubmit} className="p-3 border-t border-gray-700 flex gap-2">
                                         <input value={chatInput} onChange={e => setChatInput(e.target.value)} className="flex-1 bg-black border border-gray-600 p-2 rounded-lg text-sm text-white outline-none focus:border-yellow-500" placeholder="Ask AI about map..." />
-                                        <button type="submit" disabled={isChatLoading} className="bg-yellow-500 text-black p-2 rounded-lg hover:bg-yellow-400 disabled:opacity-50"><Send size={16}/></button>
+                                        <button type="submit" aria-label="Send message" disabled={isChatLoading} className="bg-yellow-500 text-black p-2 rounded-lg hover:bg-yellow-400 disabled:opacity-50"><Send size={16}/></button>
                                     </form>
                                 </>
                             )}
