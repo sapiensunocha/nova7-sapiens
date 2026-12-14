@@ -7,6 +7,6 @@ const supabaseUrl =
 // Public anon key — intentional, Supabase RLS is the security boundary // gitleaks:allow
 const supabaseAnonKey =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lwemJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTg4ODQ2NjcsImV4cCI6MjAzNDQ2MDY2N30.Rk3SgwHFi2vQhHWrJyLnP6b0wlC_FXa2Fgz8_G-N7RA'; // gitleaks:allow
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlYWJmcHVqbnFpZWZjb3lweWJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0MzgzMTcsImV4cCI6MjA4NjAxNDMxN30.WvkYDssgvPRSVghDwPsioNQu5Z9ecPpiNCpSMPQiEd0'; // gitleaks:allow
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
