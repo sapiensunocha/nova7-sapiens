@@ -106,34 +106,21 @@ const NAV = [
       {
         heading: 'Natural Resources',
         links: [
-          { name: 'Mining & Exploration',         href: '/industries/mining' },
-          { name: 'Critical Minerals',            href: '/industries/critical-minerals' },
-          { name: 'Mineral Processing',           href: '/industries/processing' },
-          { name: 'Artisanal & Small-Scale Mining', href: '/industries/asm' },
+          { name: 'Mining & Exploration',            href: '/industries/mining',      desc: 'Prospectivity, target generation and reporting' },
+          { name: 'Investment & Finance',             href: '/industries/investment',  desc: 'Asset due diligence and commodity intelligence' },
         ],
       },
       {
-        heading: 'Finance & Investment',
+        heading: 'Government & Research',
         links: [
-          { name: 'Investment & Finance',          href: '/industries/investment' },
-          { name: 'Mineral Asset Due Diligence',   href: '/industries/due-diligence' },
-          { name: 'Commodity Intelligence',        href: '/industries/commodities' },
+          { name: 'Government & Institutions',       href: '/industries/government',  desc: 'Policy, licensing and national resource intelligence' },
+          { name: 'Research & Education',            href: '/industries/research',    desc: 'Academic and institutional workflows' },
         ],
       },
       {
-        heading: 'Government & Institutions',
+        heading: 'Environment & Sustainability',
         links: [
-          { name: 'Government & Public Institutions', href: '/industries/government' },
-          { name: 'International Development',    href: '/industries/development' },
-          { name: 'Research & Education',         href: '/industries/research' },
-        ],
-      },
-      {
-        heading: 'Sustainability',
-        links: [
-          { name: 'Environmental Management',     href: '/industries/environment' },
-          { name: 'Responsible Sourcing & Supply', href: '/industries/responsible-sourcing' },
-          { name: 'Energy & Natural Resources',   href: '/industries/energy' },
+          { name: 'Environmental Management',        href: '/industries/environment', desc: 'Land cover, climate and responsible development' },
         ],
       },
     ],

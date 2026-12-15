@@ -180,11 +180,11 @@ const FOOTER_COLS = [
   {
     heading: 'Industries',
     links: [
-      { name: 'Mining & Exploration', href: '/mineral-exploration' },
-      { name: 'Investment & Finance', href: '/investment' },
-      { name: 'Government',          href: '/contact' },
-      { name: 'Environment',         href: '/satellite-mapping' },
-      { name: 'Research & Education', href: '/methodology' },
+      { name: 'Mining & Exploration', href: '/industries/mining' },
+      { name: 'Investment & Finance', href: '/industries/investment' },
+      { name: 'Government & Institutions', href: '/industries/government' },
+      { name: 'Environmental Management', href: '/industries/environment' },
+      { name: 'Research & Education', href: '/industries/research' },
     ],
   },
   {
