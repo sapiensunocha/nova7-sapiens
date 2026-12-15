@@ -4,7 +4,6 @@
       "/Users/sapiensndatabaye/.nvm/versions/node/v22.14.0/bin/node",
       "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/node_modules/.bin/playwright",
       "test",
-      "--config=playwright.config.js",
       "--project=Desktop Chrome"
     ],
     "configFile": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/playwright.config.js",
@@ -157,16 +156,16 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1866,
+                      "duration": 1535,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Home: title=\"Xeltis — Mineral Intelligence & Commodity Marketplace | West & Central Africa\", console errors=0\n"
+                          "text": "Home: title=\"NOVA7 — AI Mineral Intelligence Platform | XELTIS\", console errors=0\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:55:50.361Z",
+                      "startTime": "2026-12-15T01:10:21.965Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -195,12 +194,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1336,
+                      "duration": 1224,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:55:53.132Z",
+                      "startTime": "2026-12-15T01:10:23.827Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -229,12 +228,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1696,
+                      "duration": 1118,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:55:54.472Z",
+                      "startTime": "2026-12-15T01:10:25.053Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -263,12 +262,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1293,
+                      "duration": 1119,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:55:56.172Z",
+                      "startTime": "2026-12-15T01:10:26.174Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -297,12 +296,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1699,
+                      "duration": 11044,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:55:57.468Z",
+                      "startTime": "2026-12-15T01:10:27.295Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -331,12 +330,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1611,
+                      "duration": 1505,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:55:59.172Z",
+                      "startTime": "2026-12-15T01:10:38.345Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -373,7 +372,7 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2294,
+                      "duration": 1677,
                       "errors": [],
                       "stdout": [
                         {
@@ -382,7 +381,7 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:00.786Z",
+                      "startTime": "2026-12-15T01:10:39.853Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -411,12 +410,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2038,
+                      "duration": 11869,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:03.083Z",
+                      "startTime": "2026-12-15T01:10:41.532Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -445,12 +444,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2009,
+                      "duration": 1654,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:05.125Z",
+                      "startTime": "2026-12-15T01:10:53.403Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -479,12 +478,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1744,
+                      "duration": 1605,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:07.138Z",
+                      "startTime": "2026-12-15T01:10:55.060Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -513,12 +512,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2368,
+                      "duration": 1690,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:08.886Z",
+                      "startTime": "2026-12-15T01:10:56.668Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -547,12 +546,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1951,
+                      "duration": 1655,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:11.257Z",
+                      "startTime": "2026-12-15T01:10:58.360Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -581,12 +580,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1728,
+                      "duration": 1582,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:13.212Z",
+                      "startTime": "2026-12-15T01:11:00.016Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -615,12 +614,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1997,
+                      "duration": 1599,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:14.943Z",
+                      "startTime": "2026-12-15T01:11:01.600Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -649,12 +648,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1647,
+                      "duration": 1577,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:16.944Z",
+                      "startTime": "2026-12-15T01:11:03.202Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -683,12 +682,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2010,
+                      "duration": 1710,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:18.593Z",
+                      "startTime": "2026-12-15T01:11:04.781Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -717,12 +716,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2271,
+                      "duration": 1756,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:20.607Z",
+                      "startTime": "2026-12-15T01:11:06.493Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -751,12 +750,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1872,
+                      "duration": 1579,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:22.881Z",
+                      "startTime": "2026-12-15T01:11:08.250Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -785,12 +784,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1729,
+                      "duration": 1949,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:24.756Z",
+                      "startTime": "2026-12-15T01:11:09.831Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -827,16 +826,16 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 948,
+                      "duration": 770,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Engines active: 37\n"
+                          "text": "Engines active: 39\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:26.488Z",
+                      "startTime": "2026-12-15T01:11:11.782Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -865,25 +864,25 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 20362,
+                      "duration": 96103,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Scan: 20.2s, confidence=77%, iron=0.7457322599158251, silica=0.8294165656057537\n"
+                          "text": "Scan: 95.8s, confidence=54%, iron=0.753488757633725, silica=0.8193232858738524\n"
                         },
                         {
                           "text": "Deposit type: Primary, depth=231m\n"
                         },
                         {
-                          "text": "Scan performance: ✅ <45s TARGET MET\n"
+                          "text": "Scan performance: ⚠️ 96s — EE timeout pending credential rotation\n"
                         },
                         {
-                          "text": "PERFORMANCE: Initial assessment = 20.2s\n"
+                          "text": "PERFORMANCE: Initial assessment = 95.8s\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:27.440Z",
+                      "startTime": "2026-12-15T01:11:12.553Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -912,16 +911,16 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 58029,
+                      "duration": 76951,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Polygon scan confidence: 34\n"
+                          "text": "Polygon scan confidence: 18\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:56:47.806Z",
+                      "startTime": "2026-12-15T01:12:48.662Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -936,7 +935,7 @@
             },
             {
               "title": "JORC report contains scientifically valid content",
-              "ok": true,
+              "ok": false,
               "tags": [],
               "tests": [
                 {
@@ -949,22 +948,106 @@
                     {
                       "workerIndex": 0,
                       "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 56380,
-                      "errors": [],
-                      "stdout": [
+                      "status": "failed",
+                      "duration": 2256,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31",
+                        "location": {
+                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                          "column": 31,
+                          "line": 290
+                        },
+                        "snippet": " \u001b[90m 288 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 289 |\u001b[39m     \u001b[36mconst\u001b[39m elapsed \u001b[33m=\u001b[39m (\u001b[33mDate\u001b[39m\u001b[33m.\u001b[39mnow() \u001b[33m-\u001b[39m start) \u001b[33m/\u001b[39m \u001b[35m1000\u001b[39m\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 290 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 291 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 292 |\u001b[39m\n \u001b[90m 293 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
                         {
-                          "text": "JORC: 56s, length=4597 chars\n"
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "column": 31,
+                            "line": 290
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  288 |     });\n  289 |     const elapsed = (Date.now() - start) / 1000;\n> 290 |     expect(response.status()).toBe(200);\n      |                               ^\n  291 |     const data = await response.json();\n  292 |\n  293 |     const report = data.report || data.content || JSON.stringify(data);\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31"
                         }
                       ],
+                      "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:57:45.840Z",
+                      "startTime": "2026-12-15T01:14:05.625Z",
                       "annotations": [],
-                      "attachments": []
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "column": 31,
+                        "line": 290
+                      }
+                    },
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 2181,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31",
+                        "location": {
+                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                          "column": 31,
+                          "line": 290
+                        },
+                        "snippet": " \u001b[90m 288 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 289 |\u001b[39m     \u001b[36mconst\u001b[39m elapsed \u001b[33m=\u001b[39m (\u001b[33mDate\u001b[39m\u001b[33m.\u001b[39mnow() \u001b[33m-\u001b[39m start) \u001b[33m/\u001b[39m \u001b[35m1000\u001b[39m\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 290 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 291 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 292 |\u001b[39m\n \u001b[90m 293 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "column": 31,
+                            "line": 290
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  288 |     });\n  289 |     const elapsed = (Date.now() - start) / 1000;\n> 290 |     expect(response.status()).toBe(200);\n      |                               ^\n  291 |     const data = await response.json();\n  292 |\n  293 |     const report = data.report || data.content || JSON.stringify(data);\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-15T01:14:08.335Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome-retry1/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome-retry1/error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome-retry1/trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "column": 31,
+                        "line": 290
+                      }
                     }
                   ],
-                  "status": "expected"
+                  "status": "unexpected"
                 }
               ],
               "id": "ebe0c82e646dd5389f12-ad1e48f93d494c3bd219",
@@ -974,7 +1057,7 @@
             },
             {
               "title": "NI 43-101 report contains valid content",
-              "ok": true,
+              "ok": false,
               "tags": [],
               "tests": [
                 {
@@ -985,20 +1068,108 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 2,
                       "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 20259,
-                      "errors": [],
+                      "status": "failed",
+                      "duration": 2647,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31",
+                        "location": {
+                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                          "column": 31,
+                          "line": 310
+                        },
+                        "snippet": " \u001b[90m 308 |\u001b[39m       timeout\u001b[33m:\u001b[39m \u001b[35m220_000\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 309 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 310 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 311 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 312 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m\n \u001b[90m 313 |\u001b[39m     \u001b[90m// Report uses \"QP\" abbreviation or \"qualified person\" — accept either\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "column": 31,
+                            "line": 310
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  308 |       timeout: 220_000,\n  309 |     });\n> 310 |     expect(response.status()).toBe(200);\n      |                               ^\n  311 |     const data = await response.json();\n  312 |     const report = data.report || data.content || JSON.stringify(data);\n  313 |     // Report uses \"QP\" abbreviation or \"qualified person\" — accept either\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31"
+                        }
+                      ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:58:42.222Z",
+                      "startTime": "2026-12-15T01:14:10.981Z",
                       "annotations": [],
-                      "attachments": []
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "column": 31,
+                        "line": 310
+                      }
+                    },
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 2214,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31",
+                        "location": {
+                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                          "column": 31,
+                          "line": 310
+                        },
+                        "snippet": " \u001b[90m 308 |\u001b[39m       timeout\u001b[33m:\u001b[39m \u001b[35m220_000\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 309 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 310 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 311 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 312 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m\n \u001b[90m 313 |\u001b[39m     \u001b[90m// Report uses \"QP\" abbreviation or \"qualified person\" — accept either\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "column": 31,
+                            "line": 310
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  308 |       timeout: 220_000,\n  309 |     });\n> 310 |     expect(response.status()).toBe(200);\n      |                               ^\n  311 |     const data = await response.json();\n  312 |     const report = data.report || data.content || JSON.stringify(data);\n  313 |     // Report uses \"QP\" abbreviation or \"qualified person\" — accept either\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-15T01:14:14.048Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome-retry1/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome-retry1/error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome-retry1/trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "column": 31,
+                        "line": 310
+                      }
                     }
                   ],
-                  "status": "expected"
+                  "status": "unexpected"
                 }
               ],
               "id": "ebe0c82e646dd5389f12-1b8b4ab68e205e2bd23a",
@@ -1019,19 +1190,19 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1395,
+                      "duration": 470,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "20-pillar overall score: 81.55\n"
+                          "text": "20-pillar overall score: 81.9\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:02.485Z",
+                      "startTime": "2026-12-15T01:14:16.740Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1057,15 +1228,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 113,
+                      "duration": 76,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:03.883Z",
+                      "startTime": "2026-12-15T01:14:17.360Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1091,19 +1262,19 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1900,
+                      "duration": 532,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Certificate issued: XELTIS-CERT-1C01A97D\n"
+                          "text": "Certificate issued: XELTIS-CERT-A592D2B8\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:03.998Z",
+                      "startTime": "2026-12-15T01:14:17.439Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1129,15 +1300,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 101,
+                      "duration": 63,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:05.900Z",
+                      "startTime": "2026-12-15T01:14:17.973Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1163,10 +1334,10 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 118,
+                      "duration": 65,
                       "errors": [],
                       "stdout": [
                         {
@@ -1175,7 +1346,7 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:06.004Z",
+                      "startTime": "2026-12-15T01:14:18.037Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1201,10 +1372,10 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 110,
+                      "duration": 64,
                       "errors": [],
                       "stdout": [
                         {
@@ -1213,7 +1384,7 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:06.124Z",
+                      "startTime": "2026-12-15T01:14:18.105Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1239,15 +1410,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 117,
+                      "duration": 82,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:06.236Z",
+                      "startTime": "2026-12-15T01:14:18.171Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1273,10 +1444,10 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 791,
+                      "duration": 593,
                       "errors": [],
                       "stdout": [
                         {
@@ -1285,7 +1456,7 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:06.357Z",
+                      "startTime": "2026-12-15T01:14:18.255Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1311,19 +1482,19 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1592,
+                      "duration": 2153,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Commodity prices: 29 commodities, {\"Aluminum\":{\"price\":2748.75,\"source\":\"Trading Economics / IMF PALUMAL\",\"source_type\":\"live\",\"unit\":\"$/t (LME)\",\"updated_at\":1797112747},\"Bauxite\":{\"p\n"
+                          "text": "Commodity prices: 29 commodities, {\"Aluminum\":{\"price\":2678.95,\"source\":\"Trading Economics / IMF PALUMAL\",\"source_type\":\"live\",\"unit\":\"$/t (LME)\",\"updated_at\":1797297258},\"Bauxite\":{\"p\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:07.150Z",
+                      "startTime": "2026-12-15T01:14:18.850Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1357,10 +1528,10 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1342,
+                      "duration": 1723,
                       "errors": [],
                       "stdout": [
                         {
@@ -1369,7 +1540,7 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:08.745Z",
+                      "startTime": "2026-12-15T01:14:21.006Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1395,15 +1566,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1932,
+                      "duration": 1591,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:10.089Z",
+                      "startTime": "2026-12-15T01:14:22.731Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1429,15 +1600,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1175,
+                      "duration": 1214,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:12.024Z",
+                      "startTime": "2026-12-15T01:14:24.325Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1471,15 +1642,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1229,
+                      "duration": 1263,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:13.202Z",
+                      "startTime": "2026-12-15T01:14:25.541Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1505,15 +1676,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1186,
+                      "duration": 1104,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:14.434Z",
+                      "startTime": "2026-12-15T01:14:26.807Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1539,15 +1710,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1192,
+                      "duration": 1035,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:15.623Z",
+                      "startTime": "2026-12-15T01:14:27.913Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1573,15 +1744,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1184,
+                      "duration": 1175,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:16.818Z",
+                      "startTime": "2026-12-15T01:14:28.949Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1596,7 +1767,7 @@
             },
             {
               "title": "No critical errors on /marketplace",
-              "ok": true,
+              "ok": false,
               "tags": [],
               "tests": [
                 {
@@ -1607,20 +1778,116 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 4,
                       "parallelIndex": 0,
-                      "status": "passed",
-                      "duration": 1583,
-                      "errors": [],
+                      "status": "failed",
+                      "duration": 4503,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31",
+                        "location": {
+                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                          "column": 31,
+                          "line": 566
+                        },
+                        "snippet": " \u001b[90m 564 |\u001b[39m       )\u001b[33m;\u001b[39m\n \u001b[90m 565 |\u001b[39m       \u001b[36mif\u001b[39m (critical\u001b[33m.\u001b[39mlength \u001b[33m>\u001b[39m \u001b[35m0\u001b[39m) console\u001b[33m.\u001b[39mwarn(\u001b[32m`Console errors on ${path}:`\u001b[39m\u001b[33m,\u001b[39m critical)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 566 |\u001b[39m       expect(critical\u001b[33m.\u001b[39mlength)\u001b[33m.\u001b[39mtoBe(\u001b[35m0\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 567 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 568 |\u001b[39m   }\n \u001b[90m 569 |\u001b[39m })\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "column": 31,
+                            "line": 566
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n\n  564 |       );\n  565 |       if (critical.length > 0) console.warn(`Console errors on ${path}:`, critical);\n> 566 |       expect(critical.length).toBe(0);\n      |                               ^\n  567 |     });\n  568 |   }\n  569 | });\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31"
+                        }
+                      ],
                       "stdout": [],
-                      "stderr": [],
+                      "stderr": [
+                        {
+                          "text": "Console errors on /marketplace: [\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m,\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m\n]\n"
+                        }
+                      ],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:18.004Z",
+                      "startTime": "2026-12-15T01:14:30.127Z",
                       "annotations": [],
-                      "attachments": []
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "column": 31,
+                        "line": 566
+                      }
+                    },
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 5580,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31",
+                        "location": {
+                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                          "column": 31,
+                          "line": 566
+                        },
+                        "snippet": " \u001b[90m 564 |\u001b[39m       )\u001b[33m;\u001b[39m\n \u001b[90m 565 |\u001b[39m       \u001b[36mif\u001b[39m (critical\u001b[33m.\u001b[39mlength \u001b[33m>\u001b[39m \u001b[35m0\u001b[39m) console\u001b[33m.\u001b[39mwarn(\u001b[32m`Console errors on ${path}:`\u001b[39m\u001b[33m,\u001b[39m critical)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 566 |\u001b[39m       expect(critical\u001b[33m.\u001b[39mlength)\u001b[33m.\u001b[39mtoBe(\u001b[35m0\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 567 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 568 |\u001b[39m   }\n \u001b[90m 569 |\u001b[39m })\u001b[33m;\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "column": 31,
+                            "line": 566
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n\n  564 |       );\n  565 |       if (critical.length > 0) console.warn(`Console errors on ${path}:`, critical);\n> 566 |       expect(critical.length).toBe(0);\n      |                               ^\n  567 |     });\n  568 |   }\n  569 | });\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [
+                        {
+                          "text": "Console errors on /marketplace: [\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m,\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m\n]\n"
+                        }
+                      ],
+                      "retry": 1,
+                      "startTime": "2026-12-15T01:14:34.923Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "screenshot",
+                          "contentType": "image/png",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome-retry1/test-failed-1.png"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome-retry1/error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome-retry1/trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "column": 31,
+                        "line": 566
+                      }
                     }
                   ],
-                  "status": "expected"
+                  "status": "unexpected"
                 }
               ],
               "id": "ebe0c82e646dd5389f12-d4aea48937885452f62b",
@@ -1641,15 +1908,15 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 0,
+                      "workerIndex": 6,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1351,
+                      "duration": 1255,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-12T21:59:19.590Z",
+                      "startTime": "2026-12-15T01:14:41.061Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1669,11 +1936,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-12T21:55:49.797Z",
-    "duration": 211230.353,
-    "expected": 42,
+    "startTime": "2026-12-15T01:10:21.579Z",
+    "duration": 260912.95799999998,
+    "expected": 39,
     "skipped": 0,
-    "unexpected": 0,
+    "unexpected": 3,
     "flaky": 0
   }
 }
