@@ -149,9 +149,8 @@ function NavBar() {
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-nova7-navy border-b border-nova7-gold/20 backdrop-blur-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-        <Link to="/" className="flex items-center gap-2 font-heading font-bold text-xl text-nova7-gold tracking-wide">
-          <Satellite className="w-5 h-5 text-nova7-teal" />
-          XELTIS
+        <Link to="/" className="flex items-center gap-2">
+          <img src="/xeltis-logo.png" alt="XELTIS NOVA7" className="h-8" style={{ filter: 'brightness(0) invert(1)' }} />
         </Link>
         {/* Desktop nav */}
         <div className="hidden md:flex items-center gap-6 text-nova7-offwhite text-sm">
