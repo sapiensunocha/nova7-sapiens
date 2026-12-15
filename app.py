@@ -389,6 +389,110 @@ def public_chat():
         return jsonify({"reply": "I am here to help with your mineral intelligence needs. Please contact sapiens@xeltis.org for more information."}), 200
 
 
+@app.route('/api/enquiry', methods=['POST', 'OPTIONS'])
+def enquiry_form():
+    """Demo request / enquiry submission with dual Resend notifications.
+
+    Inserts into Supabase enquiries table (server-side, bypasses client RLS) then:
+    - Sends staff notification to info@xeltis.org
+    - Sends acknowledgement to the prospective customer
+    Both emails are fire-and-forget; submission succeeds even if email fails.
+    """
+    if request.method == 'OPTIONS':
+        return '', 200
+
+    body = request.get_json(silent=True) or {}
+    name         = (body.get('name')         or '').strip()
+    email        = (body.get('email')        or '').strip()
+    org          = (body.get('organisation') or body.get('org') or '').strip()
+    role         = (body.get('role')         or '').strip()
+    country      = (body.get('country')      or '').strip()
+    audience     = (body.get('audience_type') or body.get('audience') or '').strip()
+    interests    = body.get('interests') or []
+    message      = (body.get('message')      or '').strip()
+    source       = (body.get('source')       or 'demo-page').strip()
+
+    if not name or not email:
+        return jsonify({"error": "name and email are required"}), 400
+
+    import re as _re
+    if not _re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+        return jsonify({"error": "Invalid email address"}), 400
+
+    # Insert into Supabase using service role key (bypasses RLS — server-side only)
+    try:
+        _sb_post('/rest/v1/enquiries', {
+            "name": name, "organisation": org, "role": role,
+            "email": email, "country": country, "audience_type": audience,
+            "interests": interests, "message": message, "source": source,
+            "status": "new",
+        })
+    except Exception as e:
+        logger.error(f"Enquiry DB insert error: {e}")
+
+    interests_html = ''.join(f'<li>{i}</li>' for i in interests) if interests else '<li>Not specified</li>'
+
+    # Staff notification → info@xeltis.org
+    staff_html = f"""
+<h2 style="color:#060D1A">New Demo Request — XELTIS</h2>
+<table style="border-collapse:collapse;width:100%;font-family:sans-serif;font-size:14px">
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold;width:160px">Name</td><td style="padding:6px 12px">{name}</td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Email</td><td style="padding:6px 12px"><a href="mailto:{email}">{email}</a></td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Organisation</td><td style="padding:6px 12px">{org or '—'}</td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Role</td><td style="padding:6px 12px">{role or '—'}</td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Country</td><td style="padding:6px 12px">{country or '—'}</td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Audience</td><td style="padding:6px 12px">{audience or '—'}</td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Interests</td><td style="padding:6px 12px"><ul style="margin:0;padding-left:16px">{interests_html}</ul></td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Message</td><td style="padding:6px 12px;white-space:pre-wrap">{message or '—'}</td></tr>
+  <tr><td style="padding:6px 12px;background:#f7f8fa;font-weight:bold">Source</td><td style="padding:6px 12px">{source}</td></tr>
+</table>
+<p style="margin-top:16px;color:#666;font-size:12px">Received via XELTIS enquiry form. Reply directly to this email to respond.</p>
+"""
+    try:
+        import requests as _r
+        _key = os.getenv('RESEND_API_KEY', '')
+        if _key:
+            _r.post('https://api.resend.com/emails',
+                    headers={'Authorization': f'Bearer {_key}', 'Content-Type': 'application/json'},
+                    json={'from': 'XELTIS Enquiries <sapiens@xeltis.org>',
+                          'to': ['info@xeltis.org'],
+                          'reply_to': email,
+                          'subject': f'Demo Request — {name} ({org or email})',
+                          'html': staff_html})
+    except Exception as e:
+        logger.error(f"Enquiry staff notification error: {e}")
+
+    # Acknowledgement → prospective customer
+    ack_html = f"""
+<div style="font-family:sans-serif;max-width:580px;margin:0 auto">
+  <div style="background:#060D1A;padding:24px 32px;border-radius:8px 8px 0 0">
+    <span style="color:#F5C842;font-weight:900;font-size:20px;letter-spacing:0.05em">XELTIS</span>
+  </div>
+  <div style="padding:32px;border:1px solid #e5e7eb;border-top:0;border-radius:0 0 8px 8px">
+    <p style="font-size:18px;font-weight:700;color:#060D1A;margin:0 0 12px">Thank you for your enquiry, {name.split()[0] if name else ''}.</p>
+    <p style="color:#374151;line-height:1.6;margin:0 0 16px">
+      We have received your demonstration request and a XELTIS specialist will be in touch
+      within two business days to discuss your natural resources intelligence requirements.
+    </p>
+    <p style="color:#374151;line-height:1.6;margin:0 0 24px">
+      In the meantime, you are welcome to explore our scientific methodology and platform
+      documentation at <a href="https://app.xeltis.org/methodology" style="color:#3A7BD5">app.xeltis.org/methodology</a>.
+    </p>
+    <div style="border-top:1px solid #e5e7eb;padding-top:20px;color:#6b7280;font-size:12px">
+      XELTIS · Natural Resources Intelligence · <a href="mailto:info@xeltis.org" style="color:#3A7BD5">info@xeltis.org</a>
+    </div>
+  </div>
+</div>
+"""
+    try:
+        if os.getenv('RESEND_API_KEY', ''):
+            _resend(email, 'Your XELTIS demonstration request — confirmation', ack_html)
+    except Exception as e:
+        logger.error(f"Enquiry acknowledgement error: {e}")
+
+    return jsonify({"success": True})
+
+
 @app.route('/api/contact', methods=['POST', 'OPTIONS'])
 def contact_form():
     if request.method == 'OPTIONS':

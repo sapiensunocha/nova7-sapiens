@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle, Building2, Globe2, Users, FlaskConical } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
 
+const API = import.meta.env.VITE_API_BASE || '';
+
 const AUDIENCE = [
   { id: 'professional',  icon: Users,        label: 'Individual Professional' },
   { id: 'company',       icon: Building2,    label: 'Mining / Exploration Company' },
@@ -46,11 +48,13 @@ export default function DemoPage() {
     submitRef.current = true;
     setSubmitting(true);
 
-    // Primary: submit to Supabase enquiries table
+    // Primary: server-side submission — inserts into DB and sends Resend emails
+    let serverOk = false;
     try {
-      const supabase = window.supabaseClient;
-      if (supabase) {
-        await supabase.from('enquiries').insert({
+      const res = await fetch(`${API}/api/enquiry`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           name: form.name,
           organisation: form.org,
           role: form.role,
@@ -60,17 +64,20 @@ export default function DemoPage() {
           interests: form.interests,
           message: form.message,
           source: 'demo-page',
-        });
-      }
+        }),
+      });
+      serverOk = res.ok;
     } catch (_) {
-      // fallback continues regardless
+      // fallback continues
     }
 
-    // Secondary: mailto fallback ensures delivery even if Supabase is unavailable
-    const mailtoBody = encodeURIComponent(
-      `Demo Request\n\nName: ${form.name}\nOrganisation: ${form.org}\nRole: ${form.role}\nEmail: ${form.email}\nCountry: ${form.country}\nAudience: ${form.audience}\nInterests: ${form.interests.join(', ')}\nMessage: ${form.message}`
-    );
-    window.open(`mailto:info@xeltis.org?subject=Demo+Request+-+${encodeURIComponent(form.org)}&body=${mailtoBody}`, '_blank');
+    // Secondary mailto fallback — only open if server call failed
+    if (!serverOk) {
+      const mailtoBody = encodeURIComponent(
+        `Demo Request\n\nName: ${form.name}\nOrganisation: ${form.org}\nRole: ${form.role}\nEmail: ${form.email}\nCountry: ${form.country}\nAudience: ${form.audience}\nInterests: ${form.interests.join(', ')}\nMessage: ${form.message}`
+      );
+      window.open(`mailto:info@xeltis.org?subject=Demo+Request+-+${encodeURIComponent(form.org)}&body=${mailtoBody}`, '_blank');
+    }
 
     setSubmitting(false);
     setSubmitted(true);

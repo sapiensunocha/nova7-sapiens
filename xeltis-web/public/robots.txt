@@ -1,7 +1,6 @@
-# NOVA7 by XELTIS — robots.txt
+# XELTIS — robots.txt
 # https://app.xeltis.org
 
-# Standard search engine crawlers — full access to public content
 User-agent: *
 Allow: /
 Disallow: /api/
@@ -11,13 +10,11 @@ Disallow: /dashboard
 Disallow: /profile
 Disallow: /settings
 
-# Google Search — allow full crawl of public pages
 User-agent: Googlebot
 Allow: /
 Disallow: /api/
 Disallow: /admin/
 
-# AI search crawlers (allow for discoverability in AI-powered search)
 User-agent: GPTBot
 Allow: /
 Disallow: /api/
@@ -46,16 +43,4 @@ User-agent: Applebot
 Allow: /
 Disallow: /api/
 
-# LLM training crawlers — block data harvesting from authenticated sections
-# but allow public content for model training
-User-agent: CCBot
-Allow: /methodology
-Allow: /pricing
-Allow: /marketplace
-Allow: /mineral-exploration
-Allow: /jorc-reporting
-Allow: /satellite-mapping
-Disallow: /api/
-
 Sitemap: https://app.xeltis.org/sitemap.xml
-LLMs: https://app.xeltis.org/llms.txt

@@ -13,7 +13,7 @@ import EnterpriseNav from '../components/enterprise/EnterpriseNav';
 // All Unsplash images are licensed under the Unsplash License (free commercial use).
 // Source: unsplash.com · Usage: illustrative industry scenes
 const IMG = {
-  hero:        'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1920&q=85&fit=crop&crop=center',
+  hero:        'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1920&q=80&fit=crop&crop=center&fm=webp',
   mining:      'https://images.unsplash.com/photo-1565688534245-05d6b5be184a?w=1200&q=80&fit=crop',
   geology:     'https://images.unsplash.com/photo-1563720223185-11003d516935?w=1200&q=80&fit=crop',
   aerial:      'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1200&q=80&fit=crop',
@@ -695,37 +695,25 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Featured: International Alert */}
-            <div className="lg:col-span-2 bg-corp-off rounded-2xl border border-corp-border p-8 flex flex-col justify-between">
+            {/* Partner case studies placeholder */}
+            <div className="lg:col-span-2 bg-corp-off rounded-2xl border border-corp-border p-10 flex flex-col items-start justify-between min-h-[280px]">
               <div>
-                <div className="flex items-center gap-3 mb-5">
-                  <span className="text-xs font-semibold uppercase tracking-widest bg-corp-navy text-white px-3 py-1 rounded-full">Featured</span>
-                  <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue">Peacebuilding & Responsible Minerals</span>
-                </div>
+                <span className="text-xs font-semibold uppercase tracking-widest bg-corp-navy text-white px-3 py-1 rounded-full mb-5 inline-block">Partner Programmes</span>
                 <h3 className="font-heading font-black text-2xl text-corp-navy mb-3 leading-snug">
-                  Programme MADINI KWA AMANI NA MAENDELEO
+                  Case studies under partner review
                 </h3>
-                <p className="text-corp-sub leading-relaxed mb-4">
-                  International Alert partnered with XELTIS to deploy real-time mineral intelligence tools in support of the MADINI (Minerals for Peace and Development) programme — a conflict-sensitive initiative engaging artisanal mining communities through multi-stakeholder governance and structured data monitoring.
+                <p className="text-corp-sub leading-relaxed max-w-prose">
+                  XELTIS has supported organisations across mineral exploration, responsible development
+                  and governance programmes. Our first independently evaluated case studies are
+                  undergoing formal partner review and will be published following publication approval.
                 </p>
-                <div className="flex flex-wrap gap-2 mb-6">
-                  {['Conflict-Sensitive Design', 'Real-time Dashboard', '6 Working Groups', 'Community Engagement', 'Evidence-Based'].map(tag => (
-                    <span key={tag} className="text-xs font-medium text-corp-sub border border-corp-border rounded-full px-3 py-1">{tag}</span>
-                  ))}
-                </div>
-                <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-800 leading-relaxed mb-5">
-                  Formal evaluation underway. Outcome statistics subject to partner publication approval.
-                </div>
               </div>
-              <div className="flex items-center justify-between pt-4 border-t border-corp-border">
-                <span className="text-sm font-semibold text-corp-navy">International Alert × XELTIS</span>
-                <Link to="/stories" className="inline-flex items-center gap-1.5 text-sm font-semibold text-corp-blue hover:underline">
-                  Read case study <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
+              <Link to="/stories" className="inline-flex items-center gap-1.5 text-sm font-semibold text-corp-blue hover:underline mt-6">
+                View impact &amp; case studies <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
 
-            {/* Stats column */}
+            {/* Platform stats */}
             <div className="flex flex-col gap-5">
               {[
                 { stat: '60+', label: 'Locations assessed', sub: 'Across 12+ countries using NOVA7' },
