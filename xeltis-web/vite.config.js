@@ -8,6 +8,30 @@ export default defineConfig({
   resolve: {
     dedupe: ['three'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          // Three.js is the heaviest dep — isolate it
+          if (id.includes('three')) return 'vendor-three';
+          // Supabase
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          // Map libraries
+          if (id.includes('leaflet') || id.includes('mapbox') || id.includes('maplibre')) return 'vendor-map';
+          // Lucide icons
+          if (id.includes('lucide-react')) return 'vendor-lucide';
+          // React core
+          if (id.includes('react-dom') || id.includes('react-router')) return 'vendor-react';
+          // PDF / docx generation
+          if (id.includes('jspdf') || id.includes('docx') || id.includes('pdfmake')) return 'vendor-pdf';
+          // Chart libraries
+          if (id.includes('recharts') || id.includes('d3') || id.includes('chart.js')) return 'vendor-charts';
+          // Everything else in node_modules goes to vendor-misc
+          if (id.includes('node_modules')) return 'vendor-misc';
+        },
+      },
+    },
+  },
   server: {
     fs: { allow: ['..'] },
     proxy: {

@@ -4,7 +4,7 @@
       "/Users/sapiensndatabaye/.nvm/versions/node/v22.14.0/bin/node",
       "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/node_modules/.bin/playwright",
       "test",
-      "--project=Desktop Chrome"
+      "--timeout=60000"
     ],
     "configFile": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/playwright.config.js",
     "rootDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e",
@@ -18,7 +18,7 @@
     "grepInvert": null,
     "maxFailures": 0,
     "metadata": {
-      "actualWorkers": 1
+      "actualWorkers": 2
     },
     "preserveOutput": "always",
     "projects": [
@@ -27,7 +27,7 @@
         "repeatEach": 1,
         "retries": 1,
         "metadata": {
-          "actualWorkers": 1
+          "actualWorkers": 2
         },
         "id": "Desktop Chrome",
         "name": "Desktop Chrome",
@@ -36,14 +36,14 @@
         "testMatch": [
           "**/*.@(spec|test).?(c|m)[jt]s?(x)"
         ],
-        "timeout": 300000
+        "timeout": 60000
       },
       {
         "outputDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results",
         "repeatEach": 1,
         "retries": 1,
         "metadata": {
-          "actualWorkers": 1
+          "actualWorkers": 2
         },
         "id": "Mobile Safari",
         "name": "Mobile Safari",
@@ -52,7 +52,7 @@
         "testMatch": [
           "**/*.@(spec|test).?(c|m)[jt]s?(x)"
         ],
-        "timeout": 300000
+        "timeout": 60000
       }
     ],
     "filteredProjects": [
@@ -63,14 +63,14 @@
         "repeatEach": 1,
         "retries": 1,
         "metadata": {
-          "actualWorkers": 1
+          "actualWorkers": 2
         },
         "name": "Desktop Chrome",
         "testDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e",
         "snapshotDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e",
         "testIgnore": [],
         "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
-        "timeout": 300000,
+        "timeout": 60000,
         "use": {
           "baseURL": "http://localhost:5175",
           "trace": "on-first-retry",
@@ -95,6 +95,46 @@
         "ignoreSnapshots": false,
         "webServer": [],
         "__projectId": "Desktop Chrome"
+      },
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "name": "Mobile Safari",
+        "testDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e",
+        "snapshotDir": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 60000,
+        "use": {
+          "baseURL": "http://localhost:5175",
+          "trace": "on-first-retry",
+          "screenshot": "only-on-failure",
+          "video": "off",
+          "headless": true,
+          "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "deviceScaleFactor": 3,
+          "isMobile": true,
+          "hasTouch": true,
+          "defaultBrowserType": "webkit",
+          "screen": {
+            "width": 390,
+            "height": 844
+          }
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "webServer": [],
+        "__projectId": "Mobile Safari"
       }
     ],
     "quiet": false,
@@ -146,7 +186,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -156,16 +196,43 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1535,
+                      "duration": 1764,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Home: title=\"NOVA7 — AI Mineral Intelligence Platform | XELTIS\", console errors=0\n"
+                          "text": "Home: title=\"NOVA7 — AI Mineral Intelligence Platform | JORC & NI 43-101 Reports | XELTIS\", console errors=0\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:21.965Z",
+                      "startTime": "2026-12-15T08:51:55.293Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2434,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Home: title=\"NOVA7 — AI Mineral Intelligence Platform | JORC & NI 43-101 Reports | XELTIS\", console errors=0\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:51:55.298Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -184,7 +251,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -194,12 +261,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1224,
+                      "duration": 1170,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:23.827Z",
+                      "startTime": "2026-12-15T08:51:57.476Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1488,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:51:58.764Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -218,7 +308,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -228,12 +318,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1118,
+                      "duration": 1203,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:25.053Z",
+                      "startTime": "2026-12-15T08:51:58.649Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1540,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:00.257Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -252,7 +365,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -262,12 +375,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1119,
+                      "duration": 1356,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:26.174Z",
+                      "startTime": "2026-12-15T08:51:59.854Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1431,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:01.802Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -286,7 +422,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -296,12 +432,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 11044,
+                      "duration": 7451,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:27.295Z",
+                      "startTime": "2026-12-15T08:52:01.212Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 4373,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:03.237Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -320,7 +479,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -330,12 +489,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1505,
+                      "duration": 1265,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:38.345Z",
+                      "startTime": "2026-12-15T08:52:08.666Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1539,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:07.612Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -362,7 +544,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -372,7 +554,7 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1677,
+                      "duration": 1790,
                       "errors": [],
                       "stdout": [
                         {
@@ -381,7 +563,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:39.853Z",
+                      "startTime": "2026-12-15T08:52:09.933Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2210,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Map: 500-errors=0 []\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:09.155Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -400,7 +609,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -410,12 +619,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 11869,
+                      "duration": 11670,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:41.532Z",
+                      "startTime": "2026-12-15T08:52:11.725Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 7250,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:11.368Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -434,7 +666,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -444,12 +676,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1654,
+                      "duration": 1677,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:53.403Z",
+                      "startTime": "2026-12-15T08:52:23.399Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1756,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:18.620Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -468,7 +723,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -478,12 +733,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1605,
+                      "duration": 1596,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:55.060Z",
+                      "startTime": "2026-12-15T08:52:25.080Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1848,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:20.380Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -502,7 +780,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -512,12 +790,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1690,
+                      "duration": 1741,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:56.668Z",
+                      "startTime": "2026-12-15T08:52:26.679Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2158,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:22.230Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -536,7 +837,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -546,12 +847,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1655,
+                      "duration": 1672,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:10:58.360Z",
+                      "startTime": "2026-12-15T08:52:28.422Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1974,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:24.390Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -570,7 +894,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -580,12 +904,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1582,
+                      "duration": 1937,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:00.016Z",
+                      "startTime": "2026-12-15T08:52:30.097Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1814,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:26.366Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -604,7 +951,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -614,12 +961,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1599,
+                      "duration": 1658,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:01.600Z",
+                      "startTime": "2026-12-15T08:52:32.037Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2110,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:28.182Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -638,7 +1008,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -648,12 +1018,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1577,
+                      "duration": 1414,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:03.202Z",
+                      "startTime": "2026-12-15T08:52:33.697Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2172,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:30.294Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -672,7 +1065,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -682,12 +1075,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1710,
+                      "duration": 1914,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:04.781Z",
+                      "startTime": "2026-12-15T08:52:35.113Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2074,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:32.469Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -706,7 +1122,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -716,12 +1132,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1756,
+                      "duration": 2247,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:06.493Z",
+                      "startTime": "2026-12-15T08:52:37.029Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2290,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:34.546Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -740,7 +1179,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -750,12 +1189,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1579,
+                      "duration": 1850,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:08.250Z",
+                      "startTime": "2026-12-15T08:52:39.289Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2885,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:36.838Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -774,7 +1236,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -784,12 +1246,35 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1949,
+                      "duration": 1702,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:09.831Z",
+                      "startTime": "2026-12-15T08:52:41.143Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2341,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:39.726Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -816,7 +1301,7 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
@@ -826,7 +1311,7 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 770,
+                      "duration": 908,
                       "errors": [],
                       "stdout": [
                         {
@@ -835,7 +1320,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:11.782Z",
+                      "startTime": "2026-12-15T08:52:42.847Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1120,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Engines active: 39\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:42.071Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -864,25 +1376,61 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 96103,
+                      "duration": 16153,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Scan: 95.8s, confidence=54%, iron=0.753488757633725, silica=0.8193232858738524\n"
+                          "text": "Scan: 16.1s, confidence=54%, iron=0.753488757633725, silica=0.8193232858738524\n"
                         },
                         {
                           "text": "Deposit type: Primary, depth=231m\n"
                         },
                         {
-                          "text": "Scan performance: ⚠️ 96s — EE timeout pending credential rotation\n"
+                          "text": "Scan performance: ✅ <45s TARGET MET\n"
                         },
                         {
-                          "text": "PERFORMANCE: Initial assessment = 95.8s\n"
+                          "text": "PERFORMANCE: Initial assessment = 16.1s\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:11:12.553Z",
+                      "startTime": "2026-12-15T08:52:43.757Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 16734,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Scan: 16.5s, confidence=54%, iron=0.753488757633725, silica=0.8193232858738524\n"
+                        },
+                        {
+                          "text": "Deposit type: Primary, depth=231m\n"
+                        },
+                        {
+                          "text": "Scan performance: ✅ <45s TARGET MET\n"
+                        },
+                        {
+                          "text": "PERFORMANCE: Initial assessment = 16.5s\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:43.195Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -911,7 +1459,7 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 76951,
+                      "duration": 16710,
                       "errors": [],
                       "stdout": [
                         {
@@ -920,7 +1468,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:12:48.662Z",
+                      "startTime": "2026-12-15T08:52:59.912Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 180000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 15269,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Polygon scan confidence: 18\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:52:59.936Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -935,119 +1510,94 @@
             },
             {
               "title": "JORC report contains scientifically valid content",
-              "ok": false,
+              "ok": true,
               "tags": [],
               "tests": [
                 {
-                  "timeout": 240000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "No AI key — production-only test",
+                      "location": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "line": 285,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
                       "workerIndex": 0,
                       "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 2256,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31",
-                        "location": {
-                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                          "column": 31,
-                          "line": 290
-                        },
-                        "snippet": " \u001b[90m 288 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 289 |\u001b[39m     \u001b[36mconst\u001b[39m elapsed \u001b[33m=\u001b[39m (\u001b[33mDate\u001b[39m\u001b[33m.\u001b[39mnow() \u001b[33m-\u001b[39m start) \u001b[33m/\u001b[39m \u001b[35m1000\u001b[39m\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 290 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 291 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 292 |\u001b[39m\n \u001b[90m 293 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                            "column": 31,
-                            "line": 290
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  288 |     });\n  289 |     const elapsed = (Date.now() - start) / 1000;\n> 290 |     expect(response.status()).toBe(200);\n      |                               ^\n  291 |     const data = await response.json();\n  292 |\n  293 |     const report = data.report || data.content || JSON.stringify(data);\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31"
-                        }
-                      ],
+                      "status": "skipped",
+                      "duration": 97,
+                      "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:05.625Z",
-                      "annotations": [],
-                      "attachments": [
+                      "startTime": "2026-12-15T08:53:16.625Z",
+                      "annotations": [
                         {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome/error-context.md"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                        "column": 31,
-                        "line": 290
-                      }
-                    },
-                    {
-                      "workerIndex": 1,
-                      "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 2181,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31",
-                        "location": {
-                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                          "column": 31,
-                          "line": 290
-                        },
-                        "snippet": " \u001b[90m 288 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 289 |\u001b[39m     \u001b[36mconst\u001b[39m elapsed \u001b[33m=\u001b[39m (\u001b[33mDate\u001b[39m\u001b[33m.\u001b[39mnow() \u001b[33m-\u001b[39m start) \u001b[33m/\u001b[39m \u001b[35m1000\u001b[39m\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 290 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 291 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 292 |\u001b[39m\n \u001b[90m 293 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m"
-                      },
-                      "errors": [
-                        {
+                          "type": "skip",
+                          "description": "No AI key — production-only test",
                           "location": {
                             "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                            "column": 31,
-                            "line": 290
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  288 |     });\n  289 |     const elapsed = (Date.now() - start) / 1000;\n> 290 |     expect(response.status()).toBe(200);\n      |                               ^\n  291 |     const data = await response.json();\n  292 |\n  293 |     const report = data.report || data.content || JSON.stringify(data);\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:290:31"
+                            "line": 285,
+                            "column": 10
+                          }
                         }
                       ],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 1,
-                      "startTime": "2026-12-15T01:14:08.335Z",
-                      "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome-retry1/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome-retry1/error-context.md"
-                        },
-                        {
-                          "name": "trace",
-                          "contentType": "application/zip",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-16336-cientifically-valid-content-Desktop-Chrome-retry1/trace.zip"
-                        }
-                      ],
-                      "errorLocation": {
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "No AI key — production-only test",
+                      "location": {
                         "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                        "column": 31,
-                        "line": 290
+                        "line": 285,
+                        "column": 10
                       }
                     }
                   ],
-                  "status": "unexpected"
+                  "expectedStatus": "skipped",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "skipped",
+                      "duration": 373,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:15.209Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "No AI key — production-only test",
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "line": 285,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
                 }
               ],
               "id": "ebe0c82e646dd5389f12-ad1e48f93d494c3bd219",
@@ -1057,124 +1607,99 @@
             },
             {
               "title": "NI 43-101 report contains valid content",
-              "ok": false,
+              "ok": true,
               "tags": [],
               "tests": [
                 {
-                  "timeout": 240000,
-                  "annotations": [],
-                  "expectedStatus": "passed",
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "No AI key — production-only test",
+                      "location": {
+                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                        "line": 309,
+                        "column": 10
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 2,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 2647,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31",
-                        "location": {
-                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                          "column": 31,
-                          "line": 310
-                        },
-                        "snippet": " \u001b[90m 308 |\u001b[39m       timeout\u001b[33m:\u001b[39m \u001b[35m220_000\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 309 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 310 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 311 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 312 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m\n \u001b[90m 313 |\u001b[39m     \u001b[90m// Report uses \"QP\" abbreviation or \"qualified person\" — accept either\u001b[39m"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                            "column": 31,
-                            "line": 310
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  308 |       timeout: 220_000,\n  309 |     });\n> 310 |     expect(response.status()).toBe(200);\n      |                               ^\n  311 |     const data = await response.json();\n  312 |     const report = data.report || data.content || JSON.stringify(data);\n  313 |     // Report uses \"QP\" abbreviation or \"qualified person\" — accept either\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31"
-                        }
-                      ],
+                      "status": "skipped",
+                      "duration": 63,
+                      "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:10.981Z",
-                      "annotations": [],
-                      "attachments": [
+                      "startTime": "2026-12-15T08:53:16.724Z",
+                      "annotations": [
                         {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome/error-context.md"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                        "column": 31,
-                        "line": 310
-                      }
-                    },
-                    {
-                      "workerIndex": 3,
-                      "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 2214,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31",
-                        "location": {
-                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                          "column": 31,
-                          "line": 310
-                        },
-                        "snippet": " \u001b[90m 308 |\u001b[39m       timeout\u001b[33m:\u001b[39m \u001b[35m220_000\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 309 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 310 |\u001b[39m     expect(response\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 311 |\u001b[39m     \u001b[36mconst\u001b[39m data \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m response\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 312 |\u001b[39m     \u001b[36mconst\u001b[39m report \u001b[33m=\u001b[39m data\u001b[33m.\u001b[39mreport \u001b[33m||\u001b[39m data\u001b[33m.\u001b[39mcontent \u001b[33m||\u001b[39m \u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(data)\u001b[33m;\u001b[39m\n \u001b[90m 313 |\u001b[39m     \u001b[90m// Report uses \"QP\" abbreviation or \"qualified person\" — accept either\u001b[39m"
-                      },
-                      "errors": [
-                        {
+                          "type": "skip",
+                          "description": "No AI key — production-only test",
                           "location": {
                             "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                            "column": 31,
-                            "line": 310
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m500\u001b[39m\n\n  308 |       timeout: 220_000,\n  309 |     });\n> 310 |     expect(response.status()).toBe(200);\n      |                               ^\n  311 |     const data = await response.json();\n  312 |     const report = data.report || data.content || JSON.stringify(data);\n  313 |     // Report uses \"QP\" abbreviation or \"qualified person\" — accept either\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:310:31"
+                            "line": 309,
+                            "column": 10
+                          }
                         }
                       ],
-                      "stdout": [],
-                      "stderr": [],
-                      "retry": 1,
-                      "startTime": "2026-12-15T01:14:14.048Z",
-                      "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome-retry1/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome-retry1/error-context.md"
-                        },
-                        {
-                          "name": "trace",
-                          "contentType": "application/zip",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-API-Integration-via-48529-port-contains-valid-content-Desktop-Chrome-retry1/trace.zip"
-                        }
-                      ],
-                      "errorLocation": {
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "skip",
+                      "description": "No AI key — production-only test",
+                      "location": {
                         "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                        "column": 31,
-                        "line": 310
+                        "line": 309,
+                        "column": 10
                       }
                     }
                   ],
-                  "status": "unexpected"
+                  "expectedStatus": "skipped",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "skipped",
+                      "duration": 253,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:15.588Z",
+                      "annotations": [
+                        {
+                          "type": "skip",
+                          "description": "No AI key — production-only test",
+                          "location": {
+                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
+                            "line": 309,
+                            "column": 10
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
                 }
               ],
               "id": "ebe0c82e646dd5389f12-1b8b4ab68e205e2bd23a",
               "file": "xeltis.spec.js",
-              "line": 304,
+              "line": 307,
               "column": 3
             },
             {
@@ -1183,26 +1708,53 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 470,
+                      "duration": 382,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "20-pillar overall score: 81.9\n"
+                          "text": "20-pillar overall score: 81.85\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:16.740Z",
+                      "startTime": "2026-12-15T08:53:16.789Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 536,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "20-pillar overall score: 84.7\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:15.847Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1212,7 +1764,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-10a5f2e314d5372adc15",
               "file": "xeltis.spec.js",
-              "line": 322,
+              "line": 327,
               "column": 3
             },
             {
@@ -1221,22 +1773,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 76,
+                      "duration": 65,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:17.360Z",
+                      "startTime": "2026-12-15T08:53:17.173Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 183,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:16.385Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1246,7 +1821,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-486654b46444714acacd",
               "file": "xeltis.spec.js",
-              "line": 344,
+              "line": 349,
               "column": 3
             },
             {
@@ -1255,26 +1830,53 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 532,
+                      "duration": 482,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Certificate issued: XELTIS-CERT-A592D2B8\n"
+                          "text": "Certificate issued: XELTIS-CERT-101385F3\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:17.439Z",
+                      "startTime": "2026-12-15T08:53:17.240Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 651,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Certificate issued: XELTIS-CERT-558D4702\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:16.570Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1284,7 +1886,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-0824585a0713e547e304",
               "file": "xeltis.spec.js",
-              "line": 364,
+              "line": 369,
               "column": 3
             },
             {
@@ -1293,22 +1895,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 63,
+                      "duration": 81,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:17.973Z",
+                      "startTime": "2026-12-15T08:53:17.724Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 201,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:17.222Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1318,7 +1943,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-a7d5acf2bd50391d880b",
               "file": "xeltis.spec.js",
-              "line": 400,
+              "line": 405,
               "column": 3
             },
             {
@@ -1327,14 +1952,14 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
                       "duration": 65,
@@ -1346,7 +1971,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:18.037Z",
+                      "startTime": "2026-12-15T08:53:17.807Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 192,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Guardian weighted_total: 7.75\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:17.425Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1356,7 +2008,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-90070609aa11f3175484",
               "file": "xeltis.spec.js",
-              "line": 414,
+              "line": 419,
               "column": 3
             },
             {
@@ -1365,17 +2017,17 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 64,
+                      "duration": 82,
                       "errors": [],
                       "stdout": [
                         {
@@ -1384,7 +2036,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:18.105Z",
+                      "startTime": "2026-12-15T08:53:17.873Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 205,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Gas alerts: 0 total, 0 danger\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:17.619Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1394,7 +2073,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-42fbd2ff9866794b0a20",
               "file": "xeltis.spec.js",
-              "line": 432,
+              "line": 437,
               "column": 3
             },
             {
@@ -1403,22 +2082,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 82,
+                      "duration": 64,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:18.171Z",
+                      "startTime": "2026-12-15T08:53:17.957Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 199,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:17.826Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1428,7 +2130,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-2b0abb375a1297b12d70",
               "file": "xeltis.spec.js",
-              "line": 457,
+              "line": 462,
               "column": 3
             },
             {
@@ -1444,10 +2146,10 @@
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 593,
+                      "duration": 1907,
                       "errors": [],
                       "stdout": [
                         {
@@ -1456,7 +2158,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:18.255Z",
+                      "startTime": "2026-12-15T08:53:18.023Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 90000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1915,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Sentinel: [\"alert_level\",\"aoi_radius_m\",\"baseline_period\",\"change_detected\",\"data_source\",\"delta_description\",\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:18.027Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1466,7 +2195,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-733ed496c762201392b9",
               "file": "xeltis.spec.js",
-              "line": 485,
+              "line": 490,
               "column": 3
             },
             {
@@ -1475,26 +2204,53 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 2153,
+                      "duration": 2082,
                       "errors": [],
                       "stdout": [
                         {
-                          "text": "Commodity prices: 29 commodities, {\"Aluminum\":{\"price\":2678.95,\"source\":\"Trading Economics / IMF PALUMAL\",\"source_type\":\"live\",\"unit\":\"$/t (LME)\",\"updated_at\":1797297258},\"Bauxite\":{\"p\n"
+                          "text": "Commodity prices: 29 commodities, {\"Aluminum\":{\"price\":2675.45,\"source\":\"Trading Economics / IMF PALUMAL\",\"source_type\":\"live\",\"unit\":\"$/t (LME)\",\"updated_at\":1797324799},\"Bauxite\":{\"p\n"
                         }
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:18.850Z",
+                      "startTime": "2026-12-15T08:53:19.932Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1971,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Commodity prices: 29 commodities, {\"Aluminum\":{\"price\":2675.45,\"source\":\"Trading Economics / IMF PALUMAL\",\"source_type\":\"live\",\"unit\":\"$/t (LME)\",\"updated_at\":1797324800},\"Bauxite\":{\"p\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:19.945Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1504,7 +2260,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-7caf50cca708b76c4a92",
               "file": "xeltis.spec.js",
-              "line": 496,
+              "line": 501,
               "column": 3
             }
           ]
@@ -1512,7 +2268,7 @@
         {
           "title": "Mobile Responsiveness",
           "file": "xeltis.spec.js",
-          "line": 506,
+          "line": 511,
           "column": 6,
           "specs": [
             {
@@ -1521,17 +2277,17 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1723,
+                      "duration": 1325,
                       "errors": [],
                       "stdout": [
                         {
@@ -1540,7 +2296,34 @@
                       ],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:21.006Z",
+                      "startTime": "2026-12-15T08:53:22.017Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1933,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "Mobile overflow: scrollWidth=390, clientWidth=390\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:21.919Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1550,7 +2333,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-68d42ef6646ce47208a1",
               "file": "xeltis.spec.js",
-              "line": 507,
+              "line": 512,
               "column": 3
             },
             {
@@ -1559,22 +2342,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1591,
+                      "duration": 1775,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:22.731Z",
+                      "startTime": "2026-12-15T08:53:23.344Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2184,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:23.854Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1584,7 +2390,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-e542ca08297ef5719989",
               "file": "xeltis.spec.js",
-              "line": 521,
+              "line": 526,
               "column": 3
             },
             {
@@ -1593,22 +2399,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1214,
+                      "duration": 1050,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:24.325Z",
+                      "startTime": "2026-12-15T08:53:25.123Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1361,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:26.041Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1618,7 +2447,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-6d3806f00b76a7e11b1b",
               "file": "xeltis.spec.js",
-              "line": 531,
+              "line": 536,
               "column": 3
             }
           ]
@@ -1626,7 +2455,7 @@
         {
           "title": "Browser Console Error Audit",
           "file": "xeltis.spec.js",
-          "line": 543,
+          "line": 548,
           "column": 6,
           "specs": [
             {
@@ -1635,22 +2464,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1263,
+                      "duration": 1205,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:25.541Z",
+                      "startTime": "2026-12-15T08:53:26.180Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1522,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:27.405Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1660,7 +2512,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-cd52125854ca57867b96",
               "file": "xeltis.spec.js",
-              "line": 547,
+              "line": 552,
               "column": 5
             },
             {
@@ -1669,22 +2521,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1104,
+                      "duration": 1307,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:26.807Z",
+                      "startTime": "2026-12-15T08:53:27.388Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1342,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:28.937Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1694,7 +2569,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-1626515c26da99f32712",
               "file": "xeltis.spec.js",
-              "line": 547,
+              "line": 552,
               "column": 5
             },
             {
@@ -1703,22 +2578,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1035,
+                      "duration": 1085,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:27.913Z",
+                      "startTime": "2026-12-15T08:53:28.698Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1199,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:30.293Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1728,7 +2626,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-f248ef07d672e4120986",
               "file": "xeltis.spec.js",
-              "line": 547,
+              "line": 552,
               "column": 5
             },
             {
@@ -1737,22 +2635,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1175,
+                      "duration": 1033,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:28.949Z",
+                      "startTime": "2026-12-15T08:53:29.785Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1487,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:31.496Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1762,137 +2683,64 @@
               ],
               "id": "ebe0c82e646dd5389f12-b55cd5619a3e6bebe022",
               "file": "xeltis.spec.js",
-              "line": 547,
+              "line": 552,
               "column": 5
             },
             {
               "title": "No critical errors on /marketplace",
-              "ok": false,
+              "ok": true,
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 4,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 4503,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31",
-                        "location": {
-                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                          "column": 31,
-                          "line": 566
-                        },
-                        "snippet": " \u001b[90m 564 |\u001b[39m       )\u001b[33m;\u001b[39m\n \u001b[90m 565 |\u001b[39m       \u001b[36mif\u001b[39m (critical\u001b[33m.\u001b[39mlength \u001b[33m>\u001b[39m \u001b[35m0\u001b[39m) console\u001b[33m.\u001b[39mwarn(\u001b[32m`Console errors on ${path}:`\u001b[39m\u001b[33m,\u001b[39m critical)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 566 |\u001b[39m       expect(critical\u001b[33m.\u001b[39mlength)\u001b[33m.\u001b[39mtoBe(\u001b[35m0\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 567 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 568 |\u001b[39m   }\n \u001b[90m 569 |\u001b[39m })\u001b[33m;\u001b[39m"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                            "column": 31,
-                            "line": 566
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n\n  564 |       );\n  565 |       if (critical.length > 0) console.warn(`Console errors on ${path}:`, critical);\n> 566 |       expect(critical.length).toBe(0);\n      |                               ^\n  567 |     });\n  568 |   }\n  569 | });\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31"
-                        }
-                      ],
+                      "status": "passed",
+                      "duration": 3143,
+                      "errors": [],
                       "stdout": [],
-                      "stderr": [
-                        {
-                          "text": "Console errors on /marketplace: [\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m,\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m\n]\n"
-                        }
-                      ],
+                      "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:30.127Z",
+                      "startTime": "2026-12-15T08:53:30.821Z",
                       "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome/error-context.md"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                        "column": 31,
-                        "line": 566
-                      }
-                    },
-                    {
-                      "workerIndex": 5,
-                      "parallelIndex": 0,
-                      "status": "failed",
-                      "duration": 5580,
-                      "error": {
-                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m",
-                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31",
-                        "location": {
-                          "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                          "column": 31,
-                          "line": 566
-                        },
-                        "snippet": " \u001b[90m 564 |\u001b[39m       )\u001b[33m;\u001b[39m\n \u001b[90m 565 |\u001b[39m       \u001b[36mif\u001b[39m (critical\u001b[33m.\u001b[39mlength \u001b[33m>\u001b[39m \u001b[35m0\u001b[39m) console\u001b[33m.\u001b[39mwarn(\u001b[32m`Console errors on ${path}:`\u001b[39m\u001b[33m,\u001b[39m critical)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 566 |\u001b[39m       expect(critical\u001b[33m.\u001b[39mlength)\u001b[33m.\u001b[39mtoBe(\u001b[35m0\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 567 |\u001b[39m     })\u001b[33m;\u001b[39m\n \u001b[90m 568 |\u001b[39m   }\n \u001b[90m 569 |\u001b[39m })\u001b[33m;\u001b[39m"
-                      },
-                      "errors": [
-                        {
-                          "location": {
-                            "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                            "column": 31,
-                            "line": 566
-                          },
-                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m2\u001b[39m\n\n  564 |       );\n  565 |       if (critical.length > 0) console.warn(`Console errors on ${path}:`, critical);\n> 566 |       expect(critical.length).toBe(0);\n      |                               ^\n  567 |     });\n  568 |   }\n  569 | });\n    at /Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js:566:31"
-                        }
-                      ],
-                      "stdout": [],
-                      "stderr": [
-                        {
-                          "text": "Console errors on /marketplace: [\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m,\n  \u001b[32m'Marketplace fetch error: {message: Service for this project is restricted due to the …eir plan or remove spend caps to restore service.}'\u001b[39m\n]\n"
-                        }
-                      ],
-                      "retry": 1,
-                      "startTime": "2026-12-15T01:14:34.923Z",
-                      "annotations": [],
-                      "attachments": [
-                        {
-                          "name": "screenshot",
-                          "contentType": "image/png",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome-retry1/test-failed-1.png"
-                        },
-                        {
-                          "name": "error-context",
-                          "contentType": "text/markdown",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome-retry1/error-context.md"
-                        },
-                        {
-                          "name": "trace",
-                          "contentType": "application/zip",
-                          "path": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/test-results/xeltis-Browser-Console-Err-2bb23-tical-errors-on-marketplace-Desktop-Chrome-retry1/trace.zip"
-                        }
-                      ],
-                      "errorLocation": {
-                        "file": "/Users/sapiensndatabaye/Projects/WEB/Nova7_Mining/xeltis-web/tests/e2e/xeltis.spec.js",
-                        "column": 31,
-                        "line": 566
-                      }
+                      "attachments": []
                     }
                   ],
-                  "status": "unexpected"
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2566,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:32.988Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
                 }
               ],
               "id": "ebe0c82e646dd5389f12-d4aea48937885452f62b",
               "file": "xeltis.spec.js",
-              "line": 547,
+              "line": 552,
               "column": 5
             },
             {
@@ -1901,22 +2749,45 @@
               "tags": [],
               "tests": [
                 {
-                  "timeout": 300000,
+                  "timeout": 60000,
                   "annotations": [],
                   "expectedStatus": "passed",
                   "projectId": "Desktop Chrome",
                   "projectName": "Desktop Chrome",
                   "results": [
                     {
-                      "workerIndex": 6,
+                      "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1255,
+                      "duration": 1090,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-15T01:14:41.061Z",
+                      "startTime": "2026-12-15T08:53:33.966Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                },
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "Mobile Safari",
+                  "projectName": "Mobile Safari",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 1352,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-15T08:53:35.557Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -1926,7 +2797,7 @@
               ],
               "id": "ebe0c82e646dd5389f12-e53cf6735544e3755460",
               "file": "xeltis.spec.js",
-              "line": 547,
+              "line": 552,
               "column": 5
             }
           ]
@@ -1936,11 +2807,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-15T01:10:21.579Z",
-    "duration": 260912.95799999998,
-    "expected": 39,
-    "skipped": 0,
-    "unexpected": 3,
+    "startTime": "2026-12-15T08:51:54.807Z",
+    "duration": 102151.614,
+    "expected": 80,
+    "skipped": 4,
+    "unexpected": 0,
     "flaky": 0
   }
 }

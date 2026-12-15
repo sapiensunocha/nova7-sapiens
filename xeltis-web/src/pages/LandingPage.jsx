@@ -22,9 +22,9 @@ const IMG = {
   government:  'https://images.unsplash.com/photo-1486325212027-8081e485255e?w=1200&q=80&fit=crop',
   environment: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=1200&q=80&fit=crop',
   research:    'https://images.unsplash.com/photo-1530026186672-2cd00ffc50fe?w=1200&q=80&fit=crop',
-  nova7:       '/deck-assets/img_01.png',
+  nova7:       '/deck-assets/img_17.png',
   standard:    '/deck-assets/img_03.jpg',
-  corporate:   '/deck-assets/img_02.jpg',
+  corporate:   '/deck-assets/img_07.jpg',
   insight1:    'https://images.unsplash.com/photo-1518709779341-56cf4535e94a?w=800&q=80&fit=crop',
   insight2:    'https://images.unsplash.com/photo-1536098561742-ca998e48cbcc?w=600&q=80&fit=crop',
   insight3:    'https://images.unsplash.com/photo-1508193638397-1c4234db14d8?w=600&q=80&fit=crop',
@@ -267,7 +267,7 @@ export default function LandingPage() {
             <h1 className="font-heading font-black text-display text-white mt-1 mb-6 leading-none">
               Natural resources intelligence for a changing world.
             </h1>
-            <p className="text-xl text-white/78 leading-relaxed mb-9 max-w-xl">
+            <p className="text-xl text-white/85 leading-relaxed mb-9 max-w-xl">
               Discover, understand and manage mineral resources through artificial intelligence,
               geospatial technology and integrated natural resources intelligence.
             </p>
@@ -294,7 +294,7 @@ export default function LandingPage() {
               ].map(({ n, label }) => (
                 <div key={label}>
                   <div className="font-heading font-black text-2xl text-nova7-gold">{n}</div>
-                  <div className="text-xs text-white/55 mt-0.5">{label}</div>
+                  <div className="text-xs text-white/70 mt-0.5">{label}</div>
                 </div>
               ))}
             </div>
@@ -752,7 +752,7 @@ export default function LandingPage() {
             <h2 id="engage-h" className="font-heading font-black text-h1 text-white max-w-2xl mx-auto">
               Build the future of natural resources with XELTIS.
             </h2>
-            <p className="text-white/60 mt-4 max-w-reading mx-auto text-lg">
+            <p className="text-white/75 mt-4 max-w-reading mx-auto text-lg">
               Whether you are a mineral explorer, investor, government institution or technology partner,
               there is a pathway to begin working with XELTIS.
             </p>
@@ -788,7 +788,7 @@ export default function LandingPage() {
               <div key={audience} className={`rounded-xl p-7 flex flex-col bg-white/5 border ${border} transition-all`}>
                 <Icon className="w-6 h-6 text-nova7-gold mb-4" />
                 <h3 className="font-heading font-bold text-lg text-white mb-3">{audience}</h3>
-                <p className="text-white/55 text-sm leading-relaxed flex-1 mb-5">{desc}</p>
+                <p className="text-white/70 text-sm leading-relaxed flex-1 mb-5">{desc}</p>
                 <Link to={href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-nova7-gold hover:gap-2.5 transition-all">
                   {cta} <ArrowRight className="w-4 h-4" />
                 </Link>
@@ -805,9 +805,9 @@ export default function LandingPage() {
 
             <div className="col-span-2 md:col-span-3 lg:col-span-1">
               <Link to="/" aria-label="XELTIS home">
-                <img src="/xeltis-logo.png" alt="XELTIS" className="h-9 w-auto mb-5" style={{ filter: 'brightness(0) invert(1)', opacity: 0.85 }} />
+                <img src="/xeltis-logo.png" alt="XELTIS" className="h-10 w-auto mb-5" style={{ filter: 'brightness(0) invert(1)', opacity: 0.95 }} />
               </Link>
-              <p className="text-white/45 text-sm leading-relaxed mb-5">
+              <p className="text-white/60 text-sm leading-relaxed mb-5">
                 Natural resources intelligence and technology for a changing world.
               </p>
               <div className="flex gap-2.5">
@@ -817,7 +817,7 @@ export default function LandingPage() {
                   { Icon: Youtube,  href: '#', label: 'YouTube' },
                 ].map(({ Icon, href, label }) => (
                   <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label}
-                    className="w-8 h-8 rounded flex items-center justify-center bg-white/8 text-white/45 hover:text-white hover:bg-white/20 transition-colors">
+                    className="w-8 h-8 rounded flex items-center justify-center bg-white/10 text-white/60 hover:text-white hover:bg-white/25 transition-colors">
                     <Icon className="w-3.5 h-3.5" />
                   </a>
                 ))}
@@ -826,11 +826,11 @@ export default function LandingPage() {
 
             {FOOTER_COLS.map((col) => (
               <div key={col.heading}>
-                <h3 className="text-xs font-semibold uppercase tracking-widest text-white/35 mb-4">{col.heading}</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-white/55 mb-4">{col.heading}</h3>
                 <ul className="space-y-2.5">
                   {col.links.map(link => (
                     <li key={link.name}>
-                      <Link to={link.href} className="text-sm text-white/50 hover:text-white transition-colors">
+                      <Link to={link.href} className="text-sm text-white/70 hover:text-white transition-colors">
                         {link.name}
                       </Link>
                     </li>
@@ -847,7 +847,7 @@ export default function LandingPage() {
           </div>
 
           <div className="border-t border-white/10 pt-6 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-xs text-white/30">
+            <p className="text-xs text-white/50">
               © {new Date().getFullYear()} XELTIS. All rights reserved.
             </p>
             <div className="flex flex-wrap gap-5">
@@ -857,7 +857,7 @@ export default function LandingPage() {
                 { name: 'Data Deletion',  href: '/user-data-deletion' },
                 { name: 'Methodology',    href: '/methodology' },
               ].map(link => (
-                <Link key={link.name} to={link.href} className="text-xs text-white/30 hover:text-white/70 transition-colors">
+                <Link key={link.name} to={link.href} className="text-xs text-white/50 hover:text-white/80 transition-colors">
                   {link.name}
                 </Link>
               ))}
