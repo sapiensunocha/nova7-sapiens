@@ -13,7 +13,7 @@ import EnterpriseNav from '../components/enterprise/EnterpriseNav';
 // All Unsplash images are licensed under the Unsplash License (free commercial use).
 // Source: unsplash.com · Usage: illustrative industry scenes
 const IMG = {
-  hero:        'https://images.unsplash.com/photo-1584464491033-06628f3a6b7b?w=1920&q=85&fit=crop&crop=center',
+  hero:        'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1920&q=85&fit=crop&crop=center',
   mining:      'https://images.unsplash.com/photo-1565688534245-05d6b5be184a?w=1200&q=80&fit=crop',
   geology:     'https://images.unsplash.com/photo-1563720223185-11003d516935?w=1200&q=80&fit=crop',
   aerial:      'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1200&q=80&fit=crop',
@@ -256,7 +256,7 @@ export default function LandingPage() {
             alt="Aerial view of natural mineral landscape"
             className="w-full h-full object-cover object-center"
             loading="eager"
-            fetchpriority="high"
+            fetchPriority="high"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-corp-navy/92 via-corp-navy/72 to-corp-navy/25" />
         </div>
