@@ -41,14 +41,48 @@ export default function Nova7Page() {
               </Link>
             </div>
           </div>
+          {/* Platform screenshot carousel */}
           <div className="rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-corp-navy-800">
             <div className="bg-corp-navy-700 px-4 py-2.5 flex items-center gap-2 border-b border-white/10">
               <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
               <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
               <div className="w-2.5 h-2.5 rounded-full bg-green-500/70" />
-              <span className="ml-3 text-xs text-white/35 font-mono">NOVA7 Platform</span>
+              <span className="ml-3 text-xs text-white/35 font-mono">NOVA7 — Satellite Intelligence Platform</span>
             </div>
-            <img src="/deck-assets/img_01.png" alt="NOVA7 platform interface" className="w-full" loading="lazy" />
+            {/* Three-panel platform preview */}
+            <div className="grid grid-cols-3 divide-x divide-white/10">
+              <div className="relative overflow-hidden aspect-[4/3]">
+                <img src="/deck-assets/img_02.jpg" alt="NOVA7 satellite data acquisition" className="w-full h-full object-cover opacity-90" loading="lazy" />
+                <div className="absolute inset-0 bg-gradient-to-t from-corp-navy/80 to-transparent" />
+                <div className="absolute bottom-0 left-0 p-3">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-nova7-gold block">Data Acquisition</span>
+                  <span className="text-xs text-white font-medium">Satellite Feed</span>
+                </div>
+              </div>
+              <div className="relative overflow-hidden aspect-[4/3]">
+                <img src="/deck-assets/img_07.jpg" alt="NOVA7 mineral prospectivity mapping" className="w-full h-full object-cover opacity-90" loading="lazy" />
+                <div className="absolute inset-0 bg-gradient-to-t from-corp-navy/80 to-transparent" />
+                <div className="absolute bottom-0 left-0 p-3">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-nova7-gold block">Prospectivity</span>
+                  <span className="text-xs text-white font-medium">MCDA Analysis</span>
+                </div>
+              </div>
+              <div className="relative overflow-hidden aspect-[4/3]">
+                <img src="/deck-assets/img_05.jpg" alt="NOVA7 field intelligence integration" className="w-full h-full object-cover opacity-90" loading="lazy" />
+                <div className="absolute inset-0 bg-gradient-to-t from-corp-navy/80 to-transparent" />
+                <div className="absolute bottom-0 left-0 p-3">
+                  <span className="text-[10px] font-semibold uppercase tracking-widest text-nova7-gold block">Field Intel</span>
+                  <span className="text-xs text-white font-medium">Ground Truth</span>
+                </div>
+              </div>
+            </div>
+            <div className="px-4 py-3 flex items-center justify-between border-t border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                <span className="text-[10px] text-white/40 font-mono">Live — Sentinel-2 · SAR · ASTER · SRTM</span>
+              </div>
+              <span className="text-[10px] text-white/30 font-mono">E0 Evidence Class</span>
+            </div>
           </div>
         </div>
       </section>

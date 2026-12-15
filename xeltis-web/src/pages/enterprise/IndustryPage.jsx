@@ -221,6 +221,214 @@ const INDUSTRIES = {
     },
   },
 
+  'critical-minerals': {
+    label: 'Critical Minerals',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1565688534245-05d6b5be184a?w=1600&q=85&fit=crop',
+      headline: 'Critical Minerals Intelligence from Orbit',
+      sub: 'Identify lithium, cobalt, rare earth elements, copper, nickel and other strategic minerals using satellite spectral analysis — across any jurisdiction, at national or portfolio scale.',
+    },
+    showQualBar: true,
+    challenges: [
+      { title: 'Strategic Supply Chain Risk', desc: 'Governments and industry face increasing pressure to identify and secure domestic critical mineral supplies — but systematic prospectivity data is expensive and slow to produce.' },
+      { title: 'Multi-Commodity Screening', desc: 'Screening territory for multiple critical minerals simultaneously requires consistent methodology and comparable scoring across different target commodities.' },
+      { title: 'Speed to Policy Decision', desc: 'National critical minerals strategies require rapid, evidence-based prospectivity data to identify priority areas before competing interests are established.' },
+    ],
+    solutions: [
+      { icon: 'Satellite', title: 'Commodity-Targeted Spectral Screening', desc: 'NOVA7 applies commodity-specific spectral indicator weightings for lithium (clay alteration), cobalt (mafic spectral), REE (carbonatite proxies) and copper (iron oxide + silicification).' },
+      { icon: 'Globe', title: 'Territory-Scale Assessment', desc: 'Grid-based satellite screening across entire national territories or large licence portfolios — consistent MCDA scoring enabling cross-border comparison.' },
+      { icon: 'FileText', title: 'Strategic Reporting', desc: 'Assessment outputs structured for strategic policy documents, investor briefings and international development frameworks — with explicit evidence class disclosure.' },
+    ],
+    products: [
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Satellite mineral assessment covering 16+ critical commodities.' },
+      { name: 'Enterprise Solutions', href: '/demo', desc: 'Government and institutional API access for national-scale screening.' },
+      { name: 'JORC Reporting', href: '/jorc-reporting', desc: 'Investor-grade preliminary prospectivity reports for critical mineral projects.' },
+    ],
+    cta: { headline: 'Map Your Critical Mineral Portfolio from Orbit', href: '/demo', label: 'Request a Demonstration' },
+  },
+
+  asm: {
+    label: 'Artisanal & Small-Scale Mining',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=1600&q=85&fit=crop',
+      headline: 'Supporting Responsible Artisanal Mining Communities',
+      sub: 'XELTIS provides mineral intelligence tools designed to support formalisation, traceability and responsible development in artisanal and small-scale mining — with community-centred design.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Formalisation and Traceability', desc: 'ASM operations often lack the documentation infrastructure to meet responsible sourcing requirements — blocking access to legitimate markets and development finance.' },
+      { title: 'Safety and Environmental Risk', desc: 'Without geological information, artisanal miners operate blind — unable to assess depth constraints, structural stability, hydrological hazards or environmental sensitivities.' },
+      { title: 'Market Access and Governance', desc: 'Connecting ASM production to legitimate supply chains requires traceable provenance documentation that most small-scale operations cannot currently produce.' },
+    ],
+    solutions: [
+      { icon: 'Shield', title: 'Evidence-Based Traceability', desc: 'XELTIS STANDARD evidence classification supports provenance documentation from geological E0 screening through E3 field validation — structured for responsible sourcing due diligence.' },
+      { icon: 'Map', title: 'Site Safety Intelligence', desc: 'Satellite-derived hydrological sensitivity (TWI), terrain analysis and land cover integration provide accessible safety context for ASM site assessment.' },
+      { icon: 'Users', title: 'Community-Centred Design', desc: 'The MADINI programme (International Alert × XELTIS) demonstrates community-integrated mineral intelligence — multi-stakeholder governance, real-time reporting, conflict-sensitive design.' },
+    ],
+    products: [
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Accessible satellite mineral assessment for ASM site evaluation.' },
+      { name: 'Customer Stories', href: '/stories', desc: 'International Alert × XELTIS MADINI programme case study.' },
+      { name: 'XELTIS STANDARD', href: '/methodology', desc: 'Evidence classification framework for responsible sourcing documentation.' },
+    ],
+    cta: { headline: 'Responsible Mineral Intelligence for Every Scale of Operation', href: '/demo', label: 'Contact XELTIS' },
+  },
+
+  processing: {
+    label: 'Mineral Processing',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1563720223185-11003d516935?w=1600&q=85&fit=crop',
+      headline: 'From Ore Characterisation to Processing Intelligence',
+      sub: 'XELTIS supports mineral processors with satellite-derived ore characterisation, stockpile monitoring and feed quality intelligence — reducing laboratory dependency in early-stage assessment.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Feed Grade Variability', desc: 'Processing plant performance is significantly affected by feed grade variability that is difficult to predict from limited drill-hole data alone.' },
+      { title: 'Stockpile Management', desc: 'Managing ore stockpiles across large surface areas without real-time grade intelligence creates blending inefficiencies and processing cost overruns.' },
+      { title: 'Ore Characterisation at Exploration Stage', desc: 'Understanding mineralogical character before drilling investment is typically impossible — NOVA7 spectral analysis provides preliminary ore type indicators from satellite data.' },
+    ],
+    solutions: [
+      { icon: 'Layers', title: 'Spectral Ore Characterisation', desc: 'Iron oxide (Fe), silicification (Si), clay mineral indices and alteration intensity from Sentinel-2 and ASTER — preliminary ore type characterisation before drilling.' },
+      { icon: 'BarChart2', title: 'Stockpile Monitoring', desc: 'NOVA7 Stockpile Monitoring Engine uses multitemporal satellite imagery to track surface area, volume change and spectral grade indicators across active stockpiles.' },
+      { icon: 'Database', title: 'Digital Twin Integration', desc: 'Processing data integrated into the NOVA7 Digital Twin — connecting satellite ore characterisation with plant performance data for operational intelligence.' },
+    ],
+    products: [
+      { name: 'Stockpile Monitoring', href: '/stockpile', desc: 'Satellite-based stockpile volume and spectral grade monitoring.' },
+      { name: 'Digital Twins', href: '/twin', desc: '3D operational data visualisation for processing plant integration.' },
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Spectral mineral characterisation for feed ore assessment.' },
+    ],
+    cta: { headline: 'Satellite Intelligence for Every Stage of the Processing Workflow', href: '/demo', label: 'Request a Demonstration' },
+  },
+
+  development: {
+    label: 'International Development',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1486325212027-8081e485255e?w=1600&q=85&fit=crop',
+      headline: 'Mineral Intelligence for Sustainable Development',
+      sub: 'XELTIS supports development organisations, NGOs and multilateral institutions with mineral intelligence tools designed for responsible natural resources governance and community benefit.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Linking Minerals to Development Outcomes', desc: 'Development organisations working in resource-rich countries struggle to access independent mineral data to inform sustainable development programming and community benefit mechanisms.' },
+      { title: 'Conflict-Sensitive Mineral Governance', desc: 'In fragile or conflict-affected settings, mineral exploitation governance requires transparent, verifiable data to build trust between governments, communities and international partners.' },
+      { title: 'Capacity in Resource-Rich Nations', desc: 'Geoscience capacity in many resource-rich developing countries is limited — requiring accessible tools and training that do not depend on expensive specialist hardware or software.' },
+    ],
+    solutions: [
+      { icon: 'Globe', title: 'Independent Mineral Assessment', desc: 'Satellite-based mineral intelligence independent of government or operator data — providing development organisations with verified prospectivity context for programming decisions.' },
+      { icon: 'Users', title: 'Community-Integrated Platforms', desc: 'The MADINI programme demonstrates XELTIS tools deployed in a community-centred development context — real-time dashboards, multi-stakeholder governance, conflict-sensitive design.' },
+      { icon: 'GraduationCap', title: 'Capacity Development', desc: 'XELTIS training programmes have supported 53+ natural resources professionals in Africa. Curriculum spans satellite mineral assessment, evidence classification and responsible sourcing.' },
+    ],
+    products: [
+      { name: 'Customer Stories', href: '/stories', desc: 'International Alert × XELTIS MADINI programme — minerals for peace and development.' },
+      { name: 'Training', href: '/training', desc: 'Natural resources intelligence training for development sector professionals.' },
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Accessible satellite mineral assessment deployable in any jurisdiction.' },
+    ],
+    cta: { headline: 'Mineral Intelligence That Serves Communities', href: '/demo', label: 'Discuss a Partnership' },
+  },
+
+  'responsible-sourcing': {
+    label: 'Responsible Sourcing',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=1600&q=85&fit=crop',
+      headline: 'Traceable, Verifiable Responsible Sourcing Intelligence',
+      sub: 'XELTIS STANDARD provides the evidence classification framework for mineral supply chain traceability — from satellite E0 screening through field-verified E3 chain of custody documentation.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Supply Chain Due Diligence Complexity', desc: 'EU CSRD, OECD Due Diligence Guidance and US Dodd-Frank Section 1502 require documented provenance of minerals from origin — but supply chain data is fragmented, inconsistent and often unverifiable.' },
+      { title: 'Conflict Mineral Risk', desc: 'Identifying and managing conflict mineral risk requires traceable, site-specific data that connects geological origin with processing and export chain — rarely available in practice.' },
+      { title: 'ESG Disclosure Requirements', desc: 'Growing investor and regulatory demand for quantified ESG mineral context — biodiversity impact, land cover disruption, community benefit — requires systematic data collection frameworks.' },
+    ],
+    solutions: [
+      { icon: 'Shield', title: 'XELTIS STANDARD Evidence Framework', desc: '90-chapter assessment framework with explicit E0–E5 evidence classification, AM0–AM5 asset maturity and documented chain of custody — structured for responsible sourcing due diligence.' },
+      { icon: 'Database', title: 'Evidence Chain', desc: 'Digital chain of custody tracking from satellite scan through field verification, assay data and export documentation — immutable audit trail for responsible sourcing compliance.' },
+      { icon: 'Leaf', title: 'Environmental Integration', desc: 'WorldCover land cover, TWI hydrological sensitivity and vegetation condition integrated in every assessment — providing ESG environmental context for responsible sourcing disclosure.' },
+    ],
+    products: [
+      { name: 'Evidence Chain', href: '/chain', desc: 'Digital chain of custody for mineral supply chain traceability.' },
+      { name: 'XELTIS STANDARD', href: '/methodology', desc: '90-chapter responsible mineral assessment framework.' },
+      { name: 'JORC Reporting', href: '/jorc-reporting', desc: 'Structured reporting with explicit evidence class disclosure.' },
+    ],
+    cta: { headline: 'Build a Defensible Responsible Sourcing Programme', href: '/demo', label: 'Speak with a Specialist' },
+  },
+
+  'due-diligence': {
+    label: 'Mineral Asset Due Diligence',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1600&q=85&fit=crop',
+      headline: 'Independent Mineral Asset Due Diligence',
+      sub: 'Verify mineral project claims independently before investment commitment — using satellite spectral analysis cross-referenced against operator-reported geology.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Operator Data Reliability', desc: 'Mineral project vendors have clear incentives to present favourable geological interpretation. Independent satellite verification provides a check on claimed mineral endowment.' },
+      { title: 'Time Pressure in Transactions', desc: 'Acquisition timelines rarely allow for field verification campaigns. NOVA7 delivers satellite-based preliminary verification in under 60 seconds for any global location.' },
+      { title: 'Portfolio Consistency', desc: 'Investment portfolios spanning multiple jurisdictions and commodity types need consistent, comparable scoring methodology — not qualitative assessments from different consultants.' },
+    ],
+    solutions: [
+      { icon: 'Shield', title: 'Independent Spectral Verification', desc: 'NOVA7 satellite analysis is fully independent of operator-provided data. Sentinel-2 spectral indices, SAR structural analysis and terrain derivatives computed fresh for every assessment.' },
+      { icon: 'FileText', title: 'Investment-Grade Documentation', desc: 'XELTIS STANDARD reports provide explicit E0 evidence class disclosure, AM asset maturity rating, and structured geological interpretation suitable for investment committee review.' },
+      { icon: 'TrendingUp', title: 'Portfolio Comparison', desc: 'Score and compare multiple acquisition targets using identical MCDA methodology — producing defensible rankings for portfolio allocation decisions.' },
+    ],
+    products: [
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Independent satellite mineral verification for any global asset.' },
+      { name: 'XELTIS STANDARD', href: '/methodology', desc: 'Investment-grade evidence classification and reporting framework.' },
+      { name: 'Enterprise Access', href: '/demo', desc: 'API and batch access for portfolio-scale due diligence programmes.' },
+    ],
+    cta: { headline: 'Verify Before You Invest', href: '/demo', label: 'Request a Due Diligence Demo' },
+  },
+
+  commodities: {
+    label: 'Commodity Intelligence',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1600&q=85&fit=crop',
+      headline: 'Live Commodity Intelligence for Natural Resources Decisions',
+      sub: 'NOVA7 tracks 29 commodity prices in real time, combined with satellite mineral prospectivity data — connecting market signals to exploration and investment decisions.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Connecting Price to Prospectivity', desc: 'Exploration and investment decisions require simultaneous assessment of market price signals and geological prospectivity — typically managed in separate disconnected workflows.' },
+      { title: 'Critical Mineral Price Volatility', desc: 'Lithium, cobalt, nickel, and rare earth prices have shown extreme volatility. Exploration capital allocation decisions require integrated market context.' },
+      { title: 'Commodity-Specific Exploration Targeting', desc: 'Different commodity price environments require re-prioritising exploration pipelines — but most tools cannot rapidly re-weight prospectivity scoring for different target commodities.' },
+    ],
+    solutions: [
+      { icon: 'TrendingUp', title: 'Live Commodity Pricing', desc: 'NOVA7 integrates live prices for 29 commodities via Trading Economics / IMF data — gold, copper, lithium, cobalt, rare earths and industrial metals updated continuously.' },
+      { icon: 'Satellite', title: 'Commodity-Weighted Prospectivity', desc: 'NOVA7 MCDA supports commodity-specific indicator weighting — re-prioritising iron oxide, silicification, clay alteration and structural complexity based on target commodity.' },
+      { icon: 'BarChart2', title: 'Commodity Deals Intelligence', desc: 'NOVA7 Commodity Deals Engine provides structured commodity transaction screening, deal matching and pricing benchmarking for buyers and sellers.' },
+    ],
+    products: [
+      { name: 'Commodity Deals', href: '/deals', desc: 'Structured commodity deal screening and transaction intelligence.' },
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Live commodity prices integrated with satellite mineral prospectivity.' },
+      { name: 'Investment Intelligence', href: '/investment', desc: 'Portfolio screening combining market and geological intelligence.' },
+    ],
+    cta: { headline: 'Connect Market Intelligence to Geological Reality', href: '/demo', label: 'Explore Commodity Intelligence' },
+  },
+
+  energy: {
+    label: 'Energy & Natural Resources',
+    hero: {
+      image: 'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1600&q=85&fit=crop',
+      headline: 'Satellite Intelligence for Energy Transition Minerals',
+      sub: 'The energy transition depends on critical mineral supply. XELTIS provides satellite-based prospectivity intelligence for lithium, cobalt, nickel, copper and rare earth elements essential to clean energy technology.',
+    },
+    showQualBar: false,
+    challenges: [
+      { title: 'Energy Transition Mineral Demand', desc: 'Solar panels, wind turbines, EV batteries and grid storage require unprecedented volumes of copper, lithium, cobalt, nickel and rare earths — driving urgent need for new supply.' },
+      { title: 'Geological Data Gaps', desc: 'Many regions critical to energy transition mineral supply — Africa, Central Asia, South America — lack comprehensive geological datasets accessible to international developers.' },
+      { title: 'ESG Requirements for Clean Energy Supply Chains', desc: 'Clean energy companies face investor and regulatory scrutiny of their mineral supply chains — requiring traceable, environmentally verified sourcing documentation.' },
+    ],
+    solutions: [
+      { icon: 'Satellite', title: 'Energy Metal Prospectivity', desc: 'Commodity-targeted spectral screening for lithium (clay alteration, Li-bearing pegmatites), cobalt (mafic ultramafic), copper (iron oxide-copper-gold) and rare earth (carbonatite) environments.' },
+      { icon: 'Leaf', title: 'ESG-Integrated Assessment', desc: 'NOVA7 environmental layers (WorldCover, TWI, vegetation) provide clean energy supply chain ESG context — identifying mineral potential alongside environmental sensitivity.' },
+      { icon: 'Shield', title: 'Responsible Sourcing Documentation', desc: 'XELTIS STANDARD evidence classification supports clean energy company supply chain due diligence — from E0 satellite screen through E3 field-verified chain of custody.' },
+    ],
+    products: [
+      { name: 'NOVA7 Platform', href: '/nova7', desc: 'Energy transition mineral prospectivity for any global jurisdiction.' },
+      { name: 'Responsible Sourcing', href: '/industries/responsible-sourcing', desc: 'Supply chain documentation for clean energy ESG compliance.' },
+      { name: 'Critical Minerals', href: '/industries/critical-minerals', desc: 'Strategic critical mineral screening for energy transition planning.' },
+    ],
+    cta: { headline: 'Accelerate Energy Transition Mineral Discovery', href: '/demo', label: 'Request a Demonstration' },
+  },
+
   research: {
     label: 'Research & Education',
     hero: {

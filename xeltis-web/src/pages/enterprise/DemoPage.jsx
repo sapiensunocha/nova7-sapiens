@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle, Building2, Globe2, Users, FlaskConical } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
@@ -25,9 +25,11 @@ const INTERESTS = [
 
 export default function DemoPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: '', org: '', role: '', email: '', country: '', audience: '', interests: [], message: '',
   });
+  const submitRef = useRef(false);
 
   const handleInterest = (interest) => {
     setForm(f => ({
@@ -40,10 +42,37 @@ export default function DemoPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitRef.current) return;
+    submitRef.current = true;
+    setSubmitting(true);
+
+    // Primary: submit to Supabase enquiries table
+    try {
+      const supabase = window.supabaseClient;
+      if (supabase) {
+        await supabase.from('enquiries').insert({
+          name: form.name,
+          organisation: form.org,
+          role: form.role,
+          email: form.email,
+          country: form.country,
+          audience_type: form.audience,
+          interests: form.interests,
+          message: form.message,
+          source: 'demo-page',
+        });
+      }
+    } catch (_) {
+      // fallback continues regardless
+    }
+
+    // Secondary: mailto fallback ensures delivery even if Supabase is unavailable
     const mailtoBody = encodeURIComponent(
       `Demo Request\n\nName: ${form.name}\nOrganisation: ${form.org}\nRole: ${form.role}\nEmail: ${form.email}\nCountry: ${form.country}\nAudience: ${form.audience}\nInterests: ${form.interests.join(', ')}\nMessage: ${form.message}`
     );
     window.open(`mailto:info@xeltis.org?subject=Demo+Request+-+${encodeURIComponent(form.org)}&body=${mailtoBody}`, '_blank');
+
+    setSubmitting(false);
     setSubmitted(true);
   };
 
@@ -188,9 +217,10 @@ export default function DemoPage() {
 
                 <button
                   type="submit"
-                  className="w-full py-3.5 bg-corp-navy text-white font-bold rounded-lg hover:bg-corp-navy-800 transition-colors flex items-center justify-center gap-2"
+                  disabled={submitting}
+                  className="w-full py-3.5 bg-corp-navy text-white font-bold rounded-lg hover:bg-corp-navy-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Submit Demonstration Request <ArrowRight className="w-4 h-4" />
+                  {submitting ? 'Submitting…' : <><span>Submit Demonstration Request</span><ArrowRight className="w-4 h-4" /></>}
                 </button>
               </form>
             </div>

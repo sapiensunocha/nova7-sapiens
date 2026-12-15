@@ -100,6 +100,8 @@ import SatelliteMapping from './pages/SatelliteMapping';
 // Enterprise public pages
 import Nova7Page from './pages/enterprise/Nova7Page';
 import AboutPage from './pages/enterprise/AboutPage';
+import SearchPage from './pages/SearchPage';
+import CustomerStories from './pages/CustomerStories';
 import DemoPage from './pages/enterprise/DemoPage';
 import IndustryPage from './pages/enterprise/IndustryPage';
 import EventsPage from './pages/enterprise/EventsPage';
@@ -226,7 +228,9 @@ export default function App() {
         <Route path="/support" element={<DemoPage />} />
         <Route path="/services/*" element={<DemoPage />} />
         <Route path="/capabilities/*" element={<MineralExploration />} />
-        <Route path="/search" element={<LandingPage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/stories" element={<CustomerStories />} />
+        <Route path="/stories/:slug" element={<CustomerStories />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />

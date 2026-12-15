@@ -106,21 +106,34 @@ const NAV = [
       {
         heading: 'Natural Resources',
         links: [
-          { name: 'Mining & Exploration',            href: '/industries/mining',      desc: 'Prospectivity, target generation and reporting' },
-          { name: 'Investment & Finance',             href: '/industries/investment',  desc: 'Asset due diligence and commodity intelligence' },
+          { name: 'Mining & Exploration',            href: '/industries/mining',                desc: 'Prospectivity, target generation and reporting' },
+          { name: 'Critical Minerals',               href: '/industries/critical-minerals',     desc: 'Strategic mineral identification at national scale' },
+          { name: 'Mineral Processing',              href: '/industries/processing',            desc: 'Ore characterisation and stockpile monitoring' },
+          { name: 'Artisanal & Small-Scale Mining',  href: '/industries/asm',                  desc: 'Formalisation, traceability and community tools' },
+        ],
+      },
+      {
+        heading: 'Finance & Investment',
+        links: [
+          { name: 'Investment & Finance',            href: '/industries/investment',            desc: 'Asset due diligence and portfolio screening' },
+          { name: 'Mineral Asset Due Diligence',     href: '/industries/due-diligence',         desc: 'Independent satellite verification before commitment' },
+          { name: 'Commodity Intelligence',          href: '/industries/commodities',           desc: 'Live pricing integrated with prospectivity data' },
         ],
       },
       {
         heading: 'Government & Research',
         links: [
-          { name: 'Government & Institutions',       href: '/industries/government',  desc: 'Policy, licensing and national resource intelligence' },
-          { name: 'Research & Education',            href: '/industries/research',    desc: 'Academic and institutional workflows' },
+          { name: 'Government & Institutions',       href: '/industries/government',            desc: 'Policy, licensing and national resource intelligence' },
+          { name: 'International Development',       href: '/industries/development',           desc: 'Mineral intelligence for responsible development' },
+          { name: 'Research & Education',            href: '/industries/research',              desc: 'Open methodology and capacity development' },
         ],
       },
       {
-        heading: 'Environment & Sustainability',
+        heading: 'Sustainability',
         links: [
-          { name: 'Environmental Management',        href: '/industries/environment', desc: 'Land cover, climate and responsible development' },
+          { name: 'Environmental Management',        href: '/industries/environment',           desc: 'Land cover, climate and ESG-aware assessment' },
+          { name: 'Responsible Sourcing',            href: '/industries/responsible-sourcing',  desc: 'Supply chain traceability and due diligence' },
+          { name: 'Energy Transition',               href: '/industries/energy',               desc: 'Critical metals for clean energy infrastructure' },
         ],
       },
     ],
@@ -132,9 +145,9 @@ const NAV = [
       {
         heading: 'Learn',
         links: [
-          { name: 'Insights',                     href: '/insights' },
+          { name: 'Customer Stories & Impact',     href: '/stories',      desc: 'International Alert × XELTIS and programme outcomes' },
+          { name: 'Scientific Methodology',        href: '/methodology',  desc: 'MCDA, evidence classification, calibration' },
           { name: 'Research & Publications',       href: '/research' },
-          { name: 'Scientific Methodology',        href: '/methodology' },
           { name: 'Application Scenarios',         href: '/scenarios' },
         ],
       },
