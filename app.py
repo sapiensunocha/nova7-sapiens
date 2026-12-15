@@ -259,20 +259,25 @@ def ai_chat_json():
     except Exception as e_claude:
         logger.warning(f"GeoAI Claude failed ({e_claude}), trying Groq")
 
-    # Groq fallback
-    try:
-        groq_key = os.getenv('GROQ_API_KEY') or os.getenv('GROK_API_KEY_2') or os.getenv('GROK_API_KEY_MINERAL')
-        if groq_key:
-            from groq import Groq as _Groq
-            gc = _Groq(api_key=groq_key)
-            msgs_with_sys = [{"role": "system", "content": system}] + [
-                {"role": m["role"], "content": m["content"] if isinstance(m["content"], str) else str(m["content"])}
-                for m in messages if m.get("role") in ("user", "assistant")
-            ]
-            resp = gc.chat.completions.create(model="llama3-70b-8192", messages=msgs_with_sys, max_tokens=1024)
-            return jsonify({"content": resp.choices[0].message.content or ""})
-    except Exception as e_groq:
-        logger.warning(f"GeoAI Groq failed ({e_groq})")
+    # Groq fallback — try multiple keys and models (same pool as jorc_reporter)
+    groq_keys = [v for k in ['GROQ_API_KEY', 'GROK_API_KEY_2', 'GROK_API_KEY_MINERAL']
+                 if (v := os.getenv(k))]
+    msgs_with_sys = [{"role": "system", "content": system}] + [
+        {"role": m["role"], "content": m["content"] if isinstance(m["content"], str) else str(m["content"])}
+        for m in messages if m.get("role") in ("user", "assistant")
+    ]
+    for gkey in groq_keys:
+        for model in ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "allam-2-7b"]:
+            try:
+                from groq import Groq as _Groq
+                gc = _Groq(api_key=gkey)
+                resp = gc.chat.completions.create(model=model, messages=msgs_with_sys,
+                                                  max_tokens=1024, timeout=25)
+                content = (resp.choices[0].message.content or "").strip()
+                if content:
+                    return jsonify({"content": content})
+            except Exception as e_groq:
+                logger.warning(f"GeoAI Groq {model} failed ({e_groq})")
 
     return jsonify({"error": "AI service temporarily unavailable. Please retry in a moment."}), 503
 
