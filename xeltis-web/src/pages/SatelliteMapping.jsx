@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import SEO from '../components/SEO';
-import { Satellite, Zap, BarChart2, Globe, ArrowRight, Database, ChevronDown, Shield } from 'lucide-react';
+import EnterpriseNav from '../components/enterprise/EnterpriseNav';
+import { Satellite, Zap, BarChart2, Globe, ArrowRight, Database, Shield } from 'lucide-react';
 
 const INDICATORS = [
   { code: 'Fe-ox', name: 'Iron Oxide Index', desc: 'Gossanic alteration proxy. Sentinel-2 B4/B2 ratio detects ferric iron characteristic of hydrothermal systems.', commodity: 'Gold, Copper' },
@@ -31,46 +32,6 @@ const SCHEMA = {
   url: 'https://app.xeltis.org/satellite-mapping',
 };
 
-function NavBar() {
-  const [open, setOpen] = useState(false);
-  return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-nova7-navy border-b border-nova7-gold/20 backdrop-blur-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
-        <Link to="/" className="flex items-center gap-2">
-          <img src="/xeltis-logo.png" alt="XELTIS NOVA7" className="h-8" style={{ filter: 'brightness(0) invert(1)' }} />
-        </Link>
-        <div className="hidden md:flex items-center gap-6 text-nova7-offwhite text-sm">
-          <Link to="/methodology" className="hover:text-nova7-gold transition-colors">Methodology</Link>
-          <Link to="/mineral-exploration" className="hover:text-nova7-gold transition-colors">Mineral Exploration</Link>
-          <Link to="/jorc-reporting" className="hover:text-nova7-gold transition-colors">JORC Reports</Link>
-          <Link to="/pricing" className="hover:text-nova7-gold transition-colors">Pricing</Link>
-        </div>
-        <div className="hidden md:flex items-center gap-3">
-          <Link to="/login" className="text-nova7-offwhite text-sm hover:text-nova7-gold transition-colors px-3 py-1.5">Log in</Link>
-          <Link to="/register" className="bg-nova7-gold text-nova7-navy font-semibold text-sm px-4 py-2 rounded-lg hover:brightness-110 transition-all">
-            Map a Prospect
-          </Link>
-        </div>
-        <button className="md:hidden text-nova7-offwhite" onClick={() => setOpen(!open)} aria-label="Toggle menu">
-          <ChevronDown className={`w-5 h-5 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-      </div>
-      {open && (
-        <div className="md:hidden bg-nova7-navy border-t border-nova7-gold/20 px-4 pb-4 space-y-3 text-nova7-offwhite text-sm">
-          <Link to="/methodology" className="block py-2 hover:text-nova7-gold" onClick={() => setOpen(false)}>Methodology</Link>
-          <Link to="/mineral-exploration" className="block py-2 hover:text-nova7-gold" onClick={() => setOpen(false)}>Mineral Exploration</Link>
-          <Link to="/jorc-reporting" className="block py-2 hover:text-nova7-gold" onClick={() => setOpen(false)}>JORC Reports</Link>
-          <Link to="/pricing" className="block py-2 hover:text-nova7-gold" onClick={() => setOpen(false)}>Pricing</Link>
-          <Link to="/login" className="block py-2 hover:text-nova7-gold" onClick={() => setOpen(false)}>Log in</Link>
-          <Link to="/register" className="block w-full text-center bg-nova7-gold text-nova7-navy font-semibold px-4 py-2 rounded-lg" onClick={() => setOpen(false)}>
-            Map a Prospect
-          </Link>
-        </div>
-      )}
-    </nav>
-  );
-}
-
 export default function SatelliteMapping() {
   return (
     <div className="bg-nova7-navy text-nova7-offwhite font-sans">
@@ -80,7 +41,9 @@ export default function SatelliteMapping() {
         canonical="/satellite-mapping"
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SCHEMA) }} />
-      <NavBar />
+      <div className="fixed top-0 left-0 right-0 z-50">
+        <EnterpriseNav />
+      </div>
 
       {/* Hero */}
       <section className="relative min-h-[80vh] flex flex-col items-center justify-center text-center px-4 pt-24 pb-20 overflow-hidden">

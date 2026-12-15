@@ -83,7 +83,7 @@ import DeviceDashboard from './pages/DeviceDashboard';
 // Pricing
 import Pricing from './pages/Pricing';
 
-// Public Landing Page (Phase 2)
+// Public Landing Page (Phase 2 → Enterprise)
 import LandingPage from './pages/LandingPage';
 import Methodology from './pages/Methodology';
 
@@ -96,6 +96,14 @@ import NI43101 from './pages/NI43101';
 import MineralExploration from './pages/MineralExploration';
 import JORCReporting from './pages/JORCReporting';
 import SatelliteMapping from './pages/SatelliteMapping';
+
+// Enterprise public pages
+import Nova7Page from './pages/enterprise/Nova7Page';
+import AboutPage from './pages/enterprise/AboutPage';
+import DemoPage from './pages/enterprise/DemoPage';
+import IndustryPage from './pages/enterprise/IndustryPage';
+import EventsPage from './pages/enterprise/EventsPage';
+import NewsPage from './pages/enterprise/NewsPage';
 
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
@@ -165,7 +173,8 @@ export default function App() {
       {showOnboarding && <OnboardingModal onClose={() => setShowOnboarding(false)} userId={session?.user?.id} />}
       <Routes>
         {/* PUBLIC ROUTES */}
-        <Route path="/" element={<PublicOnlyRoute session={session}><LandingPage /></PublicOnlyRoute>} />
+        {/* Corporate homepage — accessible to everyone (authenticated users are not auto-redirected) */}
+        <Route path="/" element={<LandingPage />} />
         <Route path="/home" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -189,6 +198,35 @@ export default function App() {
         <Route path="/mineral-exploration" element={<MineralExploration />} />
         <Route path="/jorc-reporting" element={<JORCReporting />} />
         <Route path="/satellite-mapping" element={<SatelliteMapping />} />
+
+        {/* Enterprise public pages */}
+        <Route path="/nova7" element={<Nova7Page />} />
+        <Route path="/nova7/*" element={<Nova7Page />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/about/*" element={<AboutPage />} />
+        <Route path="/demo" element={<DemoPage />} />
+        <Route path="/contact" element={<DemoPage />} />
+        <Route path="/contact-sales" element={<DemoPage />} />
+
+        {/* Enterprise stub routes — resolve to nearest implemented page */}
+        <Route path="/products" element={<Nova7Page />} />
+        <Route path="/industries/:slug" element={<IndustryPage />} />
+        <Route path="/industries" element={<IndustryPage />} />
+        <Route path="/insights" element={<Methodology />} />
+        <Route path="/research" element={<Methodology />} />
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/news" element={<NewsPage />} />
+        <Route path="/careers" element={<AboutPage />} />
+        <Route path="/docs" element={<Methodology />} />
+        <Route path="/glossary" element={<Methodology />} />
+        <Route path="/faq" element={<Methodology />} />
+        <Route path="/demos" element={<Nova7Page />} />
+        <Route path="/scenarios" element={<MineralExploration />} />
+        <Route path="/releases" element={<Methodology />} />
+        <Route path="/support" element={<DemoPage />} />
+        <Route path="/services/*" element={<DemoPage />} />
+        <Route path="/capabilities/*" element={<MineralExploration />} />
+        <Route path="/search" element={<LandingPage />} />
 
         {/* PROTECTED ROUTES */}
         <Route path="/map" element={<ProtectedRoute session={session}><SmartGridMap /></ProtectedRoute>} />
