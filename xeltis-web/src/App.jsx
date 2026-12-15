@@ -101,6 +101,9 @@ import SatelliteMapping from './pages/SatelliteMapping';
 import Nova7Page from './pages/enterprise/Nova7Page';
 import AboutPage from './pages/enterprise/AboutPage';
 import DemoPage from './pages/enterprise/DemoPage';
+import IndustryPage from './pages/enterprise/IndustryPage';
+import EventsPage from './pages/enterprise/EventsPage';
+import NewsPage from './pages/enterprise/NewsPage';
 
 // MOVED OUTSIDE: This fixes the "Cannot create components during render" error
 const ProtectedRoute = ({ session, children }) => {
@@ -207,11 +210,12 @@ export default function App() {
 
         {/* Enterprise stub routes — resolve to nearest implemented page */}
         <Route path="/products" element={<Nova7Page />} />
-        <Route path="/industries/*" element={<MineralExploration />} />
+        <Route path="/industries/:slug" element={<IndustryPage />} />
+        <Route path="/industries" element={<IndustryPage />} />
         <Route path="/insights" element={<Methodology />} />
         <Route path="/research" element={<Methodology />} />
-        <Route path="/events" element={<AboutPage />} />
-        <Route path="/news" element={<AboutPage />} />
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/news" element={<NewsPage />} />
         <Route path="/careers" element={<AboutPage />} />
         <Route path="/docs" element={<Methodology />} />
         <Route path="/glossary" element={<Methodology />} />

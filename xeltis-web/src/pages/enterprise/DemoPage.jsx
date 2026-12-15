@@ -40,9 +40,10 @@ export default function DemoPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    // Submission handler — integrate with CRM/email when configured
-    // For now, log and show confirmation
-    console.info('Demo request:', form);
+    const mailtoBody = encodeURIComponent(
+      `Demo Request\n\nName: ${form.name}\nOrganisation: ${form.org}\nRole: ${form.role}\nEmail: ${form.email}\nCountry: ${form.country}\nAudience: ${form.audience}\nInterests: ${form.interests.join(', ')}\nMessage: ${form.message}`
+    );
+    window.open(`mailto:info@xeltis.org?subject=Demo+Request+-+${encodeURIComponent(form.org)}&body=${mailtoBody}`, '_blank');
     setSubmitted(true);
   };
 
