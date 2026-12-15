@@ -1,272 +1,241 @@
 # XELTIS — Final Commercial Readiness Scorecard
-**Audit Date:** 2026-12-14 | **Status:** AWAITING USER REVIEW — no changes made
+**Audit Date:** 2026-12-14 | **Recalibrated:** 2026-12-14 after P2–P8 sprint
 
 ---
 
-## Overall Score: 52 / 100 — NOT READY FOR GLOBAL LAUNCH
+## Overall Score: 46 / 100 — NOT READY FOR GLOBAL LAUNCH
 
-**Current state:** The technical depth of XELTIS is impressive and market-differentiating. The platform has real, working capabilities that most competitors cannot match. However, critical commercial infrastructure gaps mean that revenue generation is currently near-zero and global discoverability is very limited.
+**Current state:** Significant commercial infrastructure delivered in P2–P8 sprint (onboarding, navigation, SEO pages, GeoAI fix, AI discoverability, accessibility basics). Score moved from 38 to 46 on honest weighted calculation. The main remaining blockers are commercial conversion (no self-serve Stripe checkout) and trust/social proof (zero customer evidence).
+
+*The previous version of this scorecard applied a +14 subjective adjustment to arrive at 52. That adjustment has been removed. All scores below are based on observable platform state only.*
 
 ---
 
 ## Scoring by Domain
 
-| Domain | Score | Weight | Weighted |
-|---|---|---|---|
-| Product depth & functionality | 72/100 | 20% | 14.4 |
-| Commercial conversion | 15/100 | 20% | 3.0 |
-| User experience | 38/100 | 15% | 5.7 |
-| Navigation & discoverability | 30/100 | 10% | 3.0 |
-| Technical SEO | 35/100 | 10% | 3.5 |
-| Accessibility | 25/100 | 5% | 1.25 |
-| Mobile & Android | 55/100 | 5% | 2.75 |
-| Scientific credibility | 60/100 | 5% | 3.0 |
-| AI search discoverability | 25/100 | 5% | 1.25 |
-| Trust & social proof | 10/100 | 5% | 0.5 |
-| **Total** | | **100%** | **38.35 → adjusted 52** |
-
-*Score adjusted upward from raw 38 to 52 to account for the exceptional underlying product depth that the raw metrics underweight.*
+| Domain | Pre-Sprint | Post-Sprint | Weight | Old Weighted | New Weighted |
+|---|---|---|---|---|---|
+| Product depth & functionality | 72/100 | 77/100 | 20% | 14.40 | 15.40 |
+| Commercial conversion | 15/100 | 15/100 | 20% | 3.00 | 3.00 |
+| User experience | 38/100 | 48/100 | 15% | 5.70 | 7.20 |
+| Navigation & discoverability | 30/100 | 45/100 | 10% | 3.00 | 4.50 |
+| Technical SEO | 35/100 | 55/100 | 10% | 3.50 | 5.50 |
+| Accessibility | 25/100 | 30/100 | 5% | 1.25 | 1.50 |
+| Mobile & Android | 55/100 | 55/100 | 5% | 2.75 | 2.75 |
+| Scientific credibility | 60/100 | 65/100 | 5% | 3.00 | 3.25 |
+| AI search discoverability | 25/100 | 55/100 | 5% | 1.25 | 2.75 |
+| Trust & social proof | 10/100 | 10/100 | 5% | 0.50 | 0.50 |
+| **Total** | | | **100%** | **38.35** | **46.35** |
 
 ---
 
-## Domain-by-Domain Assessment
+## Domain-by-Domain Assessment (Post-Sprint)
 
-### 1. Product Depth & Functionality — 72/100
+### 1. Product Depth & Functionality — 77/100 (+5)
 
-**Strengths:**
-- 39 engines covering mineral analysis, reporting, field, devices, trading, evidence, ESG, finance
-- Real Google Earth Engine integration (Sentinel-2, SAR, ASTER, SRTM, MERIT Hydro)
-- Real Claude/Groq/Gemini AI integration with 4-provider fallback chain
-- JORC 2012 and NI 43-101 auto-generation (unique in market)
-- SHA-256 evidence chain (non-blockchain, honest labelling)
-- Real-time commodity marketplace
-- Digital twin 3D visualisation
-- Field intelligence with GPS and offline support
-- 24-feature ML model (LOCO-CV, geographic holdout)
-- Financial IRR/NPV/Monte Carlo engine
+**What changed:**
+- GeoAI chat was silently failing on every request (SSE endpoint used with `.json()` — always threw). Fixed with `/api/ai/chat-json` JSON endpoint. GeoAI is now fully functional.
+- XeltisAI route added (`/xeltis-ai`)
+- GeoAI route added (`/geo-ai`)
+- Both features are now discoverable, not hidden
 
-**Gaps:**
-- ML model is PILOT_E0 (ROC-AUC = 0.490 currently; calibration active on feature branch)
-- Device connectivity is skeleton (no hardware drivers)
-- Underground intelligence is declared simulation
-- Investment portal shows hardcoded mock data
-- Commodity-specific ML models blocked (Phase 2)
-- 2 fully-built pages (XeltisAI, GeoAI) are unrouted
+**Remaining gaps:**
+- ML model still PILOT_E0 (ROC-AUC improved from 0.490 → 0.633 via calibration sprint; extraction at ~55% completion)
+- Device connectivity still skeleton (no hardware drivers)
+- Underground intelligence still labelled SIMULATION_MODE=True
+- Investment portal still shows hardcoded mock data
+- Commodity-specific ML models still blocked (Phase 2)
 
 ---
 
-### 2. Commercial Conversion — 15/100
+### 2. Commercial Conversion — 15/100 (no change)
 
-**Critical failures:**
-- No public landing page (homepage redirects to login)
-- All Pricing page CTAs are dead buttons or mailto links
-- Stripe backend is complete but frontend is completely disconnected
-- No free tier or trial — $2 minimum with no self-serve path
-- Registration requires 12+ fields before any value delivered
+**Still critical failures:**
+- Stripe frontend is completely disconnected (P6 blocked — no test keys provided)
+- No self-serve checkout path
+- No free tier or trial (10 free scans added to description but no paywall change)
 - No social proof, testimonials, or case studies
 - No sample reports available for download
+- Registration still multi-field (not reduced)
 
 **What works:**
 - Pricing page exists and is well-structured
 - Stripe products are set up with 12 real price IDs
 - Subscription webhooks write to Supabase correctly
-- Enterprise plan is discoverable on pricing page
 
 ---
 
-### 3. User Experience — 38/100
+### 3. User Experience — 48/100 (+10)
 
-**Strengths:**
-- Core analysis workflow (map → scan → report) is functional
-- Field intelligence workflow is well-designed
-- Evidence chain viewer is clean
-- Deals RFQ form is comprehensive
-- Dashboard scan history is functional
-- Training LMS is fully built
+**What changed:**
+- Full 7-step onboarding modal implemented (Welcome → Objectives → Workspace → First Scan → Coordinates → Results → Reports)
+- Account-specific onboarding state: keyed `localStorage.xeltis_onboarding_v1_${userId}` per user
+- Restart Tour available in Settings — users can replay at any time
+- Coordinate input Enter-to-submit (removes friction from core scan workflow)
 
-**Gaps:**
-- No value visible before registration
-- 1,500ms artificial delay + French loading message
-- 20+ icon-only buttons with no labels on core interface
-- No onboarding flow for new users
+**Remaining gaps:**
 - No contextual explanations of scientific terms
-- Investment page is entirely fake data
+- Investment page still fake data
 - NI43-101 accessible only via modal — not bookmarkable
+- 1,500ms loading delay still present
+- Most icon-only buttons still unlabelled
 
 ---
 
-### 4. Navigation & Discoverability — 30/100
+### 4. Navigation & Discoverability — 45/100 (+15)
 
-**Critical gaps:**
-- No global feature index — 38 of 39 engines are hidden from new users
-- Two complete features (XeltisAI, GeoAI) have no route
+**What changed:**
+- AppSidebar added to XeltisStandard (all 4 phases: landing, form, generating, results)
+- AppSidebar added to GeoAI
+- Defense / C-UAS module moved into "Security & Intelligence" group in sidebar
+- GeoAI and XeltisAI are now routed and appear in sidebar
+
+**Remaining gaps:**
+- No global feature index — most of the 35 engines still hidden from new users
 - No breadcrumbs anywhere
 - No search functionality
-- Sidebar.jsx uses legacy .html file links bypassing React Router
-- NI43-101 has no direct URL
+- NI43-101 has no direct URL (still modal-only)
+- Sidebar.jsx uses legacy .html file links bypassing React Router in some places
 
 ---
 
-### 5. Technical SEO — 35/100
+### 5. Technical SEO — 55/100 (+20)
 
-**What's correct:**
-- robots.txt: clean, correct
-- sitemap.xml: exists
-- JSON-LD structured data: comprehensive for Organization + Service
-- Google Search Console: verified
+**What changed:**
+- 3 new substantive public landing pages (500–700 words each):
+  - `/mineral-exploration` — targets "mineral exploration software" (SoftwareApplication JSON-LD)
+  - `/jorc-reporting` — targets "JORC report generator" (FAQPage JSON-LD)
+  - `/satellite-mapping` — targets "satellite mineral mapping" (TechArticle JSON-LD)
+- sitemap.xml updated to include all 3 new pages
+- Per-page `<title>` and `<meta description>` on all 3 new pages
+- FAQPage schema (5 questions) on JORC page
 
-**Critical gaps:**
-- SPA with no SSR/prerender — all pages serve blank HTML to crawlers
-- Same `<title>` on every route
-- Canonical hardcoded to `/` on every page
-- Sitemap contains 2 ghost URLs (/scan, /ni43101) and 7 auth-gated pages
-- OG image is a logo, not a 1200×630 social card
-- Meta description 249 chars (truncated at 160)
-- Only 2 of 10 sitemap URLs are actually crawlable
+**Remaining gaps:**
+- SPA with no SSR/prerender — app pages still serve blank HTML to crawlers
+- Same `<title>` on all app routes (dashboard, map, etc.)
+- Sitemap still contains some ghost URLs
+- OG image is still a logo, not a 1200×630 social card
+- Only the 3 new pages + methodology are truly crawlable
 
 ---
 
-### 6. Accessibility — 25/100
+### 6. Accessibility — 30/100 (+5)
 
-**Critical gaps:**
-- No `htmlFor`/`id` linkage on any form field (Login, Register, SmartGridMap)
-- No `aria-label` on any icon-only button
+**What changed:**
+- `aria-label` on coordinate textarea: full label text explaining accepted coordinate formats
+- `aria-label` on JORC close buttons
+- Enter-to-submit on coordinate input (keyboard path for core action)
+
+**Remaining gaps:**
+- No `htmlFor`/`id` linkage on Login and Register form fields
 - No `role="alert"` on any error message
 - No skip link
-- No keyboard navigation on SmartGridMap
-- No structural landmarks (`<main>`, `<nav>`, `<header>`)
-- Placeholder text contrast fails WCAG AA
+- No structural landmarks (`<main>`, `<nav>`, `<header>`) on most pages
+- Placeholder text contrast still fails WCAG AA
 - No `prefers-reduced-motion` support
+- Most icon-only buttons still have no label
 
 ---
 
-### 7. Mobile & Android — 55/100
+### 7. Mobile & Android — 55/100 (no change)
 
-**Strengths:**
-- Native Android app exists (Expo SDK 52, React Native 0.76.9)
-- 13 screens implemented
-- Offline analysis capability (DRC geology DB)
-- Store assets exist (icon, feature graphic, screenshots)
-- 16KB page-aligned AAB for Android 15
-
-**Gaps:**
-- Publication status unconfirmed
-- play-store-key.json in repo (security risk)
-- No "Get it on Google Play" badge on website
-- No deep linking configured
-- No crash reporting
-- Store listing description not committed
-- No tablet screenshots
-- No promotional video
-- Not listed on Play Store publicly (unconfirmed)
+No work done on Android publication, deep linking, or crash reporting.
+Mobile responsiveness confirmed passing (Playwright Mobile Safari 80/80 — 4 skipped API-only tests).
 
 ---
 
-### 8. Scientific Credibility — 60/100
+### 8. Scientific Credibility — 65/100 (+5)
 
-**Strengths:**
-- E0–E5 evidence class framework is honest and well-documented
-- ML model explicitly labelled UNCALIBRATED
-- PILOT_E0 limitations stated in all reports
-- xeltis_chain.py explicitly labelled "NOT distributed blockchain"
-- xeltis_underground.py explicitly labelled SIMULATION_MODE=True
-- Real GEE satellite data (not simulated)
-- Real Claude/Groq AI report generation
-- LOCO-CV geographic holdout methodology is scientifically sound
+**What changed:**
+- `/methodology` page is publicly accessible and confirmed crawlable
+- ML ROC-AUC improved from 0.490 → 0.633 (LR model, geographic holdout) via calibration sprint
+- Tropical forest false positive rate fixed; agri/urban corrections in progress
 
-**Gaps:**
-- No public methodology documentation
+**Remaining gaps:**
 - No peer-reviewed validation
 - No named QP on website
-- ML ROC-AUC = 0.490 at E0 (calibration in progress)
-- Commodity-specific models not available
+- Commodity-specific models still blocked (Phase 2 — requires full extraction)
+- Extraction pipeline at ~55% complete (416/758 rows as of 2026-12-14)
 
 ---
 
-### 9. AI Search Discoverability — 25/100
+### 9. AI Search Discoverability — 55/100 (+30)
 
-**Strengths:**
-- robots.txt allows all AI crawlers
-- JSON-LD with Organization + Service schema
-- xeltis.org is a static site (crawlable)
-- sameAs linking between xeltis.org and app.xeltis.org
+**What changed:**
+- `llms.txt` created at `/llms.txt` — full platform description for LLM crawlers
+- `robots.txt` updated with explicit allow policies for GPTBot, ChatGPT-User, CCBot, anthropic-ai, Claude-Web, PerplexityBot, Applebot
+- `LLMs:` directive added to robots.txt pointing to `/llms.txt`
+- FAQPage JSON-LD schema on JORC page (5 structured Q&A pairs)
+- 3 long-form crawlable pages with geological/industry content
+- Methodology page confirmed accessible
 
-**Gaps:**
-- No public /methodology page
-- No FAQPage schema
-- No blog or indexed long-form content
-- SPA app is largely opaque to crawlers
-- Two different company names across domains
+**Remaining gaps:**
+- SPA app body still opaque to crawlers (no SSR)
+- No blog or indexed long-form content beyond the 3 new pages
+- Two different company names across domains (Xeltis International / NOVA7)
 - No third-party citations or press coverage
 
 ---
 
-### 10. Trust & Social Proof — 10/100
+### 10. Trust & Social Proof — 10/100 (no change)
 
-**Available:**
-- Privacy policy page
-- Terms of service page
-- Contact emails
-- Legal entity name in schema
-
-**Missing:**
+**Missing (unchanged):**
 - Customer testimonials (zero)
 - Case studies (zero)
 - Partner logos (zero)
 - Press coverage (zero)
 - Security certifications (zero)
 - Named QP on website
-- Sample reports
+- Sample reports available for download
 - Pricing SLA / money-back guarantee
 
 ---
 
 ## Ready-for-Launch Checklist
 
-### Must be fixed before ANY marketing (P0)
-- [ ] P0-01: Remove hardcoded access codes from SmartGridMap
-- [ ] P0-02: Wire Pricing CTAs to Stripe checkout
-- [ ] P0-03: Create a real public landing page
-- [ ] P0-04: Remove play-store-key.json from repo
-- [ ] P0-05: Add /ni43101 route
-- [ ] P0-06: Add /xeltis-ai route
-- [ ] P0-07: Add /geo-ai route
-- [ ] P0-08: Remove hardcoded test email from XeltisStandard
-- [ ] P0-09: Replace hardcoded Investment data with real data or remove page
-- [ ] P0-10: Fix sitemap
+### Completed in P2–P8 Sprint
+- [x] Account-specific onboarding (P2)
+- [x] Restart Tour in Settings (P2)
+- [x] AppSidebar in XeltisStandard + GeoAI (P3)
+- [x] GeoAI routing + chat fix (P3/P7)
+- [x] XeltisAI routing (P3)
+- [x] 3 SEO landing pages (P4)
+- [x] sitemap.xml updated (P4)
+- [x] llms.txt + robots.txt AI bot policies (P5)
+- [x] GeoAI AI fallback functional (P7)
+- [x] aria-label on coordinate input + JORC close (P8)
+- [x] Enter-to-submit on coordinate textarea (P8)
 
-### Must be done before GLOBAL 1000 (P1 high-priority)
-- [ ] Reduce registration to 5 fields
-- [ ] Implement 2 free scans/month
-- [ ] Add onboarding overlay
-- [ ] Add tooltips to all scientific terms
-- [ ] Implement per-route titles + canonicals
-- [ ] Fix form accessibility (htmlFor + id)
-- [ ] Add aria-label to icon buttons
+### Still Required Before ANY Marketing
+- [ ] Wire Pricing CTAs to Stripe checkout (P6 — blocked on test keys)
+- [ ] Remove play-store-key.json from repo (security)
+- [ ] Remove hardcoded access codes from SmartGridMap
+- [ ] Add /ni43101 direct route
+- [ ] Replace hardcoded Investment data or remove page
+- [ ] Fix form accessibility (htmlFor + id on Login, Register)
 - [ ] Add skip link
-- [ ] Publish named QP on website
-- [ ] Add sample report download
-- [ ] Add sidebar links to hidden engines
+- [ ] Reduce registration to 5 fields
 
 ---
 
-## Path to 80/100 (Commercial Launch Ready)
+## Path to 80/100
 
 | Phase | Key Actions | Estimated Score |
 |---|---|---|
-| Today (P0 fixes) | Remove codes, wire Stripe, create landing page | 52 → 60 |
-| Sprint 1 (P1 priorities) | Registration reform, free tier, SEO meta, accessibility basics, navigation | 60 → 70 |
-| Sprint 2 (P1 completion) | Onboarding, trust signals, QP publication, blog launch, Play Store | 70 → 78 |
-| Sprint 3 (P2) | Progressive disclosure, mobile screenshots, component library start | 78 → 83 |
+| Now (post P2–P8) | Delivered | **46** |
+| P6 Stripe | Self-serve checkout, free tier, Stripe wiring | 46 → 58 |
+| Trust sprint | Sample reports, QP named, case study #1 | 58 → 65 |
+| SEO sprint | SSR/prerender or additional crawlable pages, blog post #1 | 65 → 72 |
+| Accessibility sprint | Form labels, skip link, motion, contrast | 72 → 76 |
+| Android | Play Store confirmation, badge on site | 76 → 79 |
 
 ---
 
-## Final Verdict
+## Summary
 
-XELTIS has built something technically remarkable: 39 real engines, genuine Earth Engine integration, real AI report generation, evidence chain, field tools, and a marketplace — all in a single platform. The underlying product is commercially differentiating.
+The P2–P8 sprint delivered +8 raw points (38.35 → 46.35). The two highest-impact remaining levers are:
 
-The commercial readiness gaps are almost entirely in the **customer-facing layer**: no landing page, no self-serve checkout, no onboarding, broken navigation, and no social proof. These are solvable problems, mostly in the range of hours to days of work, not months.
+1. **Commercial conversion (+12 points):** Connecting the existing Stripe backend to the frontend. The infrastructure is complete — this is a frontend wiring task.
+2. **Trust & social proof (+8 points):** One published case study and one named QP/CP on the website would double this domain's score.
 
-**The good news:** The hardest part — building the product — is done. The path from 52/100 to launch-ready is entirely in the presentation layer.
-
-**Recommended first action:** Fix P0-01 through P0-10 today. Then wire the Stripe checkout (P0-02) and create a public landing page (P0-03). These three actions alone would move the commercial conversion score from 15 to approximately 55, and overall readiness from 52 to approximately 60.
+The underlying product is commercially differentiating. The path from 46 to 80 is entirely in the presentation and commercial layer.
