@@ -76,7 +76,7 @@ export default function StockpileMonitoringEngine() {
       mapInstance.current = L.map(mapRef.current, { zoomControl: false, touchZoom: true, scrollWheelZoom: true }).setView([localLat, localLng], 14);
  
       darkLayerRef.current = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
-      satelliteLayerRef.current = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 });
+      satelliteLayerRef.current = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20 });
       satelliteLayerRef.current.addTo(mapInstance.current);
  
       L.control.scale({ position: 'bottomleft', imperial: true, metric: true }).addTo(mapInstance.current);

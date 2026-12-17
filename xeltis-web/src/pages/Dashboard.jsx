@@ -332,21 +332,25 @@ const WorldMap = ({ points }) => (
     scrollWheelZoom
   >
     <TileLayer
-      url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-      subdomains="abcd"
+      url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+      attribution="Imagery © Esri"
+      maxZoom={19}
+    />
+    <TileLayer
+      url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+      attribution=""
       maxZoom={19}
     />
     {points.map((pt, i) => (
       <CircleMarker
         key={i}
         center={[pt.lat, pt.lng]}
-        radius={5}
+        radius={7}
         pathOptions={{
-          color: getMineralColor(pt.mineral),
+          color: '#fff',
           fillColor: getMineralColor(pt.mineral),
-          fillOpacity: 0.85,
-          weight: 0,
+          fillOpacity: 0.95,
+          weight: 1.5,
         }}
       >
         <LeafletTooltip>

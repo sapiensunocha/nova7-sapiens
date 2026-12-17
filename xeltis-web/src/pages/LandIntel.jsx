@@ -42,7 +42,7 @@ export default function LandAcquisitionEngine() {
     if (mapRef.current && !mapInstance.current) {
       mapInstance.current = L.map(mapRef.current, { zoomControl: false }).setView([localLat, localLng], 12);
       darkLayerRef.current = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 });
-      satelliteLayerRef.current = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 });
+      satelliteLayerRef.current = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20 });
       darkLayerRef.current.addTo(mapInstance.current);
       
       propertyMarkersGroupRef.current = L.layerGroup().addTo(mapInstance.current);
