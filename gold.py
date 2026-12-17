@@ -3211,11 +3211,115 @@ def scan_history():
         return jsonify([])
 
 
+def _global_stats_from_supabase():
+    """Fallback: compute global scan stats from Supabase search_history table.
+    Schema: id, created_at, user_email, lat, lng, target_mineral, is_polygon
+    """
+    if not _supabase:
+        return None
+    try:
+        # search_history: lightweight location log (target_mineral, no confidence/value)
+        res = _supabase.table('search_history').select(
+            'user_email, target_mineral, lat, lng, created_at'
+        ).limit(5000).execute()
+        rows = res.data or []
+
+        # holistic_discoveries: full scan results (confidence, value, etc.)
+        res_hd = _supabase.table('holistic_discoveries').select(
+            'target_mineral, ai_confidence_score, satellite_data, created_at'
+        ).limit(5000).execute()
+        hd_rows = res_hd.data or []
+
+        # Merge both sources; prefer holistic_discoveries for financial data
+        all_minerals = []
+        total_value = 0.0
+        for r in hd_rows:
+            m = (r.get('target_mineral') or 'unknown').lower()
+            all_minerals.append(m)
+            sd = r.get('satellite_data') or {}
+            total_value += float(sd.get('value_usd') or 0)
+
+        # Use search_history for user/location metrics (more complete)
+        if not rows and not hd_rows:
+            return None
+
+        total_scans   = len(rows)
+        unique_users  = len({r.get('user_email') for r in rows if r.get('user_email')})
+        for r in hd_rows:
+            m = (r.get('target_mineral') or 'unknown').lower()
+            if m not in all_minerals:
+                all_minerals.append(m)
+
+        # Build mineral counts from search_history (larger dataset)
+        mineral_counts = {}
+        for r in rows:
+            m = (r.get('target_mineral') or 'unknown').lower()
+            mineral_counts[m] = mineral_counts.get(m, 0) + 1
+        minerals_top = dict(sorted(mineral_counts.items(), key=lambda x: -x[1])[:20])
+        minerals_mapped = len(mineral_counts)
+
+        points = []
+        for r in rows:
+            try:
+                lat = float(r.get('lat') or 0)
+                lng = float(r.get('lng') or 0)
+                if lat and lng:
+                    points.append({
+                        'lat':           lat,
+                        'lng':           lng,
+                        'mineral':       r.get('target_mineral'),
+                        'confidence':    0,
+                        'location_name': '',
+                        'created_at':    r.get('created_at', ''),
+                    })
+            except (TypeError, ValueError):
+                pass
+
+        # Recent activity from holistic_discoveries (richer data) + search_history
+        recent = []
+        for r in sorted(hd_rows, key=lambda x: x.get('created_at') or '', reverse=True)[:10]:
+            sd = r.get('satellite_data') or {}
+            recent.append({
+                'location_name': sd.get('location_name', ''),
+                'mineral':       r.get('target_mineral'),
+                'confidence':    float(r.get('ai_confidence_score') or 0),
+                'value_usd':     float(sd.get('value_usd') or 0),
+                'created_at':    r.get('created_at', ''),
+            })
+        for r in sorted(rows, key=lambda x: x.get('created_at') or '', reverse=True)[:20]:
+            if len(recent) >= 20:
+                break
+            recent.append({
+                'location_name': '',
+                'mineral':       r.get('target_mineral'),
+                'confidence':    0,
+                'value_usd':     0,
+                'created_at':    r.get('created_at', ''),
+            })
+        recent = sorted(recent, key=lambda x: x.get('created_at') or '', reverse=True)[:20]
+
+        return {
+            'total_scans':     total_scans,
+            'unique_users':    unique_users,
+            'minerals_mapped': minerals_mapped,
+            'total_value':     total_value,
+            'minerals':        minerals_top,
+            'points':          points,
+            'recent':          recent,
+            '_source':         'supabase',
+        }
+    except Exception as e:
+        logging.warning(f'global_stats_from_supabase error: {e}')
+        return None
+
+
 @app.route('/api/global_scan_stats', methods=['GET'])
 def global_scan_stats():
     """Return aggregated global scan statistics for the intelligence dashboard."""
     try:
         conn = get_db_connection()
+        if conn is None:
+            raise Exception("DB unavailable")
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
         cur.execute("""
@@ -3227,6 +3331,16 @@ def global_scan_stats():
             FROM scan_records
         """)
         agg = dict(cur.fetchone())
+
+        # If Cloud SQL scan_records is empty, fall back to Supabase
+        if int(agg['total_scans']) == 0:
+            cur.close()
+            conn.close()
+            sb_stats = _global_stats_from_supabase()
+            if sb_stats:
+                return jsonify(sb_stats)
+            return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0,
+                            'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
 
         cur.execute("""
             SELECT mineral, COUNT(*) AS cnt
@@ -3282,7 +3396,12 @@ def global_scan_stats():
         })
     except Exception as e:
         logging.error(f'global_scan_stats error: {e}')
-        return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0, 'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
+        # Try Supabase as full fallback
+        sb_stats = _global_stats_from_supabase()
+        if sb_stats:
+            return jsonify(sb_stats)
+        return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0,
+                        'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
 
 
 @app.route('/api/publish_scan', methods=['POST'])
