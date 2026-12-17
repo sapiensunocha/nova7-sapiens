@@ -1,5 +1,33 @@
 {
-  "version": "1.0",
+  "version": "1.1",
+  "registry_updated": "2026-12-17",
+  "promotion_review": {
+    "reviewer": "NOVA7 Scientific Review — 2026-12-17",
+    "decision": "CONDITIONAL_PROMOTION",
+    "model_promoted": "v2026-12-14-01",
+    "promotion_basis": [
+      "CV ROC-AUC 0.8259 using geographic Leave-One-Continental-Block-Out — methodologically sound",
+      "Holdout ROC-AUC 0.8969 on independent 149-record holdout",
+      "Best model in 11-model comparison against MCDA baseline (0.4566) and 10 ML alternatives",
+      "Ensemble reduces individual model false positive rates (FPR 26.7% vs GradientBoosting 80%)",
+      "Feature alignment bug (Aspect_N/Northness) corrected in prospectivity_ml.py 2026-12-17"
+    ],
+    "promotion_conditions": [
+      "All reports must label ML_Rank_Score_Uncalibrated as uncalibrated rank — not absolute probability",
+      "Woodland/tropical forest FP warning required for Africa deployments (Malawi miombo biome)",
+      "Commodity scope limited to: gold, copper, silver, zinc_lead, iron, manganese, chromium, nickel, tin_tungsten, cobalt",
+      "Gemstones, heavy mineral sands, petroleum NOT covered — must be classified as UNSUPPORTED",
+      "Expand negative training set to N>=150 before next retraining cycle",
+      "Probability calibration (Platt/isotonic) required before v3 release"
+    ],
+    "rejected_reasons_for_full_promotion": [
+      "Class imbalance 12:1 (553 pos / 45 neg) limits specificity estimation",
+      "Only 12 holdout negatives — specificity 75% based on 9/12 correct (insufficient for clinical claim)",
+      "Uncalibrated probabilities — rank scores only",
+      "No commodity-specific per-class performance breakdown",
+      "No independent field validation against known non-mineralised ground"
+    ]
+  },
   "models": [
     {
       "model_id": "v2026-12-14-pilot-01",
@@ -10,93 +38,187 @@
       "n_pos": 45,
       "n_neg": 14,
       "feature_schema": [
-        "Iron_Oxide_Index",
-        "Hydroxyl_Index",
-        "Silica_Index",
-        "SAR_Structure_Index",
-        "Thermal_Anomaly",
-        "NDVI_Anomaly",
-        "Lineament_Density",
-        "TRI",
-        "TPI_Ridge",
-        "TPI_Valley",
-        "Drainage_Density",
-        "ASTER_Silica_TIR",
-        "ASTER_Carbonate_TIR",
-        "ASTER_Mafic_TIR",
-        "Elevation_m",
-        "Slope_Deg",
-        "Dense_Vegetation_Fraction",
-        "Arid_Bare_Fraction",
-        "Water_Fraction"
+        "Iron_Oxide_Index", "Hydroxyl_Index", "Silica_Index", "SAR_Structure_Index",
+        "Thermal_Anomaly", "NDVI_Anomaly", "Lineament_Density",
+        "TRI", "TPI_Ridge", "TPI_Valley", "Drainage_Density",
+        "ASTER_Silica_TIR", "ASTER_Carbonate_TIR", "ASTER_Mafic_TIR",
+        "Elevation_m", "Slope_Deg",
+        "Dense_Vegetation_Fraction", "Arid_Bare_Fraction", "Water_Fraction"
       ],
       "algorithm": "GradientBoosting",
-      "supported_commodities": [
-        "gold",
-        "copper",
-        "silver",
-        "zinc_lead",
-        "iron",
-        "manganese",
-        "chromium",
-        "nickel",
-        "tin_tungsten",
-        "cobalt"
-      ],
-      "supported_conditions": [
-        "open_pit",
-        "hard_rock",
-        "all_land_cover"
-      ],
+      "supported_commodities": ["gold","copper","silver","zinc_lead","iron","manganese","chromium","nickel","tin_tungsten","cobalt"],
       "geographic_coverage": "global (5 continental blocks)",
-      "not_recommended_for": [
-        "submarine",
-        "evaporite",
-        "coal",
-        "oil_gas"
-      ],
+      "not_recommended_for": ["submarine","evaporite","coal","oil_gas","gemstones","heavy_mineral_sands","petroleum"],
       "cv_strategy": "Leave-One-Continental-Block-Out (5 blocks)",
       "pilot": true,
-      "hyperparameters": {
-        "LR_L2": {
-          "penalty": "l2",
-          "C": 10.0,
-          "max_iter": 1000,
-          "class_weight": "balanced"
-        }
-      },
-      "cv_performance": {
-        "roc_auc": 0.6175,
-        "pr_auc": 0.7971,
-        "f1": 0.8478,
-        "sensitivity": 0.8667,
-        "specificity": 0.4286,
-        "brier": 0.2225,
-        "ci_roc_95": [
-          0.4148,
-          0.8096
-        ]
-      },
+      "cv_performance": {"roc_auc": 0.6175, "pr_auc": 0.7971, "f1": 0.8478, "sensitivity": 0.8667, "specificity": 0.4286, "brier": 0.2225, "ci_roc_95": [0.4148, 0.8096]},
       "holdout_performance": null,
       "calibration_status": "UNCALIBRATED",
-      "calibration_note": "ML_Prospectivity_Probability is an uncalibrated rank score. Do not interpret as an absolute probability. Calibration requires N>=300 and N->=30.",
-      "scientific_limitations": [
-        "E0 satellite-only: does not use geological maps, geochemistry or field data",
-        "Agricultural FPs: weathered iron-rich soils produce false positives",
-        "Urban FPs: SAR structural index responds to building geometry",
-        "Tropical forest: hydroxyl attenuated by canopy; sub-canopy mineralisation cannot be excluded",
-        "Class imbalance: 12:1 positive-negative ratio limits specificity",
-        "Small N: 59-record pilot; re-train after full 758-location extraction",
-        "Commodity mixing: single global model for all commodities",
-        "No depth: scores surface spectral anomaly only"
-      ],
-      "deployment_status": "PENDING_REVIEW",
+      "deployment_status": "SUPERSEDED",
       "deployed_pkl": "best_model_v2026-12-14-pilot-01.pkl",
-      "previous_model_id": null,
       "promoted_to_production_date": null,
-      "notes": "Pilot model \u2014 awaiting full extraction and re-training"
+      "notes": "Superseded by v2026-12-14-01. Retained for reference."
+    },
+    {
+      "model_id": "v2026-12-14-01",
+      "training_date": "2026-12-14",
+      "promoted_to_production_date": "2026-12-17",
+      "dataset_version": "feature_matrix_v2.csv",
+      "n_train": 598,
+      "n_holdout": 149,
+      "n_pos": 553,
+      "n_neg": 45,
+      "class_ratio": "12:1 (imbalanced — see limitations)",
+      "feature_schema": [
+        "Iron_Oxide_Index", "Hydroxyl_Index", "Silica_Index", "SAR_Structure_Index",
+        "Thermal_Anomaly", "NDVI_Anomaly", "Lineament_Density",
+        "TRI", "TPI_Ridge", "TPI_Valley", "Drainage_Density",
+        "TWI", "Curvature", "Aspect_N",
+        "ASTER_Silica_TIR", "ASTER_Carbonate_TIR", "ASTER_Mafic_TIR",
+        "Elevation_m", "Slope_Deg",
+        "Dense_Vegetation_Fraction", "Arid_Bare_Fraction", "Water_Fraction",
+        "WC_Tree_Fraction", "WC_Cropland_Fraction", "WC_Urban_Fraction",
+        "WC_Bare_Fraction", "WC_Grassland_Fraction"
+      ],
+      "inference_mapping_notes": {
+        "Aspect_N": "Stored as 'Northness' in Indicators dict — mapped correctly in prospectivity_ml.py as of 2026-12-17. Training extraction (extract_features_v2.py line 282): ind('Northness') → Aspect_N.",
+        "TPI_Ridge": "Training convention: TPI_Ridge = raw TPI value (can be negative or positive). Verified from extract_features_v2.py line 256 and feature_matrix_v2.csv column statistics (mean=-0.59). Inference correctly uses tpi_val (not max(0)).",
+        "TPI_Valley": "Training convention: TPI_Valley = -TPI (negated raw value). Verified from extract_features_v2.py line 257. Inference correctly uses -tpi_val. NOTE: A prior 'fix' (2026-12-17) incorrectly changed this to min(tpi_val,0) creating a train-inference mismatch — REVERTED same day after verification against training data.",
+        "TWI": "Stored as 'TWI' in Indicators dict. Training mean=6.94 from MERIT Hydro. Inference correctly uses g('TWI').",
+        "WC_features": "ESA WorldCover v2 class fractions. Training had non-zero values (WC_Tree mean=0.34). Inference uses g('WC_Tree_Fraction') etc."
+      },
+      "algorithm": "Ensemble_Top3",
+      "ensemble_members": ["LR_L2_strong (C=0.1)", "ExtraTrees_200", "XGBoost_200"],
+      "supported_commodities": ["gold","copper","silver","zinc_lead","iron","manganese","chromium","nickel","tin_tungsten","cobalt"],
+      "not_supported_commodities": ["gemstones","ruby","sapphire","aquamarine","tourmaline","diamonds","heavy_mineral_sands","petroleum","coal","evaporite","submarine"],
+      "geographic_coverage": "global (5 continental blocks)",
+      "not_recommended_for": ["submarine","evaporite","coal","oil_gas","gemstones","heavy_mineral_sands","petroleum"],
+      "cv_strategy": "Leave-One-Continental-Block-Out (5 blocks)",
+      "pilot": false,
+      "hyperparameters": {"ensemble": "mean probability of LR_L2_strong + ExtraTrees_200 + XGBoost_200"},
+      "cv_performance": {
+        "roc_auc": 0.8259, "pr_auc": 0.9757, "f1": 0.8767,
+        "precision": 0.9735, "recall": 0.7975,
+        "sensitivity": 0.7975, "specificity": 0.7333,
+        "fpr": 0.2667, "fnr": 0.2025, "brier": 0.1371,
+        "tp": 441, "fp": 12, "tn": 33, "fn": 112,
+        "ci_roc_95": [0.7649, 0.892]
+      },
+      "holdout_performance": {
+        "roc_auc": 0.8969,
+        "sensitivity": 0.7518, "specificity": 0.75,
+        "fpr": 0.25, "fnr": 0.2482, "brier": 0.1385,
+        "tp": 103, "fp": 3, "tn": 9, "fn": 34,
+        "n_pos_holdout": 137, "n_neg_holdout": 12,
+        "ci_roc_95": [0.7988, 0.9763],
+        "caveat": "Specificity estimated from 12 holdout negatives — statistically insufficient for precise FPR claims"
+      },
+      "feature_importances_rf": {
+        "Drainage_Density": 0.098, "TRI": 0.096, "Curvature": 0.067, "Slope_Deg": 0.065,
+        "Elevation_m": 0.062, "Aspect_N": 0.058, "ASTER_Silica_TIR": 0.057,
+        "SAR_Structure_Index": 0.044, "Hydroxyl_Index": 0.043, "Lineament_Density": 0.043
+      },
+      "top_false_positives": [
+        "Myanmar Interior Forest (tropical_forest, prob=0.988)",
+        "New Guinea Highland Forest (tropical_forest, prob=0.875)",
+        "Appalachian Shale (temperate_forest, prob=0.833)"
+      ],
+      "africa_fp_risk": "MODERATE — tropical/subtropical woodland (miombo) terrain features overlap with mineralised signatures. Malawi woodland savanna may produce elevated FP rates.",
+      "calibration_status": "UNCALIBRATED",
+      "calibration_note": "ML_Rank_Score_Uncalibrated is a rank score 0-1. Do not interpret as absolute probability of mineralisation. Platt scaling / isotonic regression calibration planned for v3.",
+      "scientific_limitations": [
+        "E0 satellite-only: no geological maps, geochemistry, or field data",
+        "Class imbalance 12:1: 45 negative samples insufficient for robust specificity estimation",
+        "Tropical/subtropical woodland FPs: terrain and vegetation features overlap mineralised signatures",
+        "Uncalibrated rank scores: probability outputs are not calibrated probabilities",
+        "Commodity mixing: single global model across 10 commodity types — no per-commodity tuning",
+        "No depth sensitivity: scores surface spectral anomaly only",
+        "MRDS bias: trained on confirmed historical mines — may not generalise to undiscovered deposits",
+        "Aspect_N bug corrected 2026-12-17: prior inferences had 0.0 for Aspect_N feature"
+      ],
+      "deployment_status": "PRODUCTION_CONDITIONAL",
+      "deployed_pkl": "best_model_v2.pkl",
+      "previous_model_id": null,
+      "notes": "Conditionally promoted 2026-12-17. Aspect_N inference bug corrected. Expand negatives to N>=150 before v3 retraining."
     }
   ],
-  "current_production": null,
-  "previous_production": null
+  "current_production": "v2026-12-14-01",
+  "previous_production": null,
+  "next_retraining_trigger": "N_neg >= 150 OR 758-location extraction complete (whichever first)",
+  "enterprise_directive_verification": {
+    "verified_date": "2026-12-17",
+    "geographic_holdout_independence": {
+      "status": "VERIFIED",
+      "method": "Leave-One-Continental-Block-Out (LOCBO)",
+      "blocks": ["Africa", "Americas", "Europe/Russia", "Asia/Oceania", "Other"],
+      "africa_holdout_n_pos": 125,
+      "africa_holdout_n_neg": 12,
+      "africa_fpr_estimate": "25% (from 3/12 FP — statistically insufficient)",
+      "note": "Africa block was held out during model selection. No African samples in training when Africa is the holdout fold."
+    },
+    "spatial_leakage_prevention": {
+      "status": "PARTIAL",
+      "method": "Continental block stratification prevents gross geographic leakage",
+      "risk": "Within-continent spatial autocorrelation not explicitly controlled. Future versions should use buffer-based spatial cross-validation."
+    },
+    "training_sample_quality": {
+      "status": "ACCEPTABLE",
+      "source": "USGS MRDS (global mine database)",
+      "n_total": 758,
+      "n_used_for_training": 598,
+      "n_holdout": 149,
+      "n_extraction_errors": 11,
+      "positive_quality": "MRDS confirmed mine locations — high geological fidelity",
+      "negative_quality": "Negative samples generated from non-MRDS locations with >5 km buffer from any MRDS record — methodologically sound but limited N=45"
+    },
+    "class_imbalance": {
+      "ratio": "12:1 (553 pos / 45 neg)",
+      "handling": "Class weights in LR and XGBoost; default ExtraTrees",
+      "risk": "Specificity estimates unreliable at this ratio — 26.7% FPR based on 12 FP out of 45 negatives"
+    },
+    "per_commodity_performance": {
+      "status": "NOT_AVAILABLE",
+      "reason": "Single global model trained on mixed commodity corpus. Per-commodity holdout not implemented.",
+      "planned": "v3 retraining with commodity-stratified evaluation"
+    },
+    "precision": 0.9735,
+    "recall": 0.7975,
+    "fpr": 0.2667,
+    "fnr": 0.2025,
+    "roc_auc": 0.8259,
+    "pr_auc": 0.9757,
+    "brier_score": 0.1371,
+    "confidence_intervals": {"roc_auc_95pct": [0.7649, 0.892]},
+    "probability_calibration": {
+      "status": "NOT_CALIBRATED",
+      "planned": "Platt scaling and isotonic regression for v3",
+      "user_guidance": "Scores are rank scores 0-1. Do not interpret as mineralisation probability."
+    },
+    "applicability_domain": {
+      "supported_geological_environments": ["archean_greenstone", "orogenic_gold", "epithermal_belt", "porphyry_belt", "sediment_hosted_copper", "magmatic_ni_cu", "vms_belt", "iron_ore_formation", "laterite_terrain", "metamorphic_terrain"],
+      "not_recommended_for": ["kimberlite_province", "carbonatite_complex", "coastal_sedimentary", "lacustrine_sedimentary", "placer_alluvial"],
+      "vegetation_risk": "Miombo woodland, tropical forest, agricultural land — elevated FP risk"
+    },
+    "out_of_distribution": {
+      "status": "NOT_FORMALLY_TESTED",
+      "known_risk_areas": ["Dense tropical forest (Myanmar, Papua New Guinea — confirmed FP)", "Temperate forest on Appalachian shale", "Agricultural land (crop rotation creates spectral variability)"]
+    },
+    "feature_consistency": {
+      "status": "VERIFIED",
+      "asp_n_bug": "FIXED 2026-12-17 — inference now correctly passes real Northness values as Aspect_N",
+      "tpi_convention": "VERIFIED 2026-12-17 — training uses TPI_Ridge=TPI, TPI_Valley=-TPI; inference matches",
+      "carbonate_duplicate": "DOCUMENTED — Carbonate_Index = Hydroxyl_Index (B11/B12); model trained with this duplication; inference preserves it"
+    },
+    "reproducibility": {
+      "status": "REPRODUCIBLE",
+      "note": "PKL file is deterministic. Given same inputs and venv312 (sklearn 1.4.x), identical scores produced."
+    },
+    "reconciliation_95pct_claim": {
+      "advertised": "95% confidence, 783/794 successful results, 45s processing",
+      "actual_confidence": "MCDA confidence score — not ML probability. Computed from MCDA indicator weights. 95% would require all 9 indicators near maximum.",
+      "783_794_successful": "API success rate from production logs — scan completions without timeout/error. Not related to geological accuracy.",
+      "45s_processing": "Warm P95=32.7s; Cold P95=59.8s. 45s is achievable warm state average. Not guaranteed.",
+      "assessment": "These metrics describe system reliability and API throughput, not geological prediction accuracy. They must not be conflated with ROC-AUC or precision/recall."
+    }
+  }
 }

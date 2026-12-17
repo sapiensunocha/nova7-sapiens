@@ -56,6 +56,8 @@ const PrivacyPolicy           = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService          = lazy(() => import('./pages/TermsOfService'));
 const UserDataDeletion        = lazy(() => import('./pages/UserDataDeletion'));
 const DeleteAccount           = lazy(() => import('./pages/DeleteAccount'));
+const Founder                 = lazy(() => import('./pages/Founder'));
+const Legal                   = lazy(() => import('./pages/Legal'));
 
 const Training                = lazy(() => import('./pages/Training'));
 const SurveyPublic            = lazy(() => import('./pages/SurveyPublic'));
@@ -76,6 +78,7 @@ const Methodology             = lazy(() => import('./pages/Methodology'));
 const XeltisAI                = lazy(() => import('./pages/XeltisAI'));
 const GeoAI                   = lazy(() => import('./pages/GeoAI'));
 const NI43101                 = lazy(() => import('./pages/NI43101'));
+const ProjectIntelligence     = lazy(() => import('./pages/ProjectIntelligence'));
 
 const MineralExploration      = lazy(() => import('./pages/MineralExploration'));
 const JORCReporting           = lazy(() => import('./pages/JORCReporting'));
@@ -147,9 +150,7 @@ export default function App() {
     <Router>
       <a
         href="#main-content"
-        style={{ position: 'absolute', left: '-9999px' }}
-        onFocus={(e) => { e.target.style.left = '0'; e.target.style.top = '0'; e.target.style.zIndex = '9999'; }}
-        onBlur={(e) => { e.target.style.left = '-9999px'; }}
+        className="fixed -top-full left-4 z-[9999] px-4 py-2 bg-corp-navy text-white rounded text-sm font-semibold no-underline focus:top-2 transition-[top]"
       >
         Skip to main content
       </a>
@@ -169,6 +170,8 @@ export default function App() {
           <Route path="/terms-of-service" element={<TermsOfService />} />
           <Route path="/delete-account" element={<DeleteAccount />} />
           <Route path="/user-data-deletion" element={<UserDataDeletion />} />
+          <Route path="/founder" element={<Founder />} />
+          <Route path="/legal" element={<Legal />} />
           <Route path="/training" element={<ProtectedRoute session={session}><Training /></ProtectedRoute>} />
           <Route path="/survey" element={<SurveyPublic />} />
           <Route path="/survey-dashboard" element={<SurveyDashboard />} />
@@ -232,6 +235,8 @@ export default function App() {
           <Route path="/xeltis-ai"       element={<ProtectedRoute session={session}><XeltisAI /></ProtectedRoute>} />
           <Route path="/geo-ai"          element={<ProtectedRoute session={session}><GeoAI /></ProtectedRoute>} />
           <Route path="/ni43101"         element={<ProtectedRoute session={session}><NI43101 /></ProtectedRoute>} />
+          <Route path="/project-intelligence"     element={<ProtectedRoute session={session}><ProjectIntelligence /></ProtectedRoute>} />
+          <Route path="/project-intelligence/:projectId" element={<ProtectedRoute session={session}><ProjectIntelligence /></ProtectedRoute>} />
 
           {/* SUPER EARTH & INFRASTRUCTURE */}
           <Route path="/earth-intel"    element={<ProtectedRoute session={session}><SuperEarth /></ProtectedRoute>} />

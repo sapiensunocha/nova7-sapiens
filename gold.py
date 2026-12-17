@@ -876,10 +876,12 @@ def compute_multimineral_proxies(aoi):
         silica     = b12.divide(b11).rename("Silica_Index")
         # Ferrous mineral composite proxy (B12/B8A + B3/B4)
         ferrous    = b12.divide(b8a).add(b3.divide(b4)).rename("Ferrous_Index")
-        # Carbonate proxy (B11/B12) — NOTE: same ratio as Hydroxyl_Index above.
-        # Retained separately for MCDA scoring where carbonate and hydroxyl
-        # weights differ by commodity. In practice, both reflect phyllosilicate/carbonate
-        # alteration; ASTER TIR (below) provides more specific carbonate discrimination.
+        # Carbonate proxy (B11/B12) — SCIENTIFIC NOTE: identical ratio to Hydroxyl_Index above.
+        # Both indices reflect SWIR1/SWIR2 contrast and are correlated (r≈0.99).
+        # Retained as a separate MCDA weight because carbonate-specific commodity profiles
+        # (e.g. copper oxide, REE carbonatite) upweight carbonate independently.
+        # ASTER TIR Band 13/14 (below) is the primary carbonate discriminator; B11/B12 is a
+        # supporting proxy only. Do NOT interpret as an independent observation.
         carbonate  = b11.divide(b12).rename("Carbonate_Index")
         # SAR backscatter (linear power, not dB) — relative structural proxy
         radar_texture = s1.rename("Structural_Complexity")
@@ -1877,6 +1879,15 @@ def assess_mineral_potential(stats, target_mineral="gold", deposit_type="primary
             "Northness":             round(float(stats.get("Northness", 0) or 0), 4),
             "TWI":                   round(float(twi_val), 4),
             "Interference_Flags": interference_flags,
+            # ── Scientific methodology notes ──────────────────────────────────
+            # These are machine-readable flags for downstream report generators.
+            "Scientific_Notes": {
+                "Carbonate_Index": "Identical to Hydroxyl_Index (B11/B12). Retained for commodity-specific MCDA weighting. Use ASTER_Carbonate_TIR for independent carbonate discrimination.",
+                "Hydroxyl_Index": "SWIR1/SWIR2 proxy for phyllosilicate/clay alteration. Correlated with Carbonate_Index. Not a direct OH-bond measurement.",
+                "Silica_Index": "Inverse of Hydroxyl_Index (B12/B11). Correlated — do not treat as fully independent.",
+                "ML_Scores": "Uncalibrated rank scores. Do not interpret as probability of mineralisation. E0 screening only.",
+                "Evidence_Class": "E0 — satellite remote sensing only. No geological maps, geochemistry, or field data.",
+            },
         },
         "Depth_Estimate": {
             "Depth_m": depth,
@@ -2459,7 +2470,8 @@ def _compute_sampling_points(lat, lng, satellite_analysis, target_mineral, depos
 
 
 # ── Scan quota enforcement ─────────────────────────────────────────────────────
-_FREE_MONTHLY_SCANS = 3
+_FREE_TRIAL_DAYS  = 14
+_FREE_TRIAL_SCANS = 3
 _ADMIN_EMAILS = {
     "test@xeltis.org",
     "development@worlddisastercenter.org",
@@ -2471,8 +2483,8 @@ def _check_scan_access(email: str):
     Returns (allowed: bool, details: dict).
     - Admin/test emails → unlimited, no DB hit.
     - Active subscription in user_subscriptions → unlimited.
-    - Otherwise: free tier capped at _FREE_MONTHLY_SCANS per 30 days,
-      tracked via scan_credits (scan_type='free', no payment intent).
+    - Otherwise: 14-day free trial, 3 scans total.
+      Trial clock starts on first access (upsert into user_trials).
     """
     if not email:
         return False, {"reason": "email_required"}
@@ -2483,7 +2495,7 @@ def _check_scan_access(email: str):
     if not _supabase:
         return True, {"plan": "anonymous"}
 
-    # 1. Active subscription?
+    # 1. Active subscription → unlimited
     try:
         rows = (_supabase.table('user_subscriptions')
                 .select('plan')
@@ -2496,24 +2508,54 @@ def _check_scan_access(email: str):
     except Exception as exc:
         logging.warning(f"scan_access subscription check: {exc}")
 
-    # 2. Free quota: count free scan credits used in last 30 days
+    # 2. 14-day free trial: 3 scans total from first access
+    import datetime as _dt
     try:
-        import datetime as _dt
-        since = (_dt.datetime.utcnow() - _dt.timedelta(days=30)).isoformat() + 'Z'
+        trial_rows = (_supabase.table('user_trials')
+                      .select('trial_started_at')
+                      .eq('email', email)
+                      .limit(1)
+                      .execute()).data or []
+        if not trial_rows:
+            now_iso = _dt.datetime.utcnow().isoformat() + 'Z'
+            _supabase.table('user_trials').insert({
+                'email': email,
+                'trial_started_at': now_iso,
+            }).execute()
+            trial_started = _dt.datetime.utcnow()
+        else:
+            ts = trial_rows[0]['trial_started_at']
+            trial_started = _dt.datetime.fromisoformat(ts.replace('Z', '+00:00')).replace(tzinfo=None)
+
+        days_elapsed   = (_dt.datetime.utcnow() - trial_started).days
+        days_remaining = max(0, _FREE_TRIAL_DAYS - days_elapsed)
+
+        # Count total free scans used (all time, not rolling window)
         res = (_supabase.table('scan_credits')
                .select('id', count='exact')
                .eq('email', email)
                .eq('scan_type', 'free')
                .is_('stripe_payment_intent_id', 'null')
-               .gte('used_at', since)
                .execute())
         used = res.count or 0
-        if used < _FREE_MONTHLY_SCANS:
-            return True, {"plan": "free", "scans_used": used, "scans_limit": _FREE_MONTHLY_SCANS}
-        return False, {"plan": "free", "scans_used": used, "scans_limit": _FREE_MONTHLY_SCANS, "reason": "quota_exceeded"}
+
+        info = {
+            "plan":           "trial",
+            "scans_used":     used,
+            "scans_limit":    _FREE_TRIAL_SCANS,
+            "days_remaining": days_remaining,
+            "trial_active":   days_remaining > 0,
+        }
+
+        if days_remaining > 0 and used < _FREE_TRIAL_SCANS:
+            return True, info
+
+        info["reason"] = "trial_expired" if days_remaining == 0 else "quota_exceeded"
+        return False, info
+
     except Exception as exc:
-        logging.warning(f"scan_access quota check: {exc}")
-        return True, {"plan": "free", "error": str(exc)}
+        logging.warning(f"scan_access trial check: {exc}")
+        return True, {"plan": "trial", "error": str(exc)}
 
 
 def _log_scan_quota(email: str):
@@ -2541,12 +2583,18 @@ def analyze_target():
         email = (data.get("email") or "").strip().lower()
         allowed, quota_info = _check_scan_access(email)
         if not allowed:
+            reason = quota_info.get("reason", "quota_exceeded")
+            if reason == "trial_expired":
+                msg = "Your 14-day free trial has ended. Subscribe to continue scanning."
+            else:
+                msg = f"You've used all {_FREE_TRIAL_SCANS} free trial scans. Subscribe to continue."
             return jsonify({
-                "error": "quota_exceeded",
-                "message": "Free scan limit reached. Subscribe or buy a scan to continue.",
-                "scans_used":  quota_info.get("scans_used", _FREE_MONTHLY_SCANS),
-                "scans_limit": quota_info.get("scans_limit", _FREE_MONTHLY_SCANS),
-                "redirect":    "/pricing",
+                "error":          reason,
+                "message":        msg,
+                "scans_used":     quota_info.get("scans_used", _FREE_TRIAL_SCANS),
+                "scans_limit":    quota_info.get("scans_limit", _FREE_TRIAL_SCANS),
+                "days_remaining": quota_info.get("days_remaining", 0),
+                "redirect":       "/pricing",
             }), 402
         # ───────────────────────────────────────────────────────────────────
         lat = float(data.get("lat") or 0)
@@ -3163,11 +3211,115 @@ def scan_history():
         return jsonify([])
 
 
+def _global_stats_from_supabase():
+    """Fallback: compute global scan stats from Supabase search_history table.
+    Schema: id, created_at, user_email, lat, lng, target_mineral, is_polygon
+    """
+    if not _supabase:
+        return None
+    try:
+        # search_history: lightweight location log (target_mineral, no confidence/value)
+        res = _supabase.table('search_history').select(
+            'user_email, target_mineral, lat, lng, created_at'
+        ).limit(5000).execute()
+        rows = res.data or []
+
+        # holistic_discoveries: full scan results (confidence, value, etc.)
+        res_hd = _supabase.table('holistic_discoveries').select(
+            'target_mineral, ai_confidence_score, satellite_data, created_at'
+        ).limit(5000).execute()
+        hd_rows = res_hd.data or []
+
+        # Merge both sources; prefer holistic_discoveries for financial data
+        all_minerals = []
+        total_value = 0.0
+        for r in hd_rows:
+            m = (r.get('target_mineral') or 'unknown').lower()
+            all_minerals.append(m)
+            sd = r.get('satellite_data') or {}
+            total_value += float(sd.get('value_usd') or 0)
+
+        # Use search_history for user/location metrics (more complete)
+        if not rows and not hd_rows:
+            return None
+
+        total_scans   = len(rows)
+        unique_users  = len({r.get('user_email') for r in rows if r.get('user_email')})
+        for r in hd_rows:
+            m = (r.get('target_mineral') or 'unknown').lower()
+            if m not in all_minerals:
+                all_minerals.append(m)
+
+        # Build mineral counts from search_history (larger dataset)
+        mineral_counts = {}
+        for r in rows:
+            m = (r.get('target_mineral') or 'unknown').lower()
+            mineral_counts[m] = mineral_counts.get(m, 0) + 1
+        minerals_top = dict(sorted(mineral_counts.items(), key=lambda x: -x[1])[:20])
+        minerals_mapped = len(mineral_counts)
+
+        points = []
+        for r in rows:
+            try:
+                lat = float(r.get('lat') or 0)
+                lng = float(r.get('lng') or 0)
+                if lat and lng:
+                    points.append({
+                        'lat':           lat,
+                        'lng':           lng,
+                        'mineral':       r.get('target_mineral'),
+                        'confidence':    0,
+                        'location_name': '',
+                        'created_at':    r.get('created_at', ''),
+                    })
+            except (TypeError, ValueError):
+                pass
+
+        # Recent activity from holistic_discoveries (richer data) + search_history
+        recent = []
+        for r in sorted(hd_rows, key=lambda x: x.get('created_at') or '', reverse=True)[:10]:
+            sd = r.get('satellite_data') or {}
+            recent.append({
+                'location_name': sd.get('location_name', ''),
+                'mineral':       r.get('target_mineral'),
+                'confidence':    float(r.get('ai_confidence_score') or 0),
+                'value_usd':     float(sd.get('value_usd') or 0),
+                'created_at':    r.get('created_at', ''),
+            })
+        for r in sorted(rows, key=lambda x: x.get('created_at') or '', reverse=True)[:20]:
+            if len(recent) >= 20:
+                break
+            recent.append({
+                'location_name': '',
+                'mineral':       r.get('target_mineral'),
+                'confidence':    0,
+                'value_usd':     0,
+                'created_at':    r.get('created_at', ''),
+            })
+        recent = sorted(recent, key=lambda x: x.get('created_at') or '', reverse=True)[:20]
+
+        return {
+            'total_scans':     total_scans,
+            'unique_users':    unique_users,
+            'minerals_mapped': minerals_mapped,
+            'total_value':     total_value,
+            'minerals':        minerals_top,
+            'points':          points,
+            'recent':          recent,
+            '_source':         'supabase',
+        }
+    except Exception as e:
+        logging.warning(f'global_stats_from_supabase error: {e}')
+        return None
+
+
 @app.route('/api/global_scan_stats', methods=['GET'])
 def global_scan_stats():
     """Return aggregated global scan statistics for the intelligence dashboard."""
     try:
         conn = get_db_connection()
+        if conn is None:
+            raise Exception("DB unavailable")
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
         cur.execute("""
@@ -3179,6 +3331,16 @@ def global_scan_stats():
             FROM scan_records
         """)
         agg = dict(cur.fetchone())
+
+        # If Cloud SQL scan_records is empty, fall back to Supabase
+        if int(agg['total_scans']) == 0:
+            cur.close()
+            conn.close()
+            sb_stats = _global_stats_from_supabase()
+            if sb_stats:
+                return jsonify(sb_stats)
+            return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0,
+                            'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
 
         cur.execute("""
             SELECT mineral, COUNT(*) AS cnt
@@ -3234,7 +3396,12 @@ def global_scan_stats():
         })
     except Exception as e:
         logging.error(f'global_scan_stats error: {e}')
-        return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0, 'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
+        # Try Supabase as full fallback
+        sb_stats = _global_stats_from_supabase()
+        if sb_stats:
+            return jsonify(sb_stats)
+        return jsonify({'total_scans': 0, 'unique_users': 0, 'minerals_mapped': 0,
+                        'total_value': 0, 'minerals': {}, 'points': [], 'recent': []})
 
 
 @app.route('/api/publish_scan', methods=['POST'])
