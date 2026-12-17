@@ -13,8 +13,9 @@ import { useTranslation } from 'react-i18next';
 // Always-visible quick-access items
 const NAV_QUICK = [
   { id: 'project-intelligence', label: 'Projects',   icon: Layers, to: '/project-intelligence' },
-  { id: 'map',       label: 'Smart Grid',  icon: MapIcon,         to: '/map' },
-  { id: 'dashboard', label: 'Dashboard',   icon: LayoutDashboard, to: '/dashboard' },
+  { id: 'map',           label: 'Smart Grid',    icon: MapIcon,         to: '/map' },
+  { id: 'map-catalogue', label: 'Map Catalogue', icon: Satellite,       to: '/map-catalogue' },
+  { id: 'dashboard',     label: 'Dashboard',     icon: LayoutDashboard, to: '/dashboard' },
 ];
 
 // Grouped engine navigation

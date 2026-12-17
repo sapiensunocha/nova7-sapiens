@@ -76,6 +76,9 @@ const Pricing                 = lazy(() => import('./pages/Pricing'));
 const Methodology             = lazy(() => import('./pages/Methodology'));
 
 const XeltisAI                = lazy(() => import('./pages/XeltisAI'));
+const XeltisAPI               = lazy(() => import('./pages/XeltisAPI'));
+const AiPublic                = lazy(() => import('./pages/AiPublic'));
+const MapCatalogue            = lazy(() => import('./pages/MapCatalogue'));
 const GeoAI                   = lazy(() => import('./pages/GeoAI'));
 const NI43101                 = lazy(() => import('./pages/NI43101'));
 const ProjectIntelligence     = lazy(() => import('./pages/ProjectIntelligence'));
@@ -184,6 +187,11 @@ export default function App() {
           <Route path="/mineral-exploration" element={<MineralExploration />} />
           <Route path="/jorc-reporting" element={<JORCReporting />} />
           <Route path="/satellite-mapping" element={<SatelliteMapping />} />
+          <Route path="/developer" element={<XeltisAPI />} />
+          <Route path="/api-docs" element={<XeltisAPI />} />
+          <Route path="/ai/:slug" element={<AiPublic />} />
+          <Route path="/map-catalogue" element={<ProtectedRoute session={session}><MapCatalogue /></ProtectedRoute>} />
+          <Route path="/maps" element={<ProtectedRoute session={session}><MapCatalogue /></ProtectedRoute>} />
 
           {/* Enterprise public pages */}
           <Route path="/nova7" element={<Nova7Page />} />
