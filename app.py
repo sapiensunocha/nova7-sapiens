@@ -109,6 +109,9 @@ commodity_app      = _try_import('commodity_registry',   'commodity_app')
 geo_app            = _try_import('geo_intelligence',      'geo_app')
 project_app        = _try_import('project_engine',        'project_app')
 map_app            = _try_import('map_engine',            'map_app')
+historical_app     = _try_import('historical_data',       'historical_data_app')
+target_gen_app     = _try_import('target_generator',      'target_gen_app')
+geoai_app          = _try_import('geoai_project',         'geoai_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -173,6 +176,9 @@ engines = [
     (geo_app,            "geo_intelligence"),
     (project_app,        "project_engine"),
     (map_app,            "map_engine"),
+    (historical_app,     "historical_data"),
+    (target_gen_app,     "target_gen"),
+    (geoai_app,          "geoai_project"),
 ]
 
 active_count = 0

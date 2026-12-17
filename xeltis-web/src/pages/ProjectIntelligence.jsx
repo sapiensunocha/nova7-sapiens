@@ -31,24 +31,25 @@ function tierNum(tier) {
   return m ? `T${m[1]}` : tier;
 }
 
-// ── 16 workspace sections ─────────────────────────────────────────────────────
+// ── 17 workspace sections ─────────────────────────────────────────────────────
 const SECTIONS = [
-  { id: 'overview',    label: 'Overview',          icon: <BarChart2 size={16} /> },
-  { id: 'licence',     label: 'Licence',           icon: <MapPin size={16} /> },
-  { id: 'reg_geology', label: 'Regional Geology',  icon: <Globe size={16} /> },
-  { id: 'loc_geology', label: 'Local Geology',     icon: <Mountain size={16} /> },
-  { id: 'commodity',   label: 'Commodity Intel',   icon: <Gem size={16} /> },
-  { id: 'prospect',    label: 'Prospectivity',     icon: <TrendingUp size={16} /> },
-  { id: 'historical',  label: 'Historical Data',   icon: <Clock size={16} /> },
-  { id: 'geophysics',  label: 'Geophysics',        icon: <Activity size={16} /> },
-  { id: 'geochem',     label: 'Geochemistry',      icon: <Zap size={16} /> },
+  { id: 'overview',    label: 'Overview',            icon: <BarChart2 size={16} /> },
+  { id: 'licence',     label: 'Licence',             icon: <MapPin size={16} /> },
+  { id: 'reg_geology', label: 'Regional Geology',    icon: <Globe size={16} /> },
+  { id: 'loc_geology', label: 'Local Geology',       icon: <Mountain size={16} /> },
+  { id: 'commodity',   label: 'Commodity Intel',     icon: <Gem size={16} /> },
+  { id: 'prospect',    label: 'Prospectivity',       icon: <TrendingUp size={16} /> },
+  { id: 'historical',  label: 'Historical Data',     icon: <Clock size={16} /> },
+  { id: 'geophysics',  label: 'Geophysics',          icon: <Activity size={16} /> },
+  { id: 'geochem',     label: 'Geochemistry',        icon: <Zap size={16} /> },
   { id: 'targets',     label: 'Exploration Targets', icon: <Target size={16} /> },
-  { id: 'infra',       label: 'Infrastructure',    icon: <Building2 size={16} /> },
-  { id: 'environment', label: 'Environment',       icon: <Leaf size={16} /> },
-  { id: 'planning',    label: 'Work Planning',     icon: <List size={16} /> },
-  { id: 'commercial',  label: 'Commercial',        icon: <DollarSign size={16} /> },
-  { id: 'evidence',    label: 'Evidence Chain',    icon: <Shield size={16} /> },
-  { id: 'reports',     label: 'Reports',           icon: <FileText size={16} /> },
+  { id: 'infra',       label: 'Infrastructure',      icon: <Building2 size={16} /> },
+  { id: 'environment', label: 'Environment',         icon: <Leaf size={16} /> },
+  { id: 'planning',    label: 'Work Planning',       icon: <List size={16} /> },
+  { id: 'commercial',  label: 'Commercial',          icon: <DollarSign size={16} /> },
+  { id: 'evidence',    label: 'Evidence Chain',      icon: <Shield size={16} /> },
+  { id: 'reports',     label: 'Reports',             icon: <FileText size={16} /> },
+  { id: 'geoai',       label: 'GeoAI Chat',          icon: <Zap size={16} /> },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -253,6 +254,86 @@ function CreateProjectForm({ onCreated, onCancel }) {
   );
 }
 
+// ── GeoAI chat panel ──────────────────────────────────────────────────────────
+function GeoAIPanel({ messages, input, loading, onInputChange, onSend }) {
+  const endRef = useRef(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <SectionCard title="GeoAI — Project-Grounded Geological Assistant">
+        <p style={{ color: '#6b7280', fontSize: 12, marginBottom: 0, lineHeight: 1.6 }}>
+          Answers are grounded in this project's evidence (spectral analysis, commodity data,
+          historical records). Evidence class: <strong style={{ color: '#fbbf24' }}>E0</strong> —
+          satellite only. No grade/tonnage claims will be made.
+        </p>
+      </SectionCard>
+      <div style={{ overflowY: 'auto', maxHeight: 420, border: '1px solid #1a1a1a',
+                    borderRadius: 8, marginBottom: 12 }}>
+        {messages.length === 0 && (
+          <div style={{ padding: 24, textAlign: 'center' }}>
+            <Zap size={28} color="#1f1f1f" style={{ marginBottom: 8, display: 'block', margin: '0 auto 8px' }} />
+            <p style={{ color: '#4b5563', fontSize: 13 }}>
+              Ask anything about this project — geology, commodities, targets, next steps.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 12 }}>
+              {[
+                'What commodities are most prospective here?',
+                'What do the spectral indicators suggest?',
+                'What field work should I do next?',
+                'Summarise the evidence for this project',
+              ].map(q => (
+                <button key={q} onClick={() => onInputChange(q)}
+                  style={{ background: '#111', border: '1px solid #2a2a2a', borderRadius: 20,
+                           color: '#9ca3af', fontSize: 11, padding: '4px 10px', cursor: 'pointer' }}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <div key={i} style={{ padding: '10px 16px', borderBottom: '1px solid #111',
+                                background: m.role === 'assistant' ? '#080808' : 'transparent' }}>
+            <div style={{ color: m.role === 'assistant' ? '#fbbf24' : '#60a5fa',
+                          fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
+              {m.role === 'assistant' ? 'GeoAI' : 'You'}
+            </div>
+            <div style={{ color: '#d1d5db', fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+              {m.content}
+            </div>
+          </div>
+        ))}
+        {loading && (
+          <div style={{ padding: '10px 16px', background: '#080808' }}>
+            <div style={{ color: '#fbbf24', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>GeoAI</div>
+            <Loader2 size={14} color="#fbbf24" style={{ display: 'inline' }} />
+            <span style={{ color: '#4b5563', fontSize: 12, marginLeft: 6 }}>Analysing project evidence…</span>
+          </div>
+        )}
+        <div ref={endRef} />
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input
+          value={input}
+          onChange={e => onInputChange(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && !e.shiftKey && onSend()}
+          placeholder="Ask about geology, commodities, targets, next steps…"
+          disabled={loading}
+          style={{ flex: 1, background: '#111', border: '1px solid #2a2a2a', borderRadius: 6,
+                   color: '#e5e7eb', padding: '10px 14px', fontSize: 13, outline: 'none' }}
+        />
+        <button onClick={onSend} disabled={loading || !input.trim()}
+          style={{ background: '#fbbf24', color: '#000', border: 'none', borderRadius: 6,
+                   padding: '10px 16px', fontWeight: 700, cursor: 'pointer',
+                   opacity: (loading || !input.trim()) ? 0.5 : 1 }}>
+          Send
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ── Main workspace component ──────────────────────────────────────────────────
 export default function ProjectIntelligence() {
   const navigate = useNavigate();
@@ -264,11 +345,17 @@ export default function ProjectIntelligence() {
   const [activeProject, setActiveProject] = useState(null);
   const [activeSection, setActiveSection] = useState('overview');
   const [showCreate,   setShowCreate]   = useState(false);
-  const [analyzing,    setAnalyzing]    = useState(false);
-  const [maps,         setMaps]         = useState({});
-  const [mapsLoading,  setMapsLoading]  = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [pollTimer,    setPollTimer]    = useState(null);
+  const [analyzing,         setAnalyzing]         = useState(false);
+  const [maps,              setMaps]              = useState({});
+  const [mapsLoading,       setMapsLoading]       = useState(false);
+  const [sidebarCollapsed,  setSidebarCollapsed]  = useState(false);
+  const [pollTimer,         setPollTimer]         = useState(null);
+  const [historicalRecords, setHistoricalRecords] = useState([]);
+  const [historicalLoading, setHistoricalLoading] = useState(false);
+  const [generatingTargets, setGeneratingTargets] = useState(false);
+  const [geoaiMessages,     setGeoaiMessages]     = useState([]);
+  const [geoaiInput,        setGeoaiInput]        = useState('');
+  const [geoaiLoading,      setGeoaiLoading]      = useState(false);
 
   const mapRef    = useRef(null);
   const mapObjRef = useRef(null);
@@ -329,6 +416,9 @@ export default function ProjectIntelligence() {
         setActiveProject(data.project);
         setActiveSection('overview');
         setMaps({});
+        setHistoricalRecords([]);
+        setGeoaiMessages([]);
+        setGeoaiInput('');
         navigate(`/project-intelligence/${id}`, { replace: true });
       }
     } catch (e) {
@@ -391,6 +481,86 @@ export default function ProjectIntelligence() {
       console.error('loadMaps:', e);
     } finally {
       setMapsLoading(false);
+    }
+  };
+
+  // ── Load historical MRDS records ──────────────────────────────────────────
+  const loadHistoricalRecords = async () => {
+    if (!activeProject) return;
+    setHistoricalLoading(true);
+    try {
+      const payload = activeProject.centroid
+        ? {
+            bbox: {
+              min_lat: activeProject.centroid.lat - 0.5,
+              max_lat: activeProject.centroid.lat + 0.5,
+              min_lng: activeProject.centroid.lng - 0.5,
+              max_lng: activeProject.centroid.lng + 0.5,
+            },
+            commodities: activeProject.commodities,
+            max_records: 50,
+          }
+        : null;
+      if (!payload) { setHistoricalLoading(false); return; }
+      const res = await fetch(`${BACKEND}/api/historical/records`, {
+        method: 'POST', headers: authHeaders(), body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      setHistoricalRecords(data.records || []);
+    } catch (e) {
+      console.error('loadHistoricalRecords:', e);
+    } finally {
+      setHistoricalLoading(false);
+    }
+  };
+
+  // ── Generate exploration targets ──────────────────────────────────────────
+  const generateTargets = async () => {
+    if (!activeProject) return;
+    setGeneratingTargets(true);
+    try {
+      const res = await fetch(`${BACKEND}/api/targets/generate`, {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({ project: activeProject }),
+      });
+      const data = await res.json();
+      if (data.targets?.length > 0) {
+        await fetch(`${BACKEND}/api/project/${activeProject.id}/targets`, {
+          method: 'PUT', headers: authHeaders(),
+          body: JSON.stringify({ targets: data.targets }),
+        });
+        setActiveProject(p => ({ ...p, targets: data.targets }));
+      }
+    } catch (e) {
+      console.error('generateTargets:', e);
+    } finally {
+      setGeneratingTargets(false);
+    }
+  };
+
+  // ── GeoAI chat ────────────────────────────────────────────────────────────
+  const sendGeoAIMessage = async () => {
+    const msg = geoaiInput.trim();
+    if (!msg || geoaiLoading || !activeProject) return;
+    const userTurn = { role: 'user', content: msg };
+    setGeoaiMessages(prev => [...prev, userTurn]);
+    setGeoaiInput('');
+    setGeoaiLoading(true);
+    try {
+      const res = await fetch(`${BACKEND}/api/geoai/project-chat`, {
+        method: 'POST', headers: authHeaders(),
+        body: JSON.stringify({
+          project_id: activeProject.id,
+          message: msg,
+          conversation: geoaiMessages.slice(-10),
+        }),
+      });
+      const data = await res.json();
+      setGeoaiMessages(prev => [...prev, { role: 'assistant', content: data.reply || data.error || 'No response.' }]);
+    } catch (e) {
+      setGeoaiMessages(prev => [...prev, { role: 'assistant', content: `Error: ${e.message}` }]);
+    } finally {
+      setGeoaiLoading(false);
     }
   };
 
@@ -639,30 +809,85 @@ export default function ProjectIntelligence() {
           </div>
         );
 
-      case 'historical':
+      case 'historical': {
+        const inside = historicalRecords.filter(r => r.relationship === 'inside_concession');
+        const nearby = historicalRecords.filter(r => r.relationship === 'neighbouring');
         return (
           <div>
-            <SectionCard title="Historical Data Sources">
-              <p style={{ color: '#9ca3af', fontSize: 13, marginBottom: 12 }}>
-                Available global databases for {geo.country_name || 'this region'}:
-              </p>
-              {(geo.applicable_data_sources || []).slice(0, 10).map((s, i) => (
-                <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid #1a1a1a' }}>
-                  <div style={{ color: '#e5e7eb', fontWeight: 600, fontSize: 13 }}>{s.name}</div>
-                  <div style={{ color: '#9ca3af', fontSize: 12 }}>{s.provider} — {s.description}</div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                    <span style={{ color: '#6b7280', fontSize: 11 }}>Coverage: {s.coverage}</span>
-                    <span style={{ color: '#6b7280', fontSize: 11 }}>·</span>
-                    <span style={{ color: '#6b7280', fontSize: 11 }}>Access: {s.access_mechanism}</span>
+            <SectionCard title="USGS MRDS Historical Records">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                <button onClick={loadHistoricalRecords} disabled={historicalLoading || !activeProject?.centroid}
+                  style={{ background: '#fbbf24', color: '#000', border: 'none', borderRadius: 6,
+                           padding: '8px 14px', fontWeight: 700, cursor: 'pointer',
+                           opacity: historicalLoading ? 0.6 : 1, fontSize: 12 }}>
+                  {historicalLoading
+                    ? <><Loader2 size={12} style={{ display: 'inline', marginRight: 4 }} />Loading…</>
+                    : <><Search size={12} style={{ display: 'inline', marginRight: 4 }} />Load MRDS Records</>}
+                </button>
+                {historicalRecords.length > 0 && (
+                  <span style={{ color: '#9ca3af', fontSize: 12 }}>
+                    {historicalRecords.length} records — {inside.length} inside concession, {nearby.length} neighbouring
+                  </span>
+                )}
+                {!activeProject?.centroid && (
+                  <span style={{ color: '#4b5563', fontSize: 12 }}>Set geometry first</span>
+                )}
+              </div>
+              {inside.length > 0 && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ color: '#34d399', fontWeight: 700, fontSize: 12, marginBottom: 6 }}>
+                    INSIDE CONCESSION ({inside.length})
                   </div>
+                  {inside.map((r, i) => (
+                    <div key={i} style={{ padding: '8px 10px', borderBottom: '1px solid #1a1a1a',
+                                         background: '#34d39908', borderRadius: 4, marginBottom: 4 }}>
+                      <div style={{ color: '#e5e7eb', fontWeight: 600, fontSize: 13 }}>{r.name || 'Unknown'}</div>
+                      <div style={{ color: '#9ca3af', fontSize: 12 }}>
+                        {r.commodity || '—'} · {r.deposit_type || '—'}
+                      </div>
+                      <div style={{ color: '#4b5563', fontSize: 11 }}>
+                        {r.development_status || ''} {r.country && `· ${r.country}`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {nearby.length > 0 && (
+                <div>
+                  <div style={{ color: '#fbbf24', fontWeight: 700, fontSize: 12, marginBottom: 6 }}>
+                    NEIGHBOURING ({nearby.length})
+                  </div>
+                  {nearby.slice(0, 10).map((r, i) => (
+                    <div key={i} style={{ padding: '6px 10px', borderBottom: '1px solid #111',
+                                         marginBottom: 2 }}>
+                      <div style={{ color: '#d1d5db', fontWeight: 600, fontSize: 12 }}>{r.name || 'Unknown'}</div>
+                      <div style={{ color: '#6b7280', fontSize: 11 }}>
+                        {r.commodity || '—'} · {r.deposit_type || '—'} · {r.distance_km ? `${r.distance_km.toFixed(1)} km` : ''}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {historicalRecords.length === 0 && !historicalLoading && (
+                <p style={{ color: '#4b5563', fontSize: 13 }}>
+                  Click "Load MRDS Records" to retrieve USGS historical mineral occurrence data for this region.
+                </p>
+              )}
+            </SectionCard>
+            <SectionCard title="Applicable Data Sources" accent="#60a5fa">
+              {(geo.applicable_data_sources || []).slice(0, 8).map((s, i) => (
+                <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid #1a1a1a' }}>
+                  <div style={{ color: '#e5e7eb', fontWeight: 600, fontSize: 12 }}>{s.name}</div>
+                  <div style={{ color: '#6b7280', fontSize: 11 }}>{s.provider} · {s.access_mechanism}</div>
                 </div>
               ))}
               {!geo.applicable_data_sources?.length && (
-                <p style={{ color: '#4b5563' }}>Run analysis to load geo context and applicable data sources.</p>
+                <p style={{ color: '#4b5563', fontSize: 13 }}>Run analysis to load applicable data sources.</p>
               )}
             </SectionCard>
           </div>
         );
+      }
 
       case 'geophysics':
         return (
@@ -703,25 +928,68 @@ export default function ProjectIntelligence() {
           </div>
         );
 
-      case 'targets':
+      case 'targets': {
+        const allTargets = p.targets || [];
+        const highTargets = allTargets.filter(t => t.priority === 'HIGH');
+        const medTargets  = allTargets.filter(t => t.priority === 'MEDIUM');
+        const lowTargets  = allTargets.filter(t => t.priority === 'LOW');
+        const priorityColor = { HIGH: '#f87171', MEDIUM: '#fbbf24', LOW: '#60a5fa' };
         return (
           <div>
             <SectionCard title="Exploration Targets">
-              {(p.targets || []).length === 0 ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                <button onClick={generateTargets}
+                  disabled={generatingTargets || p.analysis_status !== 'complete'}
+                  style={{ background: '#fbbf24', color: '#000', border: 'none', borderRadius: 6,
+                           padding: '8px 14px', fontWeight: 700, cursor: 'pointer',
+                           opacity: (generatingTargets || p.analysis_status !== 'complete') ? 0.6 : 1,
+                           fontSize: 12 }}>
+                  {generatingTargets
+                    ? <><Loader2 size={12} style={{ display: 'inline', marginRight: 4 }} />Generating…</>
+                    : <><Target size={12} style={{ display: 'inline', marginRight: 4 }} />Generate Targets</>}
+                </button>
+                {allTargets.length > 0 && (
+                  <span style={{ color: '#9ca3af', fontSize: 12 }}>
+                    {allTargets.length} targets — {highTargets.length} HIGH · {medTargets.length} MEDIUM · {lowTargets.length} LOW
+                  </span>
+                )}
+                {p.analysis_status !== 'complete' && (
+                  <span style={{ color: '#4b5563', fontSize: 12 }}>Run analysis first</span>
+                )}
+              </div>
+              {allTargets.length === 0 && (
                 <div style={{ color: '#4b5563', fontSize: 13, textAlign: 'center', padding: 20,
                               border: '1px dashed #2a2a2a', borderRadius: 8 }}>
-                  No targets identified yet. Run analysis to auto-identify anomaly zones.
+                  No targets identified. Click "Generate Targets" after completing analysis.
                 </div>
-              ) : (
-                p.targets.map((t, i) => (
-                  <div key={i} style={{ padding: '10px 0', borderBottom: '1px solid #1a1a1a' }}>
-                    <div style={{ color: '#fbbf24', fontWeight: 600 }}>{t.name || `Target ${i + 1}`}</div>
-                    <InfoRow label="Priority"   value={t.priority} />
-                    <InfoRow label="Commodity"  value={t.commodity} />
-                    <InfoRow label="Evidence"   value={t.evidence_class} />
-                  </div>
-                ))
               )}
+              {allTargets.map((t, i) => (
+                <div key={t.id || i} style={{ padding: '12px 0', borderBottom: '1px solid #1a1a1a' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ color: '#e5e7eb', fontWeight: 700, fontSize: 13 }}>
+                      {t.id || `TGT-${String(i + 1).padStart(2, '0')}`}
+                    </span>
+                    <span style={{
+                      background: (priorityColor[t.priority] || '#6b7280') + '22',
+                      color: priorityColor[t.priority] || '#6b7280',
+                      border: `1px solid ${priorityColor[t.priority] || '#6b7280'}44`,
+                      borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 700,
+                    }}>{t.priority || '—'}</span>
+                  </div>
+                  <InfoRow label="Commodity"      value={t.commodity} />
+                  <InfoRow label="Geological Setting" value={t.geological_setting} />
+                  <InfoRow label="Evidence Class" value={t.evidence_quality || 'E0'} />
+                  {t.centroid && (
+                    <InfoRow label="Location"
+                      value={`${t.centroid.lat?.toFixed(5)}, ${t.centroid.lng?.toFixed(5)}`} mono />
+                  )}
+                  {(t.supporting_observations || []).length > 0 && (
+                    <div style={{ color: '#6b7280', fontSize: 11, marginTop: 4 }}>
+                      Evidence: {t.supporting_observations.slice(0, 3).join(' · ')}
+                    </div>
+                  )}
+                </div>
+              ))}
             </SectionCard>
             <SectionCard title="Prospectivity Map">
               {maps.M07_prospectivity
@@ -731,6 +999,7 @@ export default function ProjectIntelligence() {
             </SectionCard>
           </div>
         );
+      }
 
       case 'infra':
         return (
@@ -898,6 +1167,17 @@ export default function ProjectIntelligence() {
               )}
             </SectionCard>
           </div>
+        );
+
+      case 'geoai':
+        return (
+          <GeoAIPanel
+            messages={geoaiMessages}
+            input={geoaiInput}
+            loading={geoaiLoading}
+            onInputChange={setGeoaiInput}
+            onSend={sendGeoAIMessage}
+          />
         );
 
       default:

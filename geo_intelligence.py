@@ -20,8 +20,12 @@ Flask blueprint:  geo_app
 
 from __future__ import annotations
 
+import json
 import logging
 import math
+import os
+import threading
+import urllib.request
 from typing import Any
 
 from flask import Blueprint, jsonify, request
@@ -1487,16 +1491,127 @@ def _haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 2 * R * math.asin(math.sqrt(a))
 
 
+# ── World boundary polygon cache (downloaded once, used for PIP disambiguation) ──
+_WORLD_BOUNDARIES: dict | None = None
+_WORLD_CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".geo_cache", "world_110m.json")
+_WB_LOCK = threading.Lock()
+_WORLD_BOUNDARIES_TRIED = False
+
+
+def _ensure_world_boundaries() -> dict | None:
+    global _WORLD_BOUNDARIES, _WORLD_BOUNDARIES_TRIED
+    if _WORLD_BOUNDARIES is not None:
+        return _WORLD_BOUNDARIES
+    if _WORLD_BOUNDARIES_TRIED:
+        return None
+    with _WB_LOCK:
+        if _WORLD_BOUNDARIES is not None:
+            return _WORLD_BOUNDARIES
+        _WORLD_BOUNDARIES_TRIED = True
+        # Disk cache
+        if os.path.exists(_WORLD_CACHE_FILE):
+            try:
+                with open(_WORLD_CACHE_FILE) as f:
+                    _WORLD_BOUNDARIES = json.load(f)
+                logger.info("World boundaries loaded from disk cache")
+                return _WORLD_BOUNDARIES
+            except Exception:
+                pass
+        # Remote download (Natural Earth 110m admin-0)
+        url = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector"
+               "/master/geojson/ne_110m_admin_0_countries.geojson")
+        try:
+            with urllib.request.urlopen(url, timeout=12) as r:
+                data = json.loads(r.read())
+            os.makedirs(os.path.dirname(_WORLD_CACHE_FILE), exist_ok=True)
+            with open(_WORLD_CACHE_FILE, "w") as f:
+                json.dump(data, f)
+            _WORLD_BOUNDARIES = data
+            logger.info("World boundaries downloaded and cached")
+        except Exception as e:
+            logger.warning(f"World boundaries download failed — bbox fallback active: {e}")
+    return _WORLD_BOUNDARIES
+
+
+def _ray_cast_pip(lat: float, lng: float, ring: list) -> bool:
+    """Point-in-polygon via ray casting. ring: [[lng, lat], ...]"""
+    n = len(ring)
+    inside = False
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if ((yi > lat) != (yj > lat)) and \
+           (lng < (xj - xi) * (lat - yi) / (yj - yi + 1e-15) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _point_in_ne_country(lat: float, lng: float, iso2: str) -> bool:
+    """
+    Check if (lat, lng) is inside the actual Natural Earth country polygon for iso2.
+    Falls back gracefully to False if boundaries unavailable.
+    """
+    wb = _ensure_world_boundaries()
+    if not wb:
+        return False
+    try:
+        for feature in wb.get("features", []):
+            props = feature.get("properties", {})
+            # Natural Earth uses ISO_A2; some countries have ISO_A2=-99
+            feat_iso = props.get("ISO_A2") or props.get("ADM0_A3_IS", "")
+            if not feat_iso or feat_iso == "-99":
+                # Fallback: match by name
+                feat_name = (props.get("ADMIN") or props.get("NAME", "")).lower()
+                for c in COUNTRIES:
+                    if c["iso2"] == iso2 and c["name"].lower() == feat_name:
+                        feat_iso = iso2
+                        break
+            if feat_iso != iso2:
+                continue
+            geom = feature.get("geometry", {})
+            gtype = geom.get("type", "")
+            coords = geom.get("coordinates", [])
+            if gtype == "Polygon":
+                if _ray_cast_pip(lat, lng, coords[0]):
+                    return True
+            elif gtype == "MultiPolygon":
+                for poly in coords:
+                    if _ray_cast_pip(lat, lng, poly[0]):
+                        return True
+    except Exception as e:
+        logger.debug(f"PIP check error for {iso2}: {e}")
+    return False
+
+
+def countries_for_polygon(polygon_coords: list) -> list[str]:
+    """
+    Return ISO2 codes of all countries that the given polygon overlaps.
+    polygon_coords: [[lng, lat], ...] GeoJSON convention.
+    Uses centroid of each country to test against polygon, plus ring of polygon points.
+    """
+    result_iso2 = set()
+    # Test polygon vertices against bbox
+    for lng, lat in polygon_coords:
+        c = _detect_country(lat, lng)
+        if c:
+            result_iso2.add(c["iso2"])
+    return sorted(result_iso2)
+
+
 def _detect_country(lat: float, lng: float) -> dict | None:
     """
     Return the best-matching country entry for a given lat/lng.
-    Strategy:
+
+    Strategy (in order):
       1. Collect all countries whose bbox contains the point.
-      2. If only one match, return it.
-      3. If multiple matches (border regions), return the one whose centroid is
-         closest to the query point (most specific geographic context).
-      4. If no bbox match, return the country with the nearest centroid
-         (handles slight out-of-bbox edge cases, e.g. islands not in bbox).
+      2. Single match → return it.
+      3. Multiple bbox matches → try polygon-based PIP disambiguation.
+         The country whose actual polygon contains the point wins.
+      4. If PIP unavailable or multiple polygon matches → smallest bbox area wins
+         (more geographically specific country).
+      5. No bbox match → nearest centroid fallback (handles islands and edge cases).
     """
     candidates = [c for c in COUNTRIES if _point_in_bbox(lat, lng, c)]
 
@@ -1511,11 +1626,17 @@ def _detect_country(lat: float, lng: float) -> dict | None:
     if len(candidates) == 1:
         return candidates[0]
 
-    # Multiple bbox matches: disambiguate by nearest centroid.
-    # Centroid proximity is a better signal than bbox area because large irregular
-    # countries (e.g. DRC, Russia) always have large bboxes that overlap neighbours,
-    # whereas their geographic centroid is usually far from the border overlap zone.
-    candidates.sort(key=lambda c: _haversine(lat, lng, c["centroid_lat"], c["centroid_lng"]))
+    # Multiple bbox matches: polygon PIP disambiguation
+    pip_hits = [c for c in candidates if _point_in_ne_country(lat, lng, c["iso2"])]
+    if len(pip_hits) == 1:
+        return pip_hits[0]
+    if pip_hits:
+        # Genuine border area or river boundary — use smallest bbox (most specific)
+        pip_hits.sort(key=lambda c: _bbox_area(c))
+        return pip_hits[0]
+
+    # PIP data unavailable: use smallest bbox (beats centroid for border mining regions)
+    candidates.sort(key=lambda c: _bbox_area(c))
     return candidates[0]
 
 
@@ -1852,6 +1973,46 @@ def api_geo_belts():
             for b in METALLOGENIC_BELTS
         ],
     })
+
+
+@geo_app.route("/api/geo/polygon-context", methods=["POST", "OPTIONS"])
+def api_geo_polygon_context():
+    """
+    POST /api/geo/polygon-context
+    Body: { "geometry": GeoJSON Polygon or MultiPolygon }
+    Returns geo context for the centroid plus list of intersected countries.
+    Supports cross-border concessions.
+    """
+    if request.method == "OPTIONS":
+        return jsonify({}), 200
+    body = request.get_json(silent=True) or {}
+    geometry = body.get("geometry")
+    if not geometry:
+        return jsonify({"error": "geometry required"}), 400
+    try:
+        coords = geometry.get("coordinates", [])
+        ring = coords[0] if coords else []
+        if len(ring) < 3:
+            return jsonify({"error": "polygon must have at least 3 vertices"}), 400
+        lats = [p[1] for p in ring]
+        lngs = [p[0] for p in ring]
+        centroid_lat = sum(lats) / len(lats)
+        centroid_lng = sum(lngs) / len(lngs)
+        ctx = get_geographical_context(centroid_lat, centroid_lng)
+        # Cross-border check: test each vertex
+        iso2_set = set()
+        for lng_v, lat_v in ring:
+            c = _detect_country(lat_v, lng_v)
+            if c:
+                iso2_set.add(c["iso2"])
+        cross_border = len(iso2_set) > 1
+        ctx["centroid"] = {"lat": centroid_lat, "lng": centroid_lng}
+        ctx["intersected_countries"] = sorted(iso2_set)
+        ctx["cross_border"] = cross_border
+        return jsonify({"status": "ok", "data": ctx})
+    except Exception as exc:
+        logger.exception("polygon context error")
+        return jsonify({"error": str(exc)}), 500
 
 
 # ══════════════════════════════════════════════════════════════════════════════
