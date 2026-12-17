@@ -37,7 +37,7 @@ deploy_backend() {
     --project "$PROJECT" \
     --allow-unauthenticated \
     --min-instances=1 \
-    --set-env-vars="FLASK_APP=app.py,FLASK_ENV=production,GOOGLE_CLOUD_PROJECT=${PROJECT}" \
+    --set-env-vars="FLASK_APP=app.py,FLASK_ENV=production,GOOGLE_CLOUD_PROJECT=${PROJECT},SUPABASE_URL=https://weabfpujnqiefcoypybf.supabase.co" \
     --set-secrets="\
 EE_CREDENTIALS=ee-credentials:latest,\
 SUPABASE_ANON_KEY=supabase-anon-key:latest,\
