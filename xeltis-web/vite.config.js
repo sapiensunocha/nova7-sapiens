@@ -10,14 +10,21 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      // Leaflet + Leaflet.draw are loaded via CDN script tags in index.html
+      // so they expose window.L and window.L.Draw as globals — exclude from bundle.
+      external: ['leaflet', 'leaflet-draw'],
       output: {
+        globals: {
+          leaflet: 'L',
+          'leaflet-draw': 'L',
+        },
         manualChunks(id) {
           // Three.js is the heaviest dep — isolate it
           if (id.includes('three')) return 'vendor-three';
           // Supabase
           if (id.includes('@supabase')) return 'vendor-supabase';
-          // Map libraries
-          if (id.includes('leaflet') || id.includes('mapbox') || id.includes('maplibre')) return 'vendor-map';
+          // Map libraries (leaflet excluded above)
+          if (id.includes('mapbox') || id.includes('maplibre')) return 'vendor-map';
           // Lucide icons
           if (id.includes('lucide-react')) return 'vendor-lucide';
           // React core

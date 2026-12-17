@@ -261,6 +261,9 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Leaflet JS loaded before app bundle so window.L is available globally -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js" crossorigin=""></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
