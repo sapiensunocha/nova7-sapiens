@@ -616,7 +616,7 @@ export default function Dashboard() {
             </div>
 
             {/* World map */}
-            <div className="bg-black border border-white/10 rounded-3xl overflow-hidden mb-6 shadow-2xl" style={{ height: 420 }}>
+            <div className="relative bg-black border border-white/10 rounded-3xl overflow-hidden mb-6 shadow-2xl" style={{ height: 420 }}>
               {globalLoading ? (
                 <div className="h-full flex items-center justify-center text-gray-500 text-sm flex-col gap-3">
                   <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-yellow-400" />
@@ -629,7 +629,7 @@ export default function Dashboard() {
               )}
               {/* Legend */}
               {!globalLoading && globalStats.points.length > 0 && (
-                <div className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-sm border border-white/10 rounded-xl px-3 py-2 z-[1000] flex flex-wrap gap-x-3 gap-y-1 max-w-xs" style={{ position: 'relative' }}>
+                <div className="absolute bottom-4 left-4 bg-black/80 backdrop-blur-sm border border-white/10 rounded-xl px-3 py-2 z-[1000] flex flex-wrap gap-x-3 gap-y-1 max-w-xs">
                   {Object.entries(MINERAL_PALETTE).slice(0, 8).map(([name, color]) => (
                     <div key={name} className="flex items-center gap-1.5">
                       <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: color }} />
