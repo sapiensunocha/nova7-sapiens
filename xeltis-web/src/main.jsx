@@ -1,3 +1,4 @@
+import './leaflet-global.js'  // sets window.L + ensures leaflet-draw is bundled
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { HelmetProvider } from 'react-helmet-async'
