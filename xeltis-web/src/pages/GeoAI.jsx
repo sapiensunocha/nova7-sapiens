@@ -4,28 +4,9 @@ import AppSidebar from '../components/AppSidebar';
 import { Sparkles, Send, Paperclip, Loader2, X as XIcon, RotateCcw, MapPin, Zap, ChevronRight, ChevronLeft, Layers, Target, TrendingUp, Radio } from 'lucide-react';
 
 const BACKEND = import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app';
-const GOOGLE_MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY || '';
 
-const DARK_MAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#0a0a0a' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#0a0a0a' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#3a3a3a' }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#1a1a1a' }] },
-  { featureType: 'administrative.country', elementType: 'labels.text.fill', stylers: [{ color: '#555' }] },
-  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#444' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#3a3a3a' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#0d1a0d' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1a1a1a' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#111' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#1f1f1f' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#181818' }] },
-  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#3a3a3a' }] },
-  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#111' }] },
-  { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#3a3a3a' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#050d12' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#1a2a35' }] },
-  { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#050d12' }] },
-];
+const TILE_SATELLITE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const TILE_DARK      = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 
 export default function GeoAI() {
   const navigate = useNavigate();
@@ -50,19 +31,59 @@ export default function GeoAI() {
   const [drawMode,     setDrawMode]     = useState(false);
   const [userInfo,     setUserInfo]     = useState(null);
   const [pins,         setPins]         = useState([]);      // saved AI session pins on map
-  const [mapPins,      setMapPins]      = useState([]);      // google.maps.Marker refs
+  const [mapPins,      setMapPins]      = useState([]);      // L.circleMarker refs
   const [livePrice,    setLivePrice]    = useState(null);
+  const drawnItemsRef  = useRef(null);
+  const tileRef        = useRef(null);
 
-  /* ── Load Google Maps ── */
+  /* ── Load Leaflet map (satellite, no API key) ── */
   useEffect(() => {
-    if (window.google?.maps) { initMap(); return; }
-    if (document.getElementById('gmap-script')) return;
-    const s = document.createElement('script');
-    s.id = 'gmap-script';
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_KEY}&libraries=drawing,places,geometry`;
-    s.async = true;
-    s.onload = initMap;
-    document.head.appendChild(s);
+    if (!window.L || mapObjRef.current) return;
+    const L = window.L;
+    const map = L.map(mapRef.current, { zoomControl: true, attributionControl: true })
+                 .setView([-2.325, 28.883], 5);
+
+    tileRef.current = L.tileLayer(TILE_SATELLITE, {
+      attribution: 'Imagery © Esri',
+      maxZoom: 19,
+    }).addTo(map);
+
+    drawnItemsRef.current = new L.FeatureGroup().addTo(map);
+
+    if (L.Control.Draw) {
+      const drawCtrl = new L.Control.Draw({
+        edit: { featureGroup: drawnItemsRef.current, remove: true },
+        draw: {
+          rectangle: { shapeOptions: { color: '#FFD700', weight: 2, fillOpacity: 0.1 } },
+          polygon:   { shapeOptions: { color: '#FFD700', weight: 2, fillOpacity: 0.1 } },
+          circle: false, marker: false, polyline: false, circlemarker: false,
+        },
+      });
+      map.addControl(drawCtrl);
+
+      map.on(L.Draw.Event.CREATED, (e) => {
+        drawnItemsRef.current.clearLayers();
+        drawnItemsRef.current.addLayer(e.layer);
+        setDrawMode(false);
+        let lat, lng;
+        if (e.layerType === 'rectangle' || e.layerType === 'polygon') {
+          const lls = e.layer.getLatLngs()[0];
+          lat = lls.reduce((s, p) => s + p.lat, 0) / lls.length;
+          lng = lls.reduce((s, p) => s + p.lng, 0) / lls.length;
+        }
+        if (lat && lng) { placeMarker(lat, lng); reverseGeocode(lat, lng, true); }
+      });
+    }
+
+    map.on('click', (e) => {
+      placeMarker(e.latlng.lat, e.latlng.lng);
+      reverseGeocode(e.latlng.lat, e.latlng.lng);
+    });
+
+    mapObjRef.current = map;
+    setMapReady(true);
+
+    return () => { map.remove(); mapObjRef.current = null; };
   }, []);
 
   /* ── Load user session ── */
@@ -90,102 +111,43 @@ export default function GeoAI() {
     }).catch(() => {});
   }, []);
 
-  function initMap() {
-    if (!mapRef.current || mapObjRef.current) return;
-    const map = new window.google.maps.Map(mapRef.current, {
-      center: { lat: -2.325, lng: 28.883 },
-      zoom: 5,
-      styles: DARK_MAP_STYLE,
-      disableDefaultUI: false,
-      zoomControl: true,
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: false,
-      gestureHandling: 'greedy',
-    });
-    mapObjRef.current = map;
-
-    // Click to set geo context
-    map.addListener('click', (e) => {
-      const lat = e.latLng.lat();
-      const lng = e.latLng.lng();
-      placeMarker(lat, lng);
-      reverseGeocode(lat, lng);
-    });
-
-    // Drawing manager for polygon scan
-    const dm = new window.google.maps.drawing.DrawingManager({
-      drawingMode: null,
-      drawingControl: false,
-      polygonOptions: {
-        fillColor: '#FFD700', fillOpacity: 0.15,
-        strokeColor: '#FFD700', strokeWeight: 2, editable: false,
-      },
-      rectangleOptions: {
-        fillColor: '#FFD700', fillOpacity: 0.15,
-        strokeColor: '#FFD700', strokeWeight: 2, editable: false,
-      },
-    });
-    dm.setMap(map);
-    drawingRef.current = dm;
-
-    window.google.maps.event.addListener(dm, 'overlaycomplete', (e) => {
-      dm.setDrawingMode(null);
-      setDrawMode(false);
-      let lat, lng;
-      if (e.type === 'polygon') {
-        const path = e.overlay.getPath().getArray();
-        lat = path.reduce((s, p) => s + p.lat(), 0) / path.length;
-        lng = path.reduce((s, p) => s + p.lng(), 0) / path.length;
-      } else if (e.type === 'rectangle') {
-        const b = e.overlay.getBounds();
-        lat = (b.getNorthEast().lat() + b.getSouthWest().lat()) / 2;
-        lng = (b.getNorthEast().lng() + b.getSouthWest().lng()) / 2;
-      }
-      placeMarker(lat, lng);
-      reverseGeocode(lat, lng, true);
-    });
-
-    setMapReady(true);
-  }
-
   function placeMarker(lat, lng) {
-    if (markerRef.current) markerRef.current.setMap(null);
-    markerRef.current = new window.google.maps.Marker({
-      position: { lat, lng },
-      map: mapObjRef.current,
-      icon: {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        scale: 10,
-        fillColor: '#FFD700',
-        fillOpacity: 1,
-        strokeColor: '#fff',
-        strokeWeight: 2,
-      },
-      animation: window.google.maps.Animation.DROP,
-    });
-    // Pulsing ring
-    new window.google.maps.Circle({
-      map: mapObjRef.current,
-      center: { lat, lng },
+    if (!mapObjRef.current) return;
+    const L = window.L;
+    if (markerRef.current) { markerRef.current.remove(); markerRef.current = null; }
+    // Gold circle marker
+    markerRef.current = L.circleMarker([lat, lng], {
+      radius: 10,
+      color: '#fff',
+      weight: 2,
+      fillColor: '#FFD700',
+      fillOpacity: 1,
+    }).addTo(mapObjRef.current);
+    // Pulsing halo ring
+    L.circle([lat, lng], {
       radius: 50000,
-      strokeColor: '#FFD700',
-      strokeOpacity: 0.3,
-      strokeWeight: 1,
+      color: '#FFD700',
+      weight: 1,
       fillColor: '#FFD700',
       fillOpacity: 0.04,
-    });
+      opacity: 0.3,
+    }).addTo(mapObjRef.current);
+    mapObjRef.current.panTo([lat, lng]);
   }
 
   function reverseGeocode(lat, lng, autoScan = false) {
-    const gc = new window.google.maps.Geocoder();
-    gc.geocode({ location: { lat, lng } }, (results, status) => {
-      const name = status === 'OK' && results[0]
-        ? results[0].formatted_address
-        : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-      setGeoCtx({ lat, lng, name });
-      if (autoScan) runScan(lat, lng, name);
-    });
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lng=${lng}`)
+      .then(r => r.json())
+      .then(d => {
+        const name = d.display_name || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        setGeoCtx({ lat, lng, name });
+        if (autoScan) runScan(lat, lng, name);
+      })
+      .catch(() => {
+        const name = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        setGeoCtx({ lat, lng, name });
+        if (autoScan) runScan(lat, lng, name);
+      });
   }
 
   async function runScan(lat, lng, locationName) {
@@ -304,39 +266,35 @@ export default function GeoAI() {
 
   /* ── Toggle draw mode ── */
   function toggleDraw() {
-    if (!drawingRef.current) return;
+    if (!window.L?.Draw || !mapObjRef.current) return;
     const next = !drawMode;
     setDrawMode(next);
-    drawingRef.current.setDrawingMode(next ? window.google.maps.drawing.OverlayType.RECTANGLE : null);
+    if (next) {
+      new window.L.Draw.Rectangle(mapObjRef.current, {
+        shapeOptions: { color: '#FFD700', weight: 2, fillOpacity: 0.1 },
+      }).enable();
+    }
   }
 
   /* ── Save pin on map ── */
   function savePin() {
-    if (!geoCtx || messages.length === 0) return;
+    if (!geoCtx || messages.length === 0 || !mapObjRef.current) return;
     const pin = { ...geoCtx, id: Date.now(), messages: [...messages] };
     setPins(p => [...p, pin]);
-    // Add glow marker
-    if (mapObjRef.current) {
-      const m = new window.google.maps.Marker({
-        position: { lat: pin.lat, lng: pin.lng },
-        map: mapObjRef.current,
-        icon: {
-          path: window.google.maps.SymbolPath.CIRCLE,
-          scale: 8,
-          fillColor: '#009EDB',
-          fillOpacity: 1,
-          strokeColor: '#fff',
-          strokeWeight: 1.5,
-        },
-        title: pin.name,
-      });
-      m.addListener('click', () => {
-        setGeoCtx({ lat: pin.lat, lng: pin.lng, name: pin.name });
-        setMessages(pin.messages);
-        setPanelOpen(true);
-      });
-      setMapPins(p => [...p, m]);
-    }
+    const m = window.L.circleMarker([pin.lat, pin.lng], {
+      radius: 8,
+      color: '#fff',
+      weight: 1.5,
+      fillColor: '#009EDB',
+      fillOpacity: 1,
+    }).addTo(mapObjRef.current);
+    m.bindTooltip(pin.name, { permanent: false, direction: 'top' });
+    m.on('click', () => {
+      setGeoCtx({ lat: pin.lat, lng: pin.lng, name: pin.name });
+      setMessages(pin.messages);
+      setPanelOpen(true);
+    });
+    setMapPins(p => [...p, m]);
   }
 
   const greeting = userInfo ? `How can I help you, ${userInfo.name.split(' ')[0]}?` : 'How can I help you?';
@@ -346,7 +304,15 @@ export default function GeoAI() {
       <AppSidebar active="geo-ai" />
       <div className="flex-1 page-main relative overflow-hidden" style={{ position: 'relative' }}>
 
-      {/* ── GOOGLE MAP (fills content area) ── */}
+      {/* ── SATELLITE MAP (Leaflet + ESRI — no API key) ── */}
+      <style>{`
+        .leaflet-container { background: #0a0a14 !important; }
+        .leaflet-control-attribution { background: rgba(0,0,0,0.6) !important; color: rgba(255,255,255,0.3) !important; font-size: 9px !important; }
+        .leaflet-control-attribution a { color: rgba(255,255,255,0.4) !important; }
+        .leaflet-bar a { background: rgba(0,0,0,0.8) !important; color: #fff !important; border-color: rgba(255,255,255,0.1) !important; }
+        .leaflet-bar a:hover { background: rgba(255,215,0,0.15) !important; color: #FFD700 !important; }
+        .leaflet-draw-toolbar a { background-color: rgba(0,0,0,0.8) !important; }
+      `}</style>
       <div ref={mapRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
 
       {/* ── TOP BAR ── */}

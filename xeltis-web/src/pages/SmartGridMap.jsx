@@ -21,12 +21,13 @@ import JORCReport from './JORC';
 import NI43101Report from './NI43101';
 const API_URL = `${import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app'}/api`;
 const baseMaps = {
-  satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  regional: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  satellite:  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  satLabels:  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  regional:   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   topography: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-  geology: 'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  nicfi: 'https://services.sentinel-hub.com/ogc/wmts/c200faa6-4521-4267-8c9b-0786ed1fd43a?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=1_TRUE_COLOR&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=PopularWebMercator256&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+  geology:    'https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}',
+  dark:       'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  nicfi:      'https://services.sentinel-hub.com/ogc/wmts/c200faa6-4521-4267-8c9b-0786ed1fd43a?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=1_TRUE_COLOR&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=PopularWebMercator256&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
 };
 const unitMap = {
   // Precious metals
@@ -466,7 +467,9 @@ export default function SmartGridMap() {
     if (!mapRef.current && window.L && document.getElementById('map')) {
       const map = window.L.map('map', { zoomControl: true }).setView([-2.325, 28.8833], 6);
      
-      tileLayerRef.current = window.L.tileLayer(baseMaps.satellite, { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(map);
+      tileLayerRef.current = window.L.tileLayer(baseMaps.satellite, { attribution: 'Imagery © Esri', maxZoom: 19 }).addTo(map);
+      // Place names + boundaries label overlay on top of satellite
+      window.L.tileLayer(baseMaps.satLabels, { attribution: '', maxZoom: 19, pane: 'overlayPane' }).addTo(map);
       window.L.control.scale().addTo(map);
       jorcOverlaysRef.current = window.L.featureGroup().addTo(map);
       geeDynamicLayerRef.current = window.L.layerGroup().addTo(map);
