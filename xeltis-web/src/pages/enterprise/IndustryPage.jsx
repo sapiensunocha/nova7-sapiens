@@ -6,6 +6,7 @@ import {
   Map, AlertTriangle, Database, BookOpen, FlaskConical, Layers,
 } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
+import SEO from '../../components/SEO';
 
 // ─── Icon map (lucide name → component) ─────────────────────────────────────
 const ICONS = {
@@ -217,7 +218,7 @@ const INDUSTRIES = {
     cta: {
       headline: 'Mineral Intelligence That Takes Environmental Responsibility Seriously',
       href: '/demo',
-      label: 'Learn More',
+      label: 'Request a Demonstration',
     },
   },
 
@@ -490,6 +491,7 @@ export default function IndustryPage() {
   if (!industry) {
     return (
       <div className="bg-white font-body text-corp-text min-h-screen">
+        <SEO canonical="/industries" title="Industries | XELTIS" description="XELTIS serves mining, investment, government and environment sectors with satellite mineral intelligence." />
         <div className="fixed top-0 left-0 right-0 z-40">
           <EnterpriseNav />
         </div>
@@ -516,6 +518,11 @@ export default function IndustryPage() {
 
   return (
     <div className="bg-white font-body text-corp-text">
+      <SEO
+        canonical={`/industries/${slug}`}
+        title={`${industry.label} | XELTIS`}
+        description={hero.sub}
+      />
       <div className="fixed top-0 left-0 right-0 z-40">
         <EnterpriseNav />
       </div>
@@ -558,7 +565,7 @@ export default function IndustryPage() {
 
       {/* Qualification bar — mining only */}
       {showQualBar && (
-        <section className="bg-corp-blue py-5 px-6">
+        <section className="bg-corp-navy py-5 px-6">
           <div className="max-w-editorial mx-auto flex flex-wrap items-center gap-8 justify-center sm:justify-start">
             {[
               { value: '<60s', label: 'Satellite scan time' },
@@ -569,7 +576,7 @@ export default function IndustryPage() {
             ].map(({ value, label }) => (
               <div key={label} className="flex items-center gap-3">
                 <span className="font-heading font-black text-white text-xl">{value}</span>
-                <span className="text-white/60 text-xs uppercase tracking-wide">{label}</span>
+                <span className="text-white/70 text-xs uppercase tracking-wide">{label}</span>
               </div>
             ))}
           </div>
@@ -579,7 +586,7 @@ export default function IndustryPage() {
       {/* Challenges */}
       <section className="bg-white py-20 px-6">
         <div className="max-w-editorial mx-auto">
-          <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue mb-3 block">Industry Challenges</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue-700 mb-3 block">Industry Challenges</span>
           <h2 className="font-heading font-black text-h2 text-corp-navy mb-12 max-w-2xl">
             The challenges facing {industry.label.toLowerCase()} professionals
           </h2>
@@ -597,7 +604,7 @@ export default function IndustryPage() {
       {/* XELTIS Solutions */}
       <section className="bg-corp-off py-20 px-6">
         <div className="max-w-editorial mx-auto">
-          <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue mb-3 block">XELTIS Solutions</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue-700 mb-3 block">XELTIS Solutions</span>
           <h2 className="font-heading font-black text-h2 text-corp-navy mb-12 max-w-2xl">
             How XELTIS addresses these challenges
           </h2>
@@ -607,7 +614,7 @@ export default function IndustryPage() {
               return (
                 <div key={i} className="bg-white rounded-2xl border border-corp-border p-7 shadow-sm hover:shadow-md transition-shadow">
                   <div className="w-12 h-12 rounded-xl bg-corp-blue/10 flex items-center justify-center mb-5">
-                    <Icon className="w-6 h-6 text-corp-blue" />
+                    <Icon className="w-6 h-6 text-corp-blue-700" />
                   </div>
                   <h3 className="font-heading font-bold text-corp-navy text-lg mb-3">{title}</h3>
                   <p className="text-corp-sub text-sm leading-relaxed">{desc}</p>
@@ -621,7 +628,7 @@ export default function IndustryPage() {
       {/* Recommended Products */}
       <section className="bg-corp-warm py-20 px-6">
         <div className="max-w-editorial mx-auto">
-          <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue mb-3 block">Recommended</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue-700 mb-3 block">Recommended</span>
           <h2 className="font-heading font-black text-h2 text-corp-navy mb-12">
             Products for {industry.label}
           </h2>
@@ -632,11 +639,11 @@ export default function IndustryPage() {
                 to={href}
                 className="bg-white rounded-2xl border border-corp-border p-6 hover:border-corp-blue hover:shadow-md transition-all group"
               >
-                <h3 className="font-heading font-bold text-corp-navy mb-2 group-hover:text-corp-blue transition-colors">
+                <h3 className="font-heading font-bold text-corp-navy mb-2 group-hover:text-corp-blue-700 transition-colors">
                   {name}
                 </h3>
                 <p className="text-corp-sub text-sm leading-relaxed mb-4">{desc}</p>
-                <span className="inline-flex items-center gap-1 text-corp-blue text-xs font-semibold">
+                <span className="inline-flex items-center gap-1 text-corp-blue-700 text-xs font-semibold">
                   Learn more <ArrowRight className="w-3 h-3" />
                 </span>
               </Link>
@@ -669,7 +676,7 @@ export default function IndustryPage() {
       </section>
 
       <div className="bg-corp-off border-t border-corp-border px-6 py-6 text-center">
-        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue transition-colors">← Back to XELTIS</Link>
+        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue-700 transition-colors">← Back to XELTIS</Link>
       </div>
     </div>
   );

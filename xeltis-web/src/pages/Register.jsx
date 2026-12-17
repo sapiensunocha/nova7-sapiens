@@ -134,7 +134,7 @@ export default function Register() {
                 <button
                   type="button" aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -194,7 +194,7 @@ export default function Register() {
           </p>
         </div>
 
-        <p className="mt-6 text-xs text-gray-600 text-center max-w-sm">
+        <p className="mt-6 text-xs text-gray-400 text-center max-w-sm">
           Additional professional details can be completed in your account settings after registration.
         </p>
       </div>

@@ -3,17 +3,17 @@ import SlideWrapper from './SlideWrapper';
 
 const PARTNER_DETAILS = [
   {
-    img: '/deck-assets/img_09.png',
+    img: '/partner-logos/ifb_logo.png',
     name: 'IFB',
     desc: 'International Finance & Banking partner — structuring investment flows for early-stage mineral assets across Sub-Saharan Africa.'
   },
   {
-    img: '/deck-assets/img_10.png',
+    img: '/partner-logos/smart_africa_logo2.png',
     name: 'Smart Africa Alliance',
     desc: 'Pan-African digital transformation body — Xeltis is an endorsed solution for satellite-based mineral intelligence across 55 member states.'
   },
   {
-    img: '/deck-assets/img_11.png',
+    img: '/partner-logos/arcgis_logo.png',
     name: 'ArcGIS / Esri',
     desc: 'GIS integration partner — Xeltis scan outputs are natively consumable in ArcGIS Pro and ArcGIS Online with zero learning curve.'
   }
@@ -38,12 +38,12 @@ export default function Slide15Partners({ isActive, isPrev }) {
       {/* Partner logos row 1 */}
       <div className="partner-row fade-up d3">
         {[
-          { src: '/deck-assets/img_09.png', alt: 'IFB', w: 80 },
-          { src: '/deck-assets/img_10.png', alt: 'Mining Indaba', w: 100 },
-          { src: '/deck-assets/img_11.png', alt: 'Smart Africa', w: 90 },
-          { src: '/deck-assets/img_12.png', alt: 'GIZ', w: 60 },
-          { src: '/deck-assets/img_13.png', alt: 'ArcGIS Esri', w: 100 },
-          { src: '/deck-assets/img_14.png', alt: 'UN-SPIDER', w: 80 }
+          { src: '/partner-logos/ifb_logo.png',           alt: 'IFB',           w: 80 },
+          { src: '/partner-logos/smart_africa_logo2.png', alt: 'Smart Africa',   w: 110 },
+          { src: '/partner-logos/arcgis_logo.png',        alt: 'ArcGIS / Esri', w: 100 },
+          { src: '/partner-logos/giz_logo.png',           alt: 'GIZ',           w: 60 },
+          { src: '/partner-logos/un_spider_logo.png',     alt: 'UN-SPIDER',     w: 80 },
+          { src: '/partner-logos/sfcg_logo.png',          alt: 'SFCG',          w: 80 }
         ].map((p, i) => (
           <img
             key={i}
@@ -59,9 +59,8 @@ export default function Slide15Partners({ isActive, isPrev }) {
       {/* Partner logos row 2 */}
       <div className="partner-row fade-up d4" style={{ marginTop: '12px' }}>
         {[
-          { src: '/deck-assets/img_15.png', alt: 'Ludwig Quarry', w: 100 },
-          { src: '/deck-assets/img_16.png', alt: 'Imbera Gold', w: 80 },
-          { src: '/deck-assets/img_17.png', alt: 'WEEE Centre', w: 90 }
+          { src: '/partner-logos/gravtech_logo.png',    alt: 'Gravtech',     w: 100 },
+          { src: '/partner-logos/imbera_gold_logo.png', alt: 'Imbera Gold',  w: 90 }
         ].map((p, i) => (
           <img
             key={i}

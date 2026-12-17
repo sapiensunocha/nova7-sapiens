@@ -71,9 +71,10 @@ export default function MineralExploration() {
   return (
     <div className="bg-nova7-navy text-nova7-offwhite font-sans">
       <SEO
-        title="Mineral Exploration Software — AI Satellite Prospectivity Mapping"
-        description="NOVA7 is mineral exploration software that screens any prospect via satellite in 60 seconds. Iron oxide, silicification, SAR structural indicators. JORC 2012 and NI 43-101 AI reports. 16+ commodities. Free to try."
+        title="Mineral Exploration Software — AI Satellite Prospectivity Mapping | NOVA7"
+        description="Screen any mineral prospect via satellite in 60 seconds. NOVA7 delivers iron oxide, silicification, SAR structural and 14 spectral indicators scored by AI. JORC 2012 and NI 43-101 AI reports. 16+ commodities including gold, copper, cobalt, lithium. Free to try."
         canonical="/mineral-exploration"
+        keywords="mineral exploration software, AI satellite prospectivity mapping, mineral prospectivity mapping, satellite mineral exploration, JORC mineral exploration, NI 43-101 mineral exploration, gold exploration AI Africa, copper exploration satellite, cobalt exploration DRC, lithium exploration AI, remote sensing mineral exploration, spectral mineral analysis, Fe-oxide mapping, clay alteration satellite, SAR mineral detection, Google Earth Engine mineral, earth observation mineral exploration, mineral due diligence, junior mining AI tool, geologist software Africa, drill target identification AI, mineral exploration 60 seconds, NOVA7 mineral, XELTIS mineral exploration, critical minerals AI, battery minerals exploration, Africa mining technology, Sub-Saharan Africa mineral intelligence"
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SCHEMA) }} />
       <div className="fixed top-0 left-0 right-0 z-50">

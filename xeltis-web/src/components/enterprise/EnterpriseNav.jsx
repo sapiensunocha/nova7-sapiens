@@ -203,6 +203,7 @@ const NAV = [
         heading: 'Company',
         links: [
           { name: 'About XELTIS',                  href: '/about' },
+          { name: 'Founder — Sapiens Ndatabaye',   href: '/founder' },
           { name: 'Mission & Vision',              href: '/about/mission' },
           { name: 'Research & Innovation',         href: '/about/research' },
           { name: 'Scientific Integrity',          href: '/methodology' },
@@ -217,6 +218,7 @@ const NAV = [
           { name: 'Careers',                       href: '/careers' },
           { name: 'Partnerships',                  href: '/about/partnerships' },
           { name: 'Contact',                       href: '/contact' },
+          { name: 'Legal & Compliance',            href: '/legal' },
         ],
       },
     ],
@@ -250,7 +252,7 @@ function MegaMenu({ item, onClose }) {
                         onClick={onClose}
                         className="group block py-1.5"
                       >
-                        <span className="text-sm font-medium text-corp-text group-hover:text-corp-blue transition-colors leading-tight block">
+                        <span className="text-sm font-medium text-corp-text group-hover:text-corp-blue-700 transition-colors leading-tight block">
                           {link.name}
                         </span>
                         {link.desc && (
@@ -270,7 +272,7 @@ function MegaMenu({ item, onClose }) {
           {item.featured && (
             <div className="col-span-1 bg-corp-off rounded-xl p-5 flex flex-col justify-between border border-corp-border">
               <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-corp-blue">
+                <span className="text-xs font-semibold uppercase tracking-wider text-corp-blue-700">
                   {item.featured.tag}
                 </span>
                 <h3 className="font-heading font-black text-2xl text-corp-navy mt-1 mb-2">
@@ -283,7 +285,7 @@ function MegaMenu({ item, onClose }) {
               <Link
                 to={item.featured.href}
                 onClick={onClose}
-                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-corp-blue hover:gap-2.5 transition-all"
+                className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-corp-blue-700 hover:gap-2.5 transition-all"
               >
                 {item.featured.cta} <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -299,7 +301,7 @@ function MegaMenu({ item, onClose }) {
                 key={link.name}
                 to={link.href}
                 onClick={onClose}
-                className="text-sm font-medium text-corp-blue hover:underline flex items-center gap-1"
+                className="text-sm font-medium text-corp-blue-700 hover:underline flex items-center gap-1"
               >
                 {link.name} <ArrowRight className="w-3 h-3" />
               </Link>
@@ -422,7 +424,7 @@ export default function EnterpriseNav({ transparent = false, announcement = null
     <header className="relative z-40" ref={navRef}>
       {/* Announcement banner */}
       {announcement && !announcementDismissed && (
-        <div className="bg-corp-blue text-white text-sm text-center px-6 py-2.5 flex items-center justify-center gap-4 relative">
+        <div className="bg-corp-blue-700 text-white text-sm text-center px-6 py-2.5 flex items-center justify-center gap-4 relative">
           <span>{announcement.text}</span>
           {announcement.href && (
             <a href={announcement.href} className="font-semibold underline hover:no-underline whitespace-nowrap">

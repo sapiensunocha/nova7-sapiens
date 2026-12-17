@@ -8,6 +8,7 @@
 | Model ID | Algorithm | Date | CV AUC | Holdout AUC | Status | Pilot? |
 |---------|-----------|------|--------|-------------|--------|-------|
 | v2026-12-14-pilot-01 | GradientBoosting | 2026-12-14 | 0.6175 | — | PENDING_REVIEW | ✓ |
+| v2026-12-14-01 | Ensemble_Top3 | 2026-12-14 | 0.8259 | 0.8969 | PENDING_REVIEW |  |
 
 ## Scientific Limitations (All Models)
 

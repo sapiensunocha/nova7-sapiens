@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
+import SEO from '../../components/SEO';
 
 // ─── News items ───────────────────────────────────────────────────────────────
 const NEWS = [
@@ -10,7 +11,7 @@ const NEWS = [
     title: 'XELTIS Advances Scientific Accuracy in Mineral Prospectivity Assessment',
     date: 'December 2026',
     category: 'Science & Methodology',
-    categoryColor: 'bg-corp-blue/10 text-corp-blue',
+    categoryColor: 'bg-corp-blue/10 text-corp-blue-700',
     summary: 'XELTIS is conducting a systematic MCDA calibration programme to improve the scientific accuracy of the NOVA7 mineral prospectivity model. The programme has identified and addressed several spectral indicator issues including hydrox vegetation attenuation, dense-vegetation confidence penalties, and hyperarid environment thresholds — with ongoing validation against known deposit and control locations.',
     readMoreHref: '/methodology',
     featured: true,
@@ -97,7 +98,7 @@ function NewsCard({ item }) {
       </p>
       <Link
         to={item.readMoreHref}
-        className="inline-flex items-center gap-1.5 text-corp-blue text-sm font-semibold hover:underline mt-auto"
+        className="inline-flex items-center gap-1.5 text-corp-blue-700 text-sm font-semibold hover:underline mt-auto"
       >
         Read more <ArrowRight className="w-3.5 h-3.5" />
       </Link>
@@ -112,6 +113,11 @@ export default function NewsPage() {
 
   return (
     <div className="bg-white font-body text-corp-text">
+      <SEO
+        canonical="/news"
+        title="Newsroom"
+        description="Latest news, announcements and updates from XELTIS on mineral intelligence technology, platform developments and industry partnerships."
+      />
       <div className="fixed top-0 left-0 right-0 z-40">
         <EnterpriseNav />
       </div>
@@ -171,7 +177,7 @@ export default function NewsPage() {
       </section>
 
       <div className="bg-corp-off border-t border-corp-border px-6 py-6 text-center">
-        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue transition-colors">← Back to XELTIS</Link>
+        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue-700 transition-colors">← Back to XELTIS</Link>
       </div>
     </div>
   );

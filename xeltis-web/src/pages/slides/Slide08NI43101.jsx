@@ -43,7 +43,7 @@ export default function Slide08NI43101({ isActive, isPrev }) {
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '10px', color: '#FFC107', fontWeight: 800, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '4px' }}>NI 43-101 Report</div>
           <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,193,7,0.2)' }}>
-            <img src="/deck-assets/img_07.jpg" alt="NI 43-101 Report Generation" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
+            <img src="/platform-screenshots/platform-standard.png" alt="XELTIS STANDARD — comparison with JORC and NI 43-101 frameworks" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
             <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.03)', fontSize: '11px', color: '#888' }}>
               NI 43-101 Technical Report with ECI values from real spectral scan
             </div>

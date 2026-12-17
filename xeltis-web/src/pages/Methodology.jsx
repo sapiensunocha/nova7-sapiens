@@ -52,9 +52,10 @@ export default function Methodology() {
   return (
     <>
       <SEO
-        title="Scientific Methodology"
-        description="NOVA7 uses Google Earth Engine satellite data, spectral analysis and machine learning for mineral prospectivity screening at E0 evidence class."
+        title="Scientific Methodology — Satellite Mineral Intelligence | NOVA7 by XELTIS"
+        description="NOVA7 scientific methodology: 14 spectral indicators from Google Earth Engine (Sentinel-2, Sentinel-1, Landsat, SRTM), MCDA multi-criteria scoring, ML models and E0–E5 evidence classification. Open, transparent, and peer-reviewable."
         canonical="/methodology"
+        keywords="NOVA7 methodology, mineral intelligence methodology, satellite spectral analysis, Sentinel-2 mineral indices, Fe-oxide spectral index, hydroxyl clay mineral index, silicification index geology, SAR structural analysis, MCDA multi-criteria decision analysis mining, machine learning mineral prospectivity, E0 evidence class, E1 geophysics, E2 geochemistry, mineral resource evidence classification, Google Earth Engine methodology, earth observation mineral science, remote sensing geology methodology, mineral prospectivity science, spectral geology bands, SRTM terrain analysis mining, WorldCover land classification, Terrain Wetness Index geology, XELTIS scientific method, mineral exploration transparency, responsible mineral intelligence"
       />
 
       <div className="min-h-screen bg-[#060D1A] text-white font-sans">

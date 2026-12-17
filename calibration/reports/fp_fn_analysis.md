@@ -1,38 +1,44 @@
-# False Positive / False Negative Analysis — GradientBoosting
+# False Positive / False Negative Analysis — Ensemble_Top3
 
 **CV strategy**: LOCO-CV (OOF predictions at threshold=0.5)
-**FP total**: 8  **FN total**: 6
+**FP total**: 12  **FN total**: 112
 
 ## False Positives by Land Cover
 
 | Land Cover | Count |
 |-----------|-------|
+| tropical_forest | 4 |
+| temperate_forest | 3 |
+| grassland | 2 |
 | desert_sand | 2 |
-| tropical_forest | 2 |
-| urban | 2 |
-| agriculture | 1 |
-| grassland | 1 |
+| water | 1 |
 
 ## Top False Positives
 
 | Name | Country | Land Cover | Predicted Prob |
 |------|---------|-----------|----------------|
-| Central Sahara Sand Sea (Erg) | Algeria | desert_sand | 1.0 |
-| Borneo Interior Rainforest | Malaysia / Indonesia | tropical_forest | 1.0 |
-| Iowa Corn Belt | United States of America | agriculture | 1.0 |
-| Nairobi City Centre | Kenya | urban | 1.0 |
-| Namib Sand Sea | Namibia | desert_sand | 0.999 |
-| Kinshasa Urban Core | Democratic Republic of Congo | urban | 0.999 |
-| Karoo Basin, South Africa | South Africa | grassland | 0.999 |
-| Congo Basin Deep Forest | Democratic Republic of Congo | tropical_forest | 0.985 |
+| Myanmar Interior Forest | Myanmar | tropical_forest | 0.988 |
+| New Guinea Highland Forest | Papua New Guinea | tropical_forest | 0.875 |
+| Appalachian Shale | United States | temperate_forest | 0.833 |
+| Guinea Rainforest | Guinea | tropical_forest | 0.776 |
+| Gobi Desert Mongolia | Mongolia | desert_sand | 0.744 |
+| Siberian Taiga | Russia | temperate_forest | 0.743 |
+| Cerrado Barren Brazil | Brazil | grassland | 0.644 |
+| Sumatra Interior Forest | Indonesia | tropical_forest | 0.615 |
+| Scandinavian Forest Barren | Sweden | temperate_forest | 0.596 |
+| Lake Victoria Centre | Uganda/Kenya/Tanzania | water | 0.589 |
 
 ## Top False Negatives (missed mines)
 
 | Name | Country | Commodity | Predicted Prob | Confidence |
 |------|---------|----------|----------------|------------|
-| Olympic Dam IOCG | Australia | copper/uranium/gold | 0.003 | 36.0 |
-| Atacama Salar Lithium Brine | Chile | lithium | 0.005 | 27.0 |
-| Norilsk Ni-Cu-PGE | Russia | nickel/copper/PGE | 0.057 | 44.0 |
-| Boddington Gold-Copper Mine | Australia | gold/copper | 0.118 | 75.0 |
-| Lueshe Niobium-REE | Democratic Republic of Congo | niobium/REE | 0.201 | 19.0 |
-| Aktogay Porphyry Copper | Kazakhstan | copper | 0.389 | 33.0 |
+| Uludag Mine | Turkey | tin_tungsten | 0.06 | 31.0 |
+| Ghorabi Iron Mine | Egypt | iron | 0.085 | 31.0 |
+| Aokam Thai Ltd | Thailand | tin_tungsten | 0.132 | 56.0 |
+| Degana Deposit | India | tin_tungsten | 0.198 | 62.0 |
+| Vihanti | Finland | zinc_lead | 0.2 | 27.0 |
+| Saxberget Mine | Sweden | zinc_lead | 0.203 | 25.0 |
+| Hitura Nickel Deposit | Finland | nickel | 0.205 | 41.0 |
+| St. Helena Mines | South Africa | gold | 0.212 | 68.0 |
+| Gumgaon | India | manganese | 0.22 | 12.0 |
+| Beldongri | India | manganese | 0.228 | 42.0 |

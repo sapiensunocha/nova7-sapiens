@@ -296,7 +296,7 @@ const TYPE_ORDER = ['Product', 'Capability', 'Industry', 'Company', 'Resources']
 
 const TYPE_COLORS = {
   Product:    'bg-nova7-gold/15 text-yellow-700',
-  Capability: 'bg-corp-blue/10 text-corp-blue',
+  Capability: 'bg-corp-blue/10 text-corp-blue-700',
   Industry:   'bg-emerald-50 text-emerald-700',
   Company:    'bg-purple-50 text-purple-700',
   Resources:  'bg-gray-100 text-corp-muted',
@@ -346,14 +346,14 @@ function ResultCard({ item }) {
           </span>
           <Link
             to={item.url}
-            className="block font-heading font-black text-lg text-corp-text hover:text-corp-blue transition-colors leading-snug mb-1 group-hover:underline underline-offset-2"
+            className="block font-heading font-black text-lg text-corp-text hover:text-corp-blue-700 transition-colors leading-snug mb-1 group-hover:underline underline-offset-2"
           >
             {item.title}
           </Link>
           <p className="text-sm text-corp-sub leading-relaxed mb-2">{excerpt}</p>
           <span className="text-xs text-corp-muted font-mono">{item.url}</span>
         </div>
-        <ArrowRight className="w-4 h-4 text-corp-muted mt-1 flex-shrink-0 group-hover:text-corp-blue transition-colors" />
+        <ArrowRight className="w-4 h-4 text-corp-muted mt-1 flex-shrink-0 group-hover:text-corp-blue-700 transition-colors" />
       </div>
     </div>
   );
@@ -472,7 +472,7 @@ export default function SearchPage() {
                 <button
                   key={chip}
                   onClick={() => handleChip(chip)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-corp-border bg-white text-corp-sub text-sm font-medium hover:border-corp-blue hover:text-corp-blue transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-corp-border bg-white text-corp-sub text-sm font-medium hover:border-corp-blue hover:text-corp-blue-700 transition-colors"
                 >
                   <Tag className="w-3.5 h-3.5" aria-hidden="true" />
                   {chip}
@@ -491,7 +491,7 @@ export default function SearchPage() {
                   to={href}
                   className="group bg-white border border-corp-border rounded-xl p-6 hover:shadow-md transition-shadow"
                 >
-                  <span className="block font-heading font-black text-lg text-corp-text group-hover:text-corp-blue transition-colors mb-1">
+                  <span className="block font-heading font-black text-lg text-corp-text group-hover:text-corp-blue-700 transition-colors mb-1">
                     {label}
                   </span>
                   <span className="text-sm text-corp-muted">{desc}</span>
@@ -516,7 +516,7 @@ export default function SearchPage() {
                 <button
                   key={chip}
                   onClick={() => handleChip(chip)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-corp-border bg-white text-corp-sub text-sm hover:border-corp-blue hover:text-corp-blue transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-corp-border bg-white text-corp-sub text-sm hover:border-corp-blue hover:text-corp-blue-700 transition-colors"
                 >
                   {chip}
                 </button>

@@ -3,25 +3,25 @@ import react from '@vitejs/plugin-react'
 
 const BACKEND = process.env.VITE_API_BASE || 'http://localhost:5001';
 
+// leaflet-draw (1.0.4) is a bare global IIFE that uses `L` as a free variable.
+// The npm leaflet does NOT set window.L, so inject the assignment before the IIFE.
+const leafletDrawFix = {
+  name: 'fix-leaflet-draw-global',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.includes('leaflet-draw') || !id.includes('node_modules') || id.endsWith('.css')) return;
+    return { code: `import L from 'leaflet';\n${code}`, map: null };
+  },
+};
+
 export default defineConfig({
-  plugins: [
-    react(),
-    // leaflet-draw (1.0.4) is a bare global script: it uses `L` as a free variable
-    // with no import or UMD wrapper. Inject `import L from 'leaflet'` so the bundler
-    // can resolve it.
-    {
-      name: 'fix-leaflet-draw-global',
-      enforce: 'pre',
-      transform(code, id) {
-        if (!id.includes('leaflet-draw') || !id.includes('node_modules') || !id.endsWith('.js')) return;
-        return { code: `import L from 'leaflet';\n${code}`, map: null };
-      },
-    },
-  ],
+  plugins: [react(), leafletDrawFix],
   resolve: {
     dedupe: ['three'],
   },
   build: {
+    // Disable automatic modulepreload — vendor chunks load on demand via lazy routes.
+    modulePreload: false,
     rollupOptions: {
       output: {
         manualChunks(id) {

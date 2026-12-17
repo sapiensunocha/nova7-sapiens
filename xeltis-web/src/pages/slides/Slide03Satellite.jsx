@@ -43,7 +43,7 @@ export default function Slide03Satellite({ isActive, isPrev }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '10px', color: '#FFC107', fontWeight: 800, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '4px' }}>Satellite Imagery</div>
           <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,193,7,0.2)' }}>
-            <img src="/deck-assets/img_02.jpg" alt="Satellite Data Acquisition" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
+            <img src="/platform-screenshots/platform-stockpile.png" alt="NOVA7 live satellite scan — real iron ore mine AI grade analysis" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
             <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.03)', fontSize: '11px', color: '#888' }}>
               Multi-source satellite data cube — Sentinel-2 · Landsat-8 · SAR
             </div>

@@ -8,33 +8,38 @@ import {
   Mail, Phone, Search, Menu, X, Mountain
 } from 'lucide-react';
 import EnterpriseNav from '../components/enterprise/EnterpriseNav';
+import SEO from '../components/SEO';
 
 // ─── Visual constants ─────────────────────────────────────────────────────────
 // All Unsplash images are licensed under the Unsplash License (free commercial use).
 // Source: unsplash.com · Usage: illustrative industry scenes
 const IMG = {
+  // Hero — Earth city-lights at night from orbit (keep — best hero possible)
   hero:        'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1920&q=80&fit=crop&crop=center&fm=webp',
-  mining:      'https://images.unsplash.com/photo-1565688534245-05d6b5be184a?w=1200&q=80&fit=crop',
-  geology:     'https://images.unsplash.com/photo-1563720223185-11003d516935?w=1200&q=80&fit=crop',
-  aerial:      'https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1200&q=80&fit=crop',
-  field:       'https://images.unsplash.com/photo-1455849318743-b2233052fcff?w=1200&q=80&fit=crop',
-  investment:  'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&q=80&fit=crop',
-  government:  'https://images.unsplash.com/photo-1486325212027-8081e485255e?w=1200&q=80&fit=crop',
-  environment: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=1200&q=80&fit=crop',
-  research:    'https://images.unsplash.com/photo-1530026186672-2cd00ffc50fe?w=1200&q=80&fit=crop',
-  nova7:       '/deck-assets/img_17.png',
-  standard:    '/deck-assets/img_03.jpg',
-  corporate:   '/deck-assets/img_07.jpg',
-  insight1:    'https://images.unsplash.com/photo-1518709779341-56cf4535e94a?w=800&q=80&fit=crop',
-  insight2:    'https://images.unsplash.com/photo-1536098561742-ca998e48cbcc?w=600&q=80&fit=crop',
-  insight3:    'https://images.unsplash.com/photo-1508193638397-1c4234db14d8?w=600&q=80&fit=crop',
+  // Industry tabs — every tab shows a different XELTIS capability
+  mining:      '/platform-screenshots/platform-stockpile.png',          // live iron ore satellite scan + AI grade overlay
+  geology:     '/platform-screenshots/platform-twin.png',               // 3D block model (unused tab but kept)
+  aerial:      '/platform-screenshots/platform-standard-pillars.png',   // 20 assessment pillars — science & rigor section
+  field:       '/platform-screenshots/platform-devices.png',            // device dashboard (unused tab but kept)
+  investment:  'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&q=80&fit=crop',  // financial markets
+  government:  '/platform-screenshots/platform-chain.png',              // evidence chain — governance & traceability
+  environment: '/platform-screenshots/platform-agriculture.png',        // agriculture intelligence
+  research:    '/platform-screenshots/platform-xeltisai.png',           // XELTIS AI research assistant
+  // Platform & company cards — each shows a different product
+  nova7:       '/platform-screenshots/platform-stockpile.png',          // flagship: live satellite scan
+  standard:    '/platform-screenshots/platform-standard-pillars.png',   // XELTIS STANDARD — 20 pillars grid
+  corporate:   '/platform-screenshots/platform-defense.png',            // SOVEREIGN DEFENSE — shows platform breadth
+  // Insights — three completely different platform views
+  insight1:    '/xeltis-team-2.jpeg',                                   // Sapiens at VR/tech demo — visual hook
+  insight2:    '/platform-screenshots/platform-rockscanner.png',        // Live Spectrometer — rock scanning
+  insight3:    '/platform-screenshots/platform-xeltisai.png',           // XELTIS AI — field + AI article
 };
 
 // ─── Announcement ─────────────────────────────────────────────────────────────
 const ANNOUNCEMENT = {
-  text: 'XELTIS is advancing mineral intelligence technology for critical minerals assessment.',
-  href: '/about',
-  cta: 'Learn about our mission',
+  text: 'Limited offer — 14 days FREE access to XELTIS AI mineral intelligence.',
+  href: '/register',
+  cta: 'Start free trial',
 };
 
 // ─── Industries ────────────────────────────────────────────────────────────────
@@ -212,7 +217,7 @@ const FOOTER_COLS = [
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 function SectionLabel({ children, light = false }) {
   return (
-    <span className={`inline-block text-xs font-semibold uppercase tracking-widest mb-3 ${light ? 'text-nova7-gold' : 'text-corp-blue'}`}>
+    <span className={`inline-block text-xs font-semibold uppercase tracking-widest mb-3 ${light ? 'text-nova7-gold' : 'text-corp-blue-700'}`}>
       {children}
     </span>
   );
@@ -231,12 +236,48 @@ function Tag({ children, color = 'blue' }) {
   );
 }
 
+// ─── Animated counter (triggers once when visible) ───────────────────────────
+function ImpactCounter({ target, prefix = '', suffix = '' }) {
+  const [count, setCount] = useState(0);
+  const ref = useRef(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !started.current) {
+        started.current = true;
+        const steps = 60;
+        const increment = target / steps;
+        let current = 0;
+        const timer = setInterval(() => {
+          current = Math.min(current + increment, target);
+          setCount(Math.floor(current));
+          if (current >= target) clearInterval(timer);
+        }, 1800 / steps);
+      }
+    }, { threshold: 0.4 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [target]);
+
+  return <span ref={ref}>{prefix}{count.toLocaleString()}{suffix}</span>;
+}
+
 // ─── Main component ────────────────────────────────────────────────────────────
 export default function LandingPage() {
   const [activeIndustry, setActiveIndustry] = useState(0);
 
   return (
     <div className="bg-white text-corp-text font-body" id="main-content">
+      <SEO
+        canonical="/"
+        title="NOVA7 — AI Mineral Intelligence Platform"
+        description="Satellite AI mineral screening for geologists and mining investors. JORC 2012 and NI 43-101 reports in 60 seconds. Google Earth Engine spectral analysis. Active in 12+ countries."
+        keywords="NOVA7, XELTIS, mineral exploration AI, satellite mineral screening, JORC 2012 report, NI 43-101 generator, Africa mining technology, mineral prospectivity AI, spectral band analysis, Fe-oxide mapping, SAR subsurface modelling, Google Earth Engine, mineral intelligence platform, Sapiens Ndatabaye, XELTIS International"
+        ogImage="/platform-screenshots/platform-map.png"
+      />
 
       {/* ── FIXED NAV ──────────────────────────────────────────────────────── */}
       <div className="fixed top-0 left-0 right-0 z-40">
@@ -253,7 +294,11 @@ export default function LandingPage() {
         <div className="absolute inset-0">
           <img
             src={IMG.hero}
+            srcSet="https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=640&q=75&fit=crop&crop=center&fm=webp 640w, https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1024&q=80&fit=crop&crop=center&fm=webp 1024w, https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1920&q=80&fit=crop&crop=center&fm=webp 1920w"
+            sizes="100vw"
             alt="Aerial view of natural mineral landscape"
+            width="1920"
+            height="857"
             className="w-full h-full object-cover object-center"
             loading="eager"
             fetchPriority="high"
@@ -263,13 +308,13 @@ export default function LandingPage() {
 
         <div className="relative max-w-editorial mx-auto px-6 py-28 flex flex-col justify-center min-h-[640px]">
           <div className="max-w-2xl">
-            <SectionLabel light>Natural Resources Intelligence</SectionLabel>
+            <SectionLabel light>Natural Resources Intelligence &amp; Technology</SectionLabel>
             <h1 className="font-heading font-black text-display text-white mt-1 mb-6 leading-none">
-              Natural resources intelligence for a changing world.
+              See Beyond the Surface.
             </h1>
             <p className="text-xl text-white/85 leading-relaxed mb-9 max-w-xl">
-              Discover, understand and manage mineral resources through artificial intelligence,
-              geospatial technology and integrated natural resources intelligence.
+              XELTIS combines artificial intelligence, geospatial intelligence and scientific data
+              to transform how natural resources are discovered, assessed, monitored and managed.
             </p>
             <div className="flex flex-wrap gap-4">
               <Link
@@ -286,14 +331,28 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-8 mt-12 pt-10 border-t border-white/15">
+            {/* Free trial badge */}
+            <div className="mt-8">
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-3 bg-nova7-gold/10 border border-nova7-gold/30 rounded-xl px-5 py-3 hover:bg-nova7-gold/15 transition-all group"
+              >
+                <span className="text-nova7-gold font-black text-base font-heading uppercase tracking-wide">14 Days Free</span>
+                <span className="text-white/40 text-xs">·</span>
+                <span className="text-white/60 text-sm">No credit card required</span>
+                <ArrowRight className="w-3.5 h-3.5 text-nova7-gold group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-8 mt-10 pt-10 border-t border-white/15">
               {[
-                { n: '37+',    label: 'Intelligence engines' },
-                { n: 'E0–E5', label: 'Evidence classification framework' },
-                { n: 'Global', label: 'Earth observation coverage' },
+                { n: 'Discover',  label: 'Mineral prospectivity' },
+                { n: 'Assess',    label: 'JORC · NI 43-101 · XELTIS STANDARD' },
+                { n: 'Monitor',   label: 'Operational & environmental' },
+                { n: 'Verify',    label: 'Evidence chain · Traceability' },
               ].map(({ n, label }) => (
                 <div key={label}>
-                  <div className="font-heading font-black text-2xl text-nova7-gold">{n}</div>
+                  <div className="font-heading font-black text-xl text-nova7-gold">{n}</div>
                   <div className="text-xs text-white/70 mt-0.5">{label}</div>
                 </div>
               ))}
@@ -326,21 +385,21 @@ export default function LandingPage() {
                 image: IMG.nova7,
                 tag: 'Flagship Platform', tagColor: 'blue',
                 headline: 'Integrated mineral intelligence.',
-                body: 'Discover the technology connecting exploration intelligence, spatial analysis, assessment workflows and natural resources information in one professional platform.',
+                body: 'Integrated intelligence platform for mineral exploration, geological analysis, asset assessment, operational monitoring and investment decision-making.',
                 cta: 'Explore NOVA7', href: '/nova7',
               },
               {
                 image: IMG.standard,
                 tag: 'Assessment Framework', tagColor: 'teal',
-                headline: 'A comprehensive approach to mineral assessment.',
-                body: 'Explore the XELTIS framework connecting scientific evidence, responsible development, risk management and human prosperity.',
+                headline: 'Evidence. Assessment. Governance.',
+                body: 'Evidence management, technical assessment, risk analysis, traceability and responsible resource governance — in one structured framework.',
                 cta: 'Discover XELTIS STANDARD', href: '/xeltis-standard',
               },
               {
                 image: IMG.corporate,
                 tag: 'Company', tagColor: 'gold',
                 headline: 'Technology with a broader purpose.',
-                body: 'Learn about the company advancing natural resources intelligence through science, innovation and responsible technology development.',
+                body: 'XELTIS combines AI, geospatial intelligence and scientific data to transform how natural resources are discovered, assessed, monitored and managed.',
                 cta: 'About XELTIS', href: '/about',
               },
             ].map((panel) => (
@@ -364,7 +423,7 @@ export default function LandingPage() {
                 <div className="p-6">
                   <h3 className="font-heading font-bold text-xl text-corp-navy mb-2 group-hover:text-corp-blue transition-colors">{panel.headline}</h3>
                   <p className="text-corp-sub text-sm leading-relaxed mb-4">{panel.body}</p>
-                  <span className="inline-flex items-center gap-1.5 text-corp-blue text-sm font-semibold group-hover:gap-2.5 transition-all">
+                  <span className="inline-flex items-center gap-1.5 text-corp-blue-700 text-sm font-semibold group-hover:gap-2.5 transition-all">
                     {panel.cta} <ArrowRight className="w-4 h-4" />
                   </span>
                 </div>
@@ -436,7 +495,7 @@ export default function LandingPage() {
                 <ul className="space-y-2 mb-7">
                   {ind.links.map(link => (
                     <li key={link.label}>
-                      <Link to={link.href} className="flex items-center gap-2 text-sm font-medium text-corp-blue hover:underline">
+                      <Link to={link.href} className="flex items-center gap-2 text-sm font-medium text-corp-blue-700 hover:underline">
                         <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" /> {link.label}
                       </Link>
                     </li>
@@ -501,14 +560,17 @@ export default function LandingPage() {
                 <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
                 <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
                 <div className="w-2.5 h-2.5 rounded-full bg-green-500/70" />
-                <span className="ml-3 text-xs text-white/35 font-mono">NOVA7 — Mineral Intelligence Platform</span>
+                <span className="ml-3 text-xs text-white/60 font-mono">NOVA7 — Mineral Intelligence Platform</span>
               </div>
               <div className="bg-corp-navy-800 p-1">
-                <img
-                  src={IMG.nova7}
-                  alt="NOVA7 mineral intelligence platform interface — illustrative screenshot"
+                <video
+                  src="/nova7-platform-demo.mp4"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
                   className="w-full rounded-lg"
-                  loading="lazy"
+                  aria-label="NOVA7 platform demo — mineral intelligence workflow"
                 />
               </div>
             </div>
@@ -573,7 +635,7 @@ export default function LandingPage() {
                   Satellite-based screening supports preliminary assessment. It does not replace
                   field investigation, drilling evidence or professional resource estimation.
                 </p>
-                <Link to="/methodology" className="text-xs text-corp-blue font-semibold mt-2 inline-block hover:underline">
+                <Link to="/methodology" className="text-xs text-corp-blue-700 font-semibold mt-2 inline-block hover:underline">
                   Read the full methodology →
                 </Link>
               </div>
@@ -631,7 +693,7 @@ export default function LandingPage() {
                 Shaping the future of natural resources intelligence.
               </h2>
             </div>
-            <Link to="/methodology" className="text-sm font-semibold text-corp-blue hover:underline flex items-center gap-1 whitespace-nowrap flex-shrink-0">
+            <Link to="/methodology" className="text-sm font-semibold text-corp-blue-700 hover:underline flex items-center gap-1 whitespace-nowrap flex-shrink-0">
               All insights <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -679,54 +741,131 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── CUSTOMER STORIES ─────────────────────────────────────────────────── */}
-      <section className="bg-white py-20 px-6" aria-labelledby="stories-h">
-        <div className="max-w-editorial mx-auto">
-          <div className="flex items-end justify-between mb-10 flex-wrap gap-4">
+      {/* ── IMPACT STRIP ─────────────────────────────────────────────────────── */}
+      <section className="relative bg-[#030B1A] border-y border-nova7-gold/20 overflow-hidden" aria-labelledby="impact-strip-h">
+        {/* sci-fi grid */}
+        <div className="absolute inset-0 pointer-events-none" aria-hidden="true" style={{
+          backgroundImage: 'linear-gradient(to right,rgba(245,200,66,0.06) 1px,transparent 1px),linear-gradient(to bottom,rgba(245,200,66,0.06) 1px,transparent 1px)',
+          backgroundSize: '56px 56px',
+        }} />
+        {/* glow */}
+        <div className="absolute left-0 top-0 bottom-0 w-96 pointer-events-none" aria-hidden="true" style={{background:'radial-gradient(ellipse at left center,rgba(245,200,66,0.12) 0%,transparent 70%)'}} />
+        <div className="relative z-10 max-w-editorial mx-auto px-6 py-10">
+          <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
             <div>
-              <SectionLabel>Impact & Case Studies</SectionLabel>
-              <h2 id="stories-h" className="font-heading font-black text-h1 text-corp-navy">
-                Real outcomes. Documented evidence.
+              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-nova7-gold/70 mb-2 block">Verified Impact — XELTIS</span>
+              <h2 id="impact-strip-h" className="font-heading font-black text-h1 text-white mb-2 leading-tight">
+                <ImpactCounter target={756} prefix="$" suffix="K+" />{' '}
+                <span className="text-nova7-gold">delivered</span> in contracts.
               </h2>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-white/50 mt-1">
+                <span><span className="text-white/80 font-semibold">12+</span> countries active</span>
+                <span><span className="text-white/80 font-semibold">28</span> professionals certified</span>
+                <span><span className="text-white/80 font-semibold">100%</span> client recommendation rate</span>
+                <span><span className="text-white/80 font-semibold">Mining Indaba 2026</span> Top 10 Champion</span>
+              </div>
             </div>
-            <Link to="/stories" className="text-sm font-semibold text-corp-blue hover:underline flex items-center gap-1 whitespace-nowrap flex-shrink-0">
-              All case studies <ArrowRight className="w-4 h-4" />
+            <Link
+              to="/stories"
+              className="flex-shrink-0 inline-flex items-center gap-2 px-7 py-4 bg-nova7-gold text-corp-navy font-bold rounded-lg hover:brightness-110 transition-all text-sm whitespace-nowrap shadow-lg shadow-nova7-gold/20"
+            >
+              View our impact <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
+        </div>
+      </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Partner case studies placeholder */}
-            <div className="lg:col-span-2 bg-corp-off rounded-2xl border border-corp-border p-10 flex flex-col items-start justify-between min-h-[280px]">
+      {/* ── WHO WE SERVE ──────────────────────────────────────────────────────── */}
+      <section className="bg-white py-20 px-6" aria-labelledby="serve-h">
+        <div className="max-w-editorial mx-auto">
+          <div className="text-center mb-12">
+            <SectionLabel>Our Clients</SectionLabel>
+            <h2 id="serve-h" className="font-heading font-black text-h1 text-corp-navy">
+              Who we serve. What we solve.
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-14">
+            {[
+              {
+                profile: 'Exploration Geologists',
+                problem: 'Months of desk research to identify drill targets',
+                solution: 'NOVA7 delivers satellite spectral analysis and SAR depth modelling in under 60 seconds — from any location on Earth.',
+                stat: '85% less screening time',
+                img: '/platform-screenshots/platform-map.png',
+              },
+              {
+                profile: 'Mining Investors & Funds',
+                problem: 'No standardised pre-investment mineral evidence framework',
+                solution: 'XELTIS STANDARD provides E0–E5 evidence classification and AM0–AM5 asset maturity scoring for consistent due diligence.',
+                stat: 'JORC + NI 43-101 ready',
+                img: '/platform-screenshots/platform-dashboard.png',
+              },
+              {
+                profile: 'Government & Regulators',
+                problem: 'Lack of traceable, auditable mineral supply chain data',
+                solution: 'NOVA7 field intelligence and evidence chain tools give regulators verified, blockchain-anchored assessment records.',
+                stat: 'SHA-256 anchored reports',
+                img: '/platform-screenshots/platform-chain.png',
+              },
+              {
+                profile: 'NGOs & Development Orgs',
+                problem: 'No accessible mineral intelligence for responsible development work',
+                solution: 'XELTIS supports organisations like International Alert with satellite-based assessments for conflict-mineral monitoring and community protection.',
+                stat: 'Supporting 20,000+ livelihoods',
+                img: '/platform-screenshots/platform-field.png',
+              },
+              {
+                profile: 'Junior Mining Companies',
+                problem: 'High cost of traditional geophysical surveys and report generation',
+                solution: 'Full JORC 2012 or NI 43-101 AI-assisted report from orbit — delivered in 48 hours at a fraction of traditional cost.',
+                stat: '$756K in contracts delivered',
+                img: '/platform-screenshots/platform-jorc-form.png',
+              },
+              {
+                profile: 'Training Institutions',
+                problem: 'Geoscience professionals without access to modern remote sensing tools',
+                solution: 'XELTIS Madini programme has certified 28 mining professionals across Sub-Saharan Africa with hands-on NOVA7 training.',
+                stat: '28 certified professionals',
+                img: '/platform-screenshots/platform-standard-pillars.png',
+              },
+            ].map(({ profile, problem, solution, stat, img }) => (
+              <div key={profile} className="rounded-2xl border border-corp-border overflow-hidden flex flex-col">
+                <div className="h-36 overflow-hidden">
+                  <img src={img} alt="" role="presentation" className="w-full h-full object-cover" loading="lazy" />
+                </div>
+                <div className="p-6 flex flex-col flex-1">
+                  <div className="text-xs font-bold uppercase tracking-widest text-corp-blue-700 mb-2">{profile}</div>
+                  <p className="text-xs text-corp-muted mb-3 leading-relaxed"><span className="font-semibold text-corp-navy">Challenge: </span>{problem}</p>
+                  <p className="text-sm text-corp-sub leading-relaxed flex-1">{solution}</p>
+                  <div className="mt-4 inline-block bg-corp-navy text-nova7-gold text-xs font-bold px-3 py-1.5 rounded-full">{stat}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Request services + one-pager */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-corp-navy rounded-2xl p-8">
+              <div className="text-xs font-bold uppercase tracking-widest text-nova7-gold mb-3">Request a Service</div>
+              <h3 className="font-heading font-bold text-xl text-white mb-3">Get a scan, report or demonstration.</h3>
+              <p className="text-white/60 text-sm mb-6 leading-relaxed">
+                JORC report, NI 43-101 assessment, satellite scan, enterprise licence or training programme — contact us directly.
+              </p>
+              <a href="mailto:sapiens@xeltis.org" className="inline-flex items-center gap-2 px-6 py-3 bg-nova7-gold text-corp-navy font-bold rounded-lg hover:brightness-110 transition-all text-sm">
+                sapiens@xeltis.org <ArrowRight className="w-4 h-4" />
+              </a>
+            </div>
+            <div className="bg-corp-off rounded-2xl p-8 border border-corp-border flex flex-col justify-between">
               <div>
-                <span className="text-xs font-semibold uppercase tracking-widest bg-corp-navy text-white px-3 py-1 rounded-full mb-5 inline-block">Partner Programmes</span>
-                <h3 className="font-heading font-black text-2xl text-corp-navy mb-3 leading-snug">
-                  Case studies under partner review
-                </h3>
-                <p className="text-corp-sub leading-relaxed max-w-prose">
-                  XELTIS has supported organisations across mineral exploration, responsible development
-                  and governance programmes. Our first independently evaluated case studies are
-                  undergoing formal partner review and will be published following publication approval.
+                <div className="text-xs font-bold uppercase tracking-widest text-corp-blue-700 mb-3">Company Overview</div>
+                <h3 className="font-heading font-bold text-xl text-corp-navy mb-3">Download our Corporate One-Pager</h3>
+                <p className="text-corp-muted text-sm mb-6 leading-relaxed">
+                  Platform capabilities, partnership model, impact figures and contact details — one page.
                 </p>
               </div>
-              <Link to="/stories" className="inline-flex items-center gap-1.5 text-sm font-semibold text-corp-blue hover:underline mt-6">
-                View impact &amp; case studies <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-
-            {/* Platform stats */}
-            <div className="flex flex-col gap-5">
-              {[
-                { stat: '60+', label: 'Locations assessed', sub: 'Across 12+ countries using NOVA7' },
-                { stat: '< 60s', label: 'Per satellite scan', sub: 'Average Sentinel-2 processing time' },
-                { stat: 'E0–E5', label: 'Evidence classes', sub: 'XELTIS STANDARD framework' },
-                { stat: 'JORC + NI 43-101', label: 'Report standards', sub: 'Supported reporting workflows' },
-              ].map(({ stat, label, sub }) => (
-                <div key={label} className="bg-corp-off rounded-xl border border-corp-border p-5">
-                  <div className="font-heading font-black text-2xl text-corp-navy mb-1">{stat}</div>
-                  <div className="text-sm font-semibold text-corp-navy">{label}</div>
-                  <div className="text-xs text-corp-muted mt-1">{sub}</div>
-                </div>
-              ))}
+              <a href="/xeltis-corporate-onepager.pdf" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-6 py-3 bg-corp-navy text-white font-bold rounded-lg hover:bg-corp-navy/90 transition-all text-sm w-fit">
+                <FileText className="w-4 h-4" /> Download PDF
+              </a>
             </div>
           </div>
         </div>
@@ -842,6 +981,8 @@ export default function LandingPage() {
               {[
                 { name: 'Privacy Policy', href: '/privacy-policy' },
                 { name: 'Terms of Use',   href: '/terms-of-service' },
+                { name: 'Legal',          href: '/legal' },
+                { name: 'Founder',        href: '/founder' },
                 { name: 'Data Deletion',  href: '/user-data-deletion' },
                 { name: 'Methodology',    href: '/methodology' },
               ].map(link => (
@@ -858,12 +999,16 @@ export default function LandingPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'Organization',
-        'name': 'XELTIS',
+        'name': 'XELTIS International Ltd',
+        'alternateName': 'XELTIS',
         'description': 'Natural resources intelligence and technology company developing integrated mineral intelligence, geospatial analysis and AI-powered assessment workflows.',
-        'url': 'https://app.xeltis.org',
-        'logo': 'https://app.xeltis.org/xeltis-logo.png',
+        'url': 'https://xeltis.org',
+        'logo': 'https://xeltis.org/xeltis-logo.png',
+        'sameAs': ['https://app.xeltis.org'],
         'contactPoint': { '@type': 'ContactPoint', 'email': 'info@xeltis.org', 'contactType': 'General Enquiries' },
-        'knowsAbout': ['Mineral Exploration', 'Natural Resources Intelligence', 'Geospatial Technology', 'Artificial Intelligence', 'Mining Technology'],
+        'foundingDate': '2024',
+        'founder': { '@type': 'Person', 'name': 'Sapiens Ndatabaye', 'url': 'https://xeltis.org/founder' },
+        'knowsAbout': ['Mineral Exploration', 'Natural Resources Intelligence', 'Geospatial Technology', 'Artificial Intelligence', 'Mining Technology', 'JORC Compliance', 'NI 43-101', 'Google Earth Engine', 'Satellite Remote Sensing'],
       }) }} />
     </div>
   );

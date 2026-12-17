@@ -71,7 +71,7 @@ function PaygRow({ label, price, note }) {
     <div className="flex items-center justify-between py-3 border-b border-white/5 last:border-0">
       <div>
         <p className="text-white text-sm font-semibold">{label}</p>
-        {note && <p className="text-gray-500 text-xs mt-0.5">{note}</p>}
+        {note && <p className="text-white/60 text-xs mt-0.5">{note}</p>}
       </div>
       <div className="text-right ml-4 shrink-0">
         {price === 'Contact us' ? (
@@ -110,7 +110,7 @@ function SubCard({ name, price, priceNote, features, badge, cta, ctaHref, highli
             <span className="text-gray-400 text-sm mb-1">/mo</span>
           </div>
         )}
-        {priceNote && <p className="text-gray-500 text-xs mt-1">{priceNote}</p>}
+        {priceNote && <p className="text-gray-600 text-xs mt-1">{priceNote}</p>}
       </div>
 
       <ul className="space-y-2 flex-1 mb-6">
@@ -205,7 +205,7 @@ function PaygBuyRow({ label, price, note, priceId, onCheckout }) {
     <div className="flex items-center justify-between py-3 border-b border-white/5 last:border-0">
       <div>
         <p className="text-white text-sm font-semibold">{label}</p>
-        {note && <p className="text-gray-500 text-xs mt-0.5">{note}</p>}
+        {note && <p className="text-white/60 text-xs mt-0.5">{note}</p>}
       </div>
       <div className="text-right ml-4 shrink-0 flex flex-col items-end gap-1">
         {price === 'Contact us' ? (
@@ -519,7 +519,7 @@ export default function Pricing() {
             />
           </div>
 
-          <p className="text-center text-gray-500 text-sm mt-6">
+          <p className="text-center text-white/60 text-sm mt-6">
             All Ground Truth programs require a{' '}
             <span className="text-amber-400 font-bold">$5,000 priority scheduling deposit</span>{' '}
             applied toward your final program cost.

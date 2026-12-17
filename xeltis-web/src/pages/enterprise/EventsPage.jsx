@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, MapPin, Monitor, Users, ExternalLink, Info } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
+import SEO from '../../components/SEO';
 
 // ─── XELTIS confirmed / hosted events ────────────────────────────────────────
 const XELTIS_EVENTS = [
@@ -78,6 +79,11 @@ export default function EventsPage() {
 
   return (
     <div className="bg-white font-body text-corp-text">
+      <SEO
+        canonical="/events"
+        title="Events & Webinars"
+        description="XELTIS events, webinars and conferences on mineral intelligence, responsible exploration and natural resources technology."
+      />
       <div className="fixed top-0 left-0 right-0 z-40">
         <EnterpriseNav />
       </div>
@@ -101,7 +107,7 @@ export default function EventsPage() {
       {/* Geographic note */}
       <section className="bg-corp-blue/8 border-b border-corp-blue/15 px-6 py-4">
         <div className="max-w-editorial mx-auto flex items-start gap-3">
-          <Info className="w-4 h-4 text-corp-blue shrink-0 mt-0.5" />
+          <Info className="w-4 h-4 text-corp-blue-700 shrink-0 mt-0.5" />
           <p className="text-sm text-corp-navy">
             <strong>US Focus:</strong> XELTIS's 2027–2028 events strategy is focused on Washington DC,
             Northern Virginia, Maryland, New York, and other US locations. International events are listed
@@ -114,7 +120,7 @@ export default function EventsPage() {
       <section className="py-20 px-6 bg-white">
         <div className="max-w-editorial mx-auto">
           <div className="mb-12">
-            <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue mb-3 block">XELTIS Events</span>
+            <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue-700 mb-3 block">XELTIS Events</span>
             <h2 className="font-heading font-black text-h2 text-corp-navy mb-3">
               Confirmed XELTIS Events and Training
             </h2>
@@ -128,11 +134,11 @@ export default function EventsPage() {
               <div key={title} className="bg-white border border-corp-border rounded-2xl p-7 shadow-sm hover:shadow-md transition-shadow">
                 <div className="flex flex-col sm:flex-row sm:items-start gap-5">
                   <div className="w-14 h-14 rounded-xl bg-corp-blue/10 flex items-center justify-center shrink-0">
-                    <Icon className="w-6 h-6 text-corp-blue" />
+                    <Icon className="w-6 h-6 text-corp-blue-700" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap gap-2 mb-3">
-                      <span className="text-xs font-semibold bg-corp-blue/10 text-corp-blue px-2.5 py-1 rounded-full">{type}</span>
+                      <span className="text-xs font-semibold bg-corp-blue/10 text-corp-blue-700 px-2.5 py-1 rounded-full">{type}</span>
                       <span className="text-xs font-semibold bg-corp-navy/8 text-corp-navy px-2.5 py-1 rounded-full flex items-center gap-1">
                         <Calendar className="w-3 h-3" /> {period}
                       </span>
@@ -195,7 +201,7 @@ export default function EventsPage() {
                     href={externalHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-corp-blue text-xs font-semibold hover:underline"
+                    className="inline-flex items-center gap-1.5 text-corp-blue-700 text-xs font-semibold hover:underline"
                   >
                     Event website <ExternalLink className="w-3 h-3" />
                   </a>
@@ -255,7 +261,7 @@ export default function EventsPage() {
       </section>
 
       <div className="bg-corp-off border-t border-corp-border px-6 py-6 text-center">
-        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue transition-colors">← Back to XELTIS</Link>
+        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue-700 transition-colors">← Back to XELTIS</Link>
       </div>
     </div>
   );

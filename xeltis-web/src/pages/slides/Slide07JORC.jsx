@@ -43,7 +43,7 @@ export default function Slide07JORC({ isActive, isPrev }) {
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '10px', color: '#FFC107', fontWeight: 800, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '4px' }}>JORC Report Preview</div>
           <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,193,7,0.2)' }}>
-            <img src="/deck-assets/img_06.jpg" alt="JORC Report Generation" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
+            <img src="/platform-screenshots/platform-jorc-form.png" alt="NOVA7 JORC Report — auto-generated Table 1 from satellite scan data" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
             <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.03)', fontSize: '11px', color: '#888' }}>
               Sample JORC (2012) Table 1 — auto-generated from satellite scan data
             </div>

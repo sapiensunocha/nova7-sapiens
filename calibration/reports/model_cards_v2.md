@@ -1,10 +1,8 @@
 # NOVA7 Prospectivity Model Cards v2
 
-Training: N=59 (N+=45 N-=14)
+Training: N=598 (N+=553 N-=45)
 Cross-validation: Leave-One-Continental-Block-Out (5 blocks)
-Dataset: `feature_matrix_65.csv`
-
-> **PILOT RESULTS** — Training set N=59 (N+=45 N-=14). Treat with caution: spatial block CV may not generalise reliably at this dataset size. Re-run after full 758-location extraction.
+Dataset: `feature_matrix_v2.csv`
 
 ---
 
@@ -12,126 +10,144 @@ Dataset: `feature_matrix_65.csv`
 
 Model                                     ROC-AUC         95% CI   PR-AUC   Sens   Spec     F1
 ------------------------------------------------------------------------------------------
-GradientBoosting                           0.6175 [0.4148-0.8096]   0.7971  86.7%  42.9% 0.8478
-Ensemble_Top3                              0.6032 [0.3848-0.8347]   0.7918  86.7%  42.9% 0.8478
-ExtraTrees_200                             0.5952 [0.3946-0.7955]   0.7981  80.0%  42.9% 0.8090
-RandomForest_200                           0.5873 [0.3736-0.7907]   0.7813  75.6%  42.9% 0.7816
-XGBoost_200                                0.5603 [0.3652-0.7453]   0.7991  68.9%  35.7% 0.7294
-LightGBM_200                               0.5286 [0.3316-0.7207]   0.7887  82.2%  28.6% 0.8043
-LR_L1                                      0.5048 [0.2841-0.7049]   0.7681  64.4%  35.7% 0.6988
-LR_L2                                      0.5032 [0.2841-0.7079]   0.7717  66.7%  35.7% 0.7143
-ElasticNet                                 0.5000 [0.2784-0.7143]   0.7633  64.4%  35.7% 0.6988
-MCDA_v2026 (E0 baseline)                   0.4897 [0.3129-0.6786]   0.7786  48.9%  50.0% 0.5946
+Ensemble_Top3                              0.8259 [0.7649-0.892]   0.9757  79.8%  73.3% 0.8767
+ExtraTrees_200                             0.8258 [0.7576-0.887]   0.9760  86.4%  64.4% 0.9131
+LR_L2_strong                               0.8226 [0.7648-0.8879]   0.9786  76.3%  75.6% 0.8560
+ElasticNet                                 0.7919 [0.723-0.8676]   0.9737  76.8%  68.9% 0.8569
+XGBoost_200                                0.7889 [0.7115-0.8555]   0.9704  88.2%  53.3% 0.9190
+GradientBoosting                           0.7808 [0.6985-0.8518]   0.9696  98.9%  20.0% 0.9630
+LR_L1                                      0.7757 [0.702-0.8555]   0.9660  76.1%  66.7% 0.8514
+LR_L2                                      0.7747 [0.7001-0.8548]   0.9656  76.3%  66.7% 0.8525
+RandomForest_200                           0.7682 [0.683-0.8423]   0.9654  87.7%  55.6% 0.9168
+LightGBM_200                               0.7517 [0.6599-0.8451]   0.9666  94.4%  24.4% 0.9414
+MCDA_v2026 (E0 baseline)                   0.4566 [0.3542-0.5642]   0.9053  32.9%  55.6% 0.4821
 
 ---
 
-## MCDA_v2026 (E0 baseline) *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.4897** [95% CI: 0.3129–0.6786]
-- PR-AUC:  0.7786 [95% CI: 0.6425–0.9162]
-- F1:      0.5946  Precision: 0.7586  Recall: 0.4889
-- Sensitivity (TPR): 48.9% (22/45 mines)
-- Specificity (TNR): 50.0% (7/14 controls)
-- FPR: 50.0%  FNR: 51.1%  Brier: 0.2981
-- N+=45 N-=14
+## MCDA_v2026 (E0 baseline)
+- ROC-AUC: **0.4566** [95% CI: 0.3542–0.5642]
+- PR-AUC:  0.9053 [95% CI: 0.8742–0.9398]
+- F1:      0.4821  Precision: 0.901  Recall: 0.3291
+- Sensitivity (TPR): 32.9% (182/553 mines)
+- Specificity (TNR): 55.6% (25/45 controls)
+- FPR: 44.4%  FNR: 67.1%  Brier: 0.3588
+- N+=553 N-=45
 
-## LR_L1 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5048** [95% CI: 0.2841–0.7049]
-- PR-AUC:  0.7681 [95% CI: 0.6395–0.9149]
-- F1:      0.6988  Precision: 0.7632  Recall: 0.6444
-- Sensitivity (TPR): 64.4% (29/45 mines)
-- Specificity (TNR): 35.7% (5/14 controls)
-- FPR: 64.3%  FNR: 35.6%  Brier: 0.3259
-- N+=45 N-=14
+## LR_L1
+- ROC-AUC: **0.7757** [95% CI: 0.702–0.8555]
+- PR-AUC:  0.966 [95% CI: 0.9447–0.9861]
+- F1:      0.8514  Precision: 0.9656  Recall: 0.7613
+- Sensitivity (TPR): 76.1% (421/553 mines)
+- Specificity (TNR): 66.7% (30/45 controls)
+- FPR: 33.3%  FNR: 23.9%  Brier: 0.1657
+- N+=553 N-=45
 
-## LR_L2 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5032** [95% CI: 0.2841–0.7079]
-- PR-AUC:  0.7717 [95% CI: 0.636–0.9117]
-- F1:      0.7143  Precision: 0.7692  Recall: 0.6667
-- Sensitivity (TPR): 66.7% (30/45 mines)
-- Specificity (TNR): 35.7% (5/14 controls)
-- FPR: 64.3%  FNR: 33.3%  Brier: 0.3214
-- N+=45 N-=14
+## LR_L2
+- ROC-AUC: **0.7747** [95% CI: 0.7001–0.8548]
+- PR-AUC:  0.9656 [95% CI: 0.9441–0.986]
+- F1:      0.8525  Precision: 0.9657  Recall: 0.7631
+- Sensitivity (TPR): 76.3% (422/553 mines)
+- Specificity (TNR): 66.7% (30/45 controls)
+- FPR: 33.3%  FNR: 23.7%  Brier: 0.1656
+- N+=553 N-=45
 
-## ElasticNet *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5** [95% CI: 0.2784–0.7143]
-- PR-AUC:  0.7633 [95% CI: 0.6337–0.9107]
-- F1:      0.6988  Precision: 0.7632  Recall: 0.6444
-- Sensitivity (TPR): 64.4% (29/45 mines)
-- Specificity (TNR): 35.7% (5/14 controls)
-- FPR: 64.3%  FNR: 35.6%  Brier: 0.3288
-- N+=45 N-=14
+## LR_L2_strong
+- ROC-AUC: **0.8226** [95% CI: 0.7648–0.8879]
+- PR-AUC:  0.9786 [95% CI: 0.964–0.9907]
+- F1:      0.856  Precision: 0.9746  Recall: 0.7631
+- Sensitivity (TPR): 76.3% (422/553 mines)
+- Specificity (TNR): 75.6% (34/45 controls)
+- FPR: 24.4%  FNR: 23.7%  Brier: 0.1535
+- N+=553 N-=45
 
-## RandomForest_200 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5873** [95% CI: 0.3736–0.7907]
-- PR-AUC:  0.7813 [95% CI: 0.6502–0.9327]
-- F1:      0.7816  Precision: 0.8095  Recall: 0.7556
-- Sensitivity (TPR): 75.6% (34/45 mines)
-- Specificity (TNR): 42.9% (6/14 controls)
-- FPR: 57.1%  FNR: 24.4%  Brier: 0.2112
-- N+=45 N-=14
+## ElasticNet
+- ROC-AUC: **0.7919** [95% CI: 0.723–0.8676]
+- PR-AUC:  0.9737 [95% CI: 0.9579–0.9876]
+- F1:      0.8569  Precision: 0.9681  Recall: 0.7685
+- Sensitivity (TPR): 76.8% (425/553 mines)
+- Specificity (TNR): 68.9% (31/45 controls)
+- FPR: 31.1%  FNR: 23.2%  Brier: 0.1610
+- N+=553 N-=45
 
-## ExtraTrees_200 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5952** [95% CI: 0.3946–0.7955]
-- PR-AUC:  0.7981 [95% CI: 0.6692–0.9369]
-- F1:      0.809  Precision: 0.8182  Recall: 0.8
-- Sensitivity (TPR): 80.0% (36/45 mines)
-- Specificity (TNR): 42.9% (6/14 controls)
-- FPR: 57.1%  FNR: 20.0%  Brier: 0.2202
-- N+=45 N-=14
+## RandomForest_200
+- ROC-AUC: **0.7682** [95% CI: 0.683–0.8423]
+- PR-AUC:  0.9654 [95% CI: 0.9425–0.9851]
+- F1:      0.9168  Precision: 0.9604  Recall: 0.877
+- Sensitivity (TPR): 87.7% (485/553 mines)
+- Specificity (TNR): 55.6% (25/45 controls)
+- FPR: 44.4%  FNR: 12.3%  Brier: 0.1230
+- N+=553 N-=45
 
-## GradientBoosting *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.6175** [95% CI: 0.4148–0.8096]
-- PR-AUC:  0.7971 [95% CI: 0.6664–0.9373]
-- F1:      0.8478  Precision: 0.8298  Recall: 0.8667
-- Sensitivity (TPR): 86.7% (39/45 mines)
-- Specificity (TNR): 42.9% (6/14 controls)
-- FPR: 57.1%  FNR: 13.3%  Brier: 0.2225
-- N+=45 N-=14
+## ExtraTrees_200
+- ROC-AUC: **0.8258** [95% CI: 0.7576–0.887]
+- PR-AUC:  0.976 [95% CI: 0.9579–0.9903]
+- F1:      0.9131  Precision: 0.9676  Recall: 0.8644
+- Sensitivity (TPR): 86.4% (478/553 mines)
+- Specificity (TNR): 64.4% (29/45 controls)
+- FPR: 35.6%  FNR: 13.6%  Brier: 0.1301
+- N+=553 N-=45
 
-## XGBoost_200 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5603** [95% CI: 0.3652–0.7453]
-- PR-AUC:  0.7991 [95% CI: 0.6605–0.9285]
-- F1:      0.7294  Precision: 0.775  Recall: 0.6889
-- Sensitivity (TPR): 68.9% (31/45 mines)
-- Specificity (TNR): 35.7% (5/14 controls)
-- FPR: 64.3%  FNR: 31.1%  Brier: 0.2378
-- N+=45 N-=14
+## GradientBoosting
+- ROC-AUC: **0.7808** [95% CI: 0.6985–0.8518]
+- PR-AUC:  0.9696 [95% CI: 0.9515–0.9855]
+- F1:      0.963  Precision: 0.9383  Recall: 0.9892
+- Sensitivity (TPR): 98.9% (547/553 mines)
+- Specificity (TNR): 20.0% (9/45 controls)
+- FPR: 80.0%  FNR: 1.1%  Brier: 0.0626
+- N+=553 N-=45
 
-## LightGBM_200 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.5286** [95% CI: 0.3316–0.7207]
-- PR-AUC:  0.7887 [95% CI: 0.6596–0.9182]
-- F1:      0.8043  Precision: 0.7872  Recall: 0.8222
-- Sensitivity (TPR): 82.2% (37/45 mines)
-- Specificity (TNR): 28.6% (4/14 controls)
-- FPR: 71.4%  FNR: 17.8%  Brier: 0.2737
-- N+=45 N-=14
+## XGBoost_200
+- ROC-AUC: **0.7889** [95% CI: 0.7115–0.8555]
+- PR-AUC:  0.9704 [95% CI: 0.9492–0.987]
+- F1:      0.919  Precision: 0.9587  Recall: 0.8825
+- Sensitivity (TPR): 88.2% (488/553 mines)
+- Specificity (TNR): 53.3% (24/45 controls)
+- FPR: 46.7%  FNR: 11.8%  Brier: 0.1077
+- N+=553 N-=45
 
-## Ensemble_Top3 *(PILOT — small dataset, treat with caution)*
-- ROC-AUC: **0.6032** [95% CI: 0.3848–0.8347]
-- PR-AUC:  0.7918 [95% CI: 0.662–0.9365]
-- F1:      0.8478  Precision: 0.8298  Recall: 0.8667
-- Sensitivity (TPR): 86.7% (39/45 mines)
-- Specificity (TNR): 42.9% (6/14 controls)
-- FPR: 57.1%  FNR: 13.3%  Brier: 0.1846
-- N+=45 N-=14
+## LightGBM_200
+- ROC-AUC: **0.7517** [95% CI: 0.6599–0.8451]
+- PR-AUC:  0.9666 [95% CI: 0.9444–0.9833]
+- F1:      0.9414  Precision: 0.9388  Recall: 0.9439
+- Sensitivity (TPR): 94.4% (522/553 mines)
+- Specificity (TNR): 24.4% (11/45 controls)
+- FPR: 75.6%  FNR: 5.6%  Brier: 0.0827
+- N+=553 N-=45
+
+## Ensemble_Top3
+- ROC-AUC: **0.8259** [95% CI: 0.7649–0.892]
+- PR-AUC:  0.9757 [95% CI: 0.9577–0.9908]
+- F1:      0.8767  Precision: 0.9735  Recall: 0.7975
+- Sensitivity (TPR): 79.8% (441/553 mines)
+- Specificity (TNR): 73.3% (33/45 controls)
+- FPR: 26.7%  FNR: 20.2%  Brier: 0.1371
+- N+=553 N-=45
+
+
+## Holdout Evaluation (INDEPENDENT — not used for model selection)
+
+**Ensemble_Top3 [HOLDOUT]**
+- ROC-AUC: 0.8969 [95% CI: 0.7988-0.9763]
+- Sensitivity: 75.2%  Specificity: 75.0%
+- Brier: 0.1385
 
 
 ## Feature Importance (Random Forest)
 
 | Feature | Importance |
 |---------|------------|
-| Elevation_m | 0.2198 |
-| Drainage_Density | 0.1082 |
-| TRI | 0.0721 |
-| Lineament_Density | 0.0671 |
-| SAR_Structure_Index | 0.0567 |
-| Silica_Index | 0.0540 |
-| ASTER_Carbonate_TIR | 0.0491 |
-| Hydroxyl_Index | 0.0444 |
-| Iron_Oxide_Index | 0.0431 |
-| ASTER_Silica_TIR | 0.0408 |
-| Thermal_Anomaly | 0.0406 |
-| TPI_Valley | 0.0393 |
-| Slope_Deg | 0.0341 |
-| Dense_Vegetation_Fraction | 0.0305 |
-| NDVI_Anomaly | 0.0303 |
+| Drainage_Density | 0.0984 |
+| TRI | 0.0964 |
+| Curvature | 0.0668 |
+| Slope_Deg | 0.0650 |
+| Elevation_m | 0.0616 |
+| Aspect_N | 0.0581 |
+| ASTER_Silica_TIR | 0.0570 |
+| SAR_Structure_Index | 0.0438 |
+| Hydroxyl_Index | 0.0433 |
+| Lineament_Density | 0.0427 |
+| TPI_Ridge | 0.0414 |
+| TPI_Valley | 0.0400 |
+| WC_Grassland_Fraction | 0.0331 |
+| TWI | 0.0312 |
+| ASTER_Mafic_TIR | 0.0306 |

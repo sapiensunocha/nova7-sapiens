@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Globe2, Leaf, FlaskConical, Shield, Users, Award } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
+import SEO from '../../components/SEO';
 
 const PILLARS = [
   { icon: FlaskConical, title: 'Scientific Rigour',        desc: 'We document our methodology openly, state our limitations clearly and subject our models to ongoing validation.' },
@@ -15,6 +16,11 @@ const PILLARS = [
 export default function AboutPage() {
   return (
     <div className="bg-white font-body text-corp-text">
+      <SEO
+        canonical="/about"
+        title="About XELTIS"
+        description="XELTIS International Ltd develops natural resources intelligence technology for responsible mineral exploration, development and governance."
+      />
       <div className="fixed top-0 left-0 right-0 z-40">
         <EnterpriseNav />
       </div>
@@ -39,7 +45,7 @@ export default function AboutPage() {
       <section className="py-20 px-6 bg-corp-off" aria-labelledby="mission-h">
         <div className="max-w-editorial mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue mb-3 block">Mission & Vision</span>
+            <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue-700 mb-3 block">Mission & Vision</span>
             <h2 id="mission-h" className="font-heading font-black text-h1 text-corp-navy mb-5">
               Advancing natural resources intelligence for a changing world.
             </h2>
@@ -53,7 +59,7 @@ export default function AboutPage() {
               more accessible, more accurate and more responsibly applied — across exploration, investment,
               governance and sustainable development.
             </p>
-            <Link to="/methodology" className="inline-flex items-center gap-2 text-sm font-semibold text-corp-blue hover:underline">
+            <Link to="/methodology" className="inline-flex items-center gap-2 text-sm font-semibold text-corp-blue-700 hover:underline">
               Read our scientific approach <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -72,7 +78,7 @@ export default function AboutPage() {
       <section className="py-20 px-6 bg-white" aria-labelledby="pillars-h">
         <div className="max-w-editorial mx-auto">
           <div className="text-center mb-12">
-            <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue mb-3 block">Principles</span>
+            <span className="text-xs font-semibold uppercase tracking-widest text-corp-blue-700 mb-3 block">Principles</span>
             <h2 id="pillars-h" className="font-heading font-black text-h1 text-corp-navy">
               What guides our work.
             </h2>
@@ -81,7 +87,7 @@ export default function AboutPage() {
             {PILLARS.map(({ icon: Icon, title, desc }) => (
               <div key={title} className="bg-corp-off rounded-xl p-7 border border-corp-border">
                 <div className="w-10 h-10 rounded-lg bg-corp-navy/5 flex items-center justify-center mb-4">
-                  <Icon className="w-5 h-5 text-corp-blue" />
+                  <Icon className="w-5 h-5 text-corp-blue-700" />
                 </div>
                 <h3 className="font-heading font-bold text-base text-corp-navy mb-2">{title}</h3>
                 <p className="text-corp-muted text-sm leading-relaxed">{desc}</p>
@@ -111,7 +117,7 @@ export default function AboutPage() {
       </section>
 
       <div className="bg-corp-off border-t border-corp-border px-6 py-6 text-center">
-        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue transition-colors">← Back to XELTIS</Link>
+        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue-700 transition-colors">← Back to XELTIS</Link>
       </div>
     </div>
   );

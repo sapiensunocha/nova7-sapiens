@@ -46,7 +46,7 @@ export default function Slide04Spectral({ isActive, isPrev }) {
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '10px', color: '#FFC107', fontWeight: 800, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: '4px' }}>Spectral Analysis</div>
           <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,193,7,0.2)' }}>
-            <img src="/deck-assets/img_03.jpg" alt="Spectral Band Analysis" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
+            <img src="/platform-screenshots/platform-twin.png" alt="NOVA7 3D block model — spectral analysis result showing grade zones" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
             <div style={{ padding: '10px 14px', background: 'rgba(255,255,255,0.03)', fontSize: '11px', color: '#888' }}>
               False-colour composite showing Fe-oxide anomaly (red) over target area
             </div>

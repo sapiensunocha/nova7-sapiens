@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle, Building2, Globe2, Users, FlaskConical } from 'lucide-react';
 import EnterpriseNav from '../../components/enterprise/EnterpriseNav';
+import SEO from '../../components/SEO';
 
 const API = import.meta.env.VITE_API_BASE || '';
 
@@ -85,6 +86,11 @@ export default function DemoPage() {
 
   return (
     <div className="bg-white font-body text-corp-text">
+      <SEO
+        canonical="/demo"
+        title="Request a Demo"
+        description="Talk to the XELTIS team about NOVA7 mineral intelligence platform. Schedule a demonstration for your exploration, investment or governance programme."
+      />
       <div className="fixed top-0 left-0 right-0 z-40">
         <EnterpriseNav />
       </div>
@@ -112,7 +118,7 @@ export default function DemoPage() {
                 We have received your demonstration request. A XELTIS specialist will be in touch within
                 two business days to discuss your requirements.
               </p>
-              <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-corp-blue hover:underline">
+              <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-corp-blue-700 hover:underline">
                 Return to XELTIS <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
@@ -135,7 +141,7 @@ export default function DemoPage() {
                             : 'border-corp-border text-corp-sub hover:border-corp-blue/40'
                           }`}
                       >
-                        <Icon className="w-4 h-4 flex-shrink-0 text-corp-blue" />
+                        <Icon className="w-4 h-4 flex-shrink-0 text-corp-blue-700" />
                         {label}
                       </button>
                     ))}
@@ -219,7 +225,7 @@ export default function DemoPage() {
                 {/* Privacy */}
                 <p className="text-xs text-corp-muted leading-relaxed">
                   By submitting this form you agree to XELTIS processing your information to respond to your enquiry.
-                  View our <Link to="/privacy-policy" className="text-corp-blue hover:underline">Privacy Policy</Link>.
+                  View our <Link to="/privacy-policy" className="text-corp-blue-700 hover:underline">Privacy Policy</Link>.
                 </p>
 
                 <button
@@ -236,7 +242,7 @@ export default function DemoPage() {
       </section>
 
       <div className="bg-corp-off border-t border-corp-border px-6 py-6 text-center">
-        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue transition-colors">← Back to XELTIS</Link>
+        <Link to="/" className="text-sm text-corp-muted hover:text-corp-blue-700 transition-colors">← Back to XELTIS</Link>
       </div>
     </div>
   );
