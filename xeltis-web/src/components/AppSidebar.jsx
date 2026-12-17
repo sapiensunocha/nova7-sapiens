@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 // Always-visible quick-access items
 const NAV_QUICK = [
+  { id: 'project-intelligence', label: 'Projects',   icon: Layers, to: '/project-intelligence' },
   { id: 'map',       label: 'Smart Grid',  icon: MapIcon,         to: '/map' },
   { id: 'dashboard', label: 'Dashboard',   icon: LayoutDashboard, to: '/dashboard' },
 ];

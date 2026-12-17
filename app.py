@@ -107,6 +107,8 @@ _sentinel_app      = _try_import('sentinel_engine',      'sentinel_app')
 concession_app     = _try_import('concession_processor', 'concession_app')
 commodity_app      = _try_import('commodity_registry',   'commodity_app')
 geo_app            = _try_import('geo_intelligence',      'geo_app')
+project_app        = _try_import('project_engine',        'project_app')
+map_app            = _try_import('map_engine',            'map_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -169,6 +171,8 @@ engines = [
     (concession_app,     "concession"),
     (commodity_app,      "commodity_registry"),
     (geo_app,            "geo_intelligence"),
+    (project_app,        "project_engine"),
+    (map_app,            "map_engine"),
 ]
 
 active_count = 0
