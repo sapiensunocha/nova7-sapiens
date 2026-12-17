@@ -62,8 +62,13 @@ def score(analysis_indicators: dict, confidence: float) -> dict:
         except (TypeError, ValueError):
             return float(default)
 
+    # Map training column names → values from the live Indicators dict.
+    # IMPORTANT: column names here must exactly match extract_features_v2.py training convention.
+    # Verified 2026-12-17: TPI_Ridge = raw TPI; TPI_Valley = -TPI (training extraction lines 256-257).
+    # Verified 2026-12-17: Aspect_N = g("Northness") — training used ind("Northness") for Aspect_N.
+    tpi_val = g("TPI")
     col_map = {
-        # Core spectral
+        # Core spectral (Indicators keys differ from training column names)
         "Iron_Oxide_Index":          g("Iron"),
         "Hydroxyl_Index":            g("Hydroxyl"),
         "Silica_Index":              g("Silica"),
@@ -72,14 +77,15 @@ def score(analysis_indicators: dict, confidence: float) -> dict:
         "Thermal_Anomaly":           g("Thermal_Anomaly"),
         "NDVI_Anomaly":              g("NDVI_Anomaly"),
         "Lineament_Density":         g("Lineament_Density"),
-        # Terrain (SRTM)
+        # Terrain (SRTM) — training convention: TPI_Ridge = raw TPI; TPI_Valley = -TPI
         "TRI":                       g("TRI"),
-        "TPI_Ridge":                 g("TPI"),
-        "TPI_Valley":               -g("TPI"),
+        "TPI_Ridge":                 tpi_val,
+        "TPI_Valley":                -tpi_val,
         "Drainage_Density":          g("Drainage_Density"),
-        "TWI":                       g("TWI"),          # Topographic Wetness Index
-        "Curvature":                 g("Curvature"),    # Plan curvature
-        "Northness":                 g("Northness"),    # cos(aspect)
+        "TWI":                       g("TWI"),
+        "Curvature":                 g("Curvature"),
+        # Fixed: training column is "Aspect_N"; Indicators stores it under "Northness"
+        "Aspect_N":                  g("Northness"),
         # ASTER TIR
         "ASTER_Silica_TIR":          g("ASTER_Silica_TIR"),
         "ASTER_Carbonate_TIR":       g("ASTER_Carbonate_TIR"),
@@ -91,7 +97,7 @@ def score(analysis_indicators: dict, confidence: float) -> dict:
         "Dense_Vegetation_Fraction": g("Dense_Vegetation_Fraction"),
         "Arid_Bare_Fraction":        g("Arid_Bare_Fraction"),
         "Water_Fraction":            g("Water_Fraction"),
-        # ESA WorldCover v2 (available for future extractions)
+        # ESA WorldCover v2
         "WC_Tree_Fraction":          g("WC_Tree_Fraction"),
         "WC_Cropland_Fraction":      g("WC_Cropland_Fraction"),
         "WC_Urban_Fraction":         g("WC_Urban_Fraction"),

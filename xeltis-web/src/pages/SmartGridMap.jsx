@@ -213,6 +213,7 @@ export default function SmartGridMap() {
   const [viewMode, setViewMode] = useState('executive');
   const [highContrast] = useState(false);
   const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
+  const [trialInfo, setTrialInfo] = useState(null);
  
   const [showFormatHelp, setShowFormatHelp] = useState(false);
   const [targetMineral, setTargetMineral] = useState('gold');
@@ -452,7 +453,14 @@ export default function SmartGridMap() {
     if (!hasAccess) return;
     if (window.supabaseClient) {
       window.supabaseClient.auth.getSession().then(({ data }) => {
-        if (data?.session?.user) setCurrentUserEmail(data.session.user.email);
+        if (data?.session?.user) {
+          const em = data.session.user.email;
+          setCurrentUserEmail(em);
+          fetch(`${API_URL}/trial-status?email=${encodeURIComponent(em)}`)
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d) setTrialInfo(d); })
+            .catch(() => {});
+        }
       });
     }
     if (!mapRef.current && window.L && document.getElementById('map')) {
@@ -1200,14 +1208,22 @@ export default function SmartGridMap() {
         const err = await res.json();
         setIsAnalyzing(false);
         setReasoning(prev => ({ ...prev, visible: false }));
-        showToast(`Scan limit reached (${err.scans_used}/${err.scans_limit} this month). Redirecting to pricing…`, 'error');
-        setTimeout(() => { window.location.href = '/pricing'; }, 2000);
-        throw new Error('quota_exceeded');
+        const msg = err.error === 'trial_expired'
+          ? `Your 14-day free trial has ended. Subscribe to keep scanning.`
+          : `You've used all ${err.scans_limit} free trial scans. Subscribe to continue.`;
+        showToast(msg, 'error');
+        setTimeout(() => { window.location.href = '/pricing'; }, 2500);
+        throw new Error(err.error || 'quota_exceeded');
       }
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       tempResults.push({ lat: reqLat, lng: reqLng, data: data });
+      // Refresh trial counter after each scan
+      if (scanEmail) {
+        fetch(`${API_URL}/trial-status?email=${encodeURIComponent(scanEmail)}`)
+          .then(r => r.ok ? r.json() : null).then(d => { if (d) setTrialInfo(d); }).catch(() => {});
+      }
       if (data.reasoning_trace) {
         for (let i = 0; i < data.reasoning_trace.length; i++) {
           setReasoning(prev => ({ ...prev, steps: [...prev.steps, data.reasoning_trace[i]], progress: ((i + 1) / data.reasoning_trace.length) * 100 }));
@@ -1713,7 +1729,39 @@ export default function SmartGridMap() {
             </div>
           ) : (
             <div className="max-w-6xl mx-auto bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-8 shadow-2xl mt-4 w-full">
-             
+
+              {/* ── Free Trial Status Bar ───────────────────────────────── */}
+              {trialInfo && !trialInfo.unlimited && (
+                <div className={`flex items-center justify-between gap-3 mb-5 px-5 py-3 rounded-2xl border text-sm font-semibold
+                  ${trialInfo.trial_active && trialInfo.scans_used < trialInfo.scans_limit
+                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>
+                  <div className="flex items-center gap-3">
+                    <span className="text-lg">{trialInfo.trial_active && trialInfo.scans_used < trialInfo.scans_limit ? '⚡' : '🔒'}</span>
+                    <span>
+                      {trialInfo.trial_active && trialInfo.scans_used < trialInfo.scans_limit
+                        ? <>Free Trial — <strong>{trialInfo.days_remaining} day{trialInfo.days_remaining !== 1 ? 's' : ''}</strong> remaining · <strong>{trialInfo.scans_used}/{trialInfo.scans_limit}</strong> scans used</>
+                        : trialInfo.days_remaining === 0
+                          ? <>Your 14-day free trial has ended</>
+                          : <>You've used all {trialInfo.scans_limit} free trial scans</>
+                      }
+                    </span>
+                  </div>
+                  {/* Scan dots */}
+                  <div className="flex items-center gap-2">
+                    {Array.from({ length: trialInfo.scans_limit }).map((_, i) => (
+                      <div key={i} className={`w-3 h-3 rounded-full border-2 transition-all
+                        ${i < trialInfo.scans_used
+                          ? 'bg-amber-400 border-amber-400'
+                          : 'bg-transparent border-amber-500/40'}`} />
+                    ))}
+                    <a href="/pricing" className="ml-3 px-3 py-1 bg-amber-500 hover:bg-amber-400 text-black rounded-lg text-xs font-black uppercase tracking-wider transition-colors">
+                      Upgrade
+                    </a>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between mb-6 pb-4 border-b border-white/10">
                   <div className="flex items-center gap-4">
                     <h1 className="text-3xl font-black text-white tracking-tight">

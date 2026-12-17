@@ -104,6 +104,9 @@ _benchmark_app     = _try_import('xeltis_benchmark',     'benchmark_app')
 _adapters_app      = _try_import('xeltis_adapters',      'adapters_app')
 _fabric_app        = _try_import('xeltis_fabric',        'fabric_app')
 _sentinel_app      = _try_import('sentinel_engine',      'sentinel_app')
+concession_app     = _try_import('concession_processor', 'concession_app')
+commodity_app      = _try_import('commodity_registry',   'commodity_app')
+geo_app            = _try_import('geo_intelligence',      'geo_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -163,6 +166,9 @@ engines = [
     (_adapters_app,      "adapters"),
     (_fabric_app,        "fabric"),
     (_sentinel_app,      "sentinel"),
+    (concession_app,     "concession"),
+    (commodity_app,      "commodity_registry"),
+    (geo_app,            "geo_intelligence"),
 ]
 
 active_count = 0
@@ -1315,7 +1321,7 @@ def send_reminders():
     )
 
     sent = 0
-    for s in (sessions or []):
+    for s in (sessions if isinstance(sessions, list) else []):
         sched      = _ndt.datetime.fromisoformat(s['scheduled_at'].replace('Z', '+00:00'))
         hours_away = (sched - now).total_seconds() / 3600
 
@@ -1699,6 +1705,106 @@ def subscription_status():
         logger.error(f"subscription_status DB error: {exc}")
 
     return jsonify({"plan": None, "status": None})
+
+
+@app.route('/api/trial-status', methods=['GET', 'OPTIONS'])
+def trial_status_endpoint():
+    """
+    Return free-trial status for a given email.
+
+    Query params:
+        email – the user's email address
+
+    Response:
+        {
+          trial_active:    bool,
+          days_remaining:  int,   # 0–14
+          scans_used:      int,
+          scans_limit:     int,   # 3
+          plan:            str,   # 'trial' | 'admin' | plan name
+          unlimited:       bool   # true for subscribed/admin
+        }
+    """
+    if request.method == 'OPTIONS':
+        return '', 204
+
+    import datetime as _dt
+    import requests as _rq
+
+    _FREE_TRIAL_DAYS  = 14
+    _FREE_TRIAL_SCANS = 3
+    _ADMIN_EMAILS_SET = {"test@xeltis.org", "development@worlddisastercenter.org", "sapiens@xeltis.org"}
+
+    email = request.args.get("email", "").strip().lower()
+    if not email:
+        return jsonify({"error": "email query param required"}), 400
+
+    sb_headers = {
+        "apikey":        _SUPABASE_SK,
+        "Authorization": f"Bearer {_SUPABASE_SK}",
+        "Content-Type":  "application/json",
+    }
+
+    if email in _ADMIN_EMAILS_SET:
+        return jsonify({"plan": "admin", "unlimited": True, "trial_active": True,
+                        "days_remaining": _FREE_TRIAL_DAYS, "scans_used": 0, "scans_limit": _FREE_TRIAL_SCANS})
+
+    # Check active subscription
+    try:
+        r = _rq.get(
+            f"{_SUPABASE_URL}/rest/v1/user_subscriptions"
+            f"?email=eq.{email}&status=eq.active&limit=1&select=plan,status",
+            headers=sb_headers,
+        )
+        rows = r.json() if r.ok else []
+        if rows:
+            return jsonify({"plan": rows[0]["plan"], "unlimited": True, "trial_active": True,
+                            "days_remaining": _FREE_TRIAL_DAYS, "scans_used": 0, "scans_limit": _FREE_TRIAL_SCANS})
+    except Exception as exc:
+        logger.warning(f"trial_status subscription check: {exc}")
+
+    # Get or create trial record
+    try:
+        r = _rq.get(
+            f"{_SUPABASE_URL}/rest/v1/user_trials?email=eq.{email}&limit=1&select=trial_started_at",
+            headers=sb_headers,
+        )
+        trial_rows = r.json() if r.ok else []
+        if not trial_rows:
+            now_iso = _dt.datetime.utcnow().isoformat() + 'Z'
+            _rq.post(
+                f"{_SUPABASE_URL}/rest/v1/user_trials",
+                headers={**sb_headers, "Prefer": "return=minimal"},
+                json={"email": email, "trial_started_at": now_iso},
+            )
+            trial_started = _dt.datetime.utcnow()
+        else:
+            ts = trial_rows[0]['trial_started_at']
+            trial_started = _dt.datetime.fromisoformat(ts.replace('Z', '+00:00')).replace(tzinfo=None)
+
+        days_elapsed   = (_dt.datetime.utcnow() - trial_started).days
+        days_remaining = max(0, _FREE_TRIAL_DAYS - days_elapsed)
+
+        # Count total free scans used
+        r = _rq.get(
+            f"{_SUPABASE_URL}/rest/v1/scan_credits"
+            f"?email=eq.{email}&scan_type=eq.free&stripe_payment_intent_id=is.null&select=id",
+            headers={**sb_headers, "Prefer": "count=exact"},
+        )
+        used = int(r.headers.get("content-range", "0/0").split("/")[-1]) if r.ok else 0
+
+        return jsonify({
+            "plan":          "trial",
+            "trial_active":  days_remaining > 0,
+            "days_remaining": days_remaining,
+            "scans_used":    used,
+            "scans_limit":   _FREE_TRIAL_SCANS,
+            "unlimited":     False,
+        })
+    except Exception as exc:
+        logger.error(f"trial_status error: {exc}")
+        return jsonify({"plan": "trial", "trial_active": True, "days_remaining": _FREE_TRIAL_DAYS,
+                        "scans_used": 0, "scans_limit": _FREE_TRIAL_SCANS, "unlimited": False})
 
 
 # ─── Startup: warm commodity price cache in background ───────────────────────
