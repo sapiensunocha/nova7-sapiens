@@ -376,6 +376,32 @@ const ENDPOINTS = [
   -H "Content-Type: application/json" \\
   -d '{"targets": [{"lat": 9.0, "lng": -11.0, "priority": 1, "type": "spectral_anomaly"}]}'`,
       },
+      {
+        method: 'POST',
+        path: '/api/project/<project_id>/programme',
+        summary: 'Generate phased exploration programme',
+        description: 'Returns a 4-phase recommended exploration programme (desktop → geophysics → ground surveys → drilling) based on MCDA/ML results and evidence class. Includes objectives, deliverables, budget ranges, and go/no-go gates. Output is indicative only — requires review by a qualified geologist.',
+        auth: 'Supabase JWT',
+        body: { analysis: 'object (from /api/analyze)', evidence_class: '"E0"|"E1"|"E2"' },
+        response: { phases: 'array[4]', current_phase: 'number', prospectivity_tier: 'string', disclaimer: 'string' },
+        example: `curl -X POST ${BASE}/api/project/proj_abc123/programme \\
+  -H "Authorization: Bearer $TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"evidence_class": "E0", "analysis": {"Confidence": 67, "ML_Prospectivity_Score": 94}}'`,
+      },
+      {
+        method: 'POST',
+        path: '/api/project/<project_id>/equipment',
+        summary: 'Get equipment recommendations for an exploration phase',
+        description: 'Returns equipment list and logistics notes for the specified phase and deposit type. Includes deposit-specific additions for porphyry copper, kimberlite/diamond, and HMS. Output is indicative — final selection requires a qualified geophysicist.',
+        auth: 'Supabase JWT',
+        body: { phase: '1|2|3|4', deposit_type: 'string', area_km2: 'number', terrain: 'string (optional)' },
+        response: { equipment: 'array[{item, purpose}]', logistics: 'array[string]', disclaimer: 'string' },
+        example: `curl -X POST ${BASE}/api/project/proj_abc123/equipment \\
+  -H "Authorization: Bearer $TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"phase": 2, "deposit_type": "Hard Rock / Lode Gold", "area_km2": 258.73}'`,
+      },
     ],
   },
 
