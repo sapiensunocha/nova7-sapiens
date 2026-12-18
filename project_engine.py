@@ -689,6 +689,241 @@ def save_targets(project_id):
     return jsonify({"project_id": project_id, "targets_count": len(targets)})
 
 
+@app.route("/api/project/<project_id>/programme", methods=["POST", "OPTIONS"])
+def exploration_programme(project_id):
+    """
+    Generate a phased exploration programme for a project.
+
+    Input (optional JSON): {
+      "analysis": { MCDA + ML results from /api/analyze },
+      "evidence_class": "E0"  // E0–E5
+    }
+    Output: phased programme with phases, tasks, equipment, timeline, budget range.
+    """
+    if request.method == "OPTIONS":
+        return jsonify({}), 200
+
+    body = request.get_json(silent=True) or {}
+    analysis = body.get("analysis", {})
+    evidence_class = body.get("evidence_class", "E0")
+    user_id = _get_user_id()
+    project = _load(project_id, user_id)
+
+    mineral      = (project or {}).get("commodity", "gold") if project else body.get("mineral", "gold")
+    area_km2     = (project or {}).get("area_km2", 0)
+    confidence   = analysis.get("Confidence", 0)
+    ml_score     = analysis.get("ML_Prospectivity_Score")
+    ml_class     = analysis.get("ML_Prospectivity_Class", "Unknown")
+    deposit_type = analysis.get("Indicators", {}).get("Deposit_Type", "Hard Rock")
+
+    # Determine prospectivity tier from MCDA + ML
+    if (confidence >= 60 or (ml_score and ml_score >= 75)):
+        tier = "high"
+    elif (confidence >= 35 or (ml_score and ml_score >= 50)):
+        tier = "moderate"
+    else:
+        tier = "low"
+
+    programme = {
+        "project_id":    project_id,
+        "mineral":       mineral,
+        "area_km2":      area_km2,
+        "evidence_class": evidence_class,
+        "prospectivity_tier": tier,
+        "disclaimer": (
+            "This programme is generated from satellite-derived spectral indices (E0 evidence class). "
+            "It represents a desktop study recommendation only. No physical observations have been made. "
+            "All phases and timelines are indicative and require review by a qualified geologist or "
+            "Competent Person before allocation of exploration expenditure."
+        ),
+        "phases": [
+            {
+                "phase": 1,
+                "name": "Desktop & Remote Sensing Review",
+                "evidence_class": "E0",
+                "duration_weeks": "2–4",
+                "budget_usd_range": "5,000–15,000",
+                "objectives": [
+                    "Review existing geological maps and mineral occurrence databases",
+                    "Interpret satellite spectral anomalies (Confidence: {}%, ML: {})".format(confidence, ml_class),
+                    "Define initial target zones from iron oxide + hydroxyl + structural indices",
+                    "Review land tenure, environmental constraints (WDPA), and access",
+                    "Compile historical exploration data",
+                ],
+                "deliverables": [
+                    "Target selection report with ranked anomaly map",
+                    "Licence-area interpretation summary",
+                    "Recommended Phase 2 survey areas",
+                ],
+                "gate_to_next": "Minimum 2 anomalies with Confidence > 35% or ML Score > 50",
+            },
+            {
+                "phase": 2,
+                "name": "Regional Geophysics & Geochemistry",
+                "evidence_class": "E1",
+                "duration_weeks": "8–16",
+                "budget_usd_range": "50,000–200,000",
+                "objectives": [
+                    "Airborne or ground magnetic survey over priority targets",
+                    "Stream sediment geochemistry (200–500 m spacing)",
+                    "Soil geochemistry over Phase 1 priority zones",
+                    "Structural mapping along access routes",
+                ],
+                "deliverables": [
+                    "Magnetic anomaly map (M16 equivalent)",
+                    "Geochemical anomaly map (M21/M22 equivalent)",
+                    "Updated target register with E1 evidence",
+                ],
+                "gate_to_next": "Coincident geophysical and geochemical anomaly on same target",
+            },
+            {
+                "phase": 3,
+                "name": "Detailed Ground Surveys & Rock Sampling",
+                "evidence_class": "E2",
+                "duration_weeks": "12–24",
+                "budget_usd_range": "150,000–500,000",
+                "objectives": [
+                    "IP/Resistivity survey on priority targets ({})".format(deposit_type),
+                    "Rock chip / channel sampling of outcrops",
+                    "Detailed geological mapping at 1:5,000 scale",
+                    "Trenching on anomalous zones",
+                ],
+                "deliverables": [
+                    "IP chargeability map (M18 equivalent)",
+                    "Rock chip assay results",
+                    "Exploration target definition (JORC inferred)",
+                ],
+                "gate_to_next": "Minimum one anomaly with multi-element pathfinder suite and E2 evidence",
+            },
+            {
+                "phase": 4,
+                "name": "Reverse Circulation / Diamond Drilling Programme",
+                "evidence_class": "E3",
+                "duration_weeks": "16–52",
+                "budget_usd_range": "500,000–3,000,000",
+                "objectives": [
+                    "RC or diamond drilling on priority IP/geochemical targets",
+                    "Downhole geophysical logging",
+                    "Infill drilling to Inferred Resource classification",
+                    "Metallurgical sampling",
+                ],
+                "deliverables": [
+                    "Drillhole database (M24/M25 equivalent)",
+                    "Geological sections and 3D model (M31)",
+                    "JORC/NI 43-101 Inferred Resource Estimate",
+                ],
+                "gate_to_next": "Positive drill results with grade × thickness sufficient for Inferred classification",
+            },
+        ],
+        "current_phase": 1,
+        "recommended_next_action": (
+            "Engage a Competent Person to review Phase 1 anomaly maps and prioritise "
+            "2–3 targets for Phase 2 geophysical survey."
+        ) if tier in ("high", "moderate") else (
+            "Consider additional remote sensing analysis before committing Phase 2 budget. "
+            "Current spectral evidence is below threshold for high-confidence prioritisation."
+        ),
+        "generated_at": datetime.datetime.utcnow().isoformat() + "Z",
+    }
+
+    return jsonify(programme)
+
+
+@app.route("/api/project/<project_id>/equipment", methods=["POST", "OPTIONS"])
+def equipment_recommendations(project_id):
+    """
+    Return equipment recommendations for the next exploration phase.
+
+    Input (optional JSON): {
+      "phase": 2,  // 1–4
+      "deposit_type": "Hard Rock / Lode Gold",
+      "area_km2": 258.73,
+      "terrain": "mountainous"  // optional
+    }
+    """
+    if request.method == "OPTIONS":
+        return jsonify({}), 200
+
+    body = request.get_json(silent=True) or {}
+    phase        = int(body.get("phase", 2))
+    deposit_type = (body.get("deposit_type") or "Hard Rock").lower()
+    area_km2     = float(body.get("area_km2") or 0)
+    terrain      = (body.get("terrain") or "general").lower()
+
+    # Base equipment by phase
+    phase_equipment = {
+        1: [
+            {"item": "GPS unit (sub-metre accuracy)",          "purpose": "Ground-truth anomaly boundaries"},
+            {"item": "Geological compass + clinometer",         "purpose": "Structural measurements"},
+            {"item": "Portable XRF analyser",                  "purpose": "Rapid element screening of outcrops"},
+            {"item": "Digital camera / drone for outcrop photo","purpose": "Documentation"},
+            {"item": "XELTIS platform (SmartGridMap)",          "purpose": "Satellite anomaly overlay and target navigation"},
+        ],
+        2: [
+            {"item": "Proton precession magnetometer (ground)", "purpose": "Detailed magnetic profiles on targets"},
+            {"item": "GPS RTK base + rover",                    "purpose": "Survey control for geophysics lines"},
+            {"item": "Portable pH / EC meters",                 "purpose": "Soil geochemistry quality control"},
+            {"item": "Stream sediment sampling kit (25 kg)",   "purpose": "Regional pathfinder sampling"},
+            {"item": "XELTIS CONNECT BOX",                     "purpose": "Real-time data upload from field to platform"},
+            {"item": "Laboratory ICP-MS (outsourced)",          "purpose": "Multi-element geochemical analysis"},
+        ],
+        3: [
+            {"item": "IP / Resistivity transmitter + receiver", "purpose": "Induced polarisation survey"},
+            {"item": "Electrode arrays (100–500 m spread)",     "purpose": "IP dipole-dipole configuration"},
+            {"item": "Rock hammer + chisels + sampling bags",   "purpose": "Systematic rock chip sampling"},
+            {"item": "XELTIS Typhoon-compatible interface",     "purpose": "IP data ingestion via /api/connect/submit"},
+            {"item": "Laboratory fire assay + ICP-MS",          "purpose": "Gold + multi-element assay"},
+            {"item": "Trench excavator (small track)",          "purpose": "Trench sampling on anomalies > 50 ppb Au"},
+        ],
+        4: [
+            {"item": "Reverse Circulation (RC) drill rig",      "purpose": "30–200 m depth, rapid penetration"},
+            {"item": "Diamond drill rig (NQ/HQ core)",          "purpose": "Structural and mineralogical core logging"},
+            {"item": "Downhole EM / BHEM probe",                "purpose": "Off-hole conductor detection"},
+            {"item": "Core logging system + XELTIS Drillhole",  "purpose": "Digital core capture and /api/drillhole upload"},
+            {"item": "On-site gold analyser (pXRF / BLEG)",     "purpose": "Rapid assay for drill programme management"},
+            {"item": "Diesel generator (60 kVA)",               "purpose": "Camp + drill power"},
+            {"item": "Water tank + pump",                        "purpose": "RC dust suppression and diamond core cooling"},
+        ],
+    }
+
+    # Deposit-type specific additions
+    additions = []
+    if "porphyry" in deposit_type or "copper" in deposit_type:
+        additions.append({"item": "CSAMT / AMT system", "purpose": "Deep porphyry conductivity mapping"})
+    if "kimberlite" in deposit_type or "diamond" in deposit_type:
+        additions.append({"item": "Ground TEM (time-domain EM)", "purpose": "Kimberlite pipe conductivity response"})
+        additions.append({"item": "Microdiamond screening facility (outsourced)", "purpose": "Indicator mineral analysis"})
+    if "heavy mineral" in deposit_type or "hms" in deposit_type or "sand" in deposit_type:
+        additions.append({"item": "Vibrocorer / auger rig", "purpose": "Shallow unconsolidated sampling"})
+        additions.append({"item": "Laboratory heavy liquid separation", "purpose": "HMS mineral suite analysis"})
+
+    equipment_list = phase_equipment.get(phase, phase_equipment[2]) + additions
+
+    # Area-based logistics
+    logistics = []
+    if area_km2 > 100:
+        logistics.append("Helicopter access recommended for areas > 100 km²")
+    if area_km2 > 500:
+        logistics.append("Mobile camp required — 500+ km² survey area")
+    if "mountain" in terrain or "highland" in terrain:
+        logistics.append("4WD vehicles required; mule transport for remote ridgelines")
+
+    return jsonify({
+        "project_id":    project_id,
+        "phase":         phase,
+        "deposit_type":  deposit_type,
+        "area_km2":      area_km2,
+        "equipment":     equipment_list,
+        "logistics":     logistics,
+        "disclaimer": (
+            "Equipment recommendations are indicative and based on standard exploration practice "
+            "for the deposit type and phase. Final selection requires review by a qualified "
+            "geophysicist and project geologist. Costs and availability vary by jurisdiction."
+        ),
+        "generated_at":  datetime.datetime.utcnow().isoformat() + "Z",
+    })
+
+
 @app.route("/api/project/<project_id>", methods=["DELETE", "OPTIONS"])
 def delete_project(project_id):
     if request.method == "OPTIONS":
