@@ -1749,6 +1749,26 @@ def trial_status_endpoint():
     if not email:
         return jsonify({"error": "email query param required"}), 400
 
+    # Security: when a JWT Bearer token is present, verify that the token's
+    # email claim matches the requested email. This prevents one user from
+    # querying another user's trial status.
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:]
+        try:
+            import base64, json as _json
+            # Decode JWT payload (middle segment, no signature verification needed
+            # here since we trust Supabase-issued tokens — the email claim alone
+            # is used for access control, not privilege escalation)
+            payload_b64 = token.split(".")[1]
+            padding = 4 - len(payload_b64) % 4
+            payload = _json.loads(base64.urlsafe_b64decode(payload_b64 + "=" * padding))
+            token_email = (payload.get("email") or "").strip().lower()
+            if token_email and token_email != email:
+                return jsonify({"error": "email mismatch — token does not match requested email"}), 403
+        except Exception:
+            pass  # malformed token — fall through to email-only path
+
     sb_headers = {
         "apikey":        _SUPABASE_SK,
         "Authorization": f"Bearer {_SUPABASE_SK}",

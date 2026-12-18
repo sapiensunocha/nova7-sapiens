@@ -457,7 +457,10 @@ export default function SmartGridMap() {
         if (data?.session?.user) {
           const em = data.session.user.email;
           setCurrentUserEmail(em);
-          fetch(`${API_URL}/trial-status?email=${encodeURIComponent(em)}`)
+          const accessToken = data.session.access_token;
+          fetch(`${API_URL}/trial-status?email=${encodeURIComponent(em)}`, {
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          })
             .then(r => r.ok ? r.json() : null)
             .then(d => { if (d) setTrialInfo(d); })
             .catch(() => {});
@@ -1224,8 +1227,12 @@ export default function SmartGridMap() {
       tempResults.push({ lat: reqLat, lng: reqLng, data: data });
       // Refresh trial counter after each scan
       if (scanEmail) {
-        fetch(`${API_URL}/trial-status?email=${encodeURIComponent(scanEmail)}`)
-          .then(r => r.ok ? r.json() : null).then(d => { if (d) setTrialInfo(d); }).catch(() => {});
+        window.supabaseClient?.auth?.getSession().then(({ data: s }) => {
+          const tok = s?.session?.access_token;
+          fetch(`${API_URL}/trial-status?email=${encodeURIComponent(scanEmail)}`, {
+            headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+          }).then(r => r.ok ? r.json() : null).then(d => { if (d) setTrialInfo(d); }).catch(() => {});
+        });
       }
       if (data.reasoning_trace) {
         for (let i = 0; i < data.reasoning_trace.length; i++) {
