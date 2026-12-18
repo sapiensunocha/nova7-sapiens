@@ -466,10 +466,143 @@ def _map_m15_elevation(bbox: dict) -> Optional[str]:
         return None
 
 
+# ── Release C maps (M33-M38) — additional satellite-derivable layers ──────────
+
+def _map_m33_thermal(bbox: dict) -> Optional[str]:
+    """M33 — Thermal Infrared Anomaly (Landsat 8/9 TIRS Band 10)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        col = (ee.ImageCollection("LANDSAT/LC09/C02/T1_L2")
+               .filterBounds(region)
+               .filterDate("2022-01-01", "2024-12-31")
+               .select("ST_B10")
+               .median())
+        # Convert to Kelvin and display
+        thermal = col.multiply(0.00341802).add(149.0)
+        vis = {"min": 290, "max": 320, "palette": ["#313695", "#74ADD1", "#FEE090", "#F46D43", "#A50026"]}
+        url = thermal.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M33 failed: {e}")
+        return None
+
+
+def _map_m34_sar_change(bbox: dict) -> Optional[str]:
+    """M34 — SAR Temporal Change (Sentinel-1 VV amplitude ratio 2022 vs 2024)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s1 = ee.ImageCollection("COPERNICUS/S1_GRD").filterBounds(region).select("VV")
+        early = s1.filterDate("2022-01-01", "2022-06-30").median()
+        late  = s1.filterDate("2024-01-01", "2024-06-30").median()
+        change = late.subtract(early)
+        vis = {"min": -5, "max": 5, "palette": ["#d73027", "#fee090", "#ffffff", "#91bfdb", "#4575b4"]}
+        url = change.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M34 failed: {e}")
+        return None
+
+
+def _map_m35_ndvi_anomaly(bbox: dict) -> Optional[str]:
+    """M35 — NDVI Temporal Anomaly (recent vs multi-year baseline deviation)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20)))
+        def ndvi(img):
+            return img.normalizedDifference(["B8", "B4"]).rename("ndvi")
+        baseline = s2.filterDate("2019-01-01", "2022-12-31").map(ndvi).median()
+        recent   = s2.filterDate("2023-01-01", "2024-12-31").map(ndvi).median()
+        anomaly  = recent.subtract(baseline)
+        vis = {"min": -0.3, "max": 0.3, "palette": ["#8B0000", "#FF4500", "#FFFFFF", "#7CFC00", "#006400"]}
+        url = anomaly.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M35 failed: {e}")
+        return None
+
+
+def _map_m36_cloud_free(bbox: dict) -> Optional[str]:
+    """M36 — Cloud-Free Annual Composite (Sentinel-2 RGB median 2023-2024)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        composite = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+                     .filterBounds(region)
+                     .filterDate("2023-01-01", "2024-12-31")
+                     .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 10))
+                     .select(["B4", "B3", "B2"])
+                     .median())
+        vis = {"min": 0, "max": 3000, "gamma": 1.4}
+        url = composite.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M36 failed: {e}")
+        return None
+
+
+def _map_m37_ferrous_minerals(bbox: dict) -> Optional[str]:
+    """M37 — Ferrous Mineral Index (Sentinel-2 SWIR1/NIR proxy for ferric iron minerals)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filterDate("2021-01-01", "2024-12-31")
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+              .select(["B11", "B8"])
+              .median())
+        ferrous = s2.select("B11").divide(s2.select("B8"))
+        vis = {"min": 0.3, "max": 1.5, "palette": ["#FFFFFF", "#FFFF00", "#FFA500", "#FF4500", "#8B0000"]}
+        url = ferrous.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M37 failed: {e}")
+        return None
+
+
+def _map_m38_carbonate_alteration(bbox: dict) -> Optional[str]:
+    """M38 — Carbonate Alteration Index (Sentinel-2 B11/B12 SWIR ratio for carbonates)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filterDate("2021-01-01", "2024-12-31")
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+              .select(["B11", "B12"])
+              .median())
+        # Carbonate index: high B11/B12 ratio indicates carbonate/dolomite alteration
+        carb = s2.select("B11").divide(s2.select("B12"))
+        vis = {"min": 0.6, "max": 1.4, "palette": ["#1a1a2e", "#16213e", "#0f3460", "#533483", "#e94560"]}
+        url = carb.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M38 failed: {e}")
+        return None
+
+
 # ── Map type registry ─────────────────────────────────────────────────────────
 # Release A (8 maps) — EE-generated thumbnails, fully operational
-# Release B (7 maps added below) — EE-generated, operational
-# M16+ — requires physical survey data (geophysics, drilling, lab): not auto-generated
+# Release B (7 maps) — EE-generated, operational
+# Release C (6 maps) — additional satellite-derived layers, operational
+# M16-M32, M39+ — requires physical survey data: not auto-generated
 MAP_GENERATORS = {
     "M01_satellite":      _map_m01_satellite,
     "M02_terrain":        _map_m02_terrain,
@@ -486,6 +619,13 @@ MAP_GENERATORS = {
     "M13_aspect":         _map_m13_aspect,
     "M14_water":          _map_m14_water_bodies,
     "M15_dem":            _map_m15_elevation,
+    # Release C
+    "M33_thermal":        _map_m33_thermal,
+    "M34_sar_change":     _map_m34_sar_change,
+    "M35_veg_change":   _map_m35_ndvi_anomaly,
+    "M36_composite":      _map_m36_cloud_free,
+    "M37_ferrous":        _map_m37_ferrous_minerals,
+    "M38_carb_alt":      _map_m38_carbonate_alteration,
 }
 
 MAP_LABELS = {
@@ -504,6 +644,13 @@ MAP_LABELS = {
     "M13_aspect":         "Terrain Aspect",
     "M14_water":          "Water Bodies & Drainage (MNDWI)",
     "M15_dem":            "Elevation Model (SRTM DEM)",
+    # Release C
+    "M33_thermal":        "Thermal Infrared Anomaly (Landsat 9 TIRS)",
+    "M34_sar_change":     "SAR Temporal Change (Sentinel-1 2022 vs 2024)",
+    "M35_veg_change":   "NDVI Temporal Anomaly (Vegetation Change)",
+    "M36_composite":      "Cloud-Free Annual Composite (Sentinel-2 Median)",
+    "M37_ferrous":        "Ferrous Mineral Index (SWIR B11/B8)",
+    "M38_carb_alt":      "Carbonate Alteration Index (SWIR B11/B12)",
 }
 
 
