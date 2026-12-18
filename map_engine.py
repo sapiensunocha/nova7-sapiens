@@ -324,27 +324,186 @@ def _map_m08_geology_pseudo(bbox: dict) -> Optional[str]:
         return None
 
 
+def _map_m09_silicification(bbox: dict) -> Optional[str]:
+    """M09 — Silicification index (Sentinel-2 B11/B12 SWIR ratio)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filterDate("2023-01-01", "2024-12-31")
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+              .median())
+        b11 = s2.select("B11").divide(10000)
+        b12 = s2.select("B12").divide(10000)
+        silica = b11.divide(b12.add(1e-6)).rename("silicification")
+        vis = {"min": 0.5, "max": 2.5, "palette": ["#000080", "#0000FF", "#00FFFF", "#FFFF00", "#FF4500"]}
+        url = silica.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M09 failed: {e}")
+        return None
+
+
+def _map_m10_ndvi(bbox: dict) -> Optional[str]:
+    """M10 — NDVI vegetation density (Sentinel-2 (B8-B4)/(B8+B4))."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filterDate("2023-01-01", "2024-12-31")
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+              .median())
+        b4 = s2.select("B4").divide(10000)
+        b8 = s2.select("B8").divide(10000)
+        ndvi = b8.subtract(b4).divide(b8.add(b4).add(1e-6)).rename("ndvi")
+        vis = {"min": -0.1, "max": 0.9, "palette": ["#A52A2A", "#F5DEB3", "#FFFF00", "#90EE90", "#006400"]}
+        url = ndvi.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M10 failed: {e}")
+        return None
+
+
+def _map_m11_bare_ground(bbox: dict) -> Optional[str]:
+    """M11 — Bare ground / rock exposure index (Sentinel-2 BSI)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filterDate("2023-01-01", "2024-12-31")
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+              .median())
+        b2  = s2.select("B2").divide(10000)
+        b4  = s2.select("B4").divide(10000)
+        b8  = s2.select("B8").divide(10000)
+        b11 = s2.select("B11").divide(10000)
+        bsi = (b11.add(b4)).subtract(b8.add(b2)).divide(
+              (b11.add(b4)).add(b8.add(b2)).add(1e-6)).rename("bsi")
+        vis = {"min": -0.5, "max": 0.5, "palette": ["#006400", "#90EE90", "#FFFF00", "#F5DEB3", "#8B4513"]}
+        url = bsi.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M11 failed: {e}")
+        return None
+
+
+def _map_m12_slope(bbox: dict) -> Optional[str]:
+    """M12 — Terrain slope in degrees (SRTM DEM)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        srtm = ee.Image("USGS/SRTMGL1_003")
+        slope = ee.Terrain.slope(srtm).rename("slope")
+        vis = {"min": 0, "max": 45, "palette": ["#FFFFFF", "#FFFACD", "#FFD700", "#FF8C00", "#8B0000"]}
+        url = slope.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M12 failed: {e}")
+        return None
+
+
+def _map_m13_aspect(bbox: dict) -> Optional[str]:
+    """M13 — Terrain aspect (compass bearing, SRTM DEM)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        srtm = ee.Image("USGS/SRTMGL1_003")
+        aspect = ee.Terrain.aspect(srtm).rename("aspect")
+        vis = {"min": 0, "max": 360, "palette": ["#FF0000", "#FF8000", "#FFFF00", "#00FF00", "#0000FF", "#8000FF", "#FF0000"]}
+        url = aspect.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M13 failed: {e}")
+        return None
+
+
+def _map_m14_water_bodies(bbox: dict) -> Optional[str]:
+    """M14 — Water bodies and drainage (Sentinel-2 MNDWI)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        region = _ee_region(bbox)
+        s2 = (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+              .filterBounds(region)
+              .filterDate("2023-01-01", "2024-12-31")
+              .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+              .median())
+        b3  = s2.select("B3").divide(10000)
+        b11 = s2.select("B11").divide(10000)
+        mndwi = b3.subtract(b11).divide(b3.add(b11).add(1e-6)).rename("mndwi")
+        vis = {"min": -0.5, "max": 0.5, "palette": ["#8B4513", "#F5DEB3", "#FFFFFF", "#ADD8E6", "#0000CD"]}
+        url = mndwi.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M14 failed: {e}")
+        return None
+
+
+def _map_m15_elevation(bbox: dict) -> Optional[str]:
+    """M15 — Elevation (SRTM DEM colour-ramp)."""
+    ee = _get_ee()
+    if not ee:
+        return None
+    try:
+        srtm = ee.Image("USGS/SRTMGL1_003")
+        vis = {"min": 0, "max": 3000, "palette": ["#006633", "#E5FFCC", "#662A00", "#D8D8D8", "#F5F5F5"]}
+        url = srtm.getThumbURL({**_thumb_params(bbox), **vis})
+        return url
+    except Exception as e:
+        logger.warning(f"M15 failed: {e}")
+        return None
+
+
 # ── Map type registry ─────────────────────────────────────────────────────────
+# Release A (8 maps) — EE-generated thumbnails, fully operational
+# Release B (7 maps added below) — EE-generated, operational
+# M16+ — requires physical survey data (geophysics, drilling, lab): not auto-generated
 MAP_GENERATORS = {
-    "M01_satellite":    _map_m01_satellite,
-    "M02_terrain":      _map_m02_terrain,
-    "M03_iron_oxide":   _map_m03_iron_oxide,
-    "M04_hydroxyl":     _map_m04_hydroxyl,
-    "M05_sar":          _map_m05_sar_structure,
-    "M06_land_cover":   _map_m06_land_cover,
-    "M07_prospectivity": _map_m07_prospectivity,
-    "M08_geology":      _map_m08_geology_pseudo,
+    "M01_satellite":      _map_m01_satellite,
+    "M02_terrain":        _map_m02_terrain,
+    "M03_iron_oxide":     _map_m03_iron_oxide,
+    "M04_hydroxyl":       _map_m04_hydroxyl,
+    "M05_sar":            _map_m05_sar_structure,
+    "M06_land_cover":     _map_m06_land_cover,
+    "M07_prospectivity":  _map_m07_prospectivity,
+    "M08_geology":        _map_m08_geology_pseudo,
+    "M09_silicification": _map_m09_silicification,
+    "M10_ndvi":           _map_m10_ndvi,
+    "M11_bsi":            _map_m11_bare_ground,
+    "M12_slope":          _map_m12_slope,
+    "M13_aspect":         _map_m13_aspect,
+    "M14_water":          _map_m14_water_bodies,
+    "M15_dem":            _map_m15_elevation,
 }
 
 MAP_LABELS = {
-    "M01_satellite":    "Satellite Basemap (Sentinel-2 RGB)",
-    "M02_terrain":      "Terrain & Elevation (SRTM)",
-    "M03_iron_oxide":   "Iron Oxide Anomaly",
-    "M04_hydroxyl":     "Hydroxyl / Hydrothermal Alteration",
-    "M05_sar":          "Structural Geology (SAR)",
-    "M06_land_cover":   "Land Cover (ESA WorldCover v2)",
-    "M07_prospectivity": "Prospectivity Heatmap",
-    "M08_geology":      "Pseudo-Lithology Composite",
+    "M01_satellite":      "Satellite Basemap (Sentinel-2 RGB)",
+    "M02_terrain":        "Terrain & Elevation (SRTM)",
+    "M03_iron_oxide":     "Iron Oxide Anomaly",
+    "M04_hydroxyl":       "Hydroxyl / Hydrothermal Alteration",
+    "M05_sar":            "Structural Geology (SAR)",
+    "M06_land_cover":     "Land Cover (ESA WorldCover v2)",
+    "M07_prospectivity":  "Prospectivity Heatmap",
+    "M08_geology":        "Pseudo-Lithology Composite",
+    "M09_silicification": "Silicification Index (SWIR)",
+    "M10_ndvi":           "Vegetation Density (NDVI)",
+    "M11_bsi":            "Bare Ground / Rock Exposure (BSI)",
+    "M12_slope":          "Terrain Slope",
+    "M13_aspect":         "Terrain Aspect",
+    "M14_water":          "Water Bodies & Drainage (MNDWI)",
+    "M15_dem":            "Elevation Model (SRTM DEM)",
 }
 
 
