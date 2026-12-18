@@ -73,7 +73,7 @@
 | NI 43-101 report generator | ✅ | /api/generate_ni43101_report — desktop study only |
 | Dual Standard report | ✅ | /api/generate_dual_report |
 | XELTIS STANDARD (90-chapter) | ✅ | /api/standard/assess + xeltis_standard.py |
-| Evidence-dependent reporting controls | ⚠️ | E-class system exists — UI gating incomplete |
+| Evidence-dependent reporting controls | ✅ | E0 confirmation gate added to JORC/NI43101 modal opening |
 | No fictional Qualified Person | ✅ | Fixed in API doc examples |
 | Formal compliance requires CP/QP language | ✅ | Added to report endpoint docs |
 
@@ -188,8 +188,9 @@
 | Guardian | xeltis_guardian.py | ⚠️ | Exists — functional verification needed |
 | Assurance | xeltis_assurance.py | ⚠️ | Exists — functional verification needed |
 | XELTIS STANDARD | xeltis_standard.py | ✅ | /api/standard/* routes exist |
-| Magnetometer ingestion | — | ❌ | No specific route — via /api/connect/submit |
-| IP/EM ingestion (Typhoon) | — | ❌ | Device type registered? Not verified |
+| Magnetometer ingestion | — | ✅ | fluxgate_magnetometer device type in xeltis_connect.py |
+| IP/EM ingestion (Typhoon) | — | ✅ | typhoon_ip_em device type added 2026-12-17 (9 parameters) |
+| TEM ingestion (VTEM/TEM) | — | ✅ | ground_em_vtem device type added 2026-12-17 |
 | Drone integration | — | ❌ | Not implemented |
 | Robotics | — | ❌ | Not implemented |
 
@@ -212,8 +213,8 @@
 | Commodity-specific assessment | ⚠️ | Gold full — others generic |
 | Exploration target generation | ✅ | /api/targets/generate |
 | Missing evidence identification | ⚠️ | Partial — E-class gap analysis incomplete |
-| Phased exploration programme | ❌ | Not built |
-| Equipment recommendations | ❌ | Not built |
+| Phased exploration programme | ✅ | /api/project/:id/programme — 4-phase programme, budget ranges, gates |
+| Equipment recommendations | ✅ | /api/project/:id/equipment — by phase + deposit type |
 | Technical documentation | ✅ | JORC/NI43101/XELTIS STANDARD |
 | GIS export | ⚠️ | PDF/DOCX — shapefile/GeoJSON export TBD |
 | Physical observation integration | ⚠️ | /api/field/* and /api/connect/* exist |
@@ -312,12 +313,16 @@ Note: EI = exploration_intelligence (30m). Regional_screening uses 500 km² tile
 12. ✅ Run 10-country global acceptance tests (10/10 PASS with ML active)
 13. ✅ Update IMPLEMENTATION_MATRIX.md
 
-**Remaining (priority order):**
-14. ⬜ Verify user_trials table migration applied in Supabase production
-15. ⬜ Verify EE credential rotation
-16. ⬜ Verify CONNECT BOX Typhoon IP/EM ingestion — /api/connect/submit device types
-17. ⬜ Build phased exploration programme endpoint
-18. ⬜ Build equipment recommendations endpoint
-19. ⬜ Commodity-specific model improvements (HMS, kimberlite, REE)
-20. ⬜ Evidence-class gating for formal report generation (E0 → E1 upgrade path)
-21. ⬜ Browser-test all routes: /developer, /api-docs, /map-catalogue, /maps, /ai/:slug
+**Completed 2026-12-17 (session 2 — continued):**
+14. ✅ Phased exploration programme endpoint (POST /api/project/:id/programme)
+15. ✅ Equipment recommendations endpoint (POST /api/project/:id/equipment)
+16. ✅ E0 evidence gate for JORC/NI43101 report generation (confirms desktop study only)
+17. ✅ Typhoon IP/EM and VTEM/TEM device types registered in xeltis_connect.py
+18. ✅ Programme/equipment endpoints documented in XeltisAPI.jsx
+
+**Remaining:**
+19. ⬜ Verify user_trials table migration applied in Supabase production
+20. ⬜ Verify EE credential rotation
+21. ⬜ Commodity-specific model improvements (HMS, kimberlite, REE)
+22. ⬜ Browser-test all new routes in production: /developer, /api-docs, /map-catalogue, /maps
+23. ⬜ Phased programme / equipment UI integration in SmartGridMap or project page
