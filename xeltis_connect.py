@@ -402,6 +402,58 @@ DEVICE_CATALOGUE = {
         "preprocessing_steps": ["Cosine receptor levelling", "Dark current subtraction", "Stray light correction"],
         "integration_notes": "Used for solar irradiance ground truth; calibrate annually at NIST-traceable lab.",
     },
+    "typhoon_ip_em": {
+        "device_type_id":    "typhoon_ip_em",
+        "category":          "Geophysics",
+        "manufacturer_examples": ["IRIS Instruments Typhoon", "Syscal Pro (Iris)", "ABEM Terrameter LS 2"],
+        "parameters": {
+            "chargeability_ms":   {"unit": "ms",   "range": [0, 2000],    "description": "IP chargeability (Wenner/Schlumberger)"},
+            "resistivity_ohm_m":  {"unit": "Ω·m",  "range": [0.01, 1e6],  "description": "Apparent resistivity"},
+            "sp_mv":              {"unit": "mV",   "range": [-5000, 5000], "description": "Self-potential"},
+            "freq_hz":            {"unit": "Hz",   "range": [0.0625, 32],  "description": "Transmit frequency"},
+            "tx_current_a":       {"unit": "A",    "range": [0, 5],        "description": "Transmitter current"},
+            "electrode_spacing_m":{"unit": "m",    "range": [1, 500],      "description": "Current electrode spacing (AB)"},
+            "station_x_m":        {"unit": "m",    "range": [-100000, 100000], "description": "Station easting"},
+            "station_y_m":        {"unit": "m",    "range": [-100000, 100000], "description": "Station northing"},
+            "station_elev_m":     {"unit": "m",    "range": [-500, 9000],  "description": "Station elevation (m a.s.l.)"},
+        },
+        "data_format": {
+            "type": "object",
+            "required": ["chargeability_ms", "resistivity_ohm_m", "station_x_m", "station_y_m"],
+        },
+        "preprocessing_steps": [
+            "Contact resistance check < 2 kΩ before each measurement",
+            "Stack minimum 4 cycles; reject if standard deviation > 3%",
+            "IP time-window: 10ms to 960ms (8 windows); avoid first 10ms",
+            "Terrain correction required for slopes > 10°",
+        ],
+        "integration_notes": (
+            "Typhoon IP/EM data submitted here is ingested into the evidence chain at E1 class. "
+            "Combined with satellite anomalies (E0) it upgrades composite ECI by 0.5–1.5 points. "
+            "Data format: JSON object per station per depth. "
+            "Line geometry must be provided in project CRS (default WGS84)."
+        ),
+    },
+    "ground_em_vtem": {
+        "device_type_id":    "ground_em_vtem",
+        "category":          "Geophysics",
+        "manufacturer_examples": ["Geotech VTEM", "CGG HeliTEM", "Aeroquest AeroTEM"],
+        "parameters": {
+            "z_component_pv":  {"unit": "pV/(A·m⁴)", "range": [-1e8, 1e8], "description": "dB/dt Z component"},
+            "x_component_pv":  {"unit": "pV/(A·m⁴)", "range": [-1e8, 1e8], "description": "dB/dt X component"},
+            "time_channel_ms": {"unit": "ms",          "range": [0.1, 60],  "description": "Time channel centre"},
+            "line_id":         {"unit": "str",          "range": [0, 1e9],   "description": "Flight/ground line identifier"},
+            "station_x_m":     {"unit": "m",    "range": [-100000, 100000], "description": "Station easting"},
+            "station_y_m":     {"unit": "m",    "range": [-100000, 100000], "description": "Station northing"},
+        },
+        "data_format": {"type": "object", "required": ["z_component_pv", "time_channel_ms", "station_x_m", "station_y_m"]},
+        "preprocessing_steps": [
+            "Bird height correction applied",
+            "Lag correction for GPS/sensor offset",
+            "Noise floor: reject channels with signal < 3× noise",
+        ],
+        "integration_notes": "VTEM/TEM data provides direct conductor detection for sulphide and graphite targets. Upload as JSON array of station records.",
+    },
 }
 
 _readings = {}  # device_id -> list of reading records
