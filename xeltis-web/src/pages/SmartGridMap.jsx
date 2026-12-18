@@ -2570,6 +2570,7 @@ export default function SmartGridMap() {
                             {analysis.Geophysics_Fused && <span className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-blue-500/50"><i className="fas fa-layer-group"></i> Geophysics Fusion: ACTIVE</span>}
                             {analysis.AI_Learning_Modifier_Applied !== 0 && <span className="bg-purple-500/20 text-purple-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/50"><i className="fas fa-brain"></i> AI Learning Active</span>}
                             <span className="bg-green-500/20 text-green-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-green-500/50"><i className="fas fa-database"></i> Pinecone RAG Matrix</span>
+                            {analysis.ML_Prospectivity_Class && <span className="bg-cyan-500/20 text-cyan-400 text-xs font-bold px-3 py-1.5 rounded-lg border border-cyan-500/50"><i className="fas fa-robot"></i> ML: {analysis.ML_Prospectivity_Class}</span>}
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div>
@@ -2580,6 +2581,13 @@ export default function SmartGridMap() {
                                 <p><span className="text-gray-500">Confidence:</span> <span className="font-bold text-white">{analysis.Confidence}%</span></p>
                                 <p><span className="text-gray-500">Depth:</span> <span className="font-bold text-white">{d.Depth_m} m</span></p>
                                 <p><span className="text-gray-500">Tonnes:</span> <span className="font-bold text-white">{d.Estimated_Tonnes?.toLocaleString()}</span></p>
+                                {analysis.ML_Prospectivity_Score != null && (
+                                  <p>
+                                    <span className="text-gray-500">ML Score (E0):</span>{' '}
+                                    <span className="font-bold text-cyan-400">{analysis.ML_Prospectivity_Score}% — {analysis.ML_Prospectivity_Class}</span>
+                                    <span className="text-xs text-gray-500 ml-2">({analysis.ML_Model})</span>
+                                  </p>
+                                )}
                               </div>
                               <h4 className="font-bold text-lg mt-6 mb-4 text-white border-b border-white/10 pb-2">Operational Feasibility</h4>
                               <div className="space-y-2 text-gray-300">

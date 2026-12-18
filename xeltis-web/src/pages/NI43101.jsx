@@ -109,11 +109,12 @@ export default function NI43101Report({ isOpen, onClose, lat, lng, mineral, coun
             prospectivity_class: analysisData?.Prospectivity_Class || '',
             resource_estimate: resourceEstimate || null,
             // ML prospectivity (E0 satellite screening — uncalibrated rank score)
-            ml_score: analysisData?.Indicators?.ML_Prospectivity_Score ?? null,
-            ml_class: analysisData?.Indicators?.ML_Prospectivity_Class ?? null,
-            ml_model: analysisData?.Indicators?.ML_Model ?? null,
-            ml_evidence_class: analysisData?.Indicators?.ML_Evidence_Class ?? null,
-            ml_limitations: analysisData?.Indicators?.ML_Scientific_Limitations ?? null,
+            // ML fields are merged at the top level of analysis, not inside Indicators
+            ml_score: analysisData?.ML_Prospectivity_Score ?? null,
+            ml_class: analysisData?.ML_Prospectivity_Class ?? null,
+            ml_model: analysisData?.ML_Model ?? null,
+            ml_evidence_class: analysisData?.ML_Evidence_Class ?? null,
+            ml_limitations: analysisData?.ML_Scientific_Limitations ?? null,
             // ESA WorldCover land-cover fractions
             wc_urban: analysisData?.Indicators?.WC_Urban_Fraction ?? null,
             wc_cropland: analysisData?.Indicators?.WC_Cropland_Fraction ?? null,
