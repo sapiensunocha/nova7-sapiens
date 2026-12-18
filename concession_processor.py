@@ -153,6 +153,27 @@ def generate_tiles(polygon_coords: list, analysis_level: str = "exploration_inte
     lat_km = 111.32
     lng_km = 111.32 * math.cos(math.radians(centroid_lat))
 
+    # For polygons smaller than one tile, return a single tile covering the bbox
+    area_km2 = geodesic_area_km2(polygon_coords)
+    if area_km2 <= tile_km2:
+        tile_polygon = [
+            [bbox["min_lng"], bbox["min_lat"]], [bbox["max_lng"], bbox["min_lat"]],
+            [bbox["max_lng"], bbox["max_lat"]], [bbox["min_lng"], bbox["max_lat"]],
+            [bbox["min_lng"], bbox["min_lat"]],
+        ]
+        return [{
+            "tile_id":      "T0000",
+            "tile_num":     0,
+            "bbox":         bbox,
+            "center_lat":   round((bbox["min_lat"] + bbox["max_lat"]) / 2, 6),
+            "center_lng":   round((bbox["min_lng"] + bbox["max_lng"]) / 2, 6),
+            "polygon_clip": tile_polygon,
+            "area_km2":     round(area_km2, 2),
+            "gee_scale_m":  scale_m,
+            "has_overlap":  False,
+            "analysis_level": analysis_level,
+        }]
+
     # Tile size in degrees
     tile_lat_deg = math.sqrt(tile_km2) / lat_km
     tile_lng_deg = math.sqrt(tile_km2) / lng_km
