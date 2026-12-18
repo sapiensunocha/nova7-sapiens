@@ -716,7 +716,21 @@ export default function SmartGridMap() {
     return parts.length > 1 ? parts[parts.length - 1].trim() : (name || 'Ghana');
   };
   const handleGenerateJorc = (r, mineral) => {
-    setJorcData(r.data[`${mineral}_analysis`] || r.data.analysis);
+    const analysis = r.data[`${mineral}_analysis`] || r.data.analysis || {};
+    const evidenceClass = analysis.ML_Evidence_Class || "E0";
+    if (evidenceClass === "E0" || evidenceClass === "PILOT_E0") {
+      const confirmed = window.confirm(
+        "EVIDENCE CLASS E0 — Desktop Study Only\n\n" +
+        "This report is generated from satellite spectral data only. " +
+        "No field observations, geochemical sampling, or drilling data has been incorporated.\n\n" +
+        "The report will be clearly labelled as an Exploration Target (not a Mineral Resource). " +
+        "It is NOT a formal JORC 2012 Mineral Resource or Ore Reserve statement and " +
+        "must not be used as the basis for investment decisions without independent professional review.\n\n" +
+        "Continue to generate the desktop study report?"
+      );
+      if (!confirmed) return;
+    }
+    setJorcData(analysis);
     setActiveReportCountry(extractCountry(r));
     setActiveReportLat(r.lat);
     setActiveReportLng(r.lng);
@@ -724,7 +738,21 @@ export default function SmartGridMap() {
     setJorcModalOpen(true);
   };
   const handleGenerateNI43 = (r, mineral) => {
-    setNi43Data(r.data[`${mineral}_analysis`] || r.data.analysis);
+    const analysis = r.data[`${mineral}_analysis`] || r.data.analysis || {};
+    const evidenceClass = analysis.ML_Evidence_Class || "E0";
+    if (evidenceClass === "E0" || evidenceClass === "PILOT_E0") {
+      const confirmed = window.confirm(
+        "EVIDENCE CLASS E0 — Desktop Study Only\n\n" +
+        "This report is generated from satellite spectral data only. " +
+        "No field observations, geochemical sampling, or drilling data has been incorporated.\n\n" +
+        "The report will be clearly labelled as a Technical Report summary only. " +
+        "It is NOT a compliant NI 43-101 Technical Report and does not constitute a " +
+        "Mineral Resource estimate. A qualified person review is required before regulatory filing.\n\n" +
+        "Continue to generate the desktop study report?"
+      );
+      if (!confirmed) return;
+    }
+    setNi43Data(analysis);
     setNi43ResourceEstimate(r.data.resource_estimate || null);
     setActiveReportCountry(extractCountry(r));
     setActiveReportLat(r.lat);
