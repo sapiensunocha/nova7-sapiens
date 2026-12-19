@@ -34,10 +34,15 @@ export default function RepresentativeAdmin() {
     }
   };
 
+  const getToken = async () => {
+    const { data } = await (window.supabaseClient?.auth?.getSession() || Promise.resolve({ data: {} }));
+    return data?.session?.access_token || '';
+  };
+
   const fetchReps = async (status = '') => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('supabase_token') || '';
+      const token = await getToken();
       const url = status
         ? `${API_BASE}/api/representatives?status=${status}`
         : `${API_BASE}/api/representatives`;
@@ -58,7 +63,7 @@ export default function RepresentativeAdmin() {
 
   const approve = async (id) => {
     setActionMsg('');
-    const token = localStorage.getItem('supabase_token') || '';
+    const token = await getToken();
     const res = await fetch(`${API_BASE}/api/representative/${id}/approve`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -76,7 +81,7 @@ export default function RepresentativeAdmin() {
 
   const reject = async (id) => {
     if (!rejectReason.trim()) return setActionMsg('Please enter a rejection reason.');
-    const token = localStorage.getItem('supabase_token') || '';
+    const token = await getToken();
     const res = await fetch(`${API_BASE}/api/representative/${id}/reject`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -94,7 +99,7 @@ export default function RepresentativeAdmin() {
   };
 
   const downloadLetter = async (id, refNum) => {
-    const token = localStorage.getItem('supabase_token') || '';
+    const token = await getToken();
     const res = await fetch(`${API_BASE}/api/representative/${id}/letter`, {
       headers: { Authorization: `Bearer ${token}` },
     });
