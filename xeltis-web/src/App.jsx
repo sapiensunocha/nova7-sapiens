@@ -95,6 +95,9 @@ const DemoPage                = lazy(() => import('./pages/enterprise/DemoPage')
 const IndustryPage            = lazy(() => import('./pages/enterprise/IndustryPage'));
 const EventsPage              = lazy(() => import('./pages/enterprise/EventsPage'));
 const NewsPage                = lazy(() => import('./pages/enterprise/NewsPage'));
+const RepresentativeApply    = lazy(() => import('./pages/RepresentativeApply'));
+const RepresentativeAdmin    = lazy(() => import('./pages/RepresentativeAdmin'));
+const RepresentativeStatus   = lazy(() => import('./pages/RepresentativeStatus'));
 
 // Shared page-level fallback
 function PageLoader() {
@@ -289,6 +292,11 @@ export default function App() {
           <Route path="/twin"    element={<ProtectedRoute session={session}><DigitalTwin3D /></ProtectedRoute>} />
           <Route path="/chain"   element={<ProtectedRoute session={session}><EvidenceChain /></ProtectedRoute>} />
           <Route path="/devices" element={<ProtectedRoute session={session}><DeviceDashboard /></ProtectedRoute>} />
+
+          {/* REPRESENTATIVES */}
+          <Route path="/representative/apply"  element={<RepresentativeApply />} />
+          <Route path="/representative/status" element={<RepresentativeStatus />} />
+          <Route path="/representatives/admin" element={<RepresentativeAdmin />} />
 
           {/* FALLBACK */}
           <Route path="*" element={<Navigate to={session ? "/map" : "/login"} replace />} />

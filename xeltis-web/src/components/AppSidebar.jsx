@@ -97,9 +97,10 @@ const NAV_GROUPS = [
     label: 'Marketplace & Community',
     icon: Store,
     items: [
-      { id: 'marketplace', label: 'Marketplace', icon: Store,         to: '/marketplace' },
-      { id: 'community',   label: 'Community',   icon: Users,         to: '/community' },
-      { id: 'training',    label: 'Training',    icon: GraduationCap, to: '/training' },
+      { id: 'marketplace',          label: 'Marketplace',    icon: Store,         to: '/marketplace' },
+      { id: 'community',            label: 'Community',      icon: Users,         to: '/community' },
+      { id: 'training',             label: 'Training',       icon: GraduationCap, to: '/training' },
+      { id: 'representatives-admin', label: 'Representatives', icon: UserCircle,   to: '/representatives/admin' },
     ],
   },
 ];
