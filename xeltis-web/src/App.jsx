@@ -296,6 +296,7 @@ export default function App() {
           {/* REPRESENTATIVES */}
           <Route path="/representative/apply"  element={<RepresentativeApply />} />
           <Route path="/representative/status" element={<RepresentativeStatus />} />
+          <Route path="/representative/admin"  element={<RepresentativeAdmin />} />
           <Route path="/representatives/admin" element={<RepresentativeAdmin />} />
 
           {/* FALLBACK */}
