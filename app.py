@@ -113,6 +113,7 @@ historical_app     = _try_import('historical_data',       'historical_data_app')
 target_gen_app     = _try_import('target_generator',      'target_gen_app')
 geoai_app          = _try_import('geoai_project',         'geoai_app')
 rep_app            = _try_import('representative_engine', 'representative_app')
+agreement_app_eng  = _try_import('agreement_engine',      'agreement_app')
 
 # Merge helper
 def merge_apps(master, sub, name_prefix):
@@ -181,6 +182,7 @@ engines = [
     (target_gen_app,     "target_gen"),
     (geoai_app,          "geoai_project"),
     (rep_app,            "representative"),
+    (agreement_app_eng,  "agreement"),
 ]
 
 active_count = 0

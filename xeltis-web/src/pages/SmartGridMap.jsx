@@ -19,6 +19,7 @@ import { requestInstitutionalCertification } from '../services/afrManager';
 import { hashBlock, getLastBlock, createBlock } from '../services/blockchain';
 import JORCReport from './JORC';
 import NI43101Report from './NI43101';
+import NDAModal from '../components/NDAModal';
 const API_URL = `${import.meta.env.VITE_API_BASE || 'https://nova7-backend-382117221028.us-central1.run.app'}/api`;
 const baseMaps = {
   satellite:  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -214,6 +215,8 @@ export default function SmartGridMap() {
   const [viewMode, setViewMode] = useState('executive');
   const [highContrast] = useState(false);
   const [currentUserEmail, setCurrentUserEmail] = useState('anonymous');
+  const [currentUserId, setCurrentUserId] = useState('');
+  const [ndaAccepted, setNdaAccepted] = useState(false);
   const [trialInfo, setTrialInfo] = useState(null);
  
   const [showFormatHelp, setShowFormatHelp] = useState(false);
@@ -456,7 +459,9 @@ export default function SmartGridMap() {
       window.supabaseClient.auth.getSession().then(({ data }) => {
         if (data?.session?.user) {
           const em = data.session.user.email;
+          const uid = data.session.user.id;
           setCurrentUserEmail(em);
+          setCurrentUserId(uid);
           const accessToken = data.session.access_token;
           fetch(`${API_URL}/trial-status?email=${encodeURIComponent(em)}`, {
             headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
@@ -1652,6 +1657,13 @@ export default function SmartGridMap() {
   const currentEngine = XELTIS_ENGINES.find(e => e.id === activeEngine) || XELTIS_ENGINES[0];
   return (
     <div className={viewMode === 'executive' ? 'executive-view-active' : ''}>
+      {!ndaAccepted && currentUserEmail && currentUserEmail !== 'anonymous' && (
+        <NDAModal
+          userEmail={currentUserEmail}
+          userId={currentUserId}
+          onAccepted={() => setNdaAccepted(true)}
+        />
+      )}
       <style>{`
         .backdrop-blur-3xl { backdrop-filter: blur(60px); }
         .backdrop-blur-2xl { backdrop-filter: blur(40px); }
