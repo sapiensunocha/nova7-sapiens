@@ -22,6 +22,7 @@ ALLOWED_ORIGINS = [
     "https://www.xeltis.org",
     "https://app.xeltis.org",
     "https://defense.xeltis.org",
+    "https://xeltis-frontend-382117221028.us-central1.run.app",
     "https://nova7-mining.fly.dev",
     "https://web-production-86bdc.up.railway.app",
     "http://localhost:5173",
