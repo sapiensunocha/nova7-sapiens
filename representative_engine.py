@@ -35,7 +35,7 @@ def _supabase():
         try:
             from supabase import create_client
             url = os.getenv("SUPABASE_URL", "")
-            key = os.getenv("SUPABASE_SERVICE_KEY") or os.getenv("SUPABASE_KEY", "")
+            key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or os.getenv("SUPABASE_KEY", "")
             if url and key:
                 _sb = create_client(url, key)
         except Exception as e:
