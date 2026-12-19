@@ -217,6 +217,7 @@ const NAV = [
           { name: 'Events',                        href: '/events' },
           { name: 'Careers',                       href: '/careers' },
           { name: 'Partnerships',                  href: '/about/partnerships' },
+          { name: 'Become a Representative',       href: '/representative/apply' },
           { name: 'Contact',                       href: '/contact' },
           { name: 'Legal & Compliance',            href: '/legal' },
         ],

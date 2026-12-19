@@ -205,11 +205,12 @@ const FOOTER_COLS = [
   {
     heading: 'Company',
     links: [
-      { name: 'About XELTIS',       href: '/about' },
-      { name: 'Newsroom',           href: '/news' },
-      { name: 'Impact & Stories',   href: '/stories' },
-      { name: 'Careers',            href: '/careers' },
-      { name: 'Contact',            href: '/contact' },
+      { name: 'About XELTIS',           href: '/about' },
+      { name: 'Newsroom',               href: '/news' },
+      { name: 'Impact & Stories',       href: '/stories' },
+      { name: 'Careers',                href: '/careers' },
+      { name: 'Become a Representative', href: '/representative/apply' },
+      { name: 'Contact',                href: '/contact' },
     ],
   },
 ];
@@ -921,6 +922,23 @@ export default function LandingPage() {
                 </Link>
               </div>
             ))}
+          </div>
+
+          {/* Representative CTA strip */}
+          <div className="mt-8 rounded-xl border border-nova7-gold/20 bg-white/5 px-8 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-full bg-nova7-gold/15 flex items-center justify-center flex-shrink-0">
+                <Users className="w-5 h-5 text-nova7-gold" />
+              </div>
+              <div>
+                <p className="text-white font-semibold text-sm">Are you a sales professional?</p>
+                <p className="text-white/60 text-xs mt-0.5">Apply to become an authorised Xeltis Sales Representative and grow your business in the mineral intelligence sector.</p>
+              </div>
+            </div>
+            <Link to="/representative/apply"
+              className="flex-shrink-0 inline-flex items-center gap-2 px-5 py-2.5 bg-nova7-gold text-corp-navy font-bold text-sm rounded-lg hover:brightness-110 transition-all whitespace-nowrap">
+              Become a Representative <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </section>
