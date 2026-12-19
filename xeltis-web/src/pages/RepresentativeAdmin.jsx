@@ -147,7 +147,7 @@ export default function RepresentativeAdmin() {
   return (
     <div className="min-h-screen bg-gray-950 text-white flex">
       <AppSidebar />
-      <div className="flex-1 p-6 overflow-auto ml-16">
+      <div className="lg:ml-64 page-main flex-1 p-6 overflow-auto min-h-screen">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between mb-6">
             <div>

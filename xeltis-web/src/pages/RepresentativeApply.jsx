@@ -216,24 +216,36 @@ export default function RepresentativeApply() {
     <div className="space-y-6">
       <div>
         <h3 className="text-cyan-400 font-semibold mb-3">Reference 1</h3>
-        <div className="grid grid-cols-2 gap-4 space-y-0">
-          <Field label="Full Name" name="ref1_name" value={form.ref1_name} onChange={set} required />
-          <Field label="Title / Position" name="ref1_title" value={form.ref1_title} onChange={set} required />
-          <Field label="Company / Organisation" name="ref1_company" value={form.ref1_company} onChange={set} required />
-          <Field label="Relationship to You" name="ref1_relationship" value={form.ref1_relationship} onChange={set} required />
-          <Field label="Email" name="ref1_email" type="email" value={form.ref1_email} onChange={set} required />
-          <Field label="Phone" name="ref1_phone" value={form.ref1_phone} onChange={set} required />
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Full Name" name="ref1_name" value={form.ref1_name} onChange={set} required />
+            <Field label="Title / Position" name="ref1_title" value={form.ref1_title} onChange={set} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Company / Organisation" name="ref1_company" value={form.ref1_company} onChange={set} required />
+            <Field label="Relationship to You" name="ref1_relationship" value={form.ref1_relationship} onChange={set} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Email" name="ref1_email" type="email" value={form.ref1_email} onChange={set} required />
+            <Field label="Phone" name="ref1_phone" value={form.ref1_phone} onChange={set} required />
+          </div>
         </div>
       </div>
       <div className="border-t border-gray-700 pt-4">
         <h3 className="text-cyan-400 font-semibold mb-3">Reference 2</h3>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Full Name" name="ref2_name" value={form.ref2_name} onChange={set} required />
-          <Field label="Title / Position" name="ref2_title" value={form.ref2_title} onChange={set} required />
-          <Field label="Company / Organisation" name="ref2_company" value={form.ref2_company} onChange={set} required />
-          <Field label="Relationship to You" name="ref2_relationship" value={form.ref2_relationship} onChange={set} required />
-          <Field label="Email" name="ref2_email" type="email" value={form.ref2_email} onChange={set} required />
-          <Field label="Phone" name="ref2_phone" value={form.ref2_phone} onChange={set} required />
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Full Name" name="ref2_name" value={form.ref2_name} onChange={set} required />
+            <Field label="Title / Position" name="ref2_title" value={form.ref2_title} onChange={set} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Company / Organisation" name="ref2_company" value={form.ref2_company} onChange={set} required />
+            <Field label="Relationship to You" name="ref2_relationship" value={form.ref2_relationship} onChange={set} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Email" name="ref2_email" type="email" value={form.ref2_email} onChange={set} required />
+            <Field label="Phone" name="ref2_phone" value={form.ref2_phone} onChange={set} required />
+          </div>
         </div>
       </div>
     </div>,
@@ -342,7 +354,7 @@ export default function RepresentativeApply() {
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto p-6">
+      <div className="max-w-3xl mx-auto px-6 py-8">
         {/* Progress bar */}
         <div className="mb-8">
           <div className="flex justify-between text-xs text-gray-500 mb-1">
