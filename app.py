@@ -38,7 +38,7 @@ def apply_cors_headers(headers, origin):
     else:
         headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGINS[0]
     headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
-    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With, Accept'
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Requested-With, Accept, X-Admin-Pin'
     headers['Access-Control-Allow-Credentials'] = 'true'
     return headers
 

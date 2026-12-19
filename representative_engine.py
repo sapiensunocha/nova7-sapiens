@@ -43,6 +43,7 @@ def _supabase():
     return _sb
 
 # ─── Admin guard ─────────────────────────────────────────────────────────────
+_ADMIN_PIN = os.getenv("REP_ADMIN_PIN", "2231")
 _ADMIN_EMAILS = {
     "sapiens@xeltis.org",
     "sndatabaye@worlddisastercenter.org",
@@ -50,6 +51,10 @@ _ADMIN_EMAILS = {
 }
 
 def _is_admin():
+    # Accept PIN-based auth (sent as X-Admin-Pin header by the frontend after PIN unlock)
+    if request.headers.get("X-Admin-Pin", "") == _ADMIN_PIN:
+        return True
+    # Also accept Supabase JWT with an admin email (fallback)
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
         return False

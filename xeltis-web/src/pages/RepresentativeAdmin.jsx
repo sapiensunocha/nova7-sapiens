@@ -34,21 +34,19 @@ export default function RepresentativeAdmin() {
     }
   };
 
-  const getToken = async () => {
-    const { data } = await (window.supabaseClient?.auth?.getSession() || Promise.resolve({ data: {} }));
-    return data?.session?.access_token || '';
-  };
+  const adminHeaders = (extra = {}) => ({
+    'X-Admin-Pin': ADMIN_PIN,
+    'Content-Type': 'application/json',
+    ...extra,
+  });
 
   const fetchReps = async (status = '') => {
     setLoading(true);
     try {
-      const token = await getToken();
       const url = status
         ? `${API_BASE}/api/representatives?status=${status}`
         : `${API_BASE}/api/representatives`;
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch(url, { headers: adminHeaders() });
       const data = await res.json();
       setReps(data.representatives || []);
     } catch (e) {
@@ -63,10 +61,9 @@ export default function RepresentativeAdmin() {
 
   const approve = async (id) => {
     setActionMsg('');
-    const token = await getToken();
     const res = await fetch(`${API_BASE}/api/representative/${id}/approve`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: adminHeaders(),
       body: JSON.stringify({ approved_by: 'Sapiens Ndatabaye' }),
     });
     const data = await res.json();
@@ -81,10 +78,9 @@ export default function RepresentativeAdmin() {
 
   const reject = async (id) => {
     if (!rejectReason.trim()) return setActionMsg('Please enter a rejection reason.');
-    const token = await getToken();
     const res = await fetch(`${API_BASE}/api/representative/${id}/reject`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: adminHeaders(),
       body: JSON.stringify({ reason: rejectReason }),
     });
     const data = await res.json();
@@ -99,9 +95,8 @@ export default function RepresentativeAdmin() {
   };
 
   const downloadLetter = async (id, refNum) => {
-    const token = await getToken();
     const res = await fetch(`${API_BASE}/api/representative/${id}/letter`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: adminHeaders(),
     });
     if (!res.ok) return alert('Could not generate letter');
     const blob = await res.blob();
