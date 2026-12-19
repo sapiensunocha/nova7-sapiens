@@ -108,6 +108,15 @@ export default function RepresentativeAdmin() {
     URL.revokeObjectURL(url);
   };
 
+  const viewCV = async (id) => {
+    const res = await fetch(`${API_BASE}/api/representative/${id}/cv`, {
+      headers: adminHeaders(),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.url) return alert(data.error || 'CV not available');
+    window.open(data.url, '_blank');
+  };
+
   const filtered = reps.filter(r => {
     if (!searchQ) return true;
     const q = searchQ.toLowerCase();
@@ -221,11 +230,17 @@ export default function RepresentativeAdmin() {
                         {new Date(r.created_at).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
                           <button onClick={() => { setSelected(r); setRejectReason(''); setActionMsg(''); }}
                             className="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded">
                             View
                           </button>
+                          {r.cv_url && (
+                            <button onClick={() => viewCV(r.id)}
+                              className="px-3 py-1 bg-indigo-800 hover:bg-indigo-700 text-white text-xs rounded">
+                              CV
+                            </button>
+                          )}
                           {r.status === 'approved' && (
                             <button onClick={() => downloadLetter(r.id, r.ref_number)}
                               className="px-3 py-1 bg-cyan-800 hover:bg-cyan-700 text-white text-xs rounded">
@@ -273,7 +288,9 @@ export default function RepresentativeAdmin() {
                 ['Customer types', (selected.customer_types || []).join(', ')],
                 ['Monthly estimate', selected.monthly_estimate || '—'],
                 ['LinkedIn', selected.linkedin_url || '—'],
-                ['CV', selected.cv_url ? '✓ Uploaded' : '⚠ Not uploaded'],
+                ['CV', selected.cv_url
+                  ? <button onClick={() => viewCV(selected.id)} className="text-cyan-400 underline hover:text-cyan-300 text-xs">View / Download CV</button>
+                  : <span className="text-yellow-500">⚠ Not uploaded</span>],
                 ['Reference 1', `${selected.ref1_name}, ${selected.ref1_title} @ ${selected.ref1_company} — ${selected.ref1_email} / ${selected.ref1_phone}`],
                 ['Reference 2', `${selected.ref2_name}, ${selected.ref2_title} @ ${selected.ref2_company} — ${selected.ref2_email} / ${selected.ref2_phone}`],
                 ['Emergency', `${selected.emergency_name} (${selected.emergency_relationship}) — ${selected.emergency_phone}`],

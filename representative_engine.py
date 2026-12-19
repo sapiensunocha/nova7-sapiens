@@ -552,6 +552,25 @@ def status_by_email(email_addr):
     })
 
 
+@representative_app.route("/api/representative/<rep_id>/cv", methods=["GET"])
+def download_cv(rep_id):
+    if not _is_admin():
+        return jsonify({"error": "Admin access required"}), 403
+    sb = _supabase()
+    if not sb:
+        return jsonify({"error": "Storage offline"}), 503
+    try:
+        res = sb.table("representatives").select("cv_url,full_legal_name").eq("id", rep_id).single().execute()
+        if not res.data or not res.data.get("cv_url"):
+            return jsonify({"error": "No CV on file"}), 404
+        cv_path = res.data["cv_url"]
+        signed = sb.storage.from_("representative-cvs").create_signed_url(cv_path, 300)
+        url = signed.get("signedURL") or signed.get("signedUrl") or ""
+        return jsonify({"url": url, "filename": cv_path.split("/")[-1]})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @representative_app.route("/api/representative/cv-upload-url", methods=["POST"])
 def cv_upload_url():
     body = request.get_json(silent=True) or {}
