@@ -91,8 +91,8 @@ android {
         applicationId 'org.xeltis.app'
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 6
-        versionName "2.4.0"
+        versionCode 10
+        versionName "3.0.0"
     }
     signingConfigs {
         debug {
