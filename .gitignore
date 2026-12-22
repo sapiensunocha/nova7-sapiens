@@ -76,4 +76,28 @@ nova7-android/.env
 !nova7-android/.env.example
 # Playwright test artifacts
 xeltis-web/test-results/
-xeltis-web/tests/e2e/screenshots/*.png
+test-results/
+
+# Python virtual environments
+venv311/
+venv312/
+venv*/
+
+# ML calibration generated outputs
+calibration/features/
+calibration/reports/
+
+# Claude Code memory files
+memory/
+
+# GEE / geo tile cache
+.geo_cache/
+
+# Video production working directories
+xeltis_film/
+
+# Large video files at repo root
+xeltis_playstore_demo_v2.mp4
+
+# Nested duplicate directory
+xeltis-web/xeltis-web/
