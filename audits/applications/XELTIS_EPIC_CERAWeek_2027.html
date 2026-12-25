@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XELTIS — EPIC Pitch Competition: CERAWeek 2027</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; background: #f4f4f0; color: #1a1a1a; line-height: 1.6; }
+  .cover { background: #0B1F3A; color: #fff; padding: 72px 64px 60px; min-height: 360px; position: relative; overflow: hidden; }
+  .cover::before { content: 'NOVA7'; position: absolute; right: -20px; top: 50%; transform: translateY(-50%); font-size: 220px; font-weight: 900; color: rgba(212,168,67,0.07); letter-spacing: -10px; }
+  .cover::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 4px; background: #D4A843; }
+  .logo { font-size: 28px; font-weight: 900; letter-spacing: 4px; color: #D4A843; margin-bottom: 6px; }
+  .tagline { font-size: 13px; color: #D4A843; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 48px; }
+  .cover-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #D4A843; margin-bottom: 16px; }
+  .cover-title { font-size: 36px; font-weight: 900; line-height: 1.15; color: #fff; max-width: 700px; margin-bottom: 20px; }
+  .cover-sub { font-size: 18px; color: rgba(255,255,255,0.7); max-width: 600px; margin-bottom: 32px; line-height: 1.5; }
+  .cover-meta { display: flex; gap: 40px; margin-top: 20px; flex-wrap: wrap; }
+  .cover-meta-item { font-size: 12px; color: rgba(255,255,255,0.6); }
+  .cover-meta-item strong { display: block; font-size: 14px; color: #fff; margin-bottom: 2px; }
+  .hero-stat { display: inline-block; background: #D4A843; color: #0B1F3A; font-size: 13px; font-weight: 800; padding: 6px 16px; border-radius: 4px; margin-right: 10px; margin-bottom: 10px; letter-spacing: 1px; }
+  .section { padding: 56px 64px; border-bottom: 1px solid #e0e0d8; background: #fff; }
+  .section:nth-child(even) { background: #fafaf7; }
+  .section-label { font-size: 10px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #D4A843; margin-bottom: 12px; }
+  .section-title { font-size: 26px; font-weight: 800; color: #0B1F3A; margin-bottom: 20px; line-height: 1.3; }
+  .section-body { font-size: 15px; color: #333; line-height: 1.75; max-width: 800px; }
+  .section-body p { margin-bottom: 16px; }
+  .big-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2px; margin: 32px 0; }
+  .big-metric { background: #0B1F3A; color: #fff; padding: 36px 28px; text-align: center; }
+  .big-metric-value { font-size: 48px; font-weight: 900; color: #D4A843; line-height: 1; margin-bottom: 10px; }
+  .big-metric-label { font-size: 12px; color: rgba(255,255,255,0.7); letter-spacing: 1px; text-transform: uppercase; }
+  .callout { background: #0B1F3A; border-left: 4px solid #D4A843; color: #fff; padding: 28px 32px; margin: 28px 0; border-radius: 0 8px 8px 0; }
+  .callout p { font-size: 16px; line-height: 1.7; color: rgba(255,255,255,0.9); font-weight: 500; }
+  .callout strong { color: #D4A843; }
+  .gold-box { background: #D4A843; color: #0B1F3A; padding: 28px 32px; border-radius: 8px; margin: 28px 0; }
+  .gold-box-title { font-size: 14px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+  .gold-box p { font-size: 14px; line-height: 1.65; font-weight: 500; }
+  ul.styled { list-style: none; padding: 0; }
+  ul.styled li { padding: 12px 0 12px 24px; position: relative; border-bottom: 1px solid #eee; font-size: 15px; color: #333; }
+  ul.styled li:last-child { border-bottom: none; }
+  ul.styled li::before { content: '▸'; position: absolute; left: 0; color: #D4A843; font-size: 12px; top: 14px; }
+  .model-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin: 24px 0; }
+  .model-card { border: 2px solid #0B1F3A; padding: 24px; border-radius: 8px; }
+  .model-card-title { font-size: 14px; font-weight: 800; color: #0B1F3A; margin-bottom: 8px; }
+  .model-card-price { font-size: 24px; font-weight: 900; color: #D4A843; margin-bottom: 8px; }
+  .model-card-desc { font-size: 12px; color: #666; }
+  .footer { background: #0B1F3A; color: rgba(255,255,255,0.6); padding: 40px 64px; }
+  .footer-logo { font-size: 20px; font-weight: 900; letter-spacing: 4px; color: #D4A843; margin-bottom: 8px; }
+  .footer-contact { font-size: 13px; color: #fff; margin-bottom: 4px; }
+  .footer-note { font-size: 11px; margin-top: 20px; }
+  @media(max-width: 700px) { .model-row, .big-metrics { grid-template-columns: 1fr; } .cover, .section, .footer { padding: 40px 24px; } }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="logo">XELTIS</div>
+  <div class="tagline">See Beyond the Surface.</div>
+  <div class="cover-label">EPIC Pitch Competition — CERAWeek 2027 | Houston, Texas</div>
+  <div class="cover-title">AI Mineral Intelligence for the Energy Transition</div>
+  <div class="cover-sub">The batteries, turbines, and grids of the energy transition need minerals. NOVA7 finds them — anywhere on Earth — in 60 seconds.</div>
+  <div>
+    <span class="hero-stat">$16.5B Global Exploration Market</span>
+    <span class="hero-stat">46 Critical Minerals</span>
+    <span class="hero-stat">80 Countries</span>
+    <span class="hero-stat">60 Seconds Per Scan</span>
+  </div>
+  <div class="cover-meta">
+    <div class="cover-meta-item"><strong>Company</strong>XELTIS International Ltd</div>
+    <div class="cover-meta-item"><strong>Event</strong>CERAWeek 2027, Houston TX</div>
+    <div class="cover-meta-item"><strong>Dates</strong>March 8–12, 2027</div>
+    <div class="cover-meta-item"><strong>Prize</strong>$100,000+ in awards</div>
+    <div class="cover-meta-item"><strong>CEO</strong>Sapiens Ndatabaye Kanyunyi</div>
+    <div class="cover-meta-item"><strong>Contact</strong>sapiens@xeltis.org</div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">The Opportunity</div>
+  <div class="section-title">The Energy Transition Runs on Minerals. Finding Them is Broken.</div>
+  <div class="section-body">
+    <p>Electric vehicles need lithium, cobalt, and nickel. Wind turbines need rare earth elements. Solar panels need silicon and silver. Data centres running AI need copper. Grid infrastructure needs aluminium and steel. The IEA projects a 40-fold increase in lithium demand and a 20-fold increase in cobalt demand by 2040 under a net-zero scenario.</p>
+    <div class="big-metrics">
+      <div class="big-metric"><div class="big-metric-value">40×</div><div class="big-metric-label">Lithium Demand Increase by 2040</div></div>
+      <div class="big-metric"><div class="big-metric-value">$16.5B</div><div class="big-metric-label">2026 Global Exploration Budget</div></div>
+      <div class="big-metric"><div class="big-metric-value">$82.5B</div><div class="big-metric-label">5-Year Exploration Scenario</div></div>
+      <div class="big-metric"><div class="big-metric-value">60%</div><div class="big-metric-label">Reserves in Data-Poor Countries</div></div>
+    </div>
+    <div class="callout">
+      <p><strong>The problem isn't geological.</strong> The minerals exist. The problem is that the intelligence infrastructure needed to find them, verify them, and bring them to market is expensive, slow, and inaccessible to most of the world. XELTIS is the intelligence infrastructure.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Our Solution</div>
+  <div class="section-title">NOVA7: Point. Scan. Report. 60 Seconds.</div>
+  <div class="section-body">
+    <p>NOVA7 is a live AI platform that processes four satellite data streams through 48 purpose-built AI engines to deliver preliminary mineral prospectivity assessment — covering lithium, cobalt, REE, graphite, nickel, copper and 40+ more critical minerals — for any location on Earth.</p>
+    <ul class="styled">
+      <li><strong>Sentinel-2 multispectral</strong> — iron oxide, silicification, clay minerals, vegetation stress anomalies (proxies for mineral alteration)</li>
+      <li><strong>Sentinel-1 SAR</strong> — sub-surface structural complexity, geological lineaments, depth estimates</li>
+      <li><strong>ASTER thermal infrared</strong> — hydrothermal alteration zones, thermal anomalies</li>
+      <li><strong>SRTM elevation</strong> — topographic and geomorphological context</li>
+    </ul>
+    <p>Output: a 14-indicator spectral analysis, commodity-specific prospectivity score, ML ensemble probability (ROC-AUC 0.826), depth estimate, tonnage range, and a full JORC-2012 or NI 43-101 report — in 60 seconds.</p>
+    <div class="gold-box">
+      <div class="gold-box-title">Supply Chain Intelligence — The Energy Transition Differentiator</div>
+      <p>NOVA7's Evidence Chain module uses SHA-256 and Hyperledger Fabric blockchain to create immutable provenance trails from satellite discovery through mining, processing, and trading. This enables the ESG-compliant, conflict-free critical mineral supply chains that energy transition companies and their investors demand.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Traction</div>
+  <div class="section-title">Live Product. Real Revenue. Proven Results.</div>
+  <div class="section-body">
+    <div class="big-metrics">
+      <div class="big-metric"><div class="big-metric-value">794</div><div class="big-metric-label">Locations Tested</div></div>
+      <div class="big-metric"><div class="big-metric-value">98.6%</div><div class="big-metric-label">Success Rate</div></div>
+      <div class="big-metric"><div class="big-metric-value">50</div><div class="big-metric-label">Active Users</div></div>
+      <div class="big-metric"><div class="big-metric-value">£600K+</div><div class="big-metric-label">Contracts Delivered</div></div>
+    </div>
+    <p>Customers include International Alert (conflict minerals monitoring, 20,000+ livelihoods), BEST-RDC, GIZ (German Development Cooperation), Imbera Gold (junior mining). XELTIS was recognised as a <strong>Mining Indaba 2026 Top 10 Champion</strong> at Africa's largest mining investment conference. The founder holds a Geospatial World 50 Rising Stars 2025 designation and spoke at UNGA79 on AI governance in natural resources.</p>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Business Model</div>
+  <div class="section-title">Multiple Revenue Streams. Already Generating.</div>
+  <div class="section-body">
+    <div class="model-row">
+      <div class="model-card">
+        <div class="model-card-title">Pay Per Scan</div>
+        <div class="model-card-price">$2–$150</div>
+        <div class="model-card-desc">Basic scan $2 · NI43-101 report $99 · Dual standard $150</div>
+      </div>
+      <div class="model-card">
+        <div class="model-card-title">Subscriptions</div>
+        <div class="model-card-price">$65–$499/mo</div>
+        <div class="model-card-desc">Scout · Explorer · Junior Miner · Enterprise custom</div>
+      </div>
+      <div class="model-card">
+        <div class="model-card-title">Ground Truth™</div>
+        <div class="model-card-price">$42K–$145K</div>
+        <div class="model-card-desc">Physical field programs: drone · sampling · RC drilling · QP report</div>
+      </div>
+    </div>
+    <p>Raising $6.5M Series A. Total addressable market: $16.5B annual exploration budget + massive unmet demand from underfunded governments and junior miners globally.</p>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Team</div>
+  <div class="section-title">Sapiens Ndatabaye Kanyunyi — Founder & CEO</div>
+  <div class="section-body">
+    <p>PhD candidate (Paris-Lodron University Salzburg). 15+ years geospatial intelligence across 130+ countries. Former UN OCHA, World Bank, WFP, USAID — 24 African countries in active conflict and resource extraction. Certified Esri Spatial Data Science Practitioner. Esri User Conference Speaker. UNGA79 Speaker on AI governance. UNFCCC Champion. Mining Indaba 2026 Top 10 Champion. Geospatial World 50 Rising Stars 2025. Top 20 Dynamic CEOs of Canada.</p>
+    <p>sapiens@xeltis.org | xeltis.org | app.xeltis.org</p>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="footer-logo">XELTIS</div>
+  <div class="footer-contact">sapiens@xeltis.org | xeltis.org | app.xeltis.org</div>
+  <div class="footer-contact">XELTIS International Ltd — UK Incorporated | $6.5M Series A in progress</div>
+  <div class="footer-note">EPIC Pitch Competition — CERAWeek 2027 | Houston, Texas | March 8–12, 2027</div>
+</div>
+
+</body>
+</html>

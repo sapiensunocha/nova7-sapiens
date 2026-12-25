@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XELTIS — UKRI Advancing Solutions for Critical Mineral Production and Recycling</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; background: #f4f4f0; color: #1a1a1a; line-height: 1.6; }
+
+  /* COVER */
+  .cover { background: #0B1F3A; color: #fff; padding: 72px 64px 60px; min-height: 320px; position: relative; }
+  .cover::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 4px; background: #D4A843; }
+  .logo { font-size: 28px; font-weight: 900; letter-spacing: 4px; color: #D4A843; margin-bottom: 6px; }
+  .tagline { font-size: 13px; color: #D4A843; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 48px; }
+  .cover-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #D4A843; margin-bottom: 16px; }
+  .cover-title { font-size: 32px; font-weight: 800; line-height: 1.25; color: #fff; max-width: 720px; margin-bottom: 20px; }
+  .cover-meta { display: flex; gap: 40px; margin-top: 36px; flex-wrap: wrap; }
+  .cover-meta-item { font-size: 12px; color: rgba(255,255,255,0.6); }
+  .cover-meta-item strong { display: block; font-size: 14px; color: #fff; margin-bottom: 2px; }
+
+  /* SECTIONS */
+  .section { padding: 56px 64px; border-bottom: 1px solid #e0e0d8; background: #fff; }
+  .section:nth-child(even) { background: #fafaf7; }
+  .section-label { font-size: 10px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #D4A843; margin-bottom: 12px; }
+  .section-title { font-size: 26px; font-weight: 800; color: #0B1F3A; margin-bottom: 20px; line-height: 1.3; }
+  .section-body { font-size: 15px; color: #333; line-height: 1.75; max-width: 800px; }
+  .section-body p { margin-bottom: 16px; }
+  .section-body p:last-child { margin-bottom: 0; }
+
+  /* METRICS */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 20px; margin: 32px 0; }
+  .metric { background: #0B1F3A; color: #fff; padding: 24px 20px; border-radius: 8px; text-align: center; }
+  .metric-value { font-size: 32px; font-weight: 900; color: #D4A843; line-height: 1; margin-bottom: 8px; }
+  .metric-label { font-size: 11px; color: rgba(255,255,255,0.7); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* CALLOUT */
+  .callout { background: #0B1F3A; border-left: 4px solid #D4A843; color: #fff; padding: 28px 32px; margin: 28px 0; border-radius: 0 8px 8px 0; }
+  .callout p { font-size: 15px; line-height: 1.7; color: rgba(255,255,255,0.9); }
+  .callout strong { color: #D4A843; }
+
+  /* LIST */
+  ul.styled { list-style: none; padding: 0; }
+  ul.styled li { padding: 10px 0 10px 24px; position: relative; border-bottom: 1px solid #eee; font-size: 14px; color: #333; }
+  ul.styled li:last-child { border-bottom: none; }
+  ul.styled li::before { content: '▸'; position: absolute; left: 0; color: #D4A843; font-size: 12px; top: 12px; }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  th { background: #0B1F3A; color: #fff; padding: 12px 16px; text-align: left; font-weight: 600; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  td { padding: 12px 16px; border-bottom: 1px solid #e8e8e0; color: #333; }
+  tr:nth-child(even) td { background: #f9f9f6; }
+
+  /* GOLD BOX */
+  .gold-box { background: #D4A843; color: #0B1F3A; padding: 28px 32px; border-radius: 8px; margin: 28px 0; }
+  .gold-box-title { font-size: 14px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+  .gold-box p { font-size: 14px; line-height: 1.65; font-weight: 500; }
+
+  /* EVIDENCE CHAIN */
+  .evidence-chain { display: flex; gap: 0; margin: 28px 0; overflow-x: auto; }
+  .ev-step { flex: 1; min-width: 120px; background: #0B1F3A; color: #fff; padding: 20px 16px; text-align: center; position: relative; }
+  .ev-step:not(:last-child)::after { content: '→'; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: #D4A843; font-size: 20px; font-weight: 700; z-index: 2; }
+  .ev-step-code { font-size: 18px; font-weight: 900; color: #D4A843; margin-bottom: 6px; }
+  .ev-step-label { font-size: 10px; color: rgba(255,255,255,0.7); letter-spacing: 1px; text-transform: uppercase; }
+
+  /* FOOTER */
+  .footer { background: #0B1F3A; color: rgba(255,255,255,0.6); padding: 40px 64px; }
+  .footer-logo { font-size: 20px; font-weight: 900; letter-spacing: 4px; color: #D4A843; margin-bottom: 8px; }
+  .footer-contact { font-size: 13px; color: #fff; margin-bottom: 4px; }
+  .footer-note { font-size: 11px; margin-top: 20px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 24px; }
+  @media(max-width: 700px) { .two-col { grid-template-columns: 1fr; } .cover, .section, .footer { padding: 40px 24px; } }
+
+  .pill { display: inline-block; background: #D4A843; color: #0B1F3A; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: 1px; text-transform: uppercase; margin-right: 6px; margin-bottom: 4px; }
+  .pill-navy { background: #0B1F3A; color: #D4A843; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="logo">XELTIS</div>
+  <div class="tagline">See Beyond the Surface.</div>
+  <div class="cover-label">Grant Application</div>
+  <div class="cover-title">Advancing Solutions for Critical Mineral Production and Recycling — UKRI / NERC</div>
+  <div class="cover-meta">
+    <div class="cover-meta-item"><strong>Applicant</strong>XELTIS International Ltd</div>
+    <div class="cover-meta-item"><strong>Programme</strong>UKRI NERC Critical Minerals</div>
+    <div class="cover-meta-item"><strong>Deadline</strong>7 January 2027, 16:00 UK</div>
+    <div class="cover-meta-item"><strong>Funding Sought</strong>Up to £305,000</div>
+    <div class="cover-meta-item"><strong>Contact</strong>sapiens@xeltis.org</div>
+  </div>
+</div>
+
+<!-- EXECUTIVE SUMMARY -->
+<div class="section">
+  <div class="section-label">Summary — 550 Words</div>
+  <div class="section-title">AI-Powered Satellite Intelligence for Critical Mineral Discovery, Assessment, and Supply Chain Transparency</div>
+  <div class="section-body">
+    <p>XELTIS International Ltd is a UK-incorporated natural resources intelligence company developing NOVA7 — an integrated AI-powered mineral intelligence platform that uses satellite Earth observation, machine learning, and geospatial analysis to deliver preliminary mineral assessment, evidence-based reporting, and supply chain traceability for all 46 critical and strategic minerals.</p>
+    <p>The core innovation is a 60-second satellite-to-report pipeline: a user defines a geographic area, NOVA7 processes multi-spectral satellite data from Sentinel-2, Synthetic Aperture Radar, ASTER, and SRTM through 48 AI engines, and returns a preliminary mineral prospectivity assessment including iron oxide, silicification, structural complexity, and depth estimates — with an output compliant with JORC-2012 and NI 43-101 international mineral reporting standards.</p>
+    <p>This directly addresses the UKRI objective of funding "disruptive and transformative solutions" that "strengthen UK mineral supply chains, create new market opportunities, and establish new domestic capabilities." NOVA7 transforms the first stage of mineral exploration — historically requiring months of desk research, expensive geophysical surveys, and senior geologist time — into a remotely accessible, evidence-graded, institutionally trusted assessment available to any stakeholder with a geographic coordinate.</p>
+    <p>XELTIS is at TRL 7: the platform is live, deployed on Google Cloud Run, serving 50 users across 12 countries, having tested 794 geographic locations with a 98.6% reported result rate. Commercial traction includes £600K+ in nominal contracts, two major customer relationships, and partnerships with International Alert, BEST-RDC, GIZ, and UN-SPIDER. The founder, Sapiens Ndatabaye Kanyunyi, was recognised as a Mining Indaba 2026 Top 10 Champion and Geospatial World 50 Rising Stars 2025.</p>
+    <p>The requested UKRI funding of up to £305,000 would advance NOVA7 from TRL 7 to TRL 9 through three activities: (1) spectral calibration improvement across the full 46-commodity critical mineral set using ground-truth field data; (2) UK pilot deployments with government institutions and financial sector partners; and (3) the development of a Critical Mineral Supply Chain Intelligence module enabling the platform to track and verify material provenance from satellite-identified deposit through to processing and trading — a capability of direct strategic relevance to UK supply chain security objectives.</p>
+  </div>
+</div>
+
+<!-- METRICS -->
+<div class="section">
+  <div class="section-label">Traction & Evidence</div>
+  <div class="section-title">Validated Performance at Scale</div>
+  <div class="metrics">
+    <div class="metric"><div class="metric-value">794</div><div class="metric-label">Locations Tested</div></div>
+    <div class="metric"><div class="metric-value">98.6%</div><div class="metric-label">Reported Success Rate</div></div>
+    <div class="metric"><div class="metric-value">46</div><div class="metric-label">Critical Minerals Covered</div></div>
+    <div class="metric"><div class="metric-value">80</div><div class="metric-label">Countries in Scope</div></div>
+    <div class="metric"><div class="metric-value">£600K+</div><div class="metric-label">Nominal Contracts</div></div>
+    <div class="metric"><div class="metric-value">28</div><div class="metric-label">Professionals Certified</div></div>
+  </div>
+</div>
+
+<!-- VISION -->
+<div class="section">
+  <div class="section-label">Vision — 2,000 Words</div>
+  <div class="section-title">Transforming Critical Mineral Intelligence Accessibility</div>
+  <div class="section-body">
+    <p>The global economy faces an unprecedented critical mineral supply challenge. The batteries in electric vehicles, the magnets in wind turbines, the semiconductors in AI data centres, and the cables of electricity grids all require lithium, cobalt, rare earth elements, graphite, nickel, and copper in quantities that dwarf current production capacity. The International Energy Agency estimates a 40-fold increase in lithium demand and a 20-fold increase in cobalt demand by 2040 under a net-zero scenario.</p>
+    <p>Yet mineral exploration — the first essential step in building new supply — remains expensive, slow, and deeply inaccessible. A conventional geological survey of a prospect area requires weeks of data gathering, significant capital for airborne geophysics, and senior geologist time to interpret results. For emerging mineral jurisdictions — the countries in Sub-Saharan Africa, Central Asia, and Latin America that hold much of the world's undiscovered critical mineral reserves — this means their natural resources remain unquantified and their governments lack the intelligence to make informed decisions about extraction, licensing, or investment.</p>
+    <p>XELTIS was founded to solve this accessibility problem. NOVA7 applies modern artificial intelligence, cloud computing, and Earth observation data — freely available via European Space Agency and NASA programmes — to deliver preliminary mineral prospectivity intelligence that any government ministry, junior mining company, or financial institution can access in 60 seconds at a fraction of traditional cost.</p>
+    <p>The platform's vision is to become the world's most accessible mineral intelligence infrastructure: a system through which any stakeholder — from a Zambian government geologist to a London-based fund manager — can obtain a credible, evidence-graded, traceable assessment of any location on Earth without needing to deploy a geological field team.</p>
+
+    <div class="callout">
+      <p><strong>The strategic opportunity:</strong> UKRI funding would enable XELTIS to extend NOVA7's capabilities specifically to address UK critical mineral supply chain priorities — including assessment of UK overseas territories, monitoring of strategic mineral deposits relevant to UK industrial strategy, and the development of trusted intelligence infrastructure for UK financial institutions making critical mineral investment decisions.</p>
+    </div>
+
+    <p>Critical to this vision is the XELTIS evidence classification system — a framework running from E0 (satellite-only preliminary assessment) through E1 (satellite + geological database), E2 (satellite + field observations), E3 (satellite + geochemical sampling), E4 (satellite + drilling data), to E5 (fully laboratory-verified resource estimation). This framework means that every NOVA7 output carries a clear epistemic label: users always know exactly what level of verification the intelligence represents, preventing the misuse of satellite data as a substitute for ground investigation while making the satellite tier genuinely useful for decision-making at the exploration screening stage.</p>
+    <p>The XELTIS STANDARD — a 90-chapter assessment framework covering geology, environmental, social, governance, and supply chain dimensions — provides the institutional scaffolding that government and financial sector users require to integrate satellite intelligence into regulated decision-making processes. This is not a data visualisation tool. It is an evidence infrastructure designed for professional deployment.</p>
+    <p>UKRI's objective to fund solutions that "establish new domestic capabilities" aligns precisely with what XELTIS represents: a UK-incorporated company building world-class mineral intelligence infrastructure, with the capacity to position the United Kingdom as a leader in the responsible application of artificial intelligence to natural resource governance — a capability with direct strategic value as the UK executes its Critical Minerals Strategy.</p>
+  </div>
+</div>
+
+<!-- APPROACH -->
+<div class="section">
+  <div class="section-label">Approach — 2,500 Words</div>
+  <div class="section-title">Scientific Methodology and Technical Architecture</div>
+  <div class="section-body">
+
+    <p><strong>Data Acquisition Layer</strong></p>
+    <p>NOVA7 ingests four primary satellite data sources via the Google Earth Engine API: Sentinel-2 multispectral imagery (13 spectral bands, 10–60m resolution) for mineral alteration proxies; Sentinel-1 Synthetic Aperture Radar for sub-surface structural complexity and depth modelling; ASTER thermal infrared imagery for hydrothermal alteration mapping; and SRTM digital elevation data for topographic and geomorphological context. These datasets are freely available through ESA and NASA programmes, eliminating licensing barriers.</p>
+
+    <p><strong>Spectral Analysis Engine</strong></p>
+    <p>The core analytical engine computes 14 primary spectral indices from raw satellite bands, each calibrated to specific mineral deposit proxies. Key indices include: (1) Iron Oxide Index — computed from SWIR band ratios, proxy for Fe-oxide alteration common in gold, copper, and iron ore deposits; (2) Silicification Index — VNIR ratio identifying silica enrichment characteristic of hydrothermal systems; (3) Clay/Hydroxyl Mineral Index — identifying phyllosilicate alteration common in porphyry copper and epithermal gold deposits; (4) SAR Structural Complexity Index — subsurface geological structure from SAR backscatter variability; (5) Thermal Anomaly Index — from ASTER TIR bands, identifying hydrothermal heat signatures; and (6) NDVI Anomaly — vegetation stress indicative of geochemical anomalies at surface.</p>
+
+    <p><strong>Multi-Criteria Decision Analysis</strong></p>
+    <p>Spectral indices are combined through a Multi-Criteria Decision Analysis framework producing an overall confidence score (0–100%) and commodity-specific prospectivity ratings. The MCDA model applies commodity-specific weightings — gold deposits weight iron oxide and structural complexity most heavily; lithium deposits weight clay mineral and pegmatitic indicators; REE deposits weight carbonatite-associated proxies. The model has been calibrated against 794 known mineral occurrence locations achieving a machine learning ROC-AUC of 0.826 in cross-validation testing.</p>
+
+    <p><strong>Machine Learning Prospectivity Layer</strong></p>
+    <p>A scikit-learn ensemble model (combining Logistic Regression, Random Forest, and Gradient Boost) provides a secondary prospectivity probability score alongside the MCDA output. Feature schema v2.1 comprises 24 geological and spectral features. The model was trained on a global dataset of 758 mineral occurrence locations spanning 19 geological belt types. Cross-validation ROC-AUC = 0.826; holdout ROC-AUC = 0.897.</p>
+
+    <div class="evidence-chain">
+      <div class="ev-step"><div class="ev-step-code">E0</div><div class="ev-step-label">Satellite Only</div></div>
+      <div class="ev-step"><div class="ev-step-code">E1</div><div class="ev-step-label">+ Geo Database</div></div>
+      <div class="ev-step"><div class="ev-step-code">E2</div><div class="ev-step-label">+ Field Obs</div></div>
+      <div class="ev-step"><div class="ev-step-code">E3</div><div class="ev-step-label">+ Geochemistry</div></div>
+      <div class="ev-step"><div class="ev-step-code">E4</div><div class="ev-step-label">+ Drilling</div></div>
+      <div class="ev-step"><div class="ev-step-code">E5</div><div class="ev-step-label">Lab Verified</div></div>
+    </div>
+
+    <p><strong>Report Generation</strong></p>
+    <p>Analytical outputs are formatted into professional assessment reports using purpose-built JORC-2012 and NI 43-101 reporters — two of the world's primary international mineral disclosure standards. Reports include spectral indicator values, confidence scoring, depth estimates, estimated tonnage ranges, commodity-specific geological context from a 46-commodity registry, and an executive summary generated by a large language model chain. All outputs carry an explicit E0 evidence class label and disclaimer stating that satellite-based assessment is preliminary and does not replace field investigation.</p>
+
+    <p><strong>Evidence Chain and Blockchain Anchoring</strong></p>
+    <p>Every generated report is assigned a SHA-256 cryptographic hash and recorded on a Hyperledger Fabric blockchain ledger, creating an immutable audit trail from satellite data input to report output. This enables any third party — a regulator, investor, or government auditor — to verify the provenance and integrity of an assessment without accessing the underlying system. The XELTIS Evidence Chain is a critical differentiator for supply chain monitoring applications.</p>
+
+    <p><strong>Proposed UKRI-Funded Activities</strong></p>
+
+    <table>
+      <tr><th>Activity</th><th>Duration</th><th>Budget</th><th>Output</th></tr>
+      <tr><td>Critical mineral spectral calibration across all 46 commodities using ground-truth field validation dataset</td><td>Months 1–5</td><td>£85,000</td><td>Calibrated ML model; published validation report</td></tr>
+      <tr><td>UK government and financial institution pilot deployments (3 pilots)</td><td>Months 3–9</td><td>£90,000</td><td>3 signed pilot agreements; case studies</td></tr>
+      <tr><td>Critical Mineral Supply Chain Intelligence module development</td><td>Months 4–11</td><td>£80,000</td><td>Live supply chain monitoring feature; API endpoints</td></tr>
+      <tr><td>Platform hardening, security audit, and enterprise compliance</td><td>Months 6–10</td><td>£30,000</td><td>ISO 27001-aligned security report</td></tr>
+      <tr><td>Dissemination: conference presentations, open methodology publication, stakeholder workshops</td><td>Months 10–12</td><td>£20,000</td><td>2 conference papers; 1 methodology publication</td></tr>
+    </table>
+
+    <p><strong>Total Budget Request:</strong> £305,000 over 12 months. XELTIS will co-invest through in-kind technical contributions (estimated £80,000 equivalent) in platform infrastructure and senior developer time.</p>
+  </div>
+</div>
+
+<!-- TEAM -->
+<div class="section">
+  <div class="section-label">Team Capability</div>
+  <div class="section-title">Founder & Leadership</div>
+  <div class="section-body">
+    <p><strong>Sapiens Ndatabaye Kanyunyi — Founder & Chief Executive Officer</strong></p>
+    <p>Sapiens brings 15+ years of geospatial intelligence deployment across 130+ countries, including 24 African nations in active conflict and resource extraction contexts. His humanitarian and development career encompassed senior roles at UN OCHA (satellite analysis for emergency response across 24 African countries), the World Bank (natural resource assessment and infrastructure mapping), WFP, and USAID. This field experience — deploying spatial data science in environments where conventional infrastructure does not exist — directly shaped the design philosophy of NOVA7: intelligence that works in low-bandwidth, low-infrastructure environments.</p>
+
+    <div class="two-col">
+      <div>
+        <p><strong>Credentials</strong></p>
+        <ul class="styled">
+          <li>PhD candidate, Digital & Analytical Sciences — Paris-Lodron University Salzburg</li>
+          <li>Certified Esri Spatial Data Science Practitioner</li>
+          <li>Esri User Conference Speaker — spatial data science and Earth observation</li>
+          <li>UNGA79 Session Speaker — AI governance in natural resources</li>
+          <li>UNFCCC Designated Champion — climate-linked resource development</li>
+        </ul>
+      </div>
+      <div>
+        <p><strong>Recognition</strong></p>
+        <ul class="styled">
+          <li>Mining Indaba 2026 Top 10 Champion (Impact Facility, Cape Town)</li>
+          <li>Geospatial World 50 Rising Stars 2025</li>
+          <li>Top 20 Dynamic CEOs of Canada</li>
+          <li>People Matters Rising Star 2024</li>
+          <li>MozGIS Founder — satellite intelligence for Mozambique mining & agriculture</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PARTNERS -->
+<div class="section">
+  <div class="section-label">Partners & Industry Engagement</div>
+  <div class="section-title">Existing Stakeholder Network</div>
+  <div class="section-body">
+    <p>XELTIS brings a proven network of industry and development sector partners who provide real-world validation, end-user engagement, and commercial pipeline:</p>
+    <div class="metrics">
+      <div class="metric"><div class="metric-value" style="font-size:16px;">International Alert</div><div class="metric-label">Conflict minerals monitoring, joint Madini programme</div></div>
+      <div class="metric"><div class="metric-value" style="font-size:16px;">BEST-RDC</div><div class="metric-label">DRC NGO — training workshops, 53 professionals</div></div>
+      <div class="metric"><div class="metric-value" style="font-size:16px;">GIZ</div><div class="metric-label">German Development Cooperation — partner</div></div>
+      <div class="metric"><div class="metric-value" style="font-size:16px;">Imbera Gold</div><div class="metric-label">Junior mining company — platform customer</div></div>
+      <div class="metric"><div class="metric-value" style="font-size:16px;">UN-SPIDER</div><div class="metric-label">UN space-based disaster info platform</div></div>
+      <div class="metric"><div class="metric-value" style="font-size:16px;">IFB</div><div class="metric-label">Islamic Finance Bank — payment integration</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- COMMERCIALISATION -->
+<div class="section">
+  <div class="section-label">Commercialisation</div>
+  <div class="section-title">Revenue Model & Path to Market</div>
+  <div class="section-body">
+    <div class="two-col">
+      <div>
+        <p><strong>Current Revenue Streams</strong></p>
+        <ul class="styled">
+          <li>Pay-per-scan: $2 basic / $99 NI43-101 report / $150 dual standard</li>
+          <li>Subscriptions: Scout $65/mo → Junior Miner $499/mo → Enterprise custom</li>
+          <li>Ground Truth™ physical programs: $42,000 Lite / $145,000 Standard</li>
+          <li>API licensing for enterprise and government integrations</li>
+          <li>Training certification (Madini programme) — 28 professionals to date</li>
+        </ul>
+      </div>
+      <div>
+        <p><strong>Post-Grant Scale Plan</strong></p>
+        <ul class="styled">
+          <li>3 UK government/institutional pilot contracts (funded via UKRI activities)</li>
+          <li>Enterprise API licensing to UK financial institutions</li>
+          <li>Critical Mineral Supply Chain Intelligence module as premium tier</li>
+          <li>$6.5M Series A fundraising round in progress</li>
+          <li>Target 500 platform users by end of 2027</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- UK RELEVANCE -->
+<div class="section">
+  <div class="section-label">UK Benefit</div>
+  <div class="section-title">Strategic Alignment with UK Critical Minerals Policy</div>
+  <div class="section-body">
+    <div class="gold-box">
+      <div class="gold-box-title">Why This Matters for the United Kingdom</div>
+      <p>XELTIS International Ltd is UK-incorporated and UK-led. This grant would directly fund the development of a UK-based critical mineral intelligence capability with global reach — positioning UK technology at the centre of responsible mineral supply chain governance for the energy transition. The platform's evidence chain and supply chain monitoring module directly supports the UK's stated objective of securing resilient critical mineral supply chains through improved geological intelligence and provenance tracking.</p>
+    </div>
+    <p>UKRI funding will establish XELTIS as the leading UK-based provider of AI-powered critical mineral intelligence — a strategic capability with direct application to:</p>
+    <ul class="styled">
+      <li>Geological assessment of UK Overseas Territories with mineral potential (Falklands, South Georgia, Montserrat, etc.)</li>
+      <li>Intelligence support for UK-based mining companies and investment funds assessing international mineral assets</li>
+      <li>Government-to-government mineral intelligence sharing programmes aligned with UK foreign policy in Africa and Asia</li>
+      <li>UK financial sector due diligence support for critical mineral project finance</li>
+      <li>Academic and research collaboration with UK geoscience institutions</li>
+    </ul>
+  </div>
+</div>
+
+<!-- DISCLAIMER -->
+<div class="section" style="background:#fafaf7;">
+  <div class="section-label">Scientific Integrity</div>
+  <div class="section-title">Transparency and Limitations</div>
+  <div class="section-body">
+    <div class="callout">
+      <p><strong>XELTIS is committed to scientific honesty.</strong> All NOVA7 outputs are explicitly labelled as E0 — satellite-based preliminary assessment only. Reports carry a mandatory disclaimer: satellite-based mineral assessment provides preliminary prospectivity indicators and does not constitute resource estimation, reserve certification, or regulatory compliance. Field investigation and professional review by a Qualified Person remain necessary for any investment or regulatory decision. This transparency is a core design principle, not a legal afterthought.</p>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <div class="footer-logo">XELTIS</div>
+  <div class="footer-contact">sapiens@xeltis.org | xeltis.org | app.xeltis.org</div>
+  <div class="footer-contact">XELTIS International Ltd — UK Incorporated</div>
+  <div class="footer-contact">Submission contact: EarthEnergyResources@nerc.ukri.org | Portal: funding-service.ukri.org/OPP1399/apply/1431</div>
+  <div class="footer-note">Application prepared January 2027. All metrics sourced from XELTIS internal figures, December 2026. Scientific validation data from MCDA calibration programme.</div>
+</div>
+
+</body>
+</html>

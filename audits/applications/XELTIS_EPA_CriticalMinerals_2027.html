@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XELTIS — EPA STAR Grant: Recovery and Recycling of Critical Minerals from Waste Materials</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; background: #f4f4f0; color: #1a1a1a; line-height: 1.6; }
+  .cover { background: #0B1F3A; color: #fff; padding: 72px 64px 60px; min-height: 320px; position: relative; overflow: hidden; }
+  .cover::before { content: 'NOVA7'; position: absolute; right: -20px; top: 50%; transform: translateY(-50%); font-size: 220px; font-weight: 900; color: rgba(212,168,67,0.06); letter-spacing: -10px; }
+  .cover::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 4px; background: #D4A843; }
+  .logo { font-size: 28px; font-weight: 900; letter-spacing: 4px; color: #D4A843; margin-bottom: 6px; }
+  .tagline { font-size: 13px; color: #D4A843; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 48px; }
+  .cover-label { font-size: 11px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #D4A843; margin-bottom: 16px; }
+  .cover-title { font-size: 30px; font-weight: 800; line-height: 1.25; color: #fff; max-width: 760px; margin-bottom: 20px; }
+  .cover-meta { display: flex; gap: 40px; margin-top: 36px; flex-wrap: wrap; }
+  .cover-meta-item { font-size: 12px; color: rgba(255,255,255,0.6); }
+  .cover-meta-item strong { display: block; font-size: 14px; color: #fff; margin-bottom: 2px; }
+  .section { padding: 56px 64px; border-bottom: 1px solid #e0e0d8; background: #fff; }
+  .section:nth-child(even) { background: #fafaf7; }
+  .section-label { font-size: 10px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #D4A843; margin-bottom: 12px; }
+  .section-title { font-size: 26px; font-weight: 800; color: #0B1F3A; margin-bottom: 20px; line-height: 1.3; }
+  .section-body { font-size: 15px; color: #333; line-height: 1.75; max-width: 800px; }
+  .section-body p { margin-bottom: 16px; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 2px; margin: 32px 0; }
+  .metric { background: #0B1F3A; color: #fff; padding: 28px 20px; text-align: center; }
+  .metric-value { font-size: 36px; font-weight: 900; color: #D4A843; line-height: 1; margin-bottom: 8px; }
+  .metric-label { font-size: 11px; color: rgba(255,255,255,0.7); letter-spacing: 1px; text-transform: uppercase; }
+  .callout { background: #0B1F3A; border-left: 4px solid #D4A843; color: #fff; padding: 28px 32px; margin: 28px 0; border-radius: 0 8px 8px 0; }
+  .callout p { font-size: 15px; line-height: 1.7; color: rgba(255,255,255,0.9); }
+  .callout strong { color: #D4A843; }
+  .gold-box { background: #D4A843; color: #0B1F3A; padding: 28px 32px; border-radius: 8px; margin: 28px 0; }
+  .gold-box-title { font-size: 14px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+  .gold-box p { font-size: 14px; line-height: 1.65; font-weight: 500; }
+  ul.styled { list-style: none; padding: 0; }
+  ul.styled li { padding: 12px 0 12px 24px; position: relative; border-bottom: 1px solid #eee; font-size: 14px; color: #333; }
+  ul.styled li:last-child { border-bottom: none; }
+  ul.styled li::before { content: '▸'; position: absolute; left: 0; color: #D4A843; font-size: 12px; top: 14px; }
+  table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  th { background: #0B1F3A; color: #fff; padding: 12px 16px; text-align: left; font-weight: 600; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  td { padding: 12px 16px; border-bottom: 1px solid #e8e8e0; color: #333; }
+  tr:nth-child(even) td { background: #f9f9f6; }
+  .footer { background: #0B1F3A; color: rgba(255,255,255,0.6); padding: 40px 64px; }
+  .footer-logo { font-size: 20px; font-weight: 900; letter-spacing: 4px; color: #D4A843; margin-bottom: 8px; }
+  .footer-contact { font-size: 13px; color: #fff; margin-bottom: 4px; }
+  .footer-note { font-size: 11px; margin-top: 20px; }
+  @media(max-width: 700px) { .cover, .section, .footer { padding: 40px 24px; } }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="logo">XELTIS</div>
+  <div class="tagline">See Beyond the Surface.</div>
+  <div class="cover-label">EPA STAR Grant Application — EPA-OA-OASES-26-12</div>
+  <div class="cover-title">Satellite AI Intelligence for Critical Mineral Waste Stream Identification, Characterisation, and Recovery Prioritisation</div>
+  <div class="cover-meta">
+    <div class="cover-meta-item"><strong>Applicant</strong>XELTIS International Ltd (UK)</div>
+    <div class="cover-meta-item"><strong>Programme</strong>EPA STAR: Recovery & Recycling of Critical Minerals from Waste Materials</div>
+    <div class="cover-meta-item"><strong>Opportunity</strong>EPA-OA-OASES-26-12</div>
+    <div class="cover-meta-item"><strong>Funding Requested</strong>$1,625,000</div>
+    <div class="cover-meta-item"><strong>Deadline</strong>February 3, 2027</div>
+    <div class="cover-meta-item"><strong>Contact</strong>sapiens@xeltis.org</div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Executive Summary</div>
+  <div class="section-title">AI Satellite Intelligence to Unlock Critical Minerals Hidden in America's Waste Landscape</div>
+  <div class="section-body">
+    <p>The United States holds an enormous and largely unmapped reservoir of critical minerals in mine tailings, industrial waste sites, coal ash impoundments, and legacy mining areas. XELTIS proposes to deploy NOVA7 — a live AI satellite intelligence platform combining four Earth observation data streams and 48 purpose-built AI engines — to systematically identify, characterise, and prioritise the recovery of critical minerals from US waste materials.</p>
+    <p>Unlike laboratory or geochemical surveys that require physical access to each site, NOVA7 delivers satellite-based spectral characterisation of waste streams — detecting iron oxide, silicification, rare earth element alteration halos, and thermal anomalies that are proxies for critical mineral concentration — for any surface-accessible waste site in the continental US in 60 seconds per location. This intelligence layer enables EPA, US states, and industry to triage thousands of potential recovery sites, directing physical sampling and remediation investment to the highest-probability targets.</p>
+    <div class="callout">
+      <p><strong>The core proposition:</strong> Before investing in expensive physical sampling of legacy waste sites, decision-makers need to know which sites are worth sampling. NOVA7 provides that intelligence — at scale, in real time, at a fraction of the cost of conventional survey — turning the critical mineral waste recovery problem from an overwhelming landscape into a ranked, actionable opportunity set.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Research Problem</div>
+  <div class="section-title">America's Critical Mineral Waste Opportunity Is Invisible</div>
+  <div class="section-body">
+    <div class="metrics">
+      <div class="metric"><div class="metric-value">500K+</div><div class="metric-label">Legacy Mine Sites in US (EPA Estimate)</div></div>
+      <div class="metric"><div class="metric-value">$6.6B</div><div class="metric-label">US DoD Critical Minerals Import Exposure</div></div>
+      <div class="metric"><div class="metric-value">40×</div><div class="metric-label">IEA Lithium Demand Increase by 2040</div></div>
+      <div class="metric"><div class="metric-value">60s</div><div class="metric-label">NOVA7 Waste Site Spectral Scan Time</div></div>
+    </div>
+    <p>The United States EPA estimates over 500,000 legacy mine sites nationwide, many containing significant concentrations of rare earth elements, cobalt, lithium, nickel, and other critical minerals in tailings and waste rock. Coal ash impoundments from decades of coal combustion contain fly ash with REE concentrations comparable to some primary ore deposits. Industrial smelting slag from copper, lead, and zinc operations contains recoverable cobalt, indium, and germanium.</p>
+    <p>The barrier to critical mineral recovery from these waste streams is not technological — separation and processing methods exist. The barrier is <strong>intelligence</strong>: without systematic characterisation, it is impossible to know which of hundreds of thousands of sites hold economically recoverable concentrations. Physical sampling of all candidate sites would cost billions of dollars and take decades.</p>
+    <div class="gold-box">
+      <div class="gold-box-title">The NOVA7 Solution for Waste Stream Intelligence</div>
+      <p>NOVA7's satellite spectral engines — originally developed for primary mineral exploration — detect the same alteration mineralogy and geochemical proxies in legacy waste landscapes that indicate critical mineral concentration. Iron oxide anomalies over tailings ponds, REE-bearing clay mineral signatures in coal ash, thermal anomalies over smelting waste — all are detectable from orbit at 10m resolution. NOVA7 brings this capability to US waste site prioritisation for the first time.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Research Methodology</div>
+  <div class="section-title">Three-Phase Satellite-to-Recovery Intelligence Programme</div>
+  <div class="section-body">
+    <table>
+      <tr><th>Phase</th><th>Activity</th><th>Duration</th><th>Output</th></tr>
+      <tr><td><strong>Phase 1: National Waste Site Screening</strong></td><td>NOVA7 spectral screening of 10,000 priority US legacy mine sites using Sentinel-2, SAR, ASTER thermal, SRTM. Iron oxide, REE clay, thermal anomaly mapping for each site.</td><td>Months 1–12</td><td>Ranked national database of 10,000 waste sites by critical mineral potential; published as open dataset</td></tr>
+      <tr><td><strong>Phase 2: High-Priority Validation</strong></td><td>Ground-truth field sampling of 50 top-ranked sites. ICP-MS geochemical analysis. Correlation of satellite spectral indices with laboratory REE/critical mineral assay results. ML model refinement.</td><td>Months 10–28</td><td>Validated spectral-to-geochemical correlation model; improved NOVA7 waste-stream prospectivity engine</td></tr>
+      <tr><td><strong>Phase 3: Recovery Intelligence Platform</strong></td><td>Open API for EPA, state environmental agencies, and industry to query NOVA7 waste site assessments. Integration with EPA Superfund site database, TRI database, and CERCLA records.</td><td>Months 24–36</td><td>Publicly accessible waste mineral intelligence platform; EPA integration; peer-reviewed methodology paper</td></tr>
+    </table>
+
+    <h3 style="color:#0B1F3A; margin: 24px 0 12px; font-size: 18px;">NOVA7 Spectral Indicators for Waste Site Characterisation</h3>
+    <ul class="styled">
+      <li><strong>Iron oxide index (Sentinel-2 B4/B2)</strong> — Elevated in REE-bearing iron formation tailings, cobalt-associated waste, lateritic waste surfaces</li>
+      <li><strong>Clay mineral index (Sentinel-2 B11/B12)</strong> — REE preferentially adsorb onto clay minerals; clay anomalies in coal ash and weathered tailings are strong REE proxies</li>
+      <li><strong>Thermal anomaly (ASTER TIR)</strong> — Elevated thermal emissivity over smelting slag and acid mine drainage zones indicates mineralogically distinct waste fractions</li>
+      <li><strong>SAR structural complexity (Sentinel-1)</strong> — Tailings pond morphology, waste rock pile geometry, subsidence indicators for underground legacy workings</li>
+      <li><strong>Vegetation stress index (Sentinel-2 NDVI)</strong> — Heavy metal and acid toxicity in critical mineral-bearing tailings suppresses vegetation; distinctive spectral stress signatures</li>
+    </ul>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Technology Readiness</div>
+  <div class="section-title">Live Platform — Not a Research Proposal</div>
+  <div class="section-body">
+    <div class="metrics">
+      <div class="metric"><div class="metric-value">794</div><div class="metric-label">Locations Processed</div></div>
+      <div class="metric"><div class="metric-value">98.6%</div><div class="metric-label">Platform Success Rate</div></div>
+      <div class="metric"><div class="metric-value">0.826</div><div class="metric-label">ML Ensemble ROC-AUC</div></div>
+      <div class="metric"><div class="metric-value">46</div><div class="metric-label">Critical Minerals Modelled</div></div>
+    </div>
+    <p>NOVA7 is a production-deployed platform (app.xeltis.org) that has processed 794 locations across 80 countries with a 98.6% operational success rate. The platform's ML ensemble achieves ROC-AUC 0.826 for primary mineral prospectivity — the same spectral engines will be adapted and validated for waste site characterisation as part of this research programme. The platform already operates at the scale required for this proposal.</p>
+    <p>XELTIS holds a Mining Indaba 2026 Top 10 Champion designation and has delivered £600K+ in contracts. Existing partners — International Alert, BEST-RDC, GIZ — provide evidence of institutional-grade deployments.</p>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Budget Justification</div>
+  <div class="section-title">$1,625,000 — 36-Month Research Programme</div>
+  <div class="section-body">
+    <table>
+      <tr><th>Budget Line</th><th>Amount</th><th>Justification</th></tr>
+      <tr><td>Platform engineering (waste-stream spectral model adaptation)</td><td>$320,000</td><td>NOVA7 engine adaptation for US mine tailing, coal ash, smelting waste mineralogy; API development</td></tr>
+      <tr><td>Field validation (50 sites, geochemical analysis)</td><td>$480,000</td><td>Sample collection, ICP-MS assay, XRF analysis, QA/QC for 50 sites across 5 US states</td></tr>
+      <tr><td>Data infrastructure & Earth Engine processing costs</td><td>$145,000</td><td>Google Earth Engine commercial API; cloud computing for 10,000-site national screening</td></tr>
+      <tr><td>EPA database integration & open API development</td><td>$180,000</td><td>Superfund, TRI, CERCLA integration; public API; EPA partner technical liaison</td></tr>
+      <tr><td>Qualified person (QP) oversight & peer review</td><td>$120,000</td><td>Certified geologist review of methodology and outputs; peer-reviewed publication costs</td></tr>
+      <tr><td>Personnel (PI, research associate, GIS analyst)</td><td>$280,000</td><td>36-month project delivery team: Founder/PI + 2 FTE</td></tr>
+      <tr><td>Dissemination & EPA reporting</td><td>$100,000</td><td>Progress reports, conference presentations, final methodology publication</td></tr>
+      <tr><td><strong>Total</strong></td><td><strong>$1,625,000</strong></td><td></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-label">Team</div>
+  <div class="section-title">Sapiens Ndatabaye Kanyunyi — Principal Investigator & CEO</div>
+  <div class="section-body">
+    <p>PhD candidate (Paris-Lodron University Salzburg). 15+ years geospatial intelligence across 130+ countries. Certified Esri Spatial Data Science Practitioner. Former UN OCHA (24 African countries in active resource extraction conflict zones), World Bank, WFP, USAID. UNGA79 Speaker on AI governance in natural resources. UNFCCC Champion. Mining Indaba 2026 Top 10 Champion. Geospatial World 50 Rising Stars 2025. Top 20 Dynamic CEOs of Canada.</p>
+    <p>sapiens@xeltis.org | xeltis.org | app.xeltis.org</p>
+    <div class="callout">
+      <p><strong>US partner collaboration:</strong> XELTIS welcomes co-PI partnerships with US-based research institutions (university geology/environmental science departments, national labs) for this proposal. Contact sapiens@xeltis.org to discuss consortium arrangements.</p>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="footer-logo">XELTIS</div>
+  <div class="footer-contact">sapiens@xeltis.org | xeltis.org | app.xeltis.org</div>
+  <div class="footer-contact">XELTIS International Ltd — UK Incorporated | $6.5M Series A in progress</div>
+  <div class="footer-note">EPA STAR Grant — EPA-OA-OASES-26-12 | Recovery and Recycling of Critical Minerals from Waste Materials | Deadline: February 3, 2027 | Grants.gov</div>
+</div>
+
+</body>
+</html>
