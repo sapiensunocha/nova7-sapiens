@@ -77,3 +77,7 @@ nova7-android/.env
 # Playwright test artifacts
 xeltis-web/test-results/
 xeltis-web/tests/e2e/screenshots/*.png
+
+# Customer delivery packages — confidential geological intelligence
+# Never commit raw scan data, coordinates, or customer reports to the shared repo
+MALAWI_APL0325/
